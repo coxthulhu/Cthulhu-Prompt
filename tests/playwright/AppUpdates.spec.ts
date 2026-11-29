@@ -1,6 +1,6 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { runSqlStatement, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
@@ -201,8 +201,8 @@ describe('App updates', () => {
   test('waits for startup restoration and Welcome dismissal before automatically opening', async ({ electronApp, testSetup }) => {
     /** Restoring a seeded workspace gives startup a real asynchronous loading gate. */
     const workspacePath = '/ws/update-startup'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, []))
-    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: getWorkspaceInfoPath(workspacePath) })
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, []))
+    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(workspacePath)).path })
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     await testSetup.pauseIpcChannel('load-workspace-by-path')
     await testSetup.completeStartup()
@@ -227,40 +227,11 @@ describe('App updates', () => {
     await expect(mainWindow.getByTestId('update-available-dot')).toBeVisible()
   })
 
-  test('waits through the Import native picker and its error dialog', async ({ electronApp, testSetup }) => {
-    await controlUpdater(electronApp, { type: 'configure', config: { holdCheck: true, latestVersion: '1.1.0' } })
-    /** Keep the real provider pending at the native Windows picker boundary. */
-    await electronApp.evaluate(({ app, dialog }) => {
-      app.emit('test-setup-file-dialog', null)
-      dialog.showOpenDialog = (() => new Promise((resolve) => {
-        ;(app as any).finishUpdatePicker = () => resolve({ canceled: false, filePaths: ['/ws/missing.cthulhuprompt'] })
-      })) as typeof dialog.showOpenDialog
-    })
-    /** First-launch user chooses the native Open flow. */
-    const { mainWindow } = await testSetup.setupAndStart()
-    await mainWindow.getByTestId('import-workspace-button').click()
-    await expect.poll(() => electronApp.evaluate(({ app }) => !!(app as any).finishUpdatePicker)).toBe(true)
-    await controlUpdater(electronApp, { type: 'complete-check' })
-    await expect.poll(() => mainWindow.evaluate(() => window.appUpdates.getState().then((state) => state.status))).toBe('downloading')
-    await controlUpdater(electronApp, { type: 'complete-download' })
-    await expect.poll(() => mainWindow.evaluate(() => window.appUpdates.getState().then((state) => state.status))).toBe('ready')
-    await expect(mainWindow.getByTestId('app-updates-popup')).toHaveCount(0)
-    await electronApp.evaluate(({ app }) => (app as any).finishUpdatePicker())
-    /** Failed workspace loading still belongs to the Welcome flow. */
-    const errorDialog = mainWindow.getByRole('dialog', { name: 'Failed to Import Workspace', exact: true })
-    await expect(errorDialog).toBeVisible()
-    await expect(mainWindow.getByTestId('app-updates-popup')).toHaveCount(0)
-    await errorDialog.getByRole('button', { name: 'Close', exact: true }).first().click()
-    await expect(mainWindow.getByTestId('app-updates-popup')).toBeVisible()
-    testSetup.removeRendererErrorsContaining('IPC invocation error')
-    testSetup.removeRendererErrorsContaining('missing.cthulhuprompt')
-  })
-
   test('waits until the returning-user startup overlay finishes fading', async ({ electronApp, testSetup }) => {
     /** A returning user has no Welcome dialog to mask overlay gating. */
     const workspacePath = '/ws/update-overlay'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, []))
-    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: getWorkspaceInfoPath(workspacePath) })
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, []))
+    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(workspacePath)).path })
     await runSqlStatement(electronApp, `UPDATE workspace_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
                 WHERE workspace_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`)
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })

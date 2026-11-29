@@ -1,5 +1,5 @@
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { clickPromptCollectionItem } from '../helpers/PromptCollectionHelpers'
 import { readTabSession, readCollectionView, seedUserPersistence, seedWorkspaceUiState } from '../helpers/UserPersistenceHelpers'
 
@@ -17,18 +17,15 @@ const startWorkspace = async (
   { electronApp, testSetup }: Pick<PlaywrightTestFixtures, 'electronApp' | 'testSetup'>,
   selectedMode: Mode = 'active'
 ) => {
-  await testSetup.setupFilesystem({
+  testSetup.setWorkspaceFixtures({
     ...createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
       folderName: 'Templates', displayName: 'Templates', collectionId: 'Templates'
     }]),
     ...createWorkspaceWithCollections(WORKSPACE_PATH, ['Alpha', 'Beta'].map((id) => ({
       folderName: id, displayName: id, promptCollectionId: id
-    })), { settings: { workspaceId: WORKSPACE_ID } }),
-    [`${WORKSPACE_PATH}/DefaultProject/Templates/CollectionOrder.json`]: JSON.stringify({
-      entries: [{ kind: 'collection', id: 'Templates' }]
-    })
+    })), { settings: { workspaceId: WORKSPACE_ID } })
   })
-  await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: getWorkspaceInfoPath(WORKSPACE_PATH) })
+  await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(WORKSPACE_PATH)).path })
   await seedWorkspaceUiState(electronApp, {
     workspaceId: WORKSPACE_ID,
     selectedScreen: 'project',

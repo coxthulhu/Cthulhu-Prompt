@@ -1,5 +1,4 @@
-import { listWorkspaces } from '../Persistence/sqlite/WorkspaceDatabase'
-import { importWorkspace } from '../Workspace/importWorkspace'
+import { publishWorkspace, type WorkspaceContents } from '../Persistence/sqlite/WorkspaceDatabase'
 import { app, ipcMain, BrowserWindow, screen } from 'electron'
 import { Volume } from 'memfs'
 import { startupNormally } from '../NormalStartup'
@@ -89,7 +88,6 @@ function initializeIpcGatingForE2E(): void {
 
 type FilesystemSetupPayload = {
   filesystem: Record<string, string | null>
-  fileModifiedTimes?: Record<string, string>
   requestId: string
 }
 
@@ -168,11 +166,7 @@ function parseFilesystemSetupPayload(payload: unknown): FilesystemSetupPayload |
 
   return {
     requestId: record.requestId,
-    filesystem: record.filesystem as Record<string, string | null>,
-    fileModifiedTimes:
-      record.fileModifiedTimes && typeof record.fileModifiedTimes === 'object'
-        ? (record.fileModifiedTimes as Record<string, string>)
-        : undefined
+    filesystem: record.filesystem as Record<string, string | null>
   }
 }
 
@@ -266,14 +260,6 @@ export function setupTestStartupListener(): void {
       filesystem.reset()
       filesystem.fromJSON(typedPayload.filesystem)
 
-      if (typedPayload.fileModifiedTimes) {
-        const fs = getFs()
-        for (const [filePath, modifiedAt] of Object.entries(typedPayload.fileModifiedTimes)) {
-          const modifiedDate = new Date(modifiedAt)
-          fs.utimesSync(filePath, modifiedDate, modifiedDate)
-        }
-      }
-
       emitFilesystemSetupResult(typedPayload.requestId, { success: true })
     } catch (error) {
       console.error('Failed to set up mocked filesystem:', error)
@@ -284,11 +270,9 @@ export function setupTestStartupListener(): void {
       })
     }
   })
-  // Seed a managed fixture from legacy test data once, preserving edits across reopen.
-  ;(app as any).on('test-prepare-workspace', (path: string, ready: (name: string) => void) => {
-    const { workspaceId, workspaceName } = JSON.parse(getFs().readFileSync(path, 'utf8'))
-    if (!listWorkspaces().some((entry) => entry.id === workspaceId)) importWorkspace(path)
-    ready(workspaceName)
+  // Publish test records without disturbing the currently attached workspace.
+  ;(app as any).on('test-prepare-workspace', (source: WorkspaceContents, ready: (path: string) => void) => {
+    ready(publishWorkspace(source))
   })
   ;(app as any).on('test-setup-file-dialog', (results: string[] | null) => {
     testFixtures.fileDialogResults = results ?? undefined

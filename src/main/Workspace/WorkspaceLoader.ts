@@ -1,5 +1,3 @@
-import { rmSync } from 'node:fs'
-import { UserPersistenceDataAccess } from '../Persistence/sqlite/UserPersistenceDataAccess'
 import { migrateTabSession, readTabSession, writeTabSession } from '../Persistence/sqlite/TabSessionPersistence'
 import { removeCollectionFromTabSession, pruneCollectionTabViews } from '@shared/domain/ui-state/TabSession'
 import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
@@ -11,9 +9,7 @@ import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
 import type { LoadWorkspaceByPathResult } from '@shared/domain/workspace/Workspace'
-import { getFs } from '../fs-provider'
-import { importWorkspace } from './importWorkspace'
-import { attachWorkspace, contentKinds, detachWorkspace, isManagedWorkspacePath, saveWorkspaceOrder } from '../Persistence/sqlite/WorkspaceDatabase'
+import { attachWorkspace, contentKinds, detachWorkspace, saveWorkspaceOrder } from '../Persistence/sqlite/WorkspaceDatabase'
 import { SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
 import { WorkspaceUiStateDataAccess } from '../Persistence/sqlite/WorkspaceUiStateDataAccess'
 import { MarkdownContentUiStateDataAccess } from '../Persistence/sqlite/MarkdownContentUiStateDataAccess'
@@ -31,7 +27,7 @@ import {
 
 type WorkspaceLoadPayload = Omit<
   Extract<LoadWorkspaceByPathResult, { success: true }>,
-  'success' | 'workspaceInfoPath'
+  'success'
 >
 
 const buildWorkspaceLoadPayloadFromData = async (workspaceId: string, requestedPath: string): Promise<WorkspaceLoadPayload> => {
@@ -166,39 +162,23 @@ const buildWorkspaceLoadPayloadFromData = async (workspaceId: string, requestedP
   }
 }
 
-/** Hydrates authoritative records from the selected file, migrating a remembered legacy path on first open. */
-export const loadWorkspaceByPath = async (requestedPath: string): Promise<LoadWorkspaceByPathResult> => {
-  /** A failed automatic restore must release its new filename for a retry. */
-  let imported: string | undefined
+/** Hydrates authoritative records from a managed workspace database. */
+export const loadWorkspaceByPath = async (workspaceInfoPath: string): Promise<LoadWorkspaceByPathResult> => {
   try {
-    if (!isManagedWorkspacePath(requestedPath)) {
-      /** Only a remembered v8 path participates in automatic migration. */
-      const remembered = UserPersistenceDataAccess.readUserPersistence().lastWorkspaceInfoPath
-      if (requestedPath !== remembered || !getFs().existsSync(requestedPath)) throw new Error('Invalid workspace path')
-      imported = importWorkspace(requestedPath)
-    }
-    /** Remember the managed database once the workspace has loaded successfully. */
-    const workspaceInfoPath = imported ?? requestedPath
     /** Stable identity used to look up the existing machine-specific state. */
     const { id } = attachWorkspace(workspaceInfoPath)
     await data.workspace.loadDataFromPersistence(id, {})
     /** One query per entity kind hydrates all committed stores for this workspace. */
     const db = SqliteDataAccess.getDatabase()
     for (const kind of contentKinds) {
-      /** Each domain record retains the ID stored in the v8 source. */
       const rows = db.prepare('SELECT id, data FROM content.records WHERE kind = ?').all(kind) as { id: string; data: string }[]
       for (const row of rows) data[kind].committedStore.setFromDisk(row.id, JSON.parse(row.data), {})
     }
     SqliteDataAccess.runTransaction(() => saveWorkspaceOrder(data.workspace.committedStore.getEntry(id)!.committed))
-    /** Reconcile saved tabs and local preferences using the original request path. */
-    const payload = await buildWorkspaceLoadPayloadFromData(id, requestedPath)
-    if (imported) {
-      UserPersistenceDataAccess.updateUserPersistence({ ...UserPersistenceDataAccess.readUserPersistence(), lastWorkspaceInfoPath: imported })
-    }
-    return { success: true, workspaceInfoPath, ...payload }
+    const payload = await buildWorkspaceLoadPayloadFromData(id, workspaceInfoPath)
+    return { success: true, ...payload }
   } catch (error) {
     detachWorkspace()
-    if (imported) rmSync(imported)
     return { success: false, error: error instanceof Error ? error.message : String(error) }
   }
 }

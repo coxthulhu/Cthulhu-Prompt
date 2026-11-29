@@ -5,7 +5,6 @@
     FileText,
     FolderOpen,
     FolderPlus,
-    Import,
     Folders,
     LayoutGrid,
     Pencil,
@@ -70,7 +69,7 @@
     /** Renames the current workspace and restores its session at the new path. */
     onWorkspaceRename: (name: string) => Promise<WorkspaceSelectionResult>
     onWorkspaceClear: () => void
-    /** Defers update notifications throughout native pickers and their follow-up loading/errors. */
+    /** Defers update notifications during workspace selection and loading. */
     onWorkflowBusy: (busy: boolean) => void
   }>()
 
@@ -80,11 +79,9 @@
   let workspaces = $state<WorkspaceListEntry[]>([])
   /** Whether the clickable workspace list is visible. */
   let showOpenDialog = $state(false)
-  /** Identifies the action responsible for the current failure. */
-  let errorTitle = $state('Failed to Open Workspace')
   /** A newly mounted form owns one Create or Rename draft. */
   let nameDialog = $state<'create' | 'rename' | null>(null)
-  /** Covers the native picker through the final workspace-selection result. */
+  /** Tracks the catalog request before opening a workspace dialog. */
   let isSelectingWorkspace = $state(false)
 
   // Side effect: defer updater notifications while Home owns a picker or dialog.
@@ -99,8 +96,7 @@
   const getErrorMessage = (error: unknown): string | undefined =>
     error instanceof Error ? error.message : typeof error === 'string' ? error : undefined
 
-  const showWorkspaceOpenError = (message?: string, title = 'Failed to Open Workspace') => {
-    errorTitle = title
+  const showWorkspaceOpenError = (message?: string) => {
     workspaceOpenErrorText = message?.trim() ? message : workspaceOpenErrorFallbackText
     showWorkspaceOpenErrorDialog = true
   }
@@ -122,14 +118,6 @@
     /** Surface failures here while the shell restores the selected workspace session. */
     const result = await onWorkspaceSelect(workspace.path)
     if (!result.success) showWorkspaceOpenError(result.message)
-  }
-
-  /** Keeps the current session active throughout the single-file import picker. */
-  const importWorkspace = async () => {
-    isSelectingWorkspace = true
-    try { await ipcInvoke('import-workspace') }
-    catch (error) { showWorkspaceOpenError(getErrorMessage(error), 'Failed to Import Workspace') }
-    finally { isSelectingWorkspace = false }
   }
 
   /** Prevents concurrent workspace workflows and duplicate picker invocations. */
@@ -209,8 +197,6 @@
               onclick={() => showCatalogDialog('create')}
               disabled={isWorkspaceActionDisabled}
             />
-            <Button testId="import-workspace-button" icon={Import} text="Import" appearance="outline"
-              onclick={importWorkspace} disabled={isWorkspaceActionDisabled} />
             <Button testId="rename-workspace-button" icon={Pencil} text="Rename" appearance="outline"
               onclick={() => showCatalogDialog('rename')} disabled={!isWorkspaceReady || isWorkspaceActionDisabled} />
             <Button
@@ -274,8 +260,8 @@
 
   <ErrorDialog
     bind:open={showWorkspaceOpenErrorDialog}
-    title={errorTitle}
-    description={errorTitle === 'Failed to Import Workspace' ? 'The workspace could not be imported.' : 'The workspace could not be opened.'}
+    title="Failed to Open Workspace"
+    description="The workspace could not be opened."
     errorText={workspaceOpenErrorText}
   />
 </main>

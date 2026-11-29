@@ -19,13 +19,13 @@ describe('Prompt collection selector metadata', () => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: {
         scenario: 'categories-ui',
-        fileModifiedTimes: {
-          '/ws/categories-ui/DefaultProject/Prompts/Hierarchy/Active/Root Before.prompt.md': daysAgo(5),
-          '/ws/categories-ui/DefaultProject/Prompts/Hierarchy/Active/Root After.prompt.md': daysAgo(4),
-          '/ws/categories-ui/DefaultProject/Prompts/Hierarchy/Active/Category Prompt.prompt.md': daysAgo(3),
-          '/ws/categories-ui/DefaultProject/Prompts/Hierarchy/Active/Second Category Prompt.prompt.md':
+        modifiedAtById: {
+          'categories-ui-root-before': daysAgo(5),
+          'categories-ui-root-after': daysAgo(4),
+          'categories-ui-category-prompt': daysAgo(3),
+          'categories-ui-second-category-prompt':
             daysAgo(2),
-          '/ws/categories-ui/DefaultProject/Prompts/Hierarchy/Completed/Root Completed.prompt.md': daysAgo(0)
+          'categories-ui-root-completed': daysAgo(0)
         }
       }
     })

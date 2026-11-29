@@ -1,7 +1,7 @@
 import { readRecord, readOrder } from '../helpers/WorkspaceDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import {
   beginPromptTreeRowDrag,
@@ -42,8 +42,8 @@ const createArchiveWorkspace = (): Record<string, string | null> => {
 
 describe('Template archive', () => {
   test('archives, restores at the category top, and drags templates between status sections', async ({ electronApp, testSetup }) => {
-    await testSetup.setupFilesystem(createArchiveWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createArchiveWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Shared editor remains addressable as its status changes. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -86,8 +86,8 @@ describe('Template archive', () => {
   })
 
   test('hides archived choices while preserving unchanged selection and copied output', async ({ electronApp, testSetup }) => {
-    await testSetup.setupFilesystem(createArchiveWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createArchiveWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Task and template views share the same loaded authoritative template identity. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -129,8 +129,8 @@ describe('Template archive', () => {
   })
 
   test('restores to Uncategorized after category deletion and immediately deletes blank templates', async ({ electronApp, testSetup }) => {
-    await testSetup.setupFilesystem(createArchiveWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createArchiveWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Category deletion is performed through the same UI used for active templates. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()

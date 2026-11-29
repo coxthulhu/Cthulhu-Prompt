@@ -1,8 +1,7 @@
-import { createStarterCollection, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import { getPromptStatusFolderContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { PROMPT_STATUS_FOLDERS } from '@shared/domain/prompt/Prompt'
 import { resolveAvailablePromptFallbackTitle, type PromptFallbackTitleCandidate } from '@shared/domain/prompt/promptFallbackTitle'
-import { compactGuid } from '@shared/utilities/compactGuid'
 import Database from 'better-sqlite3'
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -35,7 +34,7 @@ export interface WorkspaceContents {
 /** Kinds stored independently from the project membership and identity tables. */
 export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptTemplate', 'note']
 
-/** Creates an empty import or creation batch. */
+/** Initial records for a new workspace. */
 export const emptyContents = (id: string, name: string): WorkspaceContents => ({
   id, name, projects: [], promptCollection: [], category: [], prompt: [], promptTemplate: [], note: []
 })
@@ -44,7 +43,7 @@ export const emptyContents = (id: string, name: string): WorkspaceContents => ({
 export const workspacesDirectory = (): string => join(app.getPath('userData'), 'Workspaces')
 
 /** The native database lives on the real filesystem, including in isolated Playwright profiles. */
-export const isManagedWorkspacePath = (path: string): boolean =>
+const isManagedWorkspacePath = (path: string): boolean =>
   dirname(resolve(path)).toLowerCase() === resolve(workspacesDirectory()).toLowerCase() && path.toLowerCase().endsWith('.cthulhuprompt')
 
 /** Lists managed files without opening their databases during first-launch detection. */
@@ -87,10 +86,9 @@ const writeProjects = (db: Database.Database, schema: 'main' | 'content', projec
 }
 
 /** Publishes a fully committed file. Validation and failed writes leave the catalog intact. */
-export const publishWorkspace = (source: WorkspaceContents, version: 1 | 2 | 3 = 3): string => {
+export const publishWorkspace = (source: WorkspaceContents): string => {
   /** Check identities even when filenames differ. */
   const catalog = listWorkspaces()
-  /** Apply the same rules used for interactive creation to imported names. */
   const name = prepareWorkspaceName(source.name, catalog)
   if (name.error) throw new Error(name.error)
   /** The existing workspace naming rules determine the final filename. */
@@ -107,7 +105,7 @@ export const publishWorkspace = (source: WorkspaceContents, version: 1 | 2 | 3 =
     const db = new Database(temporary)
     try {
       db.transaction(() => {
-        db.exec(`PRAGMA user_version = ${version};
+        db.exec(`PRAGMA user_version = 3;
           CREATE TABLE workspace (id TEXT PRIMARY KEY, name TEXT NOT NULL);
           CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
           CREATE TABLE project_collections (collection_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id));
@@ -150,11 +148,10 @@ export const attachWorkspace = (path: string): { id: string; name: string } => {
   activeDatabasePath = path
   /** The workspace schema version belongs to the portable file. */
   const version = db.pragma('content.user_version', { simple: true })
-  if (version !== 1 && version !== 2 && version !== 3) throw new Error('Unsupported workspace database version')
+  if (version !== 2 && version !== 3) throw new Error('Unsupported workspace database version')
   /** Stable identity for the workspace's private collection ordering. */
   const identity = db.prepare('SELECT id, name FROM content.workspace').get() as { id: string; name: string }
-  if (version === 1) upgradeRoutineCollections(db, identity.id)
-  if (version < 3) upgradeTaskNames(db)
+  if (version === 2) upgradeTaskNames(db)
   return identity
 }
 
@@ -229,9 +226,8 @@ export const readWorkspaceProjects = (workspaceId: string): Project[] => {
     const project: Project = JSON.parse(row.data)
     /** The names provide a deterministic initial ordering. */
     const owned = members.all(project.id) as { id: string; folderName: string }[]
-    /** Older workspaces may have one unscoped collection order. */
+    /** Each project owns its collection order. */
     const saved = WorkspaceStateDataAccess.read(workspaceId, 'collection-order', project.id)
-      ?? WorkspaceStateDataAccess.read(workspaceId, 'collection-order', null)
     /** Only collections belonging to this project receive an ordering entry. */
     const collectionEntries = userOrder(owned, saved?.entries.map((entry) => entry.id)).map((item) => collectionEntryRef(item.id))
     return { ...project, collectionEntries }
@@ -242,7 +238,6 @@ export const readWorkspaceProjects = (workspaceId: string): Project[] => {
 export const saveWorkspaceOrder = (workspace: Pick<Workspace, 'id' | 'projects'>, previous: Project[] = []): void => {
   WorkspaceStateDataAccess.write(workspace.id, 'project-order', null, { ids: workspace.projects.map((project) => project.id) })
   for (const project of workspace.projects) WorkspaceStateDataAccess.write(workspace.id, 'collection-order', project.id, { entries: project.collectionEntries })
-  WorkspaceStateDataAccess.delete(workspace.id, 'collection-order', null)
   for (const old of previous) {
     if (!workspace.projects.some((project) => project.id === old.id)) WorkspaceStateDataAccess.delete(workspace.id, 'collection-order', old.id)
   }
@@ -258,27 +253,6 @@ const availableStarterSuffix = (db: Database.Database, projectId: string, folder
   let suffix = 1
   while (used.has(suffix === 1 ? folderName : folderName + suffix)) suffix++
   return suffix === 1 ? '' : ` ${suffix}`
-}
-
-/** Adds one empty routine library per legacy project and atomically advances its workspace version. */
-const upgradeRoutineCollections = (db: Database.Database, workspaceId: string): void => {
-  SqliteDataAccess.runTransaction(() => {
-    /** Existing private order, including legacy projects without explicit positions. */
-    const projects = readWorkspaceProjects(workspaceId)
-    /** The collection record and membership must be committed together. */
-    const insertCollection = db.prepare("INSERT INTO content.records VALUES ('promptCollection', ?, ?)")
-    /** Associates each new routine collection with its project. */
-    const insertMember = db.prepare('INSERT INTO content.project_collections VALUES (?, ?)')
-    for (const project of projects) {
-      /** Starter appended after this project's existing collections. */
-      const routine = createStarterCollection(compactGuid(randomUUID()), 'routine', availableStarterSuffix(db, project.id, 'myroutines'))
-      insertCollection.run(routine.id, JSON.stringify(routine))
-      insertMember.run(routine.id, project.id)
-      project.collectionEntries.push(collectionEntryRef(routine.id))
-    }
-    saveWorkspaceOrder({ id: workspaceId, projects })
-    db.pragma('content.user_version = 2')
-  })
 }
 
 /** Renames the old task defaults once, before the workspace records reach the renderer. */

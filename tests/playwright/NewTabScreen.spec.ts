@@ -2,8 +2,7 @@ import type { ElectronApplication, Page } from 'playwright'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
@@ -102,8 +101,8 @@ const openNewTab = async (
   await seedWorkspaceState(electronApp, workspaceId, 'collection-order', defaultProjectId, {
     entries: ['code-review', 'feature-work', 'bug-triage'].map((id) => ({ kind: 'collection', id }))
   })
-  await testSetup.setupFilesystem({ ...workspaceFiles, ...extraFiles })
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+  testSetup.setWorkspaceFixtures({ ...workspaceFiles, ...extraFiles })
+  testSetup.selectWorkspaceFixture(workspacePath)
   const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
   await testHelpers.setupWorkspaceViaUI()
   await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()

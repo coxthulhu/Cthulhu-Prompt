@@ -3,8 +3,7 @@ import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTempl
 import { PromptStatus } from '../../src/shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -19,7 +18,7 @@ describe('Prompt template mutations', () => {
     electronApp,
     testSetup
   }) => {
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
         {
           folderName: 'Source',
@@ -33,7 +32,7 @@ describe('Prompt template mutations', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })

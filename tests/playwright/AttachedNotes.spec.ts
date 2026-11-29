@@ -2,7 +2,7 @@ import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
 import type { Page } from '@playwright/test'
 import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { focusMonacoEditor, getEditorScrollTop, isMonacoEditorFocused, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR } from '../helpers/PromptCollectionSelectors'
@@ -35,8 +35,8 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', tex
     : createWorkspaceWithTemplateCollections(WORKSPACE, [{ folderName: 'Content', displayName: 'Content', templates: [
         { id: 'owner', title: 'Owner', templateText: text }, { id: 'neighbor', title: 'Neighbor', templateText: 'Neighbor text' }
       ] }])
-  await testSetup.setupFilesystem(files)
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+  testSetup.setWorkspaceFixtures(files)
+  testSetup.selectWorkspaceFixture(WORKSPACE)
   /** Real application and navigation helpers for this fixture. */
   const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
   await started.testHelpers.setupWorkspaceViaUI()
@@ -317,7 +317,7 @@ describe('Attached note editors', () => {
       await mainWindow.keyboard.insertText(' saved on close')
       await testHelpers.navigateToHomeScreen()
       await testHelpers.clearWorkspaceViaUI()
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+      testSetup.selectWorkspaceFixture(WORKSPACE)
       await testHelpers.setupWorkspaceViaUI()
       await openCollection()
       await waitForMonacoEditor(mainWindow, NOTE)
@@ -326,7 +326,7 @@ describe('Attached note editors', () => {
       await owner.getByTestId('attached-note-button').click()
       await testHelpers.navigateToHomeScreen()
       await testHelpers.clearWorkspaceViaUI()
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+      testSetup.selectWorkspaceFixture(WORKSPACE)
       await testHelpers.setupWorkspaceViaUI()
       await openCollection()
       await expect(owner.getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'false')

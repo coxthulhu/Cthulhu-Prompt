@@ -34,7 +34,7 @@ export type CategoryOrderGroup = {
   entries: CategoryOrderEntryRef[]
 }
 
-/** Collection category ordering persisted in _CategoryOrder.json. */
+/** Ordered categories and their entries within a collection status. */
 export type CategoryOrder = {
   categories: CategoryOrderGroup[]
 }
@@ -294,7 +294,6 @@ export type PromptTemplateCollectionSettings = PromptCollectionSettings
 
 export type PromptCollectionSettingsFieldMetadata = {
   field: PromptCollectionSettingsField
-  diskFilename: string
   monacoModelUriSegment: string
   findSectionKey: string
 }
@@ -302,15 +301,10 @@ export type PromptCollectionSettingsFieldMetadata = {
 export const PROMPT_COLLECTION_SETTINGS_FIELD_METADATA = [
   {
     field: 'collectionDescription',
-    diskFilename: 'Description.md',
     monacoModelUriSegment: 'collection-descriptions',
     findSectionKey: 'collection-description'
   }
 ] as const satisfies readonly PromptCollectionSettingsFieldMetadata[]
-
-export const PROMPT_COLLECTION_SETTINGS_DISK_FILENAMES = Object.fromEntries(
-  PROMPT_COLLECTION_SETTINGS_FIELD_METADATA.map(({ field, diskFilename }) => [field, diskFilename])
-) as Record<PromptCollectionSettingsField, string>
 
 export const PROMPT_COLLECTION_SETTINGS_MONACO_MODEL_URI_SEGMENTS = Object.fromEntries(
   PROMPT_COLLECTION_SETTINGS_FIELD_METADATA.map(({ field, monacoModelUriSegment }) => [
@@ -327,10 +321,10 @@ export const createEmptyPromptCollectionSettings = (): PromptCollectionSettings 
   collectionDescription: null
 })
 
-/** Creates a project's starter library with a stable ID and optional collision suffix. */
-export const createStarterCollection = (id: string, kind: PromptCollectionKind, suffix = ''): PromptCollection => {
+/** Creates a project's starter library with a stable ID. */
+export const createStarterCollection = (id: string, kind: PromptCollectionKind): PromptCollection => {
   /** Display and directory names follow the standard per-project naming rules. */
-  const displayName = `My ${collectionItemLabel[kind]}s${suffix}`
+  const displayName = `My ${collectionItemLabel[kind]}s`
   return { id, kind, displayName, folderName: displayName.replaceAll(' ', ''),
     statusFolders: createPromptStatusFolderLayouts(), settings: createEmptyPromptCollectionSettings() }
 }

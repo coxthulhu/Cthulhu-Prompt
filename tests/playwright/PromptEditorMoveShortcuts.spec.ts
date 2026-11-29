@@ -1,5 +1,5 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { focusMonacoEditor, isMonacoEditorFocused, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
@@ -31,8 +31,8 @@ describe('Editor move shortcuts', () => {
   for (const kind of ['prompt', 'template'] as const) {
     for (const field of ['title', 'body', 'note'] as const) {
       test(`moves the focused ${kind} from its ${field} without changing selection or text`, async ({ testSetup }) => {
-        await testSetup.setupFilesystem(createMoveWorkspace(kind))
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+        testSetup.setWorkspaceFixtures(createMoveWorkspace(kind))
+        testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
         /** Window and navigation helpers for the selected editor kind. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
         await testHelpers.setupWorkspaceViaUI()

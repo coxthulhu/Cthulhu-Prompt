@@ -1,5 +1,5 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { measureIconTextInk } from '../helpers/IconTextAlignmentHelpers'
@@ -19,12 +19,12 @@ for (const scale of [1, 1.25, 1.5]) {
 
   describe(`Single prompt header at ${scale * 100}% DPI`, () => {
     test('centers the return icon on the path capitals', async ({ testSetup }) => {
-      await testSetup.setupFilesystem(createWorkspaceWithCollections(WORKSPACE_PATH, [{
+      testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(WORKSPACE_PATH, [{
         folderName: 'Content',
         displayName: 'Content',
         prompts: [{ id: 'p0', title: PROMPT_TITLE, promptText: 'Body' }]
       }]))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
       await testHelpers.navigateToPromptCollections('Content')

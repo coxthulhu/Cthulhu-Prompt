@@ -5,12 +5,14 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import { createPageHelpers, type PageHelpers } from './PageHelpers'
 import { createRendererErrorTracker } from './RendererErrors'
 import { createTestRequestId } from './TestRequestId'
-import { runSqlStatement } from './UserPersistenceHelpers'
+import { buildWorkspaceFixture } from '../fixtures/WorkspaceDatabaseFixture'
+import type { WorkspaceListEntry } from '@shared/domain/workspace/Workspace'
+import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
+import { readWorkspaceState, seedWorkspaceState, runSqlStatement } from './UserPersistenceHelpers'
 import {
   setupWorkspaceScenario,
   type WorkspaceScenario,
-  getWorkspacePath,
-  getWorkspaceInfoPath
+  getWorkspacePath
 } from '../fixtures/WorkspaceFixtures'
 
 /** Per-suite overrides for the shared Electron launch configuration. */
@@ -28,9 +30,7 @@ export interface TestSetupOptions {
     scenario: WorkspaceScenario | 'none'
     path?: string
     autoSetup?: boolean
-    fileModifiedTimes?: Record<string, string>
-    /** Extra entries written with the scenario, since each filesystem setup replaces the last; ignored for 'none'. */
-    additionalFilesystem?: Record<string, string | null>
+    modifiedAtById?: Record<string, string>
   }
 }
 
@@ -51,11 +51,12 @@ export interface StartedTest {
 export interface TestSetup {
   getRendererErrors: ReturnType<typeof createRendererErrorTracker>['getRendererErrors']
   removeRendererErrorsContaining: (messagePart: string) => void
-  setupFilesystem: (filesystem: Record<string, string | null>, options?: FilesystemSetupOptions) => Promise<void>
-  /** Selects the v8 source used to seed the managed Open dialog fixture. */
+  setupFilesystem: (filesystem: Record<string, string | null>) => Promise<void>
+  setWorkspaceFixtures: (records: Record<string, string | null>, modifiedAtById?: Record<string, string>) => void
+  /** Selects the workspace fixture for the Open dialog. */
   selectWorkspaceFixture: (path: string) => void
-  /** Imports a selected fixture once and returns its catalog name. */
-  prepareWorkspaceFixture: () => Promise<string>
+  /** Creates the fixture database once and returns its catalog entry. */
+  prepareWorkspaceFixture: (key?: string) => Promise<WorkspaceListEntry>
   setupFileDialog: (results: string[]) => Promise<void>
   pauseIpcChannel: (channel: string) => Promise<void>
   resumeIpcChannel: (channel: string) => Promise<void>
@@ -77,11 +78,6 @@ const DEFAULT_ELECTRON_LAUNCH_ARGS = [
 const defaultOptions: Required<PlaywrightTestOptions> = {
   launchOptions: {},
   electronArgs: DEFAULT_ELECTRON_LAUNCH_ARGS
-}
-
-/** Optional filesystem timestamps supplied to the existing test setup event. */
-type FilesystemSetupOptions = {
-  fileModifiedTimes?: Record<string, string>
 }
 
 /** Creates isolated Electron fixtures with the shared startup and teardown sequence. */
@@ -148,31 +144,41 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
         )
       }
 
-      /** Legacy fixture selected for conversion before exercising the real catalog. */
       let workspaceFixturePath = ''
-      /** Reopening a prepared database must work after the source is removed. */
-      const prepared = new Map<string, string>()
+      let fixtureFiles: Record<string, string | null> = {}
+      let fixtureTimes: Record<string, string> = {}
+      const prepared = new Map<string, WorkspaceListEntry>()
       const setupUtils: TestSetup = {
+        setWorkspaceFixtures: (records, modifiedAtById = {}) => {
+          fixtureFiles = records
+          fixtureTimes = modifiedAtById
+        },
         selectWorkspaceFixture: (path) => { workspaceFixturePath = path },
-        prepareWorkspaceFixture: async () => {
-          /** Reuse the database even if the source fixture has since changed. */
-          const existing = prepared.get(workspaceFixturePath)
+        prepareWorkspaceFixture: async (key = workspaceFixturePath) => {
+          const existing = prepared.get(key)
           if (existing) return existing
-          /** The catalog shows the metadata name from the imported fixture. */
-          const name = await electronApp.evaluate(({ app }, path) => new Promise<string>((ready) => app.emit('test-prepare-workspace', path, ready)), workspaceFixturePath)
-          prepared.set(workspaceFixturePath, name)
-          return name
+          const source = buildWorkspaceFixture(fixtureFiles, key, fixtureTimes)
+          const path = await electronApp.evaluate(({ app }, source) => new Promise<string>((ready) =>
+            app.emit('test-prepare-workspace', source, ready)), source)
+          for (const project of source.projects) {
+            const order = await readWorkspaceState<{ entries: CollectionEntryRef[] }>(electronApp, source.id, 'collection-order', project.id)
+            const entries = order?.entries ?? []
+            const positioned = new Set(entries.map(({ id }) => id))
+            await seedWorkspaceState(electronApp, source.id, 'collection-order', project.id, {
+              entries: [...entries, ...project.collectionEntries.filter(({ id }) => !positioned.has(id))]
+            })
+          }
+          const entry = { id: source.id, name: source.name, path }
+          prepared.set(key, entry)
+          return entry
         },
         getRendererErrors: errorTracker.getRendererErrors,
         removeRendererErrorsContaining: errorTracker.removeRendererErrorsContaining,
-        setupFilesystem: async (
-          filesystem: Record<string, string | null>,
-          options: FilesystemSetupOptions = {}
-        ) => {
+        setupFilesystem: async (filesystem) => {
           const requestId = createTestRequestId('fs')
 
           const result = await electronApp.evaluate(
-            async ({ app }, { filesystem, fileModifiedTimes, requestId }) => {
+            async ({ app }, { filesystem, requestId }) => {
               return await new Promise<{ success: boolean; error?: string }>((resolve) => {
                 const channel = `test-setup-filesystem-ready:${requestId}`
                 const timeout = setTimeout(() => {
@@ -184,10 +190,10 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
                   resolve(payload ?? { success: true })
                 })
 
-                app.emit('test-setup-filesystem', { filesystem, fileModifiedTimes, requestId })
+                app.emit('test-setup-filesystem', { filesystem, requestId })
               })
             },
-            { filesystem, fileModifiedTimes: options.fileModifiedTimes, requestId }
+            { filesystem, requestId }
           )
 
           if (!result?.success) {
@@ -251,20 +257,8 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
               options.workspace.path ||
               getWorkspacePath(options.workspace.scenario)
 
-            // Create filesystem structure using existing scenario logic
-            const workspaceFilesystem = {
-              ...setupWorkspaceScenario(workspacePath, options.workspace.scenario),
-              ...options.workspace.additionalFilesystem
-            }
-            await setupUtils.setupFilesystem(workspaceFilesystem, {
-              fileModifiedTimes: options.workspace.fileModifiedTimes
-            })
-
-            const fileDialogPath =
-              options.workspace.scenario === 'empty'
-                ? workspacePath
-                : getWorkspaceInfoPath(workspacePath)
-            setupUtils.selectWorkspaceFixture(fileDialogPath)
+            setupUtils.setWorkspaceFixtures(setupWorkspaceScenario(workspacePath, options.workspace.scenario), options.workspace.modifiedAtById)
+            setupUtils.selectWorkspaceFixture(workspacePath)
           }
 
           await setupUtils.completeStartup()

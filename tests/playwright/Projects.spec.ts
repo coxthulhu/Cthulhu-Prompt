@@ -2,7 +2,7 @@ import { findProject, readRecord, rows, projectPrompt } from '../helpers/Workspa
 import { showCollectionBrowser } from '../helpers/PromptCollectionHelpers'
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { readWorkspaceState, runSqlStatement, seedWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor } from '../helpers/MonacoHelpers'
@@ -107,8 +107,8 @@ describe('Persisted projects', () => {
     const path = '/ws/project-isolation'
     /** Other workspace must retain its own fresh New Tab. */
     const otherPath = `${path}-other`
-    await testSetup.setupFilesystem({ ...workspaceFiles(path), ...workspaceFiles(otherPath) })
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures({ ...workspaceFiles(path), ...workspaceFiles(otherPath) })
+    testSetup.selectWorkspaceFixture(path)
     /** Real New Tab controls manage the new project and collection. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -131,10 +131,10 @@ describe('Persisted projects', () => {
     await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(0)
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Templates', 'Tasks'])
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(otherPath))
+    testSetup.selectWorkspaceFixture(otherPath)
     await testHelpers.setupWorkspaceViaUI()
     await expect(mainWindow.getByTestId('new-tab-workspace-title')).toHaveText('project-isolation-other')
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.selectWorkspaceFixture(path)
     await testHelpers.setupWorkspaceViaUI()
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Templates', 'Tasks'])
@@ -151,8 +151,8 @@ describe('Persisted projects', () => {
     const workspaceId = createDeterministicId(path)
     /** Stable identity preserved by renaming and removed by deletion. */
     const projectId = createDeterministicId(`${path}:DefaultProject`)
-    await testSetup.setupFilesystem(workspaceFiles(path))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures(workspaceFiles(path))
+    testSetup.selectWorkspaceFixture(path)
     /** Real selected editors are mounted while the parent project changes. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -199,7 +199,7 @@ describe('Persisted projects', () => {
     expect(await readWorkspaceState(electronApp, workspaceId, 'collection-favorites', projectId)).toBeNull()
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.selectWorkspaceFixture(path)
     await testHelpers.setupWorkspaceViaUI()
     await showCollectionBrowser(mainWindow)
     await expect(projectNames(mainWindow)).toHaveCount(0)
@@ -276,8 +276,8 @@ describe('Persisted projects', () => {
     filesystem[`${path}/Alpha/Templates`] = null
     filesystem[`${path}/Alpha/ProjectInfo.json`] = JSON.stringify({ id: alphaId, name: 'Alpha', abbreviation: 'AL' })
     await seedWorkspaceState(electronApp, createDeterministicId(path), 'project-order', null, { ids: ['missing', defaultId, defaultId] })
-    await testSetup.setupFilesystem(filesystem)
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures(filesystem)
+    testSetup.selectWorkspaceFixture(path)
     /** Existing rail and template picker provide user-visible evidence of the persisted graph. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -306,7 +306,7 @@ describe('Persisted projects', () => {
     await expect(projectNames(mainWindow)).toHaveText(['Zeta', 'Default Project', 'Alpha', 'Fresh Project'])
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.selectWorkspaceFixture(path)
     await testHelpers.setupWorkspaceViaUI()
     await showCollectionBrowser(mainWindow)
     await expect(projectNames(mainWindow)).toHaveText(['Zeta', 'Default Project', 'Alpha', 'Fresh Project'])
@@ -331,8 +331,8 @@ describe('Persisted projects', () => {
     const workspaceId = createDeterministicId(path)
     /** Selected project whose content moves into the Second directory. */
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
-    await testSetup.setupFilesystem(batchWorkspaceFiles(path))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures(batchWorkspaceFiles(path))
+    testSetup.selectWorkspaceFixture(path)
     /** Real selected content stays mounted while its project directory changes. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -380,7 +380,7 @@ describe('Persisted projects', () => {
     expect(await readWorkspaceState(electronApp, workspaceId, 'collection-favorites', defaultId)).toBeNull()
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.selectWorkspaceFixture(path)
     await testHelpers.setupWorkspaceViaUI()
     await showCollectionBrowser(mainWindow)
     await expect(projectNames(mainWindow)).toHaveText(['Second', 'Default Project', 'Removed', 'Extra'])
@@ -406,8 +406,8 @@ describe('Persisted projects', () => {
     const workspaceId = createDeterministicId(path)
     /** Selected project whose editor must stay open while another row moves. */
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
-    await testSetup.setupFilesystem(batchWorkspaceFiles(path))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures(batchWorkspaceFiles(path))
+    testSetup.selectWorkspaceFixture(path)
     /** Real dialog rows are dragged with the mouse. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -507,8 +507,8 @@ describe('Persisted projects', () => {
   test('restores every project after a mixed dialog save fails during a database write and can retry', async ({ testSetup, electronApp }) => {
     /** Late failure occurs after existing projects have been renamed and another deleted. */
     const path = '/ws/project-batch-rollback'
-    await testSetup.setupFilesystem(batchWorkspaceFiles(path))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures(batchWorkspaceFiles(path))
+    testSetup.selectWorkspaceFixture(path)
     /** A selected project verifies optimistic rollback as well as disk restoration. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()

@@ -1,8 +1,7 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { focusMonacoEditor, getMonacoEditorText, getMonacoCursorPosition, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 
@@ -22,13 +21,7 @@ const createSwitchingWorkspace = (path: string, label: string): Record<string, s
     displayName: `${label} Templates`,
     collectionId: 'shared-template-collection',
     templates: [{ id: 'shared-template', title: `${label} Template`, templateText: `${label} template body` }]
-  }]),
-  [`${path}/DefaultProject/Prompts/CollectionOrder.json`]: JSON.stringify({
-    entries: [{ kind: 'collection', id: 'shared-prompt-collection' }]
-  }),
-  [`${path}/DefaultProject/Templates/CollectionOrder.json`]: JSON.stringify({
-    entries: [{ kind: 'collection', id: 'shared-template-collection' }]
-  })
+  }])
 })
 
 describe('Workspace switching', () => {
@@ -37,8 +30,8 @@ describe('Workspace switching', () => {
     test(`flushes ${kind} edits across repeated close and reopen`, async ({ testSetup }) => {
       /** Workspace reopened without restarting Electron. */
       const path = `/ws/reopen-${kind}`
-      await testSetup.setupFilesystem(createSwitchingWorkspace(path, 'A'))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+      testSetup.setWorkspaceFixtures(createSwitchingWorkspace(path, 'A'))
+      testSetup.selectWorkspaceFixture(path)
       /** Running application and its UI helpers. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       /** Shared content editor whose persisted text must survive every teardown. */
@@ -67,7 +60,7 @@ describe('Workspace switching', () => {
           await testSetup.resumeIpcChannel(updateChannel)
         }
         await expect(mainWindow.locator('[data-testid="workspace-ready-path"]')).toHaveCount(0)
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+        testSetup.selectWorkspaceFixture(path)
         await testHelpers.setupWorkspaceViaUI()
         await testHelpers.navigateToPromptCollections(collection)
         await waitForMonacoEditor(mainWindow, editor)
@@ -85,7 +78,7 @@ describe('Workspace switching', () => {
     const pathA = '/ws/switch-a'
     /** Second workspace has different content under those shared IDs. */
     const pathB = '/ws/switch-b'
-    await testSetup.setupFilesystem({
+    testSetup.setWorkspaceFixtures({
       ...createSwitchingWorkspace(pathA, 'A'),
       ...createSwitchingWorkspace(pathB, 'B')
     })
@@ -95,7 +88,7 @@ describe('Workspace switching', () => {
     // The first A visit queues edits; returning to A must read those edits from persistence.
     for (const [visit, label] of ['A', 'B', 'A', 'A'].entries()) {
       await testHelpers.navigateToHomeScreen()
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(label === 'A' ? pathA : pathB))
+      testSetup.selectWorkspaceFixture(label === 'A' ? pathA : pathB)
       await testHelpers.setupWorkspaceViaUI()
       await expect(mainWindow.getByTestId('new-tab-button')).toBeEnabled()
       await testHelpers.navigateToHomeScreen()

@@ -19,10 +19,8 @@ import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollect
 import { markdownContentQueryAdapters } from './MarkdownContentQueryAdapters'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 
-/** Loaded workspace identity plus the info path main resolved, renamed if it was legacy. */
-export type LoadedWorkspace = { workspaceId: string; workspaceInfoPath: string }
-
-export const loadWorkspaceByPath = async (workspaceInfoPath: string): Promise<LoadedWorkspace> => {
+/** Loads a managed database and returns its workspace ID after reconciliation. */
+export const loadWorkspaceByPath = async (workspaceInfoPath: string): Promise<string> => {
   const result = await runLoad(() =>
     ipcInvokeWithPayload<LoadWorkspaceByPathResult, LoadWorkspaceByPathRequest>(
       'load-workspace-by-path',
@@ -56,7 +54,7 @@ export const loadWorkspaceByPath = async (workspaceInfoPath: string): Promise<Lo
   for (const adapter of markdownContentQueryAdapters) adapter.applyWorkspaceResult(result)
 
   if (!previousGraph) {
-    return { workspaceId: result.workspace.id, workspaceInfoPath: result.workspaceInfoPath }
+    return result.workspace.id
   }
 
   const nextPromptCollectionIds = new Set(result.promptCollections.map((collection) => collection.id))
@@ -88,5 +86,5 @@ export const loadWorkspaceByPath = async (workspaceInfoPath: string): Promise<Lo
     adapter.delete(removedContentIds)
   }
 
-  return { workspaceId: result.workspace.id, workspaceInfoPath: result.workspaceInfoPath }
+  return result.workspace.id
 }

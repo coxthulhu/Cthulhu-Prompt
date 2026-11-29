@@ -1,8 +1,7 @@
 import type { Page } from 'playwright'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { waitForMonacoEditor, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
@@ -46,8 +45,8 @@ const getTabs = (page: Page) => page.getByTestId('work-tab').getByRole('tab')
 
 /** Opens the workspace on Home. */
 const startWorkspace = async (testSetup: TestSetup) => {
-  await testSetup.setupFilesystem(workspaceFiles)
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+  testSetup.setWorkspaceFixtures(workspaceFiles)
+  testSetup.selectWorkspaceFixture(workspacePath)
   const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
   await started.testHelpers.setupWorkspaceViaUI()
   return started

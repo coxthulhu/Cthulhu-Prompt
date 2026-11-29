@@ -28,16 +28,6 @@ const DEFAULT_WINDOW_PERSISTENCE: WindowPersistence = {
 
 /** Adapts independently stored user and machine state to the application's existing records. */
 export class UserPersistenceDataAccess {
-  /** Reads the last native workspace-picker directory on this machine. */
-  static readWorkspaceDialogDirectory(): string | null {
-    return WorkspaceStateDataAccess.read(null, 'workspace-dialog', null)?.directory ?? null
-  }
-
-  /** Saves the picker directory without replacing renderer or window preferences. */
-  static updateWorkspaceDialogDirectory(directory: string): void {
-    WorkspaceStateDataAccess.write(null, 'workspace-dialog', null, { directory })
-  }
-
   /** Reassembles renderer persistence with independent defaults for each storage scope. */
   static readUserPersistence(): UserPersistence {
     /** Preserve the imported choice before workspace migration removes its source. */

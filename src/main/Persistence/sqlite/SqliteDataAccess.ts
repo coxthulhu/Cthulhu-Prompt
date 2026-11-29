@@ -746,16 +746,7 @@ const applyStartupMigrations = (db: Database.Database): void => {
       continue
     }
 
-    if (schemaVersion === 23) {
-      db.transaction(() => {
-        db.exec('ALTER TABLE app_persistence ADD COLUMN workspace_dialog_directory TEXT')
-        db.prepare('UPDATE schema_version SET version = ?').run(24)
-      })()
-      schemaVersion = 24
-      continue
-    }
-
-    if (schemaVersion === 24) {
+    if (schemaVersion === 23 || schemaVersion === 24) {
       // Preserve collection selection and view state while renaming the persisted domain.
       db.transaction(() => {
         db.exec(`

@@ -17,11 +17,3 @@ export const parseMarkdownFrontmatter = (
   const { data, content } = matter(source, frontmatterOptions)
   return { data, content }
 }
-
-/** Writes YAML metadata without parsing or changing the Markdown body. */
-export const serializeMarkdownFrontmatter = (metadata: object, content: string): string => {
-  const document = matter.stringify('', metadata, frontmatterOptions)
-  const prefix = document.match(/^---\n[\s\S]*?\n---\n/)
-  if (!prefix) throw new Error('Failed to serialize prompt frontmatter')
-  return `${prefix[0]}${content}`
-}

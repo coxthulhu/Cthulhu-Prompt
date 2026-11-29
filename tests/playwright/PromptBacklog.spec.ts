@@ -2,7 +2,7 @@ import { readOrder as databaseOrder, readRecord, findRecord } from '../helpers/W
 import type { Page } from '@playwright/test'
 import type { ElectronApplication } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { openManageCategoriesFromSidebar } from '../helpers/PromptCollectionHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import {
@@ -77,8 +77,8 @@ const selectStatus = async (page: Page, promptId: string, status: string) => {
 describe('Backlog prompts', () => {
   // Header transfers must prepend within the retained category and reject their own workflow.
   test('drops onto workflow headers without snapping, expanding, or reordering the same section', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(createBacklogWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createBacklogWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Running editor and sidebar sharing the same categorized prompts. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -175,13 +175,13 @@ describe('Backlog prompts', () => {
 
   // Verifies an empty Backlog action creates content in Backlog rather than the default Active group.
   test('creates a Backlog prompt from its empty status action', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(WORKSPACE_PATH, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(WORKSPACE_PATH, [{
       folderName: 'Work',
       displayName: 'Work',
       promptCollectionId: 'backlog-root',
       prompts: [{ id: 'active-prompt', title: 'Active prompt', promptText: 'Active work' }]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Window and navigation helpers for a root with no Backlog prompts or categories. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -209,7 +209,7 @@ describe('Backlog prompts', () => {
   })
 
   test('fills Active after collapsing Backlog from an equal sidebar split', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(WORKSPACE_PATH, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(WORKSPACE_PATH, [{
       folderName: 'Work',
       displayName: 'Work',
       promptCollectionId: 'backlog-root',
@@ -217,7 +217,7 @@ describe('Backlog prompts', () => {
         id: `prompt-${index}`, title: `Prompt ${index}`, promptText: `Work on ${index}`
       }))
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Running sidebar with enough Active prompts to require scrolling. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -277,9 +277,9 @@ describe('Backlog prompts', () => {
   })
 
   test('copies Active categories once and maintains independent ordering with shared category creation', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(createBacklogWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
-    /** Window and helpers for a workspace created before Backlog existed. */
+    testSetup.setWorkspaceFixtures(createBacklogWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    /** Both status views start with the same category sequence. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
     await testHelpers.navigateToPromptCollections('Work')
@@ -326,7 +326,7 @@ describe('Backlog prompts', () => {
     // Reopen the workspace to exercise disk loading instead of only renderer hydration.
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     await testHelpers.setupWorkspaceViaUI()
     await testHelpers.navigateToPromptCollections('Work')
     await expect.poll(async () => (await readOrder(electronApp, 'Backlog')).categories.map((category) => category.categoryId))
@@ -335,8 +335,8 @@ describe('Backlog prompts', () => {
   })
 
   test('uses dropdown and quick-button ordering while retaining Backlog template selection and creation', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(createBacklogWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createBacklogWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Window and navigation helpers for real editor transitions. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -406,8 +406,8 @@ describe('Backlog prompts', () => {
   })
 
   test('persists exact drag positions and categories into, within, and out of Backlog', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(createBacklogWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createBacklogWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Window and navigation helpers for simultaneous Active and Backlog trees. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -436,7 +436,7 @@ describe('Backlog prompts', () => {
     // Reload the workspace from disk to verify Backlog status and ordering survive loading.
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     await testHelpers.setupWorkspaceViaUI()
     await testHelpers.navigateToPromptCollections('Work')
     await mainWindow.locator('[data-testid="prompt-tree-backlog-prompt-second"]').click()

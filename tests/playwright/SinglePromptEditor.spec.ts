@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { getMonacoEditorText, isMonacoEditorFocused, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import {
@@ -25,7 +25,7 @@ const NOTE = `${SCREEN} [data-testid="attached-note-editor"]`
 
 /** Opens thirty multi-line prompts so the collection view has room to scroll, optionally replacing p1's text. */
 const startWorkspace = async (testSetup: TestSetup, p1Text?: string) => {
-  await testSetup.setupFilesystem(createWorkspaceWithCollections(WORKSPACE_PATH, [{
+  testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(WORKSPACE_PATH, [{
     folderName: 'Content',
     displayName: 'Content',
     prompts: Array.from({ length: 30 }, (_, index) => ({
@@ -34,7 +34,7 @@ const startWorkspace = async (testSetup: TestSetup, p1Text?: string) => {
       promptText: index === 1 && p1Text !== undefined ? p1Text : `Body ${index}\nSecond line${index === 0 || index === 1 ? ` ${FIND_QUERY}` : ''}\nThird line`
     }))
   }], { settings: { workspaceId: WORKSPACE_ID } }))
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+  testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
   const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
   await started.testHelpers.setupWorkspaceViaUI()
   await started.testHelpers.navigateToPromptCollections('Content')

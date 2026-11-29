@@ -1,6 +1,6 @@
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 
 /** Exercises overview highlights through the real sidebar and collection screen. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -9,7 +9,7 @@ const WORKSPACE_PATH = '/ws/overview-selection'
 
 describe('Prompt collection overview selection', () => {
   test('highlights only the current status first prompt and leaves an empty status unselected', async ({ testSetup }) => {
-    /** Base fixture helper puts non-final content in Active; Backlog needs its own disk layout. */
+    /** Give each status two entries with distinct titles. */
     const structure = createWorkspaceWithCollections(WORKSPACE_PATH, [{
       folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
       prompts: [PromptStatus.Todo, PromptStatus.Backlog, PromptStatus.Completed].flatMap((status) => [
@@ -19,21 +19,8 @@ describe('Prompt collection overview selection', () => {
           finalizedAt: '2026-07-01T00:00:00.000Z' }
       ])
     }])
-    // Move Backlog content into its authoritative status directory before loading the workspace.
-    for (const [path, content] of Object.entries(structure)) {
-      if (path.endsWith('.prompt.md') && content?.includes('id: Backlog-')) {
-        structure[path.replace('/Active/', '/Backlog/')] = content
-        delete structure[path]
-      }
-    }
-    // Each category-ordered workflow owns only its own prompt references.
-    for (const [directory, status] of [['Active', PromptStatus.Todo], ['Backlog', PromptStatus.Backlog]] as const) {
-      structure[`${WORKSPACE_PATH}/DefaultProject/Prompts/Tasks/${directory}/_CategoryOrder.json`] = JSON.stringify({
-        categories: [{ categoryId: null, entries: ['first', 'second'].map((suffix) => ({ kind: 'prompt', id: `${status}-${suffix}` })) }]
-      })
-    }
-    await testSetup.setupFilesystem(structure)
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(structure)
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Real window and workspace navigation for the populated task collection. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -58,7 +45,7 @@ describe('Prompt collection overview selection', () => {
   // Both content kinds must retain a first category highlight even when that category is empty or collapsed.
   for (const kind of ['prompt', 'template'] as const) {
     test(`highlights an empty first category in a ${kind} collection while expanded and collapsed`, async ({ testSetup }) => {
-      await testSetup.setupFilesystem(kind === 'template'
+      testSetup.setWorkspaceFixtures(kind === 'template'
         ? createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
             folderName: 'Content', displayName: 'Content', collectionId: 'content',
             categories: [
@@ -76,7 +63,7 @@ describe('Prompt collection overview selection', () => {
             [`${WORKSPACE_PATH}/DefaultProject/Prompts/Content/Categories/Second.category.json`]: JSON.stringify({ id: 'second', displayName: 'Second', shortDescription: null, description: '' }),
             [`${WORKSPACE_PATH}/DefaultProject/Prompts/Content/Active/_CategoryOrder.json`]: JSON.stringify({ categories: [{ categoryId: null, entries: [] }, { categoryId: 'first', entries: [] }, { categoryId: 'second', entries: [{ kind: 'prompt', id: 'later' }] }] })
           })
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
       /** Real window and navigation helpers for this content kind. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -99,14 +86,14 @@ describe('Prompt collection overview selection', () => {
   }
 
   test('highlights the first template and clears the highlight in an empty template collection', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
+    testSetup.setWorkspaceFixtures(createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
       { folderName: 'Content', displayName: 'Content', collectionId: 'content', templates: [
         { id: 'first', title: 'First', templateText: 'First template.' },
         { id: 'second', title: 'Second', templateText: 'Second template.' }
       ] },
       { folderName: 'Empty', displayName: 'Empty', collectionId: 'empty' }
     ]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Real window and navigation helpers for populated and empty template collections. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()

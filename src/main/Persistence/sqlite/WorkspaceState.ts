@@ -43,7 +43,6 @@ export type WorkspaceStateData = {
     singlePromptNoteFraction: number
     selectedTabId: string | null
   }
-  'workspace-dialog': { directory: string | null }
   window: WindowPersistence
   'system-settings': SystemSettings
   /** Legacy import source, removed after tab-session conversion commits. */
@@ -72,7 +71,6 @@ export type WorkspaceStateType = keyof WorkspaceStateData
 export const WORKSPACE_STATE_SCOPES = {
   'application-user': StorageScope.UserSpecific,
   'application-machine': StorageScope.MachineSpecific,
-  'workspace-dialog': StorageScope.MachineSpecific,
   window: StorageScope.MachineSpecific,
   'system-settings': StorageScope.UserSpecific,
   'workspace-navigation': StorageScope.UserSpecific,

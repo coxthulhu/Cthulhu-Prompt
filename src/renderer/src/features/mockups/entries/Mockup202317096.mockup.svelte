@@ -2,14 +2,14 @@
   import type { Action } from 'svelte/action'
   import {
     AlertCircle, ArrowRight, BookOpen, Check, ChevronRight, Clock, Database, ExternalLink, FileText,
-    FolderKanban, FolderOpen, FolderPlus, Folders, HardDrive, Home, Import, Layers, LayoutGrid, Plus,
+    FolderKanban, FolderOpen, FolderPlus, Folders, HardDrive, Home, Layers, LayoutGrid, Plus,
     X, Zap,
     type LucideIcon
   } from '@lucide/svelte'
 
   // Visual baseline of HomeScreen and its Welcome, Open Workspace, Create Workspace, and error dialogs.
   // Only Svelte, Lucide icons, and palette colors are shared with the application. The shell's
-  // workspace loading, the managed workspace catalog, Explorer, and the native import picker are
+  // workspace loading, the managed workspace catalog, and Explorer are
   // simulated locally; no preload, IPC, or domain imports.
 
   type MockWorkspace = {
@@ -99,21 +99,12 @@
       'database is locked'
     )
   ]
-  /** Imports have no saved tabs; a second Import fails because the name is taken. */
-  const importedWorkspace = mockWorkspace('Legacy Prompt Library', 64, 8, false, {
-    projectCount: 5,
-    lastOpened: 'Never opened',
-    lastOpenedAt: null,
-    fileSize: '3.1 MB'
-  })
-  const duplicateImportError =
-    "Error invoking remote method 'import-workspace': Error: A workspace with this name already exists"
   /** Edit to preview the inline creation failure, which the sample catalog cannot produce. */
   const simulatedCreateError = null as string | null
   const githubIssuesUrl = 'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
   const reservedNames = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i
 
-  /** Header and frame settings of each live dialog; the error title follows the failed action. */
+  /** Header and frame settings for each dialog. */
   const dialogFrames: Record<
     DialogKind,
     { icon: LucideIcon; title: string; subtitle?: string; widthClass: string; scrollBody?: boolean }
@@ -174,10 +165,7 @@
   let workspace = $state.raw<MockWorkspace | null>(sampleCatalog[0])
   /** Simulated shell workspace actions in flight. */
   let workspaceActionCount = $state(0)
-  /** Simulated native import picker in flight. */
-  let isSelectingWorkspace = $state(false)
   let dialog = $state<DialogKind | null>('open')
-  let errorTitle = $state('Failed to Open Workspace')
   let errorText = $state('')
   let workspaceName = $state('')
   let includeExamples = $state(true)
@@ -185,8 +173,7 @@
   let submissionError = $state<string | null>(null)
 
   const isWorkspaceLoading = $derived(workspaceActionCount > 0)
-  const isWorkspaceActionDisabled = $derived(isWorkspaceLoading || isSelectingWorkspace)
-  /** The open workspace leads, then the rest by most recently opened; never-opened imports follow by name. */
+  /** The open workspace leads, then the rest by most recently opened; unopened workspaces follow by name. */
   const sortedCatalog = $derived(
     [...catalog].sort((left, right) => {
       const openOrder = Number(right.path === workspace?.path) - Number(left.path === workspace?.path)
@@ -246,8 +233,7 @@
     dialog = null
   }
 
-  const showError = (message: string, title = 'Failed to Open Workspace') => {
-    errorTitle = title
+  const showError = (message: string) => {
     errorText = message
     dialog = 'error'
   }
@@ -290,18 +276,6 @@
     workspace = created
     resetCreateForm()
     dialog = null
-  }
-
-  /** Simulates the native file picker; imports join the catalog without opening. */
-  const importWorkspace = async () => {
-    isSelectingWorkspace = true
-    await wait(600)
-    isSelectingWorkspace = false
-    if (catalog.some((entry) => entry.name === importedWorkspace.name)) {
-      showError(duplicateImportError, 'Failed to Import Workspace')
-    } else {
-      catalog = [...catalog, importedWorkspace]
-    }
   }
 
   const showModalLayer: Action<HTMLDialogElement> = (node) => {
@@ -443,7 +417,7 @@
                 variant: workspace ? 'neutral' : 'accent',
                 appearance: workspace ? 'outline' : 'filled',
                 testId: 'open-workspace-button',
-                disabled: isWorkspaceActionDisabled,
+                disabled: isWorkspaceLoading,
                 onclick: () => { dialog = 'open' }
               })}
               {@render actionButton({
@@ -452,23 +426,15 @@
                 variant: workspace ? 'neutral' : 'accent',
                 appearance: workspace ? 'outline' : 'filled',
                 testId: 'create-workspace-button',
-                disabled: isWorkspaceActionDisabled,
+                disabled: isWorkspaceLoading,
                 onclick: () => { dialog = 'create' }
-              })}
-              {@render actionButton({
-                icon: Import,
-                text: 'Import',
-                appearance: 'outline',
-                testId: 'import-workspace-button',
-                disabled: isWorkspaceActionDisabled,
-                onclick: importWorkspace
               })}
               {@render actionButton({
                 icon: X,
                 text: 'Close',
                 appearance: 'outline',
                 testId: 'close-workspace-button',
-                disabled: !workspace || isWorkspaceActionDisabled,
+                disabled: !workspace || isWorkspaceLoading,
                 onclick: () => { workspace = null }
               })}
             </div>
@@ -507,7 +473,7 @@
   {#if dialog}
     {@const frame = dialogFrames[dialog]}
     {@const FrameIcon = frame.icon}
-    {@const title = dialog === 'error' ? errorTitle : frame.title}
+    {@const title = frame.title}
     {@const closeDisabled = dialog === 'create' && isWorkspaceLoading}
     <!-- svelte-ignore a11y_no_redundant_roles (Matches the explicit role used by the live dialogs.) -->
     <dialog class="popup-layer" role="dialog" aria-label={title} aria-modal="true" use:showModalLayer>
@@ -590,7 +556,7 @@
                       aria-current={isCurrent ? 'true' : undefined}
                       title={entry.path}
                       data-testid="open-workspace-option"
-                      disabled={isWorkspaceActionDisabled}
+                      disabled={isWorkspaceLoading}
                       onclick={() => selectWorkspace(entry)}
                     >
                       <span class="workspace-option-icon">
@@ -640,7 +606,7 @@
                 <FolderOpen class="mb-2 text-[var(--ui-muted-icon-glyph)]" size={32} strokeWidth={1.5} aria-hidden="true" />
                 <div class="text-base leading-6 font-semibold">No workspaces yet</div>
                 <p class="m-0 text-sm leading-5 text-[var(--ui-muted-text)]">
-                  Create a workspace or import an existing one to see it here.
+                  Create a workspace to see it here.
                 </p>
               </div>
             {/if}
@@ -725,9 +691,7 @@
               <section class="space-y-2">
                 <div class="title text-sm" data-variant="small">Message</div>
                 <p class="error-message text-sm">
-                  {errorTitle === 'Failed to Import Workspace'
-                    ? 'The workspace could not be imported.'
-                    : 'The workspace could not be opened.'}
+                  The workspace could not be opened.
                 </p>
               </section>
               <section class="space-y-2">

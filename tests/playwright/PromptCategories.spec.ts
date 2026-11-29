@@ -6,12 +6,10 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { openManageCategoriesFromSidebar } from '../helpers/PromptCollectionHelpers'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { focusMonacoEditor } from '../helpers/MonacoHelpers'
-import { serializePromptMarkdown } from '../../src/main/Persistence/PromptFrontmatter'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import {
   readCollectionView,
@@ -71,8 +69,7 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
         {
           id: 'unknown-category-prompt',
           title: 'Unknown Category Prompt',
-          promptText: 'Unknown category prompt text.',
-          category: 'ffffffffffffffffffffffffffffffff'
+          promptText: 'Unknown category prompt text.'
         }
       ]
     }
@@ -143,18 +140,6 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
     },
     null,
     2
-  ),
-  [`${WORKSPACE_PATH}/DefaultProject/Prompts/CollectionOrder.json`]: JSON.stringify(
-    {
-      entries: [{ kind: 'collection', id: PROMPT_ROOT_ID }]
-    },
-    null,
-    2
-  ),
-  [`${WORKSPACE_PATH}/DefaultProject/Templates/CollectionOrder.json`]: JSON.stringify(
-    { entries: [{ kind: 'collection', id: TEMPLATE_ROOT_ID }] },
-    null,
-    2
   )
 })
 
@@ -190,11 +175,10 @@ const addSecondPromptCategory = (filesystem: Record<string, string | null>): str
 /** Starts the app with a caller-provided category workspace. */
 const startCategoryWorkspace = async (
   testSetup: any,
-  filesystem: Record<string, string | null>,
-  fileModifiedTimes?: Record<string, string>
+  filesystem: Record<string, string | null>
 ): Promise<{ mainWindow: any; testHelpers: any }> => {
-  await testSetup.setupFilesystem(filesystem, { fileModifiedTimes })
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+  testSetup.setWorkspaceFixtures(filesystem)
+  testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
   const { mainWindow, testHelpers } = await testSetup.setupAndStart({
     workspace: { scenario: 'none' }
   })
@@ -212,7 +196,7 @@ describe('Prompt categories', () => {
       const contentPath = workflow === 'template' ? '/DefaultProject/Templates/Templates/Active/' : '/DefaultProject/Prompts/Prompts/Active/'
       if (workflow !== 'backlog') {
         for (const path of Object.keys(filesystem)) {
-          if (path.includes(contentPath) && path.endsWith('.md')) delete filesystem[path]
+          if (path.includes(contentPath) && (path.endsWith('.prompt.json') || path.endsWith('.template.json'))) delete filesystem[path]
         }
         /** Empty the matching groups while retaining the category headers under test. */
         const path = WORKSPACE_PATH + contentPath + '_CategoryOrder.json'
@@ -268,7 +252,7 @@ describe('Prompt categories', () => {
       const filesystem = createCategorizedWorkspace()
       if (contentKind === 'prompt') {
         for (const path of Object.keys(filesystem)) {
-          if (path.endsWith('/Uncategorized Prompt.prompt.md') || path.endsWith('/Unknown Category Prompt.prompt.md')) {
+          if (path.endsWith('/uncategorized-prompt.prompt.json') || path.endsWith('/unknown-category-prompt.prompt.json')) {
             delete filesystem[path]
           }
         }
@@ -295,7 +279,7 @@ describe('Prompt categories', () => {
     })
   }
 
-  test('omits categories from prompt metadata while collection order repairs category front matter', async ({
+  test('omits categories from editor metadata and keeps an uncategorized prompt uncategorized after renaming', async ({
     electronApp,
     testSetup
   }) => {
@@ -613,8 +597,8 @@ describe('Prompt categories', () => {
       for (let index = 0; index < 80; index += 1) {
         /** Stable fixture prompt identity and filename. */
         const id = `capture-filler-${index}`
-        filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/${id}.prompt.md`] =
-          serializePromptMarkdown({
+        filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/${id}.prompt.json`] =
+          JSON.stringify({
             id,
             title: id,
             fallbackTitle: id,
@@ -1337,15 +1321,10 @@ describe('Prompt categories', () => {
     const filesystem = createCategorizedWorkspace()
     /** Deterministic workspace ID used to seed split startup UI-state collections. */
     const workspaceId = createDeterministicId(WORKSPACE_PATH)
-    /** Known initial file timestamp used to verify deletion changes modifiedAt. */
+    /** An old timestamp makes the category deletion's modifiedAt update observable. */
     const initialModifiedAt = '2020-01-01T00:00:00.000Z'
-    /** Prompt path expected to be rewritten during category deletion. */
-    const promptPath =
-      `${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/Categorized Prompt.prompt.md`
-    await testSetup.setupFilesystem(filesystem, {
-      fileModifiedTimes: { [promptPath]: initialModifiedAt }
-    })
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(filesystem, { 'categorized-prompt': initialModifiedAt })
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
       selectedScreen: 'project',

@@ -2,7 +2,7 @@ import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
 import { createLegacyStateDatabase } from '../fixtures/LegacyStateDatabase'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { migrateSqliteDatabase, readWorkspaceUiState, runSqlQuery, runSqlStatement, readWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
 
 /** Production Electron suite verifies both persisted formats through workspace startup. */
@@ -33,15 +33,15 @@ const createMigrationWorkspace = (): Record<string, string | null> => {
     ...tasks,
     ...templates,
     [`${WORKSPACE_PATH}/DefaultProject/Prompts/Tasks/Archived/_CollectionInfo`]: null,
-    [getWorkspaceInfoPath(WORKSPACE_PATH)]: JSON.stringify({ schemaVersion: 8, workspaceId: WORKSPACE_ID, workspaceName: 'Migration' })
+    [`${WORKSPACE_PATH}/workspace.json`]: JSON.stringify({ id: WORKSPACE_ID, name: 'Migration' })
   }
 }
 
 describe('Collection terminology migrations', () => {
   for (const kind of ['task', 'template'] as const) {
     test(`migrates SQLite ${kind} collection view state and resets the retired selection to Home`, async ({ electronApp, testSetup }) => {
-      await testSetup.setupFilesystem(createMigrationWorkspace())
-      await createLegacyStateDatabase(electronApp, 24, getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.setWorkspaceFixtures(createMigrationWorkspace())
+      await createLegacyStateDatabase(electronApp, 24, (await testSetup.prepareWorkspaceFixture(WORKSPACE_PATH)).path)
       /** Selected collection and prompt must survive the schema rename unchanged. */
       const collectionId = kind === 'task' ? 'tasks' : 'library'
       /** Serialized version-24 screen payload contains the retired field name. */
@@ -70,8 +70,8 @@ describe('Collection terminology migrations', () => {
   }
 
   test('migrates saved collection headers without changing prompt or category selections', async ({ electronApp, testSetup }) => {
-    await testSetup.setupFilesystem(createMigrationWorkspace())
-    await createLegacyStateDatabase(electronApp, 25, getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createMigrationWorkspace())
+    await createLegacyStateDatabase(electronApp, 25, (await testSetup.prepareWorkspaceFixture(WORKSPACE_PATH)).path)
     await runSqlStatement(electronApp, `INSERT INTO workspace_ui_state VALUES (
       '${WORKSPACE_ID}', 'prompt-task-collections', '{"promptCollectionId":"tasks","contentOwnerId":"tasks"}', 'tasks', 'library')`)
     await runSqlStatement(electronApp, `INSERT INTO prompt_collection_view_state VALUES

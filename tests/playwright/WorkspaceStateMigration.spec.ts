@@ -33,7 +33,6 @@ describe('Unified workspace state', () => {
     expect(await readWorkspaceState(electronApp, null, 'application-machine', null)).toEqual({
       lastWorkspaceInfoPath: 'C:/Work/Example.cthulhuprompt', appSidebarWidthPx: 312
     })
-    expect(await readWorkspaceState(electronApp, null, 'workspace-dialog', null)).toEqual({ directory: 'C:/Work' })
     expect(await readWorkspaceState(electronApp, null, 'window', null)).toEqual({
       x: 45, y: 67, width: 1100, height: 800, isMaximized: false, isFullScreen: true
     })
@@ -66,7 +65,6 @@ describe('Unified workspace state', () => {
       { state_type: 'collection-user', storage_scope: 'user-specific' },
       { state_type: 'markdown-editor', storage_scope: 'machine-specific' },
       { state_type: 'window', storage_scope: 'machine-specific' },
-      { state_type: 'workspace-dialog', storage_scope: 'machine-specific' },
       { state_type: 'workspace-navigation', storage_scope: 'user-specific' }
     ])
     expect((await runSqlQuery(electronApp, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")).rows).toEqual([

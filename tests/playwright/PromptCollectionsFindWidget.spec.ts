@@ -10,7 +10,7 @@ import {
   isMonacoEditorFocused,
   waitForMonacoEditor
 } from '../helpers/MonacoHelpers'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import {
   VIRTUAL_FIND_FIRST_PROMPT_ID,
@@ -426,8 +426,8 @@ describe('Prompt collection find dialog', () => {
       test(`seeds empty find from ${seed} with ${shortcut}`, async ({ testSetup }) => {
         /** Isolated workspace contains three matches separated by a nonmatching line. */
         const workspacePath = `/ws/find-seed-${seed.replace(' ', '-')}-${shortcut}`
-        await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+        testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+        testSetup.selectWorkspaceFixture(workspacePath)
         /** Real editor events exercise selection tracking and focus restoration. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
         await testHelpers.setupWorkspaceViaUI()
@@ -484,8 +484,8 @@ describe('Prompt collection find dialog', () => {
   test('navigates with F3 in the widget and reopens the previous query', async ({ testSetup }) => {
     /** Three body occurrences provide distinct forward, backward, and wrap destinations. */
     const workspacePath = '/ws/find-f3-widget'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Application and helpers exercise native keyboard events. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -532,7 +532,7 @@ describe('Prompt collection find dialog', () => {
   test('moves F3 focus across virtualized editors and keeps current matches yellow', async ({ testSetup }) => {
     /** Distant results require real row mounting and Monaco hydration. */
     const workspacePath = '/ws/find-f3-editor'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
       folderName: 'Keyboard Find', displayName: 'Keyboard Find', promptCollectionId: 'keyboard-find-collection',
       prompts: [
         { id: 'keyboard-find-first', title: 'First', promptText: 'needle needle' },
@@ -542,7 +542,7 @@ describe('Prompt collection find dialog', () => {
         { id: 'keyboard-find-last', title: 'Last needle', promptText: 'needle' }
       ]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Application and helpers drive the actual editor selection behavior. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -631,8 +631,8 @@ describe('Prompt collection find dialog', () => {
     test(`preserves the active ${section} result when prompts are reordered`, async ({ testSetup }) => {
       /** Isolated three-result workspace for this section. */
       const workspacePath = `/ws/find-reorder-${section}`
-      await testSetup.setupFilesystem(buildFindScopeWorkspace(workspacePath, section))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.setWorkspaceFixtures(buildFindScopeWorkspace(workspacePath, section))
+      testSetup.selectWorkspaceFixture(workspacePath)
       /** Window and navigation helpers for real reorder shortcuts. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -704,8 +704,8 @@ describe('Prompt collection find dialog', () => {
     test(`preserves a passive ${section} anchor when prompts are reordered`, async ({ testSetup }) => {
       /** Separate workspace keeps the passive opening independent of active navigation. */
       const workspacePath = `/ws/find-passive-reorder-${section}`
-      await testSetup.setupFilesystem(buildFindScopeWorkspace(workspacePath, section))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.setWorkspaceFixtures(buildFindScopeWorkspace(workspacePath, section))
+      testSetup.selectWorkspaceFixture(workspacePath)
       /** Window and helpers for an actual selected-word opening. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -752,8 +752,8 @@ describe('Prompt collection find dialog', () => {
   test('preserves a surviving result and selects a successor when matching prompts are deleted', async ({ testSetup }) => {
     /** Three body matches exercise both kinds of deletion in one real dialog flow. */
     const workspacePath = '/ws/find-scope-delete'
-    await testSetup.setupFilesystem(buildFindScopeWorkspace(workspacePath, 'body'))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildFindScopeWorkspace(workspacePath, 'body'))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Window and helpers for find navigation and confirmed prompt deletion. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -790,10 +790,10 @@ describe('Prompt collection find dialog', () => {
   for (const escapeKey of ['Escape', 'Shift+Escape']) {
     test(`dismisses Monaco suggestions before closing find with ${escapeKey}`, async ({ testSetup }) => {
       const workspacePath = '/ws/find-suggestion-escape'
-      await testSetup.setupFilesystem(buildFindParityWorkspace(
+      testSetup.setWorkspaceFixtures(buildFindParityWorkspace(
         workspacePath, 'body', `${SCOPE_CHANGE_QUERY}\n\n${SCOPE_CHANGE_QUERY}`
       ))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.selectWorkspaceFixture(workspacePath)
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
       await testHelpers.navigateToPromptCollections('Find Parity')
@@ -847,8 +847,8 @@ describe('Prompt collection find dialog', () => {
     test(`searches query edits from a backward ${section} selection caret`, async ({ testSetup }) => {
       /** Repeated suffix distinguishes the selection's start from its end. */
       const workspacePath = `/ws/find-backward-query-${section}`
-      await testSetup.setupFilesystem(buildFindParityWorkspace(workspacePath, section, 'alpha beta / beta'))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, 'alpha beta / beta'))
+      testSetup.selectWorkspaceFixture(workspacePath)
       /** Application and navigation helpers for the isolated selection fixture. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -905,8 +905,8 @@ describe('Prompt collection find dialog', () => {
     test(`navigates case-only query edits from the ${section} caret`, async ({ testSetup }) => {
       /** Two occurrences distinguish passive opening from active query-edit navigation. */
       const workspacePath = `/ws/find-case-only-query-${section}`
-      await testSetup.setupFilesystem(buildFindParityWorkspace(workspacePath, section, 'foo foo'))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, 'foo foo'))
+      testSetup.selectWorkspaceFixture(workspacePath)
       /** Application and navigation helpers for case-only edits. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -960,8 +960,8 @@ describe('Prompt collection find dialog', () => {
       test(`preserves ${unicodeCase.name} match ranges in the ${section}`, async ({ testSetup }) => {
         /** Unicode fixture contains two matches and a cursor at the first match's end. */
         const workspacePath = `/ws/find-unicode-${unicodeCase.name}-${section}`
-        await testSetup.setupFilesystem(buildFindParityWorkspace(workspacePath, section, unicodeCase.text))
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+        testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, unicodeCase.text))
+        testSetup.selectWorkspaceFixture(workspacePath)
         /** Application and navigation helpers for Unicode matching. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
         await testHelpers.setupWorkspaceViaUI()
@@ -1031,8 +1031,8 @@ describe('Prompt collection find dialog', () => {
   }) => {
     /** Isolated prompt with three matches for forward and backward navigation. */
     const workspacePath = '/ws/find-match-colors'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Window and helpers for opening the search fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1079,13 +1079,13 @@ describe('Prompt collection find dialog', () => {
   test('highlights title occurrences while find retains focus and clears stale matches', async ({ testSetup }) => {
     /** Fixture includes two title matches and a body match to exercise section transitions. */
     const workspacePath = '/ws/find-title-colors'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
       folderName: 'Title Highlights',
       displayName: 'Title Highlights',
       promptCollectionId: 'title-highlights-collection',
       prompts: [{ id: 'title-highlights-prompt', title: 'needle and NEEDLE', promptText: 'needle body' }]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** App window and navigation helpers for the title fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -1156,13 +1156,13 @@ describe('Prompt collection find dialog', () => {
     const titleText = `needle ${'wide spacing '.repeat(40)}NEEDLE`
     /** Workspace dedicated to horizontal title navigation. */
     const workspacePath = '/ws/find-title-overflow'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
       folderName: 'Long Titles',
       displayName: 'Long Titles',
       promptCollectionId: 'long-titles-collection',
       prompts: [{ id: 'long-title-prompt', title: titleText, promptText: 'No body matches.' }]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Window and helpers used to open the long-title fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -1306,7 +1306,7 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-live-counts'
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithCollections(workspacePath, [
         {
           folderName: 'Live Counts',
@@ -1322,7 +1322,7 @@ describe('Prompt collection find dialog', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1353,7 +1353,7 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-live-position'
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithCollections(workspacePath, [
         {
           folderName: 'Live Position',
@@ -1374,7 +1374,7 @@ describe('Prompt collection find dialog', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1556,7 +1556,7 @@ describe('Prompt collection find dialog', () => {
     test(`seeds repeated Ctrl+F from the navigated ${section} result`, async ({ testSetup }) => {
       /** Isolated workspace for the section whose search selection is retained. */
       const workspacePath = `/ws/find-fresh-anchor-${section}`
-      await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, [{
+      testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
         folderName: 'Fresh Anchor',
         displayName: 'Fresh Anchor',
         promptCollectionId: 'fresh-anchor-collection',
@@ -1566,7 +1566,7 @@ describe('Prompt collection find dialog', () => {
           promptText: section === 'body' ? 'alpha beta beta beta' : 'Unrelated text'
         }]
       }]))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.selectWorkspaceFixture(workspacePath)
       /** Application and navigation helpers for this section's fixture. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         workspace: { scenario: 'none' }
@@ -1630,11 +1630,11 @@ describe('Prompt collection find dialog', () => {
   test('searches changed queries from the cursor without expanding its word', async ({ testSetup }) => {
     /** Repeated prefixes and suffixes distinguish cursor-based lookup from wrapping. */
     const workspacePath = '/ws/find-query-cursor-boundary'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
       folderName: 'Query Cursor', displayName: 'Query Cursor', promptCollectionId: 'query-cursor-collection',
       prompts: [{ id: 'query-cursor-prompt', title: 'Search Target', promptText: 'foobar foo bar' }]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Application and navigation helpers for the cursor fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -1667,14 +1667,14 @@ describe('Prompt collection find dialog', () => {
   test('navigates previous by match end across cursor boundaries and prompts', async ({ testSetup }) => {
     /** Two prompts make backward wrap distinguishable from the current prompt's first match. */
     const workspacePath = '/ws/find-previous-cursor-boundary'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
       folderName: 'Previous Cursor', displayName: 'Previous Cursor', promptCollectionId: 'previous-cursor-collection',
       prompts: [
         { id: 'previous-cursor-first', title: 'First', promptText: 'foo foo' },
         { id: 'previous-cursor-last', title: 'Last', promptText: 'foo' }
       ]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Application and navigation helpers for backward navigation. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -1721,8 +1721,8 @@ describe('Prompt collection find dialog', () => {
   test('navigates from a manually moved cursor while find stays open', async ({ testSetup }) => {
     /** Isolated collection with three body matches on separate lines. */
     const workspacePath = '/ws/find-manual-navigation-anchor'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     /** Application window and navigation helpers for the regression workspace. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1774,8 +1774,8 @@ describe('Prompt collection find dialog', () => {
     test(`preserves ${selectionCase} on Ctrl+F while find stays open`, async ({ testSetup }) => {
       /** Separate persisted workspace for each selection scenario. */
       const workspacePath = `/ws/find-open-${selectionCase}`
-      await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+      testSetup.selectWorkspaceFixture(workspacePath)
       /** Application window and navigation helpers for this scenario. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         workspace: { scenario: 'none' }
@@ -1846,8 +1846,8 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-selection-start-match'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1899,8 +1899,8 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-selection-start-match-reopen'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1946,8 +1946,8 @@ describe('Prompt collection find dialog', () => {
   }) => {
     /** Isolated workspace containing matches on both sides of blank cursor anchors. */
     const workspacePath = '/ws/find-persisted-query-reopen'
-    await testSetup.setupFilesystem(buildPersistedQueryReopenWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildPersistedQueryReopenWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     /** Started application and helpers for the isolated reopen workspace. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -2032,8 +2032,8 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-clicked-word-start-match'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2108,8 +2108,8 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-configured-word-boundary'
-    await testSetup.setupFilesystem(buildConfiguredWordWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildConfiguredWordWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2167,8 +2167,8 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-typing-anchor'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2209,8 +2209,8 @@ describe('Prompt collection find dialog', () => {
   }) => {
     /** Isolated workspace path for the constrained sidebar find geometry. */
     const workspacePath = '/ws/find-small-sidebar'
-    await testSetup.setupFilesystem(buildSmallSidebarFindWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildSmallSidebarFindWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     /** Running application and navigation helpers for the real prompt-collection sidebar. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -2293,8 +2293,8 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const workspacePath = '/ws/find-typing-anchor-reset'
-    await testSetup.setupFilesystem(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2451,7 +2451,7 @@ describe('Prompt collection find dialog', () => {
 
   test('restores an unmatched Monaco cursor when closing find', async ({ testSetup }) => {
     const workspacePath = '/ws/find-empty-query-focus-return'
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithCollections(workspacePath, [
         {
           folderName: 'Focus Return',
@@ -2467,7 +2467,7 @@ describe('Prompt collection find dialog', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2590,10 +2590,10 @@ describe('Prompt collection find dialog', () => {
     test(trackingCase.testName, async ({ testSetup }) => {
       /** Isolated workspace path for this centered-row hydration geometry. */
       const workspacePath = `/ws/find-centered-row-${trackingCase.key}`
-      await testSetup.setupFilesystem(
+      testSetup.setWorkspaceFixtures(
         buildCenteredRowHydrationWorkspace(workspacePath, trackingCase)
       )
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.selectWorkspaceFixture(workspacePath)
 
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         workspace: { scenario: 'none' }
@@ -2955,8 +2955,8 @@ describe('Prompt collection find dialog', () => {
   }) => {
     test.setTimeout(180000)
     const workspacePath = '/ws/virtual-find-loop'
-    await testSetup.setupFilesystem(buildVirtualFindLoopWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildVirtualFindLoopWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -3007,8 +3007,8 @@ describe('Prompt collection find dialog', () => {
   }) => {
     test.setTimeout(180000)
     const workspacePath = '/ws/virtual-find-rapid-loop'
-    await testSetup.setupFilesystem(buildVirtualFindRapidWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(buildVirtualFindRapidWorkspace(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }

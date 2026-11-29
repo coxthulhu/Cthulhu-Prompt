@@ -6,8 +6,7 @@ import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import type { ConsoleMessage, Page } from 'playwright'
 import {
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { readPromptNavigationHighlightAnimation } from '../helpers/PromptNavigationHighlightHelpers'
 import { typeInMonacoEditor } from '../helpers/MonacoHelpers'
@@ -37,7 +36,7 @@ const TEMPLATE_WORKSPACE_PATH = '/ws/templates'
 describe('Prompt Collection Navigation (non-virtual)', () => {
 
   test('opens template collections and renders template-specific controls', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithTemplateCollections(TEMPLATE_WORKSPACE_PATH, [
         {
           folderName: 'CodeReview',
@@ -68,7 +67,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(TEMPLATE_WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(TEMPLATE_WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })

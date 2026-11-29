@@ -92,9 +92,9 @@ describe('Prompt editor metadata', () => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: {
         scenario: 'sample',
-        fileModifiedTimes: {
-          '/ws/sample/DefaultProject/Prompts/Examples/Active/Simple Greeting.prompt.md': OLD_PROMPT_MODIFIED_AT,
-          '/ws/sample/DefaultProject/Prompts/Development/Active/Code Review.prompt.md': OLD_PROMPT_MODIFIED_AT
+        modifiedAtById: {
+          'simple-1': OLD_PROMPT_MODIFIED_AT,
+          'dev-1': OLD_PROMPT_MODIFIED_AT
         }
       }
     })

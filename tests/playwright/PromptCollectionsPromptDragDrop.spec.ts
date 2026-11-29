@@ -23,7 +23,7 @@ import {
   scrollUntilPromptEditorVisible
 } from '../helpers/PromptDragDropHelpers'
 import { expectCurrentCollectionPromptEditors } from '../helpers/PromptCollectionHelpers'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -636,8 +636,8 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildDragScrollAnchoringWorkspace(DRAG_SCROLL_WORKSPACE_PATH))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(DRAG_SCROLL_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildDragScrollAnchoringWorkspace(DRAG_SCROLL_WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(DRAG_SCROLL_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()
@@ -675,8 +675,8 @@ describe('Prompt collection prompt drag-drop', () => {
       testSetup,
       electronApp
     }) => {
-      await testSetup.setupFilesystem(buildCategoryScrollWorkspace())
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(CATEGORY_SCROLL_WORKSPACE_PATH))
+      testSetup.setWorkspaceFixtures(buildCategoryScrollWorkspace())
+      testSetup.selectWorkspaceFixture(CATEGORY_SCROLL_WORKSPACE_PATH)
 
       const { mainWindow, testHelpers } = await testSetup.setupAndStart()
       await testHelpers.setupWorkspaceViaUI()

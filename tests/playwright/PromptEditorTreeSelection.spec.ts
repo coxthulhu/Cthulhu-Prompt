@@ -2,7 +2,7 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { focusMonacoEditor, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { stubClipboard } from '../helpers/ClipboardHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 
 /** Real Electron coverage of temporary editor-driven sidebar selection. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -49,8 +49,8 @@ describe('Editor-driven prompt tree selection', () => {
   // Both wrappers must share edit, activation, and scroll-release behavior.
   for (const kind of ['prompt', 'template'] as const) {
     test(`${kind} edits and toolbar activation hold selection until main scrolling or tree navigation`, async ({ testSetup }) => {
-      await testSetup.setupFilesystem(createSelectionWorkspace(kind))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.setWorkspaceFixtures(createSelectionWorkspace(kind))
+      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
       /** Window and virtual-scroll helpers for this content kind. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -131,8 +131,8 @@ describe('Editor-driven prompt tree selection', () => {
     })
 
     test(`${kind} editing and move shortcuts preserve collapsed tree categories`, async ({ testSetup }) => {
-      await testSetup.setupFilesystem(createSelectionWorkspace(kind, true))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.setWorkspaceFixtures(createSelectionWorkspace(kind, true))
+      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
       /** Window and navigation helpers for a root with a categorized editor. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -172,7 +172,7 @@ describe('Editor-driven prompt tree selection', () => {
     test(`${kind} internal Monaco scrolling retains the edited selection`, async ({ testSetup }) => {
       /** Long second body ensures that the editor has its own scrollbar. */
       const body = Array.from({ length: 100 }, (_, index) => `Line ${index}`).join('\n')
-      await testSetup.setupFilesystem(kind === 'template'
+      testSetup.setWorkspaceFixtures(kind === 'template'
         ? createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
             folderName: 'Content', displayName: 'Content', collectionId: 'content', templates: [
               { id: 'first', title: 'First', templateText: 'Short.' },
@@ -185,7 +185,7 @@ describe('Editor-driven prompt tree selection', () => {
               { id: 'second', title: 'Second', promptText: body }
             ]
           }]))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
       /** Window and virtual-scroll helpers for the long-body fixture. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()

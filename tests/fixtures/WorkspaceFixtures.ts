@@ -1,19 +1,16 @@
 import { createDeterministicId } from './FixtureIds'
 import { samplePrompts, heightTestPrompts } from './TestData'
-import { getPromptDisplayTitle, resolvePromptTitleUpdate } from '@shared/domain/prompt/promptFallbackTitle'
-import { allocateFilenameStem } from '@shared/domain/prompt/promptFilename'
-import { PROMPT_COLLECTION_SETTINGS_DISK_FILENAMES, PROMPT_COLLECTION_SETTINGS_FIELDS, type PromptCollectionSettings } from '@shared/domain/prompt-collection/PromptCollection'
+import { resolvePromptTitleUpdate } from '@shared/domain/prompt/promptFallbackTitle'
+import { type PromptCollectionSettings } from '@shared/domain/prompt-collection/PromptCollection'
 import {
+  getContentStatusFolders,
+  getPromptStatusFolderDefinition,
   isFinalPromptStatus,
   PromptStatus,
   type PromptPersisted,
   type PromptTemplateReference
 } from '@shared/domain/prompt/Prompt'
-import {
-  serializePromptMarkdown,
-  serializePromptTemplateMarkdown
-} from '../../src/main/Persistence/PromptFrontmatter'
-import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptTemplateStatus, type PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
 import {
   VIRTUAL_FIND_FIRST_PROMPT_INDEX,
   VIRTUAL_FIND_LAST_PROMPT_INDEX,
@@ -84,6 +81,7 @@ export interface PromptCollectionConfig {
     fallbackTitle?: string
     promptText: string
     createdAt?: string
+    modifiedAt?: string
     status?: PromptStatus
     finalizedAt?: string
     templates?: PromptTemplateReference[] | null
@@ -128,12 +126,8 @@ const addPromptCollectionSettingsFiles = (
   folderPath: string,
   collection: PromptCollectionConfig
 ): void => {
-  for (const field of PROMPT_COLLECTION_SETTINGS_FIELDS) {
-    const value = collection.collectionSettings?.[field]
-    if (value == null) continue
-    structure[`${folderPath}/_CollectionInfo/${PROMPT_COLLECTION_SETTINGS_DISK_FILENAMES[field]}`] =
-      value
-  }
+  const description = collection.collectionSettings?.collectionDescription
+  if (description != null) structure[`${folderPath}/_CollectionInfo/Description.md`] = description
 }
 
 function createSinglePromptCollectionsFromPromptCollection(
@@ -155,8 +149,8 @@ function createSinglePromptCollectionsFromPromptCollection(
 /**
  * Options for workspace creation
  */
-export interface WorkspaceOptions {
-  settings?: Record<string, any>
+interface WorkspaceOptions {
+  settings?: { workspaceId?: string; workspaceName?: string }
 }
 
 const DEFAULT_PROMPT_TIMESTAMP = '2023-01-01T00:00:00.000Z'
@@ -180,19 +174,14 @@ const normalizePrompts = (prompts: PromptFixture[] | undefined) => {
     })
   }
 
-  return { prompts: normalized, promptCount: normalized.length }
+  return normalized
 }
 
-const createPromptFiles = (
+const createPromptRecords = (
   folderPath: string,
   prompts: Array<PromptFixture & { title: string; fallbackTitle: string }>
-): {
-  promptIds: string[]
-  promptFiles: Record<string, string>
-} => {
-  const promptFiles: Record<string, string> = {}
-  /** Full filenames reserved while constructing this physical fixture directory. */
-  const occupiedNames = new Set<string>()
+): Record<string, string> => {
+  const records: Record<string, string> = {}
 
   for (const prompt of prompts) {
     const promptData: PromptPersisted = {
@@ -200,7 +189,7 @@ const createPromptFiles = (
       title: prompt.title ?? '',
       fallbackTitle: prompt.fallbackTitle ?? '',
       createdAt: prompt.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
-      modifiedAt: prompt.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
+      modifiedAt: prompt.modifiedAt ?? new Date().toISOString(),
       status: prompt.status ?? PromptStatus.Todo,
       promptText: prompt.promptText,
       ...(prompt.templates !== undefined ? { templates: prompt.templates } : {}),
@@ -209,16 +198,10 @@ const createPromptFiles = (
         ? { finalizedAt: prompt.finalizedAt }
         : {})
     }
-    const displayTitle = getPromptDisplayTitle(promptData)
-    const promptStem = allocateFilenameStem(displayTitle, '.prompt.md', occupiedNames)
-
-    promptFiles[`${folderPath}/${promptStem}.prompt.md`] = serializePromptMarkdown(promptData)
+    records[`${folderPath}/${prompt.id}.prompt.json`] = JSON.stringify(promptData)
   }
 
-  return {
-    promptIds: prompts.map((prompt) => prompt.id),
-    promptFiles
-  }
+  return records
 }
 
 /**
@@ -290,12 +273,6 @@ export function getWorkspacePath(scenario: WorkspaceScenario): string {
   return DEFAULT_WORKSPACES[scenario]
 }
 
-export function getWorkspaceInfoPath(workspacePath: string): string {
-  const segments = workspacePath.split(/[\\/]+/).filter(Boolean)
-  const workspaceName = segments[segments.length - 1] ?? 'Workspace'
-  return `${workspacePath}/${workspaceName}.cthulhuprompt`
-}
-
 /**
  * Creates a basic workspace with minimal required structure
  *
@@ -303,7 +280,7 @@ export function getWorkspaceInfoPath(workspacePath: string): string {
  * @param options - Optional configuration for the workspace
  * @returns The filesystem structure object
  */
-export function createBasicWorkspace(
+function createBasicWorkspace(
   workspacePath: string,
   options: WorkspaceOptions = {}
 ): Record<string, string | null> {
@@ -312,14 +289,10 @@ export function createBasicWorkspace(
     typeof settings.workspaceId === 'string'
       ? settings.workspaceId
       : createDeterministicId(workspacePath)
-  const settingsPayload = { schemaVersion: 8, ...settings, workspaceId }
   const workspaceName =
     typeof settings.workspaceName === 'string'
       ? settings.workspaceName
-      : getWorkspaceInfoPath(workspacePath)
-          .split('/')
-          .pop()!
-          .replace(/\.cthulhuprompt$/, '')
+      : workspacePath.split('/').at(-1) ?? 'Workspace'
 
   const structure: Record<string, string | null> = {
     [`${workspacePath}/DefaultProject/ProjectInfo.json`]: JSON.stringify({
@@ -327,8 +300,8 @@ export function createBasicWorkspace(
     }),
     [`${workspacePath}/DefaultProject/Prompts`]: null,
     [`${workspacePath}/DefaultProject/Templates`]: null,
-    [getWorkspaceInfoPath(workspacePath)]: JSON.stringify(
-      { ...settingsPayload, workspaceName },
+    [`${workspacePath}/workspace.json`]: JSON.stringify(
+      { id: workspaceId, name: workspaceName },
       null,
       2
     )
@@ -358,43 +331,7 @@ export function createWorkspaceWithCollections(
     Object.assign(structure, addCollectionToWorkspace(workspacePath, collection))
   }
 
-  return typeof workspaceOptions.settings?.schemaVersion === 'number' && workspaceOptions.settings.schemaVersion < 8
-    ? createLegacyWorkspaceFilesystem(structure, workspaceOptions.settings.schemaVersion)
-    : structure
-}
-
-/** Restores nested metadata and, before schema five, the historical folder terminology. */
-export function createLegacyWorkspaceFilesystem(
-  filesystem: Record<string, string | null>,
-  schemaVersion: number
-): Record<string, string | null> {
-  return Object.fromEntries(Object.entries(filesystem).filter(([filePath]) => !filePath.endsWith('/ProjectInfo.json')).map(([currentPath, content]) => {
-    /** Historical workspaces kept libraries directly under the workspace. */
-    const filePath = currentPath.replace('/DefaultProject/', '/')
-    /** Historical metadata path; prompt, template, category, and description bytes are unchanged. */
-    const nestedPath = schemaVersion >= 7 ? filePath : filePath.replace('/_CollectionInfo.json', '/_CollectionInfo/CollectionInfo.json')
-      .replace('/_CategoryOrder.json', '/_CollectionInfo/CategoryOrder.json')
-    /** Schemas five and six use collection terminology with nested JSON files. */
-    const legacyPath = schemaVersion >= 5 ? nestedPath : nestedPath.replaceAll('_CollectionInfo', '_FolderInfo')
-      .replaceAll('CollectionInfo.json', 'FolderInfo.json')
-      .replaceAll('CategoryOrder.json', 'FolderOrder.json')
-      .replaceAll('CollectionOrder.json', 'FolderOrder.json')
-    if (content === null) return [legacyPath, content]
-    if (filePath.endsWith('.cthulhuprompt')) {
-      return [legacyPath, JSON.stringify({ ...JSON.parse(content), schemaVersion }, null, 2)]
-    }
-    if (schemaVersion < 5 && filePath.endsWith('/_CollectionInfo.json')) {
-      /** Root metadata retains its stable identity under the old field name. */
-      const { collectionId, ...info } = JSON.parse(content)
-      return [legacyPath, JSON.stringify({ ...info, folderId: collectionId }, null, 2)]
-    }
-    if (schemaVersion < 5 && filePath.endsWith('CollectionOrder.json')) {
-      /** Root entries use the discriminator understood by the historical migrations. */
-      const order = JSON.parse(content)
-      return [legacyPath, JSON.stringify({ ...order, entries: order.entries.map((entry: { id: string }) => ({ ...entry, kind: 'folder' })) }, null, 2)]
-    }
-    return [legacyPath, content]
-  }))
+  return structure
 }
 
 export function createWorkspaceWithTemplateCollections(
@@ -402,7 +339,7 @@ export function createWorkspaceWithTemplateCollections(
   collectionConfigs: PromptTemplateCollectionConfig[]
 ): Record<string, string | null> {
   const structure = createBasicWorkspace(workspacePath)
-  /** Creates one flat template root with direct category fixtures. */
+  /** Creates one flat template root with its category fixtures. */
   const addCollection = (collection: PromptTemplateCollectionConfig): string => {
     const folderPath = `${workspacePath}/DefaultProject/Templates/${collection.folderName}`
     const collectionId =
@@ -442,7 +379,7 @@ export function createWorkspaceWithTemplateCollections(
         2
       )
     }
-    /** Flattened templates carry category front matter matching their first-layer owner. */
+    /** Each template record carries its category ID. */
     const templates = [
       ...rootTemplates,
       ...categoryFixtures.flatMap((categoryFixture) =>
@@ -472,8 +409,6 @@ export function createWorkspaceWithTemplateCollections(
       2
     )
 
-    /** Template fixtures must retain every duplicate-title record. */
-    const occupiedNames = new Set<string>()
     for (const template of templates) {
       const title = template.title ?? ''
       const fallbackTitle = template.fallbackTitle ?? ''
@@ -482,13 +417,13 @@ export function createWorkspaceWithTemplateCollections(
         title,
         fallbackTitle,
         createdAt: template.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
-        modifiedAt: template.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
+        modifiedAt: new Date().toISOString(),
         templateText: template.templateText,
+        status: PromptTemplateStatus.Active,
         ...(template.category !== undefined ? { category: template.category } : {})
       }
-      const displayTitle = getPromptDisplayTitle(templateData)
-      structure[`${folderPath}/Active/${allocateFilenameStem(displayTitle, '.template.md', occupiedNames)}.template.md`] =
-        serializePromptTemplateMarkdown(templateData)
+      structure[`${folderPath}/Active/${template.id}.template.json`] =
+        JSON.stringify(templateData)
     }
 
     return collectionId
@@ -872,178 +807,33 @@ export function setupWorkspaceScenario(
  * @param collectionConfig - Configuration for the collection to add
  * @returns The filesystem structure for the new collection
  */
-export function addCollectionToWorkspace(
+function addCollectionToWorkspace(
   workspacePath: string,
   collectionConfig: PromptCollectionConfig
 ): Record<string, string | null> {
   const folderPath = `${workspacePath}/DefaultProject/Prompts/${collectionConfig.folderName}`
-  // Canonical root directory that owns active prompt files and ordering.
-  const activeFolderPath = `${folderPath}/Active`
-  const { prompts } = normalizePrompts(collectionConfig.prompts)
-  // Active fixture prompts remain in the hierarchy and its authoritative order.
-  const activePrompts = prompts.filter(
-    (prompt) => !isFinalPromptStatus(prompt.status ?? PromptStatus.Todo)
-  )
-  // Completed fixture prompts share the root's flat completed directory.
-  const completedPrompts = prompts.filter((prompt) => prompt.status === PromptStatus.Completed)
-  // Archived fixture prompts share the added root's flat archived directory.
-  const archivedPrompts = prompts.filter((prompt) => prompt.status === PromptStatus.Archived)
-  const { promptFiles } = createPromptFiles(activeFolderPath, activePrompts)
-  const { promptFiles: completedPromptFiles } = createPromptFiles(
-    `${folderPath}/Completed`,
-    completedPrompts
-  )
-  // Serialized archived files mirror full-workspace fixture creation.
-  const { promptFiles: archivedPromptFiles } = createPromptFiles(
-    `${folderPath}/Archived`,
-    archivedPrompts
-  )
+  const prompts = normalizePrompts(collectionConfig.prompts)
   const promptCollectionId =
     typeof collectionConfig.promptCollectionId === 'string'
       ? collectionConfig.promptCollectionId
       : createDeterministicId(`${workspacePath}:${collectionConfig.folderName}`)
 
   const structure: Record<string, string | null> = {
-    [getPromptCollectionCategoryOrderPath(activeFolderPath)]: JSON.stringify(
-      categoryOrderFile('prompt', activePrompts),
-      null,
-      2
-    ),
     [`${folderPath}/_CollectionInfo.json`]: JSON.stringify(
       createPromptCollectionInfo(collectionConfig.displayName, promptCollectionId),
       null,
       2
-    ),
-    [`${folderPath}/Completed`]: null,
-    [`${folderPath}/Archived`]: null,
-    [`${folderPath}/Categories`]: null,
-    ...promptFiles,
-    ...completedPromptFiles,
-    ...archivedPromptFiles
+    )
+  }
+  for (const status of getContentStatusFolders('prompt')) {
+    const records = prompts.filter((prompt) => getPromptStatusFolderDefinition(prompt.status ?? PromptStatus.Todo).id === status.id)
+    const prefix = `${folderPath}/${status.directoryName}`
+    Object.assign(structure, createPromptRecords(prefix, records))
+    if (status.ordering === 'category' && (status.id === 'active' || records.length)) {
+      structure[getPromptCollectionCategoryOrderPath(prefix)] = JSON.stringify(categoryOrderFile('prompt', records))
+    }
   }
   addPromptCollectionSettingsFiles(structure, folderPath, collectionConfig)
-
-  return structure
-}
-
-/**
- * Quick helpers for creating common test data patterns
- */
-export const testHelpers = {
-  /**
-   * Creates a workspace with sample prompts using predefined data
-   */
-  createWorkspaceWithSamplePrompts(
-    workspacePath: string,
-    folderName: string = 'TestCollection'
-  ): Record<string, string | null> {
-    return createWorkspaceWithCollections(workspacePath, [
-      {
-        folderName,
-        displayName: folderName.replace(/([A-Z])/g, ' $1').trim(),
-        prompts: [samplePrompts.simple, samplePrompts.complex]
-      }
-    ])
-  },
-
-  /**
-   * Creates a minimal workspace setup for basic testing
-   */
-  createMinimalWorkspace(workspacePath: string): Record<string, string | null> {
-    return setupWorkspaceScenario(workspacePath, 'minimal')
-  },
-
-  /**
-   * Creates workspace with specific prompt content for testing
-   */
-  createWorkspaceWithPrompt(
-    workspacePath: string,
-    folderName: string,
-    promptData: any
-  ): Record<string, string | null> {
-    return createWorkspaceWithCollections(workspacePath, [
-      {
-        folderName,
-        displayName: folderName,
-        prompts: [promptData]
-      }
-    ])
-  }
-}
-
-/**
- * Creates a workspace used for virtualization stress tests.
- * Generates a collection with many large prompts (e.g., 50 two-hundred-line prompts).
- */
-export function createVirtualizationTestWorkspace(
-  workspacePath: string,
-  count: number = 50
-): Record<string, string | null> {
-  const manyLargePrompts = Array.from({ length: count }, (_, i) => ({
-    ...heightTestPrompts.twoHundredLine,
-    id: `virtualization-test-${i + 1}`,
-    title: `Large Prompt ${i + 1}`
-  }))
-
-  return createWorkspaceWithCollections(workspacePath, [
-    {
-      folderName: 'Examples',
-      displayName: 'Example Prompts',
-      prompts: manyLargePrompts
-    }
-  ])
-}
-
-/**
- * Creates a workspace with prompts but no collection structure (for testing edge cases)
- *
- * @param workspacePath - The path where the workspace should be created
- */
-export function createInvalidWorkspace(workspacePath: string): Record<string, string | null> {
-  return {
-    [`${workspacePath}/some-file.txt`]: 'Not a valid workspace'
-  }
-}
-
-/**
- * Creates a corrupted workspace for error testing
- *
- * @param workspacePath - The path where the workspace should be created
- * @param corruptionType - The type of corruption to introduce
- */
-export function createCorruptedWorkspace(
-  workspacePath: string,
-  corruptionType: 'missing-settings' | 'invalid-json' | 'missing-prompts'
-): Record<string, string | null> {
-  const structure: Record<string, string | null> = {}
-
-  switch (corruptionType) {
-    case 'missing-settings':
-      structure[`${workspacePath}/DefaultProject/Prompts`] = null
-      // Missing .cthulhuprompt
-      break
-
-    case 'invalid-json':
-      structure[`${workspacePath}/DefaultProject/Prompts`] = null
-      structure[getWorkspaceInfoPath(workspacePath)] = '{ invalid json'
-      break
-
-    case 'missing-prompts':
-      structure[getWorkspaceInfoPath(workspacePath)] = JSON.stringify(
-        {
-          schemaVersion: 5,
-          workspaceId: createDeterministicId(workspacePath),
-          workspaceName: getWorkspaceInfoPath(workspacePath)
-            .split('/')
-            .pop()!
-            .replace(/\.cthulhuprompt$/, '')
-        },
-        null,
-        2
-      )
-      // Missing prompts directory
-      break
-  }
 
   return structure
 }

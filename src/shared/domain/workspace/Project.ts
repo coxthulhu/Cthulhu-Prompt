@@ -2,7 +2,7 @@ import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
 import { preparePromptCollectionName } from '@shared/domain/prompt-collection/promptCollectionName'
 import type { Workspace } from './Workspace'
 
-/** Shared project metadata stored in ProjectInfo.json. */
+/** Project metadata shared through the workspace database. */
 export type ProjectInfo = {
   /** Stable compact GUID independent of the directory name. */
   id: string

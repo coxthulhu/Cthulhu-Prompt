@@ -1,7 +1,6 @@
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  getWorkspaceInfoPath,
   setupWorkspaceScenario
 } from '../fixtures/WorkspaceFixtures'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
@@ -242,9 +241,9 @@ describe('User Persistence', () => {
   test('reopens the persisted workspace on startup', async ({ electronApp, testSetup }) => {
     const persistedWorkspacePath = '/ws/persisted-workspace'
 
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'minimal'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'minimal'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
 
     // Startup should restore the workspace directly from user persistence.
@@ -265,9 +264,9 @@ describe('User Persistence', () => {
   }) => {
     const persistedWorkspacePath = '/ws/persisted-widths'
 
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath),
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path,
       appSidebarWidthPx: 260
     })
 
@@ -392,9 +391,9 @@ describe('User Persistence', () => {
     const persistedWorkspacePath = '/ws/persisted-screen'
     const workspaceId = createDeterministicId(persistedWorkspacePath)
     const persistedPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Development`)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
@@ -419,9 +418,9 @@ describe('User Persistence', () => {
   }) => {
     const persistedWorkspacePath = '/ws/persisted-invalid-screen'
     const workspaceId = createDeterministicId(persistedWorkspacePath)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
@@ -450,9 +449,9 @@ describe('User Persistence', () => {
   }) => {
     const persistedWorkspacePath = '/ws/persisted-malformed-screen-data'
     const workspaceId = createDeterministicId(persistedWorkspacePath)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceState(electronApp, workspaceId, 'workspace-navigation', null, {
       selectedScreen: 'project', selectedScreenData: '{malformed',
@@ -624,9 +623,9 @@ describe('User Persistence', () => {
     const persistedWorkspacePath = '/ws/persisted-prompt-tree-entry'
     const workspaceId = createDeterministicId(persistedWorkspacePath)
     const developmentPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Development`)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
@@ -660,9 +659,9 @@ describe('User Persistence', () => {
     const promptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Main`)
     /** Category identity derived by the categories fixture. */
     const categoryId = createDeterministicId(`${persistedWorkspacePath}:Main/Category`)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'categories'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'categories'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
@@ -707,9 +706,9 @@ describe('User Persistence', () => {
     const promptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Main`)
     /** Category identity derived by the categories fixture. */
     const categoryId = createDeterministicId(`${persistedWorkspacePath}:Main/Category`)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'categories'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'categories'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
@@ -745,9 +744,9 @@ describe('User Persistence', () => {
     const workspaceId = createDeterministicId(persistedWorkspacePath)
     const longPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Long`)
     const persistedPromptId = 'virtualization-test-45'
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'virtual'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'virtual'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,
@@ -779,9 +778,9 @@ describe('User Persistence', () => {
     const persistedWorkspacePath = '/ws/persisted-prompt-tree-entry-missing'
     const workspaceId = createDeterministicId(persistedWorkspacePath)
     const developmentPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Development`)
-    await testSetup.setupFilesystem(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(persistedWorkspacePath)
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
     })
     await seedWorkspaceUiState(electronApp, {
       workspaceId,

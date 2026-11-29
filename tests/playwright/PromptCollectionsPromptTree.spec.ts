@@ -1,6 +1,6 @@
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import {
   selectedCollectionTitleSelector,
   MONACO_PLACEHOLDER_SELECTOR,
@@ -94,18 +94,6 @@ const buildCompletedTreeWorkspace = (): Record<string, string | null> => {
       }))
     }
   ])
-  const activeCollectionPrefix =
-    `${COMPLETED_TREE_WORKSPACE_PATH}/DefaultProject/Prompts/${COMPLETED_TREE_COLLECTION_NAME}/Active/`
-  const completedCollectionPrefix =
-    `${COMPLETED_TREE_WORKSPACE_PATH}/DefaultProject/Prompts/${COMPLETED_TREE_COLLECTION_NAME}/Completed/`
-
-  for (const [path, content] of Object.entries(workspace)) {
-    if (!path.startsWith(activeCollectionPrefix) || !path.endsWith('.prompt.md')) continue
-
-    delete workspace[path]
-    workspace[path.replace(activeCollectionPrefix, completedCollectionPrefix)] = content
-  }
-
   return workspace
 }
 
@@ -681,8 +669,8 @@ describe('Prompt collection prompt tree', () => {
 
   // Verifies the collection ghost action creates, selects, and focuses uncategorized content.
   test('creates and focuses a prompt from an empty Active status action', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(buildCompletedTreeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_TREE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedTreeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_TREE_WORKSPACE_PATH)
 
     /** Window and navigation helpers for a collection whose prompts are all Completed. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -877,8 +865,8 @@ describe('Prompt collection prompt tree', () => {
   })
 
   test('biases a completed prompt when clicking its prompt tree row', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(buildCompletedTreeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_TREE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedTreeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_TREE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1212,7 +1200,7 @@ describe('Prompt collection prompt tree', () => {
   test('keeps placeholder fallback numbering for unopened collections with blank titles', async ({
     testSetup
   }) => {
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithCollections(UNOPENED_UNTITLED_WORKSPACE_PATH, [
         {
           folderName: 'Loaded',
@@ -1243,7 +1231,7 @@ describe('Prompt collection prompt tree', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(UNOPENED_UNTITLED_WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(UNOPENED_UNTITLED_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }

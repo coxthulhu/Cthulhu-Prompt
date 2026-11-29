@@ -3,7 +3,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { readWorkspaceState, runSqlStatement, runSqlQuery, seedWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
 
@@ -40,14 +40,17 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template') => 
   const library = kind === 'prompt' ? 'Prompts' : 'Templates'
   /** Physical status folder shared by owners and notes. */
   const active = `${WORKSPACE}/DefaultProject/${library}/Source/Active`
-  await testSetup.setupFilesystem({
+  testSetup.setWorkspaceFixtures({
     ...prompts, ...templates,
     [`${WORKSPACE}/DefaultProject/Prompts/Source/Categories/Category.category.json`]: JSON.stringify({
       id: 'prompt-category', displayName: 'Category', shortDescription: null, description: null
     }),
-    [`${active}/Owner.note.md`]: `---\nid: blocker\ncreatedAt: "2020-01-01T00:00:00Z"\ntitle: Blocker\nstatus: ${kind === 'prompt' ? 'Todo' : 'Active'}\n---\nUnrelated note`
-  }, { fileModifiedTimes: { [`${active}/Owner.${kind === 'prompt' ? 'prompt' : 'template'}.md`]: ORIGINAL_TIME } })
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+    [`${active}/Owner.note.json`]: JSON.stringify({
+      id: 'blocker', kind: 'standalone', title: 'Blocker', fallbackTitle: '', createdAt: ORIGINAL_TIME,
+      modifiedAt: ORIGINAL_TIME, status: kind === 'prompt' ? PromptStatus.Todo : PromptTemplateStatus.Active, noteText: 'Unrelated note'
+    })
+  }, { [`${kind}-owner`]: ORIGINAL_TIME })
+  testSetup.selectWorkspaceFixture(WORKSPACE)
   /** Application startup exercises disk discovery before any note mutation. */
   const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
   await started.testHelpers.setupWorkspaceViaUI()
@@ -125,7 +128,7 @@ describe('Notes persistence and commands', () => {
       }), { kind, status: PromptStatus.Archived })
       expect(await readVisible(mainWindow, ids[0]!)).toBe(false)
       await testHelpers.clearWorkspaceViaUI()
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+      testSetup.selectWorkspaceFixture(WORKSPACE)
       await testHelpers.setupWorkspaceViaUI()
       expect(await readVisible(mainWindow, ids[0]!)).toBe(false)
       await mainWindow.evaluate(({ workspaceId, kind }) => window.playwrightTestControls!.notes.loadCollection(workspaceId, `${kind}-target`), { workspaceId: WORKSPACE_ID, kind })
@@ -208,7 +211,7 @@ describe('Notes persistence and commands', () => {
       const attachedId = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.createAttachedNote(kind, `${kind}-owner`), kind)
       await testHelpers.clearWorkspaceViaUI()
       expect(await readNote(mainWindow, attachedId)).toBeUndefined()
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+      testSetup.selectWorkspaceFixture(WORKSPACE)
       await testHelpers.setupWorkspaceViaUI()
       expect(await readNote(mainWindow, noteId)).toMatchObject({ noteText: body, kind: 'standalone' })
       expect(await readNote(mainWindow, attachedId)).toMatchObject({ kind: 'attached' })
@@ -322,7 +325,7 @@ describe('Notes persistence and commands', () => {
     await seedWorkspaceState(electronApp, WORKSPACE_ID, 'attached-note', 'blocker', { visible: false })
     await seedWorkspaceState(electronApp, 'other-workspace', 'attached-note', 'missing', { visible: false })
     await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE))
+    testSetup.selectWorkspaceFixture(WORKSPACE)
     await testHelpers.setupWorkspaceViaUI()
     await expectVisibilityRemoved(mainWindow, electronApp, 'missing')
     await expectVisibilityRemoved(mainWindow, electronApp, 'blocker')

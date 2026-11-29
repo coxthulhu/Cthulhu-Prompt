@@ -50,15 +50,7 @@ export type LoadWorkspaceByPathRequest = {
   workspaceInfoPath: string
 }
 
-export type WorkspaceFolderStatus = {
-  exists: boolean
-  isWorkspace: boolean
-  isEmpty: boolean
-}
-
 export type LoadWorkspaceByPathResult = IpcResult<{
-  /** Managed database filename to remember after opening or migrating the workspace. */
-  workspaceInfoPath: string
   workspace: RevisionEnvelope<Workspace>
   promptCollections: Array<RevisionEnvelope<PromptCollection>>
   categories: Array<RevisionEnvelope<import('@shared/domain/category/Category').Category>>

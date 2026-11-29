@@ -29,8 +29,6 @@ export const migrateWorkspaceState = (db: Database.Database): void => {
     copy('application-machine', `SELECT NULL AS workspace_id, NULL AS entity_id,
       json_object('lastWorkspaceInfoPath', last_workspace_info_path, 'appSidebarWidthPx', app_sidebar_width_px) AS data_json
       FROM app_persistence WHERE id = 1`)
-    copy('workspace-dialog', `SELECT NULL AS workspace_id, NULL AS entity_id,
-      json_object('directory', workspace_dialog_directory) AS data_json FROM app_persistence WHERE id = 1`)
     copy('window', `SELECT NULL AS workspace_id, NULL AS entity_id,
       json_object('x', window_x_px, 'y', window_y_px, 'width', window_width_px, 'height', window_height_px,
         'isMaximized', json(CASE WHEN window_is_maximized IS NULL THEN 'null' WHEN window_is_maximized THEN 'true' ELSE 'false' END),

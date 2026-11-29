@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import {
   MONACO_PLACEHOLDER_SELECTOR,
   PROMPT_COLLECTION_HOST_SELECTOR,
@@ -60,8 +60,8 @@ describe('Measured Find Scrolling', () => {
     filesystem[`${path}/DefaultProject/Prompts/Measured/Categories/Hidden.category.json`] = JSON.stringify({
       id: 'measured-category', displayName: 'Hidden', shortDescription: null, description: null
     })
-    await testSetup.setupFilesystem(filesystem)
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.setWorkspaceFixtures(filesystem)
+    testSetup.selectWorkspaceFixture(path)
     /** Window and helpers exercise category expansion through real find navigation. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
@@ -100,8 +100,8 @@ describe('Measured Find Scrolling', () => {
     test(`keeps an in-band ${section} match still and synchronously centers it outside the band`, async ({ testSetup }) => {
       /** Isolated workspace containing a nearby target that can hydrate before navigation. */
       const path = `/ws/measured-find-band-${section}`
-      await testSetup.setupFilesystem(buildWorkspace(path, section, 5))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+      testSetup.setWorkspaceFixtures(buildWorkspace(path, section, 5))
+      testSetup.selectWorkspaceFixture(path)
       /** Window and helpers exercise real input events and virtual scroll controls. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
@@ -165,8 +165,8 @@ describe('Measured Find Scrolling', () => {
     test(`cancels a pending measured reveal on ${action}`, async ({ testSetup }) => {
       /** Isolated collection with its only match far outside the normal overscan window. */
       const path = `/ws/measured-find-cancel-${action}`
-      await testSetup.setupFilesystem(buildWorkspace(path, 'title', 30))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+      testSetup.setWorkspaceFixtures(buildWorkspace(path, 'title', 30))
+      testSetup.selectWorkspaceFixture(path)
       /** Window and helpers expose the hydration pause without replacing real navigation. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)

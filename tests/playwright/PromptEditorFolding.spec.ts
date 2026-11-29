@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { focusMonacoEditor, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 
@@ -23,8 +23,8 @@ type EditorHeights = { editorHeight: number; contentHeight: number; sectionHeigh
 
 /** Opens the fixture collection with the folding prompt's editor hydrated. */
 const start = async (testSetup: PlaywrightTestFixtures['testSetup']): Promise<Page> => {
-  await testSetup.setupFilesystem(files)
-  testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(PATH))
+  testSetup.setWorkspaceFixtures(files)
+  testSetup.selectWorkspaceFixture(PATH)
   const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
   await testHelpers.setupWorkspaceViaUI()
   await mainWindow.getByTestId('new-tab-collection-tasks').click()

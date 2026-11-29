@@ -1,8 +1,7 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { readWorkspaceState, seedWorkspaceState } from '../helpers/UserPersistenceHelpers'
 
@@ -101,7 +100,7 @@ test.describe('Sidebar Tests', () => {
   test('restores the project collection selection across activity switches', async ({ testSetup }) => {
     /** Workspace with distinct task and template collection names. */
     const path = '/ws/sidebar-modes'
-    await testSetup.setupFilesystem({
+    testSetup.setWorkspaceFixtures({
       ...createWorkspaceWithCollections(path, ['Alpha', 'Beta'].map((name) => (
         { folderName: name, displayName: name, promptCollectionId: `prompt-${name}` }
       ))),
@@ -109,7 +108,7 @@ test.describe('Sidebar Tests', () => {
         { folderName: name, displayName: name, collectionId: `template-${name}` }
       )))
     })
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    testSetup.selectWorkspaceFixture(path)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
     /** Shared header title identifying the displayed sidebar mode. */

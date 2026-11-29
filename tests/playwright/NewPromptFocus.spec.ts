@@ -6,8 +6,7 @@ import { isMonacoEditorFocused, waitForMonacoEditor } from '../helpers/MonacoHel
 import { PROMPT_TITLE_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 
 /** Shared Electron fixtures for creation focus and its persistent setting. */
@@ -48,12 +47,12 @@ describe('New prompt focus', () => {
       test(`focuses ${target} for new ${kind}s from the sidebar and divider`, async ({ testSetup }) => {
         /** Isolated empty root lets the first creation exercise the sidebar's empty action. */
         const workspacePath = '/ws/new-prompt-focus'
-        await testSetup.setupFilesystem(
+        testSetup.setWorkspaceFixtures(
           kind === 'prompt'
             ? createWorkspaceWithCollections(workspacePath, [{ folderName: 'Focus', displayName: 'Focus' }])
             : createWorkspaceWithTemplateCollections(workspacePath, [{ folderName: 'Focus', displayName: 'Focus' }])
         )
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+        testSetup.selectWorkspaceFixture(workspacePath)
         /** Window and navigation helpers for the selected content kind. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
         expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)

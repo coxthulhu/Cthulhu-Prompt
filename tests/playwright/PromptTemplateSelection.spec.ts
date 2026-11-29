@@ -2,8 +2,7 @@ import { readOrder, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { stubClipboard, readClipboardText } from '../helpers/ClipboardHelpers'
@@ -172,11 +171,11 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    await seedWorkspaceState(electronApp, createDeterministicId(WORKSPACE_PATH), 'collection-order', null, {
+    await seedWorkspaceState(electronApp, createDeterministicId(WORKSPACE_PATH), 'collection-order', createDeterministicId(`${WORKSPACE_PATH}:DefaultProject`), {
       entries: [SECOND_TEMPLATE_COLLECTION_ID, FIRST_TEMPLATE_COLLECTION_ID, EMPTY_TEMPLATE_COLLECTION_ID, PROMPT_COLLECTION_ID].map((id) => ({ kind: 'collection', id }))
     })
-    await testSetup.setupFilesystem(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -519,8 +518,8 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -643,8 +642,8 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Editor and selector share the persisted prompt used for every choice. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -719,11 +718,11 @@ describe('Prompt template selection', () => {
         }))
       }
     ])
-    await testSetup.setupFilesystem({
+    testSetup.setWorkspaceFixtures({
       ...promptWorkspace,
       ...templateWorkspace
     })
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(virtualWorkspacePath))
+    testSetup.selectWorkspaceFixture(virtualWorkspacePath)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -854,8 +853,8 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })

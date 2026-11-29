@@ -367,11 +367,11 @@
 
   const loadWorkspaceSelection = async (workspaceInfoPath: string): Promise<void> => {
     await closeSelectedWorkspace()
-    const loadedWorkspace = await loadWorkspaceByPath(workspaceInfoPath)
-    await loadWorkspaceUiState(loadedWorkspace.workspaceId)
-    setSelectedWorkspaceId(loadedWorkspace.workspaceId)
+    const workspaceId = await loadWorkspaceByPath(workspaceInfoPath)
+    await loadWorkspaceUiState(workspaceId)
+    setSelectedWorkspaceId(workspaceId)
     await restoreWorkspaceScreenFromPersistence()
-    await syncLastWorkspaceInfoPath(loadedWorkspace.workspaceInfoPath)
+    await syncLastWorkspaceInfoPath(workspaceInfoPath)
   }
 
   /** Restores this workspace's tabs and selected screen for every workspace-opening route. */

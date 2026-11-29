@@ -17,14 +17,13 @@ import {
   PROMPT_TITLE_SELECTOR,
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 import {
   containsPrompt,
   readPromptCollectionEntries
 } from '../helpers/PromptPersistenceTestHelpers'
-import { serializePromptMarkdown } from '../../src/main/Persistence/PromptFrontmatter'
-import { PromptStatus, type PromptLocation, type PromptPersisted } from '@shared/domain/prompt/Prompt'
+import { PromptStatus, type PromptLocation } from '@shared/domain/prompt/Prompt'
 import {
   beginPromptHandleDrag,
   beginPromptTreeRowDrag,
@@ -34,17 +33,12 @@ import {
 import { measureEditorCardGeometry } from '../helpers/CardGeometryHelpers'
 import { readTabSession, runSqlQuery } from '../helpers/UserPersistenceHelpers'
 
-/** Builds a Markdown path only when arranging a legacy import fixture. */
-const legacyPromptPath = (root: string, collection: string, title: string): string =>
-  `${root}/DefaultProject/Prompts/${collection.includes('/') ? collection : collection + '/Active'}/${title}.prompt.md`
-
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 const MOVE_SCROLL_WORKSPACE_PATH = '/ws/move-scroll-anchor'
 const FALLBACK_TITLE_WORKSPACE_PATH = '/ws/fallback-title-management'
 const COMPLETED_FALLBACK_GAP_WORKSPACE_PATH = '/ws/completed-fallback-gap'
 const COPY_WORKSPACE_PATH = '/ws/copy-prompt'
-const SELF_HEALING_WORKSPACE_PATH = '/ws/completed-self-healing'
 const COMPLETED_MODE_WORKSPACE_PATH = '/ws/completed-mode'
 /** Workspace dedicated to persisted category semantics during cross-status drops. */
 const STATUS_DRAG_CATEGORY_WORKSPACE_PATH = '/ws/status-drag-category'
@@ -309,7 +303,7 @@ const buildCompletedFallbackGapWorkspace = () => {
     { id: 'fallback-gap-2', fallbackTitle: 'New Task 2' },
     { id: 'fallback-gap-4', fallbackTitle: 'New Task 4' }
   ]
-  const completedPrompt: PromptPersisted = {
+  const completedPrompt = {
     id: 'completed-fallback-gap-3',
     title: '',
     fallbackTitle: 'New Task 3',
@@ -324,100 +318,19 @@ const buildCompletedFallbackGapWorkspace = () => {
       folderName: COMPLETED_FALLBACK_GAP_COLLECTION_NAME,
       displayName: COMPLETED_FALLBACK_GAP_COLLECTION_NAME,
       promptCollectionId: COMPLETED_FALLBACK_GAP_COLLECTION_ID,
-      prompts: activePrompts.map((prompt) => ({
+      prompts: [...activePrompts.map((prompt) => ({
         ...prompt,
         title: '',
         promptText: `${prompt.fallbackTitle} is active.`
-      }))
+      })), completedPrompt]
     }
   ])
-  const completedPath = legacyPromptPath(COMPLETED_FALLBACK_GAP_WORKSPACE_PATH, `${COMPLETED_FALLBACK_GAP_COLLECTION_NAME}/Completed`, completedPrompt.fallbackTitle)
-
-  workspace[
-    `${COMPLETED_FALLBACK_GAP_WORKSPACE_PATH}/DefaultProject/Prompts/${COMPLETED_FALLBACK_GAP_COLLECTION_NAME}/Active/_CategoryOrder.json`
-  ] = JSON.stringify(
-    {
-      categories: [
-        {
-          categoryId: null,
-          entries: activePrompts.map((prompt) => ({ kind: 'prompt', id: prompt.id }))
-        }
-      ]
-    },
-    null,
-    2
-  )
-
-  return {
-    ...workspace,
-    [`${COMPLETED_FALLBACK_GAP_WORKSPACE_PATH}/DefaultProject/Prompts/${COMPLETED_FALLBACK_GAP_COLLECTION_NAME}/Completed`]:
-      null,
-    [completedPath]: serializePromptMarkdown(completedPrompt)
-  }
-}
-
-const buildCompletedSelfHealingWorkspace = () => {
-  const folderName = 'Self Healing'
-  const activePrompt: PromptPersisted = {
-    id: 'active-with-completed-flags',
-    title: 'Active Bad Flags',
-    fallbackTitle: '',
-    createdAt: '2023-01-01T00:00:00.000Z',
-    modifiedAt: '2023-01-01T00:00:00.000Z',
-    promptText: 'This regular prompt should keep rendering.',
-    status: PromptStatus.Completed,
-    finalizedAt: '2023-01-02T00:00:00Z'
-  }
-  const completedPrompt: PromptPersisted = {
-    id: 'completed-without-flags',
-    title: 'Completed Missing Flags',
-    fallbackTitle: '',
-    createdAt: '2023-01-03T00:00:00.000Z',
-    modifiedAt: '2023-01-03T00:00:00.000Z',
-    status: PromptStatus.Todo,
-    promptText: 'This completed prompt should stay hidden.'
-  }
-  const workspace = createWorkspaceWithCollections(SELF_HEALING_WORKSPACE_PATH, [
-    {
-      folderName,
-      displayName: folderName,
-      prompts: [
-        {
-          id: activePrompt.id,
-          title: activePrompt.title,
-          promptText: activePrompt.promptText,
-          createdAt: activePrompt.createdAt
-        }
-      ]
-    }
-  ])
-  const activePath = legacyPromptPath(SELF_HEALING_WORKSPACE_PATH, folderName, activePrompt.title)
-  const completedPath = legacyPromptPath(SELF_HEALING_WORKSPACE_PATH, `${folderName}/Completed`, completedPrompt.title)
-
-  return {
-    ...workspace,
-    [`${SELF_HEALING_WORKSPACE_PATH}/DefaultProject/Prompts/${folderName}/Active/_CategoryOrder.json`]:
-      JSON.stringify(
-        {
-          categories: [
-            {
-              categoryId: null,
-              entries: [{ kind: 'prompt', id: activePrompt.id }]
-            }
-          ]
-        },
-        null,
-        2
-      ),
-    [`${SELF_HEALING_WORKSPACE_PATH}/DefaultProject/Prompts/${folderName}/Completed`]: null,
-    [activePath]: serializePromptMarkdown(activePrompt),
-    [completedPath]: serializePromptMarkdown(completedPrompt)
-  }
+  return workspace
 }
 
 const buildCompletedModeWorkspace = () => {
   const folderName = 'Completed Mode'
-  const activePrompt: PromptPersisted = {
+  const activePrompt = {
     id: 'completed-mode-active',
     title: 'Active Prompt',
     fallbackTitle: '',
@@ -426,7 +339,7 @@ const buildCompletedModeWorkspace = () => {
     status: PromptStatus.Todo,
     promptText: 'This active prompt should be visible by default.'
   }
-  const newestCompletedPrompt: PromptPersisted = {
+  const newestCompletedPrompt = {
     id: 'completed-mode-newest',
     title: 'Newest Completed',
     fallbackTitle: '',
@@ -436,7 +349,7 @@ const buildCompletedModeWorkspace = () => {
     status: PromptStatus.Completed,
     finalizedAt: '2023-01-05T00:00:00.000Z'
   }
-  const oldestCompletedPrompt: PromptPersisted = {
+  const oldestCompletedPrompt = {
     id: 'completed-mode-oldest',
     title: 'Oldest Completed',
     fallbackTitle: '',
@@ -447,7 +360,7 @@ const buildCompletedModeWorkspace = () => {
     finalizedAt: '2023-01-04T00:00:00.000Z'
   }
   /** Newest archived prompt used to verify final-status ordering. */
-  const newestArchivedPrompt: PromptPersisted = {
+  const newestArchivedPrompt = {
     id: 'archived-mode-newest',
     title: 'Newest Archived',
     fallbackTitle: '',
@@ -458,7 +371,7 @@ const buildCompletedModeWorkspace = () => {
     finalizedAt: '2023-01-08T00:00:00.000Z'
   }
   /** Oldest archived prompt used to verify final-status ordering. */
-  const oldestArchivedPrompt: PromptPersisted = {
+  const oldestArchivedPrompt = {
     id: 'archived-mode-oldest',
     title: 'Oldest Archived',
     fallbackTitle: '',
@@ -475,14 +388,7 @@ const buildCompletedModeWorkspace = () => {
         folderName,
         displayName: folderName,
         promptCollectionId: COMPLETED_MODE_COLLECTION_ID,
-        prompts: [
-          {
-            id: activePrompt.id,
-            title: activePrompt.title,
-            promptText: activePrompt.promptText,
-            createdAt: activePrompt.createdAt
-          }
-        ]
+        prompts: [activePrompt, newestCompletedPrompt, oldestCompletedPrompt, newestArchivedPrompt, oldestArchivedPrompt]
       },
       {
         folderName: 'No Completed',
@@ -501,36 +407,7 @@ const buildCompletedModeWorkspace = () => {
       settings: { workspaceId: COMPLETED_MODE_WORKSPACE_ID }
     }
   )
-  const newestCompletedPath = legacyPromptPath(COMPLETED_MODE_WORKSPACE_PATH, `${folderName}/Completed`, newestCompletedPrompt.title)
-  const oldestCompletedPath = legacyPromptPath(COMPLETED_MODE_WORKSPACE_PATH, `${folderName}/Completed`, oldestCompletedPrompt.title)
-  /** Persisted path for the newest archived fixture prompt. */
-  const newestArchivedPath = legacyPromptPath(COMPLETED_MODE_WORKSPACE_PATH, `${folderName}/Archived`, newestArchivedPrompt.title)
-  /** Persisted path for the oldest archived fixture prompt. */
-  const oldestArchivedPath = legacyPromptPath(COMPLETED_MODE_WORKSPACE_PATH, `${folderName}/Archived`, oldestArchivedPrompt.title)
-
-  workspace[`${COMPLETED_MODE_WORKSPACE_PATH}/DefaultProject/Prompts/${folderName}/Active/_CategoryOrder.json`] =
-    JSON.stringify(
-      {
-        categories: [
-          {
-            categoryId: null,
-            entries: [{ kind: 'prompt', id: activePrompt.id }]
-          }
-        ]
-      },
-      null,
-      2
-    )
-
-  return {
-    ...workspace,
-    [`${COMPLETED_MODE_WORKSPACE_PATH}/DefaultProject/Prompts/${folderName}/Completed`]: null,
-    [`${COMPLETED_MODE_WORKSPACE_PATH}/DefaultProject/Prompts/${folderName}/Archived`]: null,
-    [newestCompletedPath]: serializePromptMarkdown(newestCompletedPrompt),
-    [oldestCompletedPath]: serializePromptMarkdown(oldestCompletedPrompt),
-    [newestArchivedPath]: serializePromptMarkdown(newestArchivedPrompt),
-    [oldestArchivedPath]: serializePromptMarkdown(oldestArchivedPrompt)
-  }
+  return workspace
 }
 
 /** Builds status-tree drag fixtures with persisted prompts in two non-null categories. */
@@ -602,8 +479,8 @@ describe('Prompt collection prompt management', () => {
   test('names a new untitled prompt with the first available fallback title', async ({
     testSetup
   }) => {
-    await testSetup.setupFilesystem(buildFallbackTitleWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(FALLBACK_TITLE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildFallbackTitleWorkspace())
+    testSetup.selectWorkspaceFixture(FALLBACK_TITLE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()
@@ -629,8 +506,8 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildCompletedFallbackGapWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_FALLBACK_GAP_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedFallbackGapWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_FALLBACK_GAP_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()
@@ -667,8 +544,8 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('regenerates the fallback title when an active title is cleared', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(buildFallbackTitleWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(FALLBACK_TITLE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildFallbackTitleWorkspace())
+    testSetup.selectWorkspaceFixture(FALLBACK_TITLE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()
@@ -1093,8 +970,8 @@ describe('Prompt collection prompt management', () => {
   test('keeps the focused title stationary when keyboard shortcuts reorder prompts', async ({
     testSetup
   }) => {
-    await testSetup.setupFilesystem(buildMoveScrollWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(MOVE_SCROLL_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildMoveScrollWorkspace())
+    testSetup.selectWorkspaceFixture(MOVE_SCROLL_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()
@@ -1245,7 +1122,7 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('copies prompt text to clipboard', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithCollections(COPY_WORKSPACE_PATH, [
         {
           folderName: 'Copy Prompt',
@@ -1261,7 +1138,7 @@ describe('Prompt collection prompt management', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COPY_WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(COPY_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1384,53 +1261,9 @@ describe('Prompt collection prompt management', () => {
     expect(await getPromptEditorIds(mainWindow)).toEqual(['dev-2'])
   })
 
-  test('self-heals status metadata based on collection location', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const folderName = 'Self Healing'
-    const activePromptId = 'active-with-completed-flags'
-    const completedPromptId = 'completed-without-flags'
-
-    await testSetup.setupFilesystem(buildCompletedSelfHealingWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(SELF_HEALING_WORKSPACE_PATH))
-
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
-    })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections(folderName)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(activePromptId))
-
-    expect(await getPromptEditorIds(mainWindow)).toEqual([activePromptId])
-    await expect(mainWindow.locator(promptEditorSelector(completedPromptId))).toHaveCount(0)
-    expect(await getPromptTreePromptRowIds(mainWindow)).toEqual([activePromptId])
-
-    const activeRecord = await readRecord(electronApp, 'prompt', activePromptId)
-    expect(activeRecord).toMatchObject({ status: 'Todo' })
-    expect(activeRecord).not.toHaveProperty('finalizedAt')
-    await expect
-      .poll(
-        async () =>
-          await readPromptCollectionEntries(
-            electronApp,
-            folderName
-          )
-      )
-      .toEqual([{ kind: 'prompt', id: activePromptId }])
-    expect(activeRecord?.promptText).toContain('This regular prompt should keep rendering.')
-
-    const completedRecord = await readRecord(electronApp, 'prompt', completedPromptId)
-    expect(completedRecord).toMatchObject({ status: 'Completed' })
-    expect(completedRecord).toHaveProperty('finalizedAt')
-    expect(completedRecord?.promptText).toContain('This completed prompt should stay hidden.')
-  })
-
   test('rejects manual ordering in a completed location through IPC', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_MODE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1509,8 +1342,8 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('sets prompt statuses from the status control', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_MODE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1858,8 +1691,8 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildStatusDragCategoryWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(STATUS_DRAG_CATEGORY_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildStatusDragCategoryWorkspace())
+    testSetup.selectWorkspaceFixture(STATUS_DRAG_CATEGORY_WORKSPACE_PATH)
     /** Window and navigation helpers for the categorized workflow fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -1902,8 +1735,8 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('sets status and exact placement together and preserves placement for status controls and drags', async ({ testSetup, electronApp }) => {
-    await testSetup.setupFilesystem(buildStatusDragCategoryWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(STATUS_DRAG_CATEGORY_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildStatusDragCategoryWorkspace())
+    testSetup.selectWorkspaceFixture(STATUS_DRAG_CATEGORY_WORKSPACE_PATH)
     /** Renderer and persistence helpers exercise the real IPC and subsequent UI actions. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
     await testHelpers.setupWorkspaceViaUI()
@@ -1975,8 +1808,8 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildStatusDragCategoryWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(STATUS_DRAG_CATEGORY_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildStatusDragCategoryWorkspace())
+    testSetup.selectWorkspaceFixture(STATUS_DRAG_CATEGORY_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2042,8 +1875,8 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_MODE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2182,8 +2015,8 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_MODE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -2578,8 +2411,8 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(COMPLETED_MODE_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
+    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }

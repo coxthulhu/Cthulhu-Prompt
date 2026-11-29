@@ -5,7 +5,7 @@ import {
   PROMPT_COLLECTION_HOST_SELECTOR,
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 import type { Page } from '@playwright/test'
 
@@ -182,8 +182,8 @@ describe('Prompt move reorder atomicity', () => {
     testSetup,
     electronApp
   }) => {
-    await testSetup.setupFilesystem(buildWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()

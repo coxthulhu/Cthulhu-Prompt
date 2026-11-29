@@ -9,7 +9,7 @@ import {
   PROMPT_COLLECTION_HOST_SELECTOR,
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -226,8 +226,8 @@ describe('Prompt collection card geometry', () => {
   })
 
   test('prompt editor cards exactly fill their pinned row height', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(buildGeometryWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(GEOMETRY_WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(buildGeometryWorkspace())
+    testSetup.selectWorkspaceFixture(GEOMETRY_WORKSPACE_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.setupWorkspaceViaUI()

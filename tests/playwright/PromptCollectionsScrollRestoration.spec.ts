@@ -4,7 +4,7 @@ import {
   createPlaywrightTestSuite,
   type PlaywrightTestFixtures
 } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { clickPromptCollectionItem } from '../helpers/PromptCollectionHelpers'
 import {
   readCollectionView,
@@ -27,7 +27,7 @@ const startSavedWorkspace = async (
   initialActiveOffset = 137,
   selectedMode: 'active' | 'backlog' = 'active'
 ) => {
-  await testSetup.setupFilesystem(
+  testSetup.setWorkspaceFixtures(
     createWorkspaceWithCollections(
       WORKSPACE_PATH,
       ['Alpha', 'Beta'].map((folderName) => ({
@@ -49,7 +49,7 @@ const startSavedWorkspace = async (
     )
   )
   await seedUserPersistence(electronApp, {
-    lastWorkspaceInfoPath: getWorkspaceInfoPath(WORKSPACE_PATH)
+    lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(WORKSPACE_PATH)).path
   })
   await seedWorkspaceUiState(electronApp, {
     workspaceId: WORKSPACE_ID,

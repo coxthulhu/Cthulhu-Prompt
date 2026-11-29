@@ -1,8 +1,6 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 import { findCollection, findRecord, readOrder, readRecord, rows } from '../helpers/WorkspaceDatabaseHelpers'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
-import { runSqlStatement } from '../helpers/UserPersistenceHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { beginPromptTreeRowDrag, finishActiveDrag, moveActiveDragToTarget } from '../helpers/PromptDragDropHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
@@ -120,44 +118,4 @@ describe('Routine collections', () => {
     }
   })
 
-  test('upgrades colliding collection names once and respects deletion on subsequent opens', async ({ testSetup, electronApp }) => {
-    /** Two existing names reserve the base name and first numeric suffix. */
-    const path = '/ws/routine-upgrade'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(path, [
-      { folderName: 'myroutines', displayName: 'my routines', promptCollectionId: 'tasks' },
-      { folderName: 'MyRoutines2', displayName: 'My Routines 2', promptCollectionId: 'other-tasks' }
-    ]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
-    /** Count every routine name in this project's membership to detect duplicates under another suffix. */
-    const routineNames = () => rows(electronApp, `SELECT json_extract(r.data, '$.displayName') AS name
-      FROM content.records r JOIN content.project_collections pc ON r.id = pc.collection_id
-      WHERE r.kind='promptCollection' AND json_extract(r.data, '$.kind')='routine'
-      AND pc.project_id=(SELECT project_id FROM content.project_collections WHERE collection_id='tasks')`)
-    expect(await routineNames()).toEqual([{ name: 'My Routines 3' }])
-    /** Removing the empty starter immediately deletes it through the collection menu. */
-    const deleteStarter = async () => {
-      await testHelpers.navigateToPromptCollections('My Routines 3')
-      await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()
-      await mainWindow.getByTestId('delete-selected-prompt-collection-menu-item').click()
-      await expect.poll(() => findCollection(electronApp, 'MyRoutines3', 'routine')).toBeNull()
-    }
-    await deleteStarter()
-    // Reopen the managed file with the version and collection graph of an existing pre-routine workspace.
-    await runSqlStatement(electronApp, 'PRAGMA content.user_version = 1')
-    await waitForRendererPersistence(mainWindow)
-    await mainWindow.reload()
-    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
-    await expect.poll(() => findCollection(electronApp, 'MyRoutines3', 'routine')).toMatchObject({ displayName: 'My Routines 3' })
-    expect(await routineNames()).toEqual([{ name: 'My Routines 3' }])
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 3 }])
-    expect(await readRecord(electronApp, 'promptCollection', 'tasks')).toMatchObject({ kind: 'prompt', displayName: 'my routines' })
-    await deleteStarter()
-    await waitForRendererPersistence(mainWindow)
-    await mainWindow.reload()
-    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
-    expect(await routineNames()).toEqual([])
-    expect(await readRecord(electronApp, 'promptCollection', 'other-tasks')).toMatchObject({ kind: 'prompt', displayName: 'My Routines 2' })
-  })
 })

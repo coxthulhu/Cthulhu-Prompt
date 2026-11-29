@@ -16,8 +16,7 @@ import {
 } from '../helpers/PromptCollectionSelectors'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
 import { dragSidebarHandleBy } from '../helpers/PromptCollectionHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
@@ -133,13 +132,13 @@ const setEditorSelections = async (
 describe('Prompt template collection UI', () => {
   // Verifies template wording and category ownership through collapse after creation.
   test('creates and focuses a template from an expanded empty category', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+    testSetup.setWorkspaceFixtures(createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
       folderName: 'Templates',
       displayName: 'Templates',
       collectionId: TEMPLATE_COLLECTION_ID,
       categories: [{ categoryName: 'Empty', displayName: 'Empty', templates: [] }]
     }]))
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Window and navigation helpers for a collection with one empty template category. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -209,8 +208,8 @@ describe('Prompt template collection UI', () => {
 
   // Verifies the collection action creates and focuses the first uncategorized template.
   test('creates a template from the empty-collection action', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     /** Window and navigation helpers for the collection with no templates or categories. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
@@ -258,8 +257,8 @@ describe('Prompt template collection UI', () => {
     electronApp,
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -342,8 +341,8 @@ describe('Prompt template collection UI', () => {
   test('shows template parameters and inserts Prompt Text at the default position', async ({
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -408,7 +407,7 @@ describe('Prompt template collection UI', () => {
     const workspacePath = '/ws/template-parameter-case'
     const templateId = 'template-parameter-case'
     const editorSelector = promptEditorSelector(templateId)
-    await testSetup.setupFilesystem(
+    testSetup.setWorkspaceFixtures(
       createWorkspaceWithTemplateCollections(workspacePath, [
         {
           folderName: 'Case',
@@ -424,7 +423,7 @@ describe('Prompt template collection UI', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.selectWorkspaceFixture(workspacePath)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -452,8 +451,8 @@ describe('Prompt template collection UI', () => {
   test('replaces the Monaco selection and does not add another configured token', async ({
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -500,8 +499,8 @@ describe('Prompt template collection UI', () => {
   })
 
   test('does not insert Prompt Text when Monaco has multiple cursors', async ({ testSetup }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -534,8 +533,8 @@ describe('Prompt template collection UI', () => {
   })
 
   test('creates, edits, copies, and deletes a template', async ({ electronApp, testSetup }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -586,8 +585,8 @@ describe('Prompt template collection UI', () => {
   })
 
   test('wraps template actions only below 480 pixels', async ({ electronApp, testSetup }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -653,8 +652,8 @@ describe('Prompt template collection UI', () => {
     electronApp,
     testSetup
   }) => {
-    await testSetup.setupFilesystem(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
@@ -735,16 +734,10 @@ describe('Prompt template collection UI', () => {
             { id: 'cross-kind-template', title: 'Template', templateText: 'Template text.' }
           ]
         }
-      ]),
-      [`${workspacePath}/DefaultProject/Prompts/CollectionOrder.json`]: JSON.stringify({
-        entries: [{ kind: 'collection', id: promptCollectionId }]
-      }),
-      [`${workspacePath}/DefaultProject/Templates/CollectionOrder.json`]: JSON.stringify({
-        entries: [{ kind: 'collection', id: templateCollectionId }]
-      })
+      ])
     }
-    await testSetup.setupFilesystem(filesystem)
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+    testSetup.setWorkspaceFixtures(filesystem)
+    testSetup.selectWorkspaceFixture(workspacePath)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })

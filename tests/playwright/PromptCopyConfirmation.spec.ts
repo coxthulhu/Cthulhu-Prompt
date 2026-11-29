@@ -1,7 +1,7 @@
 import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 
@@ -10,7 +10,6 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 /** Isolated workspace shared by each independently launched case. */
 const WORKSPACE_PATH = '/ws/copy-confirmation'
 /** Task root used to verify physical status-folder moves. */
-const ROOT_PATH = `${WORKSPACE_PATH}/DefaultProject/Prompts/Tasks`
 
 /** Builds direct-copy and undecided prompts in the requested workflow with a usable template. */
 const createCopyWorkspace = (status: PromptStatus) => {
@@ -21,21 +20,9 @@ const createCopyWorkspace = (status: PromptStatus) => {
       { id: 'direct', title: 'Direct', promptText: 'Direct body', templates: null, status },
       { id: 'quick-template', title: 'Quick Template', promptText: 'Template body', status },
       { id: 'quick-none', title: 'Quick None', promptText: 'Plain body', status }
-    // Final-status documents require a finalization timestamp to pass frontmatter validation.
+    // Final statuses record when the prompt was finalized.
     ].map((prompt) => ({ ...prompt, finalizedAt: '2026-10-01T10:00:00.000Z' }))
   }])
-  // The shared fixture builder treats non-final statuses as Active; place Backlog files explicitly.
-  if (status === PromptStatus.Backlog) {
-    // Move both prompt files and their category order into the Backlog fixture directory.
-    for (const path of Object.keys(tasks)) {
-      if (!path.startsWith(`${ROOT_PATH}/Active/`)) continue
-      tasks[path.replace('/Active/', '/Backlog/')] = tasks[path]
-      delete tasks[path]
-    }
-    tasks[`${ROOT_PATH}/Active/_CategoryOrder.json`] = JSON.stringify({
-      categories: [{ categoryId: null, entries: [] }]
-    })
-  }
   /** Template fixture makes the selected choice observable in copied output. */
   const templates = createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
     folderName: 'Library', displayName: 'Library', collectionId: 'copy-library',
@@ -48,8 +35,8 @@ describe('Prompt copy confirmation', () => {
   // Exercise every non-active workflow because each owns a different physical status folder.
   for (const status of [PromptStatus.Backlog, PromptStatus.Completed, PromptStatus.Archived]) {
     test(`${status}: confirms direct copy and keeps Set Template independent`, async ({ testSetup, electronApp }) => {
-      await testSetup.setupFilesystem(createCopyWorkspace(status))
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+      testSetup.setWorkspaceFixtures(createCopyWorkspace(status))
+      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
       /** Real window and navigation helpers exercise the visible status view. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
@@ -101,8 +88,8 @@ describe('Prompt copy confirmation', () => {
     // Both selector entry points must defer clipboard and saved selection until confirmation.
     for (const selectionMode of ['quick', 'double-click'] as const) {
       test(`${status}: stages ${selectionMode} choices until confirmation`, async ({ testSetup, electronApp }) => {
-        await testSetup.setupFilesystem(createCopyWorkspace(status))
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+        testSetup.setWorkspaceFixtures(createCopyWorkspace(status))
+        testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
         /** Real window and navigation helpers exercise both selector copy decisions. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
         await testHelpers.setupWorkspaceViaUI()

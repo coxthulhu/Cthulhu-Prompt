@@ -1,7 +1,7 @@
 import type { Locator, Page } from 'playwright'
 import { createCollectionViewState } from '@shared/domain/ui-state/TabSession'
 import { createDeterministicId } from '../fixtures/FixtureIds'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
@@ -32,7 +32,7 @@ const SCROLL_VARIANTS = [
   { name: 'Medium', intervalMs: 40 },
   { name: 'Fast', intervalMs: 20 }
 ]
-/** Legacy fixture path imported into the run's on-disk workspace database. */
+/** Identifies the fixture used to seed the run's workspace database. */
 const WORKSPACE_PATH = '/ws/performance'
 /** Prompts in each collection. */
 const PROMPTS_PER_COLLECTION = 1000
@@ -86,7 +86,7 @@ const createPromptMarkdown = (number: number): string => {
   ].join('\n')
 }
 
-/** Builds the scenario's 1000-prompt collections through the shared legacy fixture pipeline. */
+/** Builds the scenario's 1000-prompt collections for the managed database. */
 const createWorkspaceFiles = (collections: typeof COLLECTIONS) =>
   createWorkspaceWithCollections(WORKSPACE_PATH, collections.map((collection, collectionIndex) => ({
     folderName: collection.name.replace(' ', ''),
@@ -179,8 +179,8 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
           })),
           lastClosedCollections: {}
         })
-        await testSetup.setupFilesystem(workspaceFiles)
-        testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(WORKSPACE_PATH))
+        testSetup.setWorkspaceFixtures(workspaceFiles)
+        testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
         await testHelpers.setupWorkspaceViaUI()
 

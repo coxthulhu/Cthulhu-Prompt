@@ -1,19 +1,15 @@
 import { findCollection } from '../helpers/WorkspaceDatabaseHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
-import { readTabSession, readWorkspaceCollectionOrder } from '../helpers/UserPersistenceHelpers'
+import { runSqlStatement, readTabSession, readWorkspaceCollectionOrder } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections,
-  getWorkspaceInfoPath
+  createWorkspaceWithTemplateCollections
 } from '../fixtures/WorkspaceFixtures'
-import { checkFileExists } from '../helpers/PromptPersistenceTestHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const workspaceCollectionOrderPath = (workspacePath: string): string =>
-  `${workspacePath}/DefaultProject/Prompts/CollectionOrder.json`
 
 describe('Home Screen', () => {
   test('shows the get started state on launch without a workspace', async ({ testSetup }) => {
@@ -171,17 +167,11 @@ describe('Home Screen', () => {
               { id: 'home-template-two', title: 'Template Two', templateText: 'Second template' }
             ]
           }
-        ]),
-        [workspaceCollectionOrderPath(workspacePath)]: JSON.stringify({
-          entries: [{ kind: 'collection', id: 'home-task-collection' }]
-        }),
-        [`${workspacePath}/DefaultProject/Templates/CollectionOrder.json`]: JSON.stringify({
-          entries: [{ kind: 'collection', id: 'home-template-collection' }]
-        })
+        ])
       }
 
-      await testSetup.setupFilesystem(filesystem)
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+      testSetup.setWorkspaceFixtures(filesystem)
+      testSetup.selectWorkspaceFixture(workspacePath)
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         workspace: { scenario: 'none' }
       })
@@ -245,10 +235,12 @@ describe('Home Screen', () => {
           promptCollectionId: 'collection-examples'
         }
       ])
-      delete filesystem[workspaceCollectionOrderPath(workspacePath)]
 
-      await testSetup.setupFilesystem(filesystem)
-      testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
+
+      testSetup.setWorkspaceFixtures(filesystem)
+      testSetup.selectWorkspaceFixture(workspacePath)
+      await testSetup.prepareWorkspaceFixture(workspacePath)
+      await runSqlStatement(electronApp, "DELETE FROM workspace_state WHERE state_type = 'collection-order'")
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         workspace: { scenario: 'none' }
       })
@@ -261,7 +253,6 @@ describe('Home Screen', () => {
         mainWindow.locator('[role="dialog"][aria-label="Failed to Open Workspace"]')
       ).toHaveCount(0)
       expect(await testHelpers.isWorkspaceReady()).toBe(true)
-      expect(await checkFileExists(electronApp, workspaceCollectionOrderPath(workspacePath))).toBe(false)
       expect(await readWorkspaceCollectionOrder(electronApp, workspacePath)).toEqual({ entries: [{ kind: 'collection', id: 'collection-examples' },
         { kind: 'collection', id: (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id }] })
     })
@@ -550,9 +541,6 @@ describe('Home Screen', () => {
     })
 
     test('disables Create Workspace for invalid workspace names', async ({ testSetup }) => {
-      await testSetup.setupFilesystem({ '/ws/invalid-name-containing': null })
-      await testSetup.setupFileDialog(['/ws/invalid-name-containing'])
-
       const { mainWindow } = await testSetup.setupAndStart({
         workspace: { scenario: 'none' }
       })

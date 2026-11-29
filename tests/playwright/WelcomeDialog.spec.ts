@@ -1,13 +1,15 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import {
   readUserPersistence,
   readTabSession,
   runSqlQuery,
+  runSqlStatement,
   seedUserPersistence,
-  seedWorkspaceUiState
+  seedWorkspaceUiState,
+  toSqlText
 } from '../helpers/UserPersistenceHelpers'
 
 /** Shared Electron fixtures and assertions for the Welcome experience. */
@@ -83,10 +85,10 @@ describe('Welcome Dialog', () => {
     /** Disk fixture supplies the same workspace ID used by SQLite screen persistence. */
     const filesystem = createWorkspaceWithCollections(workspacePath, [])
     /** Workspace identity read from its on-disk metadata. */
-    const { workspaceId } = JSON.parse(filesystem[getWorkspaceInfoPath(workspacePath)]!)
-    await testSetup.setupFilesystem(filesystem)
+    const { id: workspaceId } = JSON.parse(filesystem[`${workspacePath}/workspace.json`]!)
+    testSetup.setWorkspaceFixtures(filesystem)
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: getWorkspaceInfoPath(workspacePath),
+      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(workspacePath)).path,
       appSidebarWidthPx: 290
     })
     await seedWorkspaceUiState(electronApp, {
@@ -101,7 +103,7 @@ describe('Welcome Dialog', () => {
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
     await expect(welcome).toBeVisible()
     await expect(mainWindow.getByTestId('settings-screen')).toBeVisible()
-    /** Only the remembered workspace should be present after automatic migration. */
+    /** Only the remembered workspace should be present after startup. */
     const profile = await electronApp.evaluate(({ app }) => app.getPath('userData'))
     expect((await readdir(join(profile, 'Workspaces'))).filter((file) => file.endsWith('.cthulhuprompt'))).toEqual(['welcome-existing.cthulhuprompt'])
     await expect.poll(async () => await readUserPersistence(electronApp)).toEqual({
@@ -162,16 +164,19 @@ describe('Welcome Dialog', () => {
     /** An existing managed workspace with no remembered selection. */
     const workspacePath = '/ws/welcome-open'
     // The template library already owns the target name in this project.
-    await testSetup.setupFilesystem({
+    testSetup.setWorkspaceFixtures({
       ...createWorkspaceWithTemplateCollections(workspacePath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
       ...createWorkspaceWithCollections(workspacePath, [{
         folderName: 'MyPrompts', displayName: 'My Prompts',
         prompts: [{ id: 'existing-task', title: '', fallbackTitle: 'New Prompt 2', promptText: 'Existing task text' }]
       }])
     })
-    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
-    /** Import before first launch so the managed catalog is already populated. */
-    const name = await testSetup.prepareWorkspaceFixture()
+    testSetup.selectWorkspaceFixture(workspacePath)
+    /** The existing managed database still uses the previous task naming defaults. */
+    const { name, path } = await testSetup.prepareWorkspaceFixture()
+    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(path)} AS fixture`)
+    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 2')
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
     /** Welcome can still be read with no workspace open. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ firstLaunch: true })
     /** Dialog shared by startup and Home. */
