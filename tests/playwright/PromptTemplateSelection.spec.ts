@@ -218,24 +218,24 @@ describe('Prompt template selection', () => {
       await stalePromptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Copy prompt', 'Set Template', 'Add attached note', 'Add attached note More Options', 'Open in editor'])
+    ).toEqual(['Copy Task', 'Set Template', 'Add attached note', 'Add attached note More Options', 'Open in editor'])
     expect(
       await noTemplatePromptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Copy prompt', 'Set Template', 'Add attached note', 'Add attached note More Options', 'Open in editor'])
+    ).toEqual(['Copy Task', 'Set Template', 'Add attached note', 'Add attached note More Options', 'Open in editor'])
     expect(
       await multiTemplatePromptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Copy prompt', 'Set Template', 'Add attached note', 'Add attached note More Options', 'Open in editor'])
+    ).toEqual(['Copy Task', 'Set Template', 'Add attached note', 'Add attached note More Options', 'Open in editor'])
 
     await promptEditor.locator('[data-testid="prompt-template-button"]').click()
     const dialog = mainWindow.getByRole('dialog', { name: 'Select Template' })
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
     await expect(dialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-      'Choose one template, or use the prompt exactly as written. Double-click an option to select it and copy the prompt.'
+      'Choose one template, or use the task exactly as written. Double-click an option to select it and copy the task.'
     )
     expect(Math.abs((await dialog.locator('.cthulhuUiPopupSurface').boundingBox())!.width - 580)).toBeLessThanOrEqual(2)
     const firstBaseCollectionHeader = dialog.locator('.prompt-template-base-collection-header').first()
@@ -594,7 +594,7 @@ describe('Prompt template selection', () => {
     await expect(quickDialog).toBeVisible()
     await expect(quickDialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
     await expect(quickDialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-      'Click a template to apply it and copy this prompt immediately.'
+      'Click a template to apply it and copy this task immediately.'
     )
     await expect(
       quickDialog.locator('[data-testid="prompt-template-option-none"]')

@@ -8,19 +8,19 @@ import {
 } from '@shared/domain/prompt/promptFallbackTitle'
 
 const prompts: PromptFallbackTitleCandidate[] = [
-  { id: 'active-new-prompt', title: 'New Prompt', fallbackTitle: '' },
-  { id: 'fallback-new-prompt', title: '', fallbackTitle: 'New Prompt' }
+  { id: 'active-new-prompt', title: 'New Task', fallbackTitle: '' },
+  { id: 'fallback-new-prompt', title: '', fallbackTitle: 'New Task' }
 ]
 
 describe('prompt fallback title helpers', () => {
   it('shows the explicit title before the fallback title', () => {
-    expect(getPromptDisplayTitle({ title: 'Custom title', fallbackTitle: 'New Prompt' })).toBe(
+    expect(getPromptDisplayTitle({ title: 'Custom title', fallbackTitle: 'New Task' })).toBe(
       'Custom title'
     )
   })
 
   it('shows the fallback title when the explicit title is blank', () => {
-    expect(getPromptDisplayTitle({ title: '   ', fallbackTitle: 'New Prompt' })).toBe('New Prompt')
+    expect(getPromptDisplayTitle({ title: '   ', fallbackTitle: 'New Task' })).toBe('New Task')
   })
 
   it('clears the fallback title when setting an explicit title', () => {
@@ -29,7 +29,7 @@ describe('prompt fallback title helpers', () => {
         prompts,
         promptId: 'fallback-new-prompt',
         currentTitle: '',
-        currentFallbackTitle: 'New Prompt',
+        currentFallbackTitle: 'New Task',
         nextTitle: 'Renamed prompt'
       })
     ).toEqual({ title: 'Renamed prompt', fallbackTitle: '' })
@@ -44,7 +44,7 @@ describe('prompt fallback title helpers', () => {
         currentFallbackTitle: 'Old fallback',
         nextTitle: ''
       })
-    ).toEqual({ title: '', fallbackTitle: 'New Prompt 1' })
+    ).toEqual({ title: '', fallbackTitle: 'New Task 1' })
   })
 
   it('preserves an already untitled prompt fallback when it is available', () => {
@@ -53,10 +53,10 @@ describe('prompt fallback title helpers', () => {
         prompts,
         promptId: 'existing-untitled',
         currentTitle: '',
-        currentFallbackTitle: 'New Prompt 2',
+        currentFallbackTitle: 'New Task 2',
         nextTitle: ''
       })
-    ).toEqual({ title: '', fallbackTitle: 'New Prompt 2' })
+    ).toEqual({ title: '', fallbackTitle: 'New Task 2' })
   })
 
   it('deduplicates an already untitled prompt fallback when it collides', () => {
@@ -65,24 +65,24 @@ describe('prompt fallback title helpers', () => {
         prompts,
         promptId: 'existing-untitled',
         currentTitle: '',
-        currentFallbackTitle: 'New Prompt',
+        currentFallbackTitle: 'New Task',
         nextTitle: ''
       })
-    ).toEqual({ title: '', fallbackTitle: 'New Prompt 1' })
+    ).toEqual({ title: '', fallbackTitle: 'New Task 1' })
   })
 
   it('increments an existing numeric fallback suffix when it collides', () => {
     expect(
       resolvePromptTitleUpdate({
         prompts: [
-          { id: 'existing-new-prompt-1', title: '', fallbackTitle: 'New Prompt 1' }
+          { id: 'existing-new-prompt-1', title: '', fallbackTitle: 'New Task 1' }
         ],
         promptId: 'moved-new-prompt-1',
         currentTitle: '',
-        currentFallbackTitle: 'New Prompt 1',
+        currentFallbackTitle: 'New Task 1',
         nextTitle: ''
       })
-    ).toEqual({ title: '', fallbackTitle: 'New Prompt 2' })
+    ).toEqual({ title: '', fallbackTitle: 'New Task 2' })
   })
 
   it('resolves sibling candidates from prompt ids', () => {
@@ -95,7 +95,7 @@ describe('prompt fallback title helpers', () => {
         promptId: 'new-prompt',
         nextTitle: ''
       })
-    ).toEqual({ title: '', fallbackTitle: 'New Prompt 1' })
+    ).toEqual({ title: '', fallbackTitle: 'New Task 1' })
   })
 
   it('numbers prompt template fallback titles from New Template', () => {

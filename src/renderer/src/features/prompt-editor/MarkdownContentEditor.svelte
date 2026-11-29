@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
+  import { collectionItemLabel, getCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
   import { Repeat } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'
   import AttachedNoteButton from './AttachedNoteButton.svelte'
@@ -80,7 +80,6 @@
     workspaceId,
     promptDraftRecord,
     contentKind = 'prompt',
-    contentLabel = 'prompt',
     metadataTemplateLabel = 'Template',
     metadataTemplateState = 'not-selected',
     modelUri = createPromptEditorModelUri(promptId),
@@ -102,11 +101,6 @@
     onTemplateSelectAndCopy,
     onCopySuccess,
     onBeforeCopy,
-    copyLabel,
-    copyTitle,
-    deleteLabel,
-    deleteDialogTitle,
-    deleteDialogDescription,
     screenMode = PromptCollectionScreenMode.Active,
     status = PromptStatus.Todo,
     finalizedAt = null,
@@ -145,7 +139,6 @@
       isEdited: boolean
     }
     contentKind?: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
-    contentLabel?: string
     metadataTemplateLabel?: string | null
     metadataTemplateState?: 'not-selected' | 'no-template' | 'selected'
     modelUri?: monaco.Uri
@@ -171,11 +164,6 @@
     onCopySuccess?: () => void | Promise<void>
     /** Confirms prompt workflow changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
-    copyLabel?: string
-    copyTitle?: string
-    deleteLabel?: string
-    deleteDialogTitle?: string
-    deleteDialogDescription?: string
     screenMode?: PromptCollectionScreenMode
     status?: PromptContentStatus
     finalizedAt?: string | null
@@ -194,6 +182,9 @@
     onMoveDown: () => Promise<boolean>
     onPromptTreeDrop: (dropPayload: PromptHandleDropPayload | null) => void | Promise<void>
   } = $props()
+
+  /** Names editor actions for the current task, template, or routine. */
+  const itemLabel = $derived(collectionItemLabel[contentKind])
   const systemSettings = getSystemSettingsContext()
   const promptNavigation = getPromptNavigationContext()
   /** Shared typography and line budget before the prompt and its note divide it. */
@@ -717,7 +708,7 @@
     {promptId}
     {promptCollectionId}
     {contentKind}
-    {contentLabel}
+    contentLabel={itemLabel.toLowerCase()}
     title={promptTreeTitle}
     {isDragEnabled}
     {onPromptTreeDrop}
@@ -753,11 +744,11 @@
     {onStatusChange}
     {metadataTemplateLabel}
     {metadataTemplateState}
-    {copyLabel}
-    {copyTitle}
-    {deleteLabel}
-    {deleteDialogTitle}
-    {deleteDialogDescription}
+    copyLabel={`Copy ${itemLabel}`}
+    copyTitle={`Copy ${itemLabel}`}
+    deleteLabel={`Delete ${itemLabel.toLowerCase()}`}
+    deleteDialogTitle={`Delete ${itemLabel}`}
+    deleteDialogDescription={`Are you sure you want to permanently delete this ${itemLabel.toLowerCase()}?`}
     {status}
     isEdited={promptDraftRecord.isEdited}
     {titleAreaHeightPx}

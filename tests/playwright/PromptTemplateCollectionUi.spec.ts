@@ -572,7 +572,7 @@ describe('Prompt template collection UI', () => {
     await expect.poll(() => readRecord(electronApp, 'promptTemplate', newTemplateId!).then(Boolean)).toBe(true)
     await expect.poll(async () => (await readRecord(electronApp, 'promptTemplate', newTemplateId!))?.templateText).toContain('Use {{selection}}.')
 
-    await createdEditor.locator('[data-testid="prompt-copy-button"]').click()
+    await createdEditor.getByRole('button', { name: 'Copy Template', exact: true }).click()
     await expect
       .poll(() => mainWindow.evaluate(() => window.navigator.clipboard.readText()))
       .toBe('Use {{selection}}.')

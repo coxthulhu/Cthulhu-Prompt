@@ -191,12 +191,12 @@ describe('Home Screen', () => {
       await testHelpers.navigateToHomeScreen()
       const promptStat = mainWindow.locator('[data-testid="home-prompt-count-stat"]')
       await expect(promptStat.locator('strong')).toHaveText('5')
-      await expect(promptStat).toContainText('Prompts')
+      await expect(promptStat).toContainText('Tasks, Templates & Routines')
       const promptCollectionStat = mainWindow.locator(
         '[data-testid="home-prompt-collection-count-stat"]'
       )
       await expect(promptCollectionStat.locator('strong')).toHaveText('3')
-      await expect(promptCollectionStat).toContainText('Prompt Collections')
+      await expect(promptCollectionStat.locator('span')).toHaveText('Collections')
     })
 
     test('closes a workspace after category management has mounted', async ({ testSetup }) => {
@@ -281,17 +281,17 @@ describe('Home Screen', () => {
       expect(setupResult.workspaceReady).toBe(true)
       /** All three collection tabs open as part of workspace creation. */
       const tabs = mainWindow.getByTestId('work-tab').getByRole('tab')
-      await expect(tabs).toHaveText(['My Prompts', 'My Templates', 'My Routines'])
+      await expect(tabs).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
-      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
 
       // The newly created session survives a reload with the same selected collection.
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
-      await expect(tabs).toHaveText(['My Prompts', 'My Templates', 'My Routines'])
+      await expect(tabs).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
-      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await testHelpers.navigateToHomeScreen()
       /** Created workspace root shown by the ready-state home screen. */
       const workspacePath = await testHelpers.getDisplayedWorkspacePath()
@@ -371,7 +371,7 @@ describe('Home Screen', () => {
         mainWindow.locator('[data-testid="create-workspace-submit-button"]')
       ).toBeEnabled()
       await mainWindow.click('[data-testid="create-workspace-submit-button"]')
-      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Prompts', 'My Templates', 'My Routines'])
+      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'visible',
@@ -380,7 +380,7 @@ describe('Home Screen', () => {
 
       expect(await testHelpers.isWorkspaceReady()).toBe(true)
 
-      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', { state: 'visible' })
       await mainWindow.waitForSelector('[data-testid^="prompt-editor-"]', {
@@ -391,7 +391,7 @@ describe('Home Screen', () => {
         'Example: Add Birthday Date to Settings Page'
       )
       const secondPrompt = await testHelpers.verifyPromptVisible(
-        'Example: Define Example Prompts in Files'
+        'Example: Define Example Tasks in Files'
       )
       const thirdPrompt = await testHelpers.verifyPromptVisible(
         'Example: Investigate Category Persistence Bug'
@@ -413,7 +413,7 @@ describe('Home Screen', () => {
           )
         }, promptTitle)
       await expect
-        .poll(() => getTemplateLabel('Example: Define Example Prompts in Files'))
+        .poll(() => getTemplateLabel('Example: Define Example Tasks in Files'))
         .toBe('Example: Q&A with Implementation & Testing')
       await expect
         .poll(() => getTemplateLabel('Example: Investigate Category Persistence Bug'))
@@ -434,7 +434,7 @@ describe('Home Screen', () => {
       })
       const bundledFilesPromptTreeRow = mainWindow.locator(
         '[data-testid^="prompt-tree-active-prompt-"]',
-        { hasText: 'Example: Define Example Prompts in Files' }
+        { hasText: 'Example: Define Example Tasks in Files' }
       )
       const categoryPersistencePromptTreeRow = mainWindow.locator(
         '[data-testid^="prompt-tree-active-prompt-"]',
@@ -460,7 +460,7 @@ describe('Home Screen', () => {
       ).toHaveText(/My Routines\s*1 routine/)
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(0)
-      ).toContainText('My Prompts')
+      ).toContainText('My Tasks')
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
       ).toContainText('My Templates')
@@ -483,7 +483,7 @@ describe('Home Screen', () => {
       await expect(mainWindow.getByTestId('prompt-title')).toHaveValue('Update the Changelog')
     })
 
-    test('creates a blank My Prompts collection when examples are disabled', async ({ testSetup }) => {
+    test('creates a blank My Tasks collection when examples are disabled', async ({ testSetup }) => {
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         workspace: { scenario: 'empty', path: '/empty-without-examples', autoSetup: false }
       })
@@ -503,7 +503,7 @@ describe('Home Screen', () => {
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'false')
 
       await mainWindow.click('[data-testid="create-workspace-submit-button"]')
-      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Prompts', 'My Templates', 'My Routines'])
+      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'visible',
@@ -514,7 +514,7 @@ describe('Home Screen', () => {
 
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
       await expect(mainWindow.locator('[data-testid="prompt-collection-header-collection"]')).toHaveText(
-        'My Prompts'
+        'My Tasks'
       )
 
       const screenInfo = await testHelpers.getPromptCollectionScreenInfo()
@@ -531,7 +531,7 @@ describe('Home Screen', () => {
       ).toHaveText(/My Routines\s*0 routines/)
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(0)
-      ).toContainText('My Prompts')
+      ).toContainText('My Tasks')
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
       ).toContainText('My Templates')

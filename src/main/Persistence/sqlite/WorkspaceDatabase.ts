@@ -1,4 +1,7 @@
-import { createStarterCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import { createStarterCollection, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import { getPromptStatusFolderContentIds } from '@shared/domain/markdown-content/MarkdownContent'
+import { PROMPT_STATUS_FOLDERS } from '@shared/domain/prompt/Prompt'
+import { resolveAvailablePromptFallbackTitle, type PromptFallbackTitleCandidate } from '@shared/domain/prompt/promptFallbackTitle'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import Database from 'better-sqlite3'
 import { app } from 'electron'
@@ -84,7 +87,7 @@ const writeProjects = (db: Database.Database, schema: 'main' | 'content', projec
 }
 
 /** Publishes a fully committed file. Validation and failed writes leave the catalog intact. */
-export const publishWorkspace = (source: WorkspaceContents, version: 1 | 2 = 2): string => {
+export const publishWorkspace = (source: WorkspaceContents, version: 1 | 2 | 3 = 3): string => {
   /** Check identities even when filenames differ. */
   const catalog = listWorkspaces()
   /** Apply the same rules used for interactive creation to imported names. */
@@ -147,10 +150,11 @@ export const attachWorkspace = (path: string): { id: string; name: string } => {
   activeDatabasePath = path
   /** The workspace schema version belongs to the portable file. */
   const version = db.pragma('content.user_version', { simple: true })
-  if (version !== 1 && version !== 2) throw new Error('Unsupported workspace database version')
+  if (version !== 1 && version !== 2 && version !== 3) throw new Error('Unsupported workspace database version')
   /** Stable identity for the workspace's private collection ordering. */
   const identity = db.prepare('SELECT id, name FROM content.workspace').get() as { id: string; name: string }
   if (version === 1) upgradeRoutineCollections(db, identity.id)
+  if (version < 3) upgradeTaskNames(db)
   return identity
 }
 
@@ -244,32 +248,81 @@ export const saveWorkspaceOrder = (workspace: Pick<Workspace, 'id' | 'projects'>
   }
 }
 
+/** Finds an available starter name across all collection kinds in the same project. */
+const availableStarterSuffix = (db: Database.Database, projectId: string, folderName: string, excludeId = ''): string => {
+  /** Folder names are compared without spaces or case, excluding the collection being renamed. */
+  const used = new Set(db.prepare(`SELECT lower(json_extract(data, '$.folderName')) FROM content.records
+    JOIN content.project_collections ON collection_id = id
+    WHERE kind = 'promptCollection' AND project_id = ? AND id != ?`).pluck().all(projectId, excludeId))
+  /** The unsuffixed starter occupies position one. */
+  let suffix = 1
+  while (used.has(suffix === 1 ? folderName : folderName + suffix)) suffix++
+  return suffix === 1 ? '' : ` ${suffix}`
+}
+
 /** Adds one empty routine library per legacy project and atomically advances its workspace version. */
 const upgradeRoutineCollections = (db: Database.Database, workspaceId: string): void => {
   SqliteDataAccess.runTransaction(() => {
     /** Existing private order, including legacy projects without explicit positions. */
     const projects = readWorkspaceProjects(workspaceId)
-    /** Collection names are unique across all kinds within the project. */
-    const names = db.prepare(`SELECT lower(json_extract(data, '$.folderName')) FROM content.records
-      JOIN content.project_collections ON collection_id = id WHERE kind = 'promptCollection' AND project_id = ?`).pluck()
     /** The collection record and membership must be committed together. */
     const insertCollection = db.prepare("INSERT INTO content.records VALUES ('promptCollection', ?, ?)")
     /** Associates each new routine collection with its project. */
     const insertMember = db.prepare('INSERT INTO content.project_collections VALUES (?, ?)')
     for (const project of projects) {
-      /** Reserve the first available numbered name when the default already belongs to another collection. */
-      const used = new Set(names.all(project.id))
-      /** The unsuffixed default occupies position one. */
-      let suffix = 1
-      while (used.has(suffix === 1 ? 'myroutines' : `myroutines${suffix}`)) suffix++
       /** Starter appended after this project's existing collections. */
-      const routine = createStarterCollection(compactGuid(randomUUID()), 'routine', suffix === 1 ? '' : ` ${suffix}`)
+      const routine = createStarterCollection(compactGuid(randomUUID()), 'routine', availableStarterSuffix(db, project.id, 'myroutines'))
       insertCollection.run(routine.id, JSON.stringify(routine))
       insertMember.run(routine.id, project.id)
       project.collectionEntries.push(collectionEntryRef(routine.id))
     }
     saveWorkspaceOrder({ id: workspaceId, projects })
     db.pragma('content.user_version = 2')
+  })
+}
+
+/** Renames the old task defaults once, before the workspace records reach the renderer. */
+const upgradeTaskNames = (db: Database.Database): void => {
+  SqliteDataAccess.runTransaction(() => {
+    /** Only task collections own tasks, even though routines use the same record kind. */
+    const collections = db.prepare(`SELECT project_id AS projectId, data FROM content.records
+      JOIN content.project_collections ON collection_id = id
+      WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'prompt'`).all() as { projectId: string; data: string }[]
+    /** Read just the naming fields of untitled items, without loading their editor text. */
+    const untitled = db.prepare(`SELECT id, json_extract(data, '$.title') AS title, json_extract(data, '$.fallbackTitle') AS fallbackTitle
+      FROM content.records WHERE kind = 'prompt' AND json_extract(data, '$.title') = ''`).all() as PromptFallbackTitleCandidate[]
+    /** Status-folder membership supplies the title collision scope. */
+    const byId = new Map(untitled.map((item) => [item.id, item]))
+    /** The collection keeps its identity, membership and saved tab positions. */
+    const renameCollection = db.prepare(`UPDATE content.records SET data = json_set(data, '$.displayName', ?, '$.folderName', ?)
+      WHERE kind = 'promptCollection' AND id = ?`)
+    /** Touch only the generated title so user text and timestamps survive the migration. */
+    const renameTask = db.prepare("UPDATE content.records SET data = json_set(data, '$.fallbackTitle', ?) WHERE kind = 'prompt' AND id = ?")
+    for (const row of collections) {
+      /** The original collection supplies all ordered and finalized task IDs. */
+      const collection: PromptCollection = JSON.parse(row.data)
+      if (collection.displayName === 'My Prompts') {
+        /** Reserve the same next suffix used for other starter collections. */
+        const suffix = availableStarterSuffix(db, row.projectId, 'mytasks', collection.id)
+        renameCollection.run('My Tasks' + suffix, 'MyTasks' + suffix.trim(), collection.id)
+      }
+      for (const folder of PROMPT_STATUS_FOLDERS) {
+        /** Untitled siblings share the normal fallback-title numbering rules. */
+        const siblings = getPromptStatusFolderContentIds(collection, folder.id).flatMap((id) => byId.get(id) ?? [])
+        /** Existing names have priority over incoming defaults. */
+        const used = new Set(siblings.map((item) => item.fallbackTitle))
+        /** Translate only the base default and its generated positive integer suffixes. */
+        const renamed = siblings.filter((item) => /^New Prompt(?: [1-9]\d*)?$/.test(item.fallbackTitle))
+        // Reserve each direct translation before allocating a new number to any collision.
+        for (const item of renamed) item.fallbackTitle = item.fallbackTitle.replace('New Prompt', 'New Task')
+        for (const item of renamed) {
+          if (used.has(item.fallbackTitle)) item.fallbackTitle = resolveAvailablePromptFallbackTitle(siblings, item.id, item.fallbackTitle)
+          used.add(item.fallbackTitle)
+          renameTask.run(item.fallbackTitle, item.id)
+        }
+      }
+    }
+    db.pragma('content.user_version = 3')
   })
 }
 

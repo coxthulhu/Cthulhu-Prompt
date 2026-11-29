@@ -78,8 +78,8 @@ describe('Prompt copy confirmation', () => {
       const original = await readRecord(electronApp, 'prompt', 'direct')
       await editor.getByTestId('prompt-copy-button').click()
       /** Informational dialog explains the source workflow and uses the approved action text. */
-      const confirmation = mainWindow.getByRole('dialog', { name: 'Copy Prompt', exact: true })
-      await expect(confirmation).toContainText(`Copying this prompt will move it from ${status} to In Progress.`)
+      const confirmation = mainWindow.getByRole('dialog', { name: 'Copy Task', exact: true })
+      await expect(confirmation).toContainText(`Copying this task will move it from ${status} to In Progress.`)
       await expect(confirmation.getByTestId('prompt-confirm-copy-button')).toHaveText('Copy and Move')
       expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
       expect(await readRecord(electronApp, 'prompt', 'direct')).toEqual(original)
@@ -134,7 +134,7 @@ describe('Prompt copy confirmation', () => {
             name: selectionMode === 'quick' ? 'Quick Template Selection' : 'Select Template', exact: true
           })
           /** Confirmation must appear only after the chosen row is activated. */
-          const confirmation = mainWindow.getByRole('dialog', { name: 'Copy Prompt', exact: true })
+          const confirmation = mainWindow.getByRole('dialog', { name: 'Copy Task', exact: true })
           await expect(picker).toBeVisible()
           await expect(confirmation).toBeHidden()
           if (selectionMode === 'quick') await picker.getByTestId(choice.option).click()

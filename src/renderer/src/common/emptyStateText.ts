@@ -5,7 +5,7 @@ export const emptyItemsLabel = (
   kind: PromptCollectionKind,
   statusLabel?: string
 ): string => {
-  const items = `${kind}s`
+  const items = `${collectionItemLabel[kind].toLowerCase()}s`
   const status = statusLabel ? `${statusLabel.toLowerCase()} ` : ''
   return `No ${status}${items}`
 }
@@ -19,7 +19,7 @@ export const emptyCollectionMessage = (
 /** Keep typed creation instructions identical apart from the element name. */
 export const createFirstItemMessage = (kind: PromptCollectionKind): string => {
   const buttonLabel = collectionItemLabel[kind]
-  return `Click the Add ${buttonLabel} button to create your first ${kind}.`
+  return `Click the Add ${buttonLabel} button to create your first ${buttonLabel.toLowerCase()}.`
 }
 
 export const NO_TEMPLATE_LABEL = 'No template'

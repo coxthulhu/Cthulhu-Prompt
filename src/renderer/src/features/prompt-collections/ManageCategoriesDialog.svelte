@@ -25,7 +25,7 @@
     normalizeCategoryShortDescription
   } from '@shared/domain/category/Category'
   import { compactGuid } from '@shared/utilities/compactGuid'
-  import type { PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
+  import { collectionItemLabel, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
   import ManagementDialog from '@renderer/common/cthulhu-ui/dialogs/ManagementDialog.svelte'
   import type { ManagementSelectorPanelItem } from '@renderer/common/cthulhu-ui/selectors/ManagementSelectorPanel.svelte'
   import ManagementDescriptionField from '../management/ManagementDescriptionField.svelte'
@@ -88,7 +88,7 @@
     drafts.find((draft) => draft.id === selectedId) ?? null
   )
   /** Singular category membership noun used by selector details. */
-  const contentName = $derived(contentKind)
+  const contentName = $derived(collectionItemLabel[contentKind].toLowerCase())
   /** Total cross-status content membership indexed by category ID. */
   const contentCountByCategoryId = $derived.by<Record<string, number>>(() => {
     /** Content records for the active collection kind. */
@@ -323,7 +323,7 @@
         />
         <ManagementDescriptionField
           id="manage-category-full-description-input"
-          help="Describe what belongs here and how to use these prompts."
+          help={`Describe what belongs here and how to use these ${contentName}s.`}
           modelKey={`${modelOwnerId}-${editorSessionId}-${selectedDraft.id}`}
           bind:value={selectedDraft.description}
         />

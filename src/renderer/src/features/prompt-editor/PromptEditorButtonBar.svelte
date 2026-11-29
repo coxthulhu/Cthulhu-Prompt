@@ -29,8 +29,8 @@
     onTemplateSelectAndCopy,
     // Template editors omit quick selection and retain Copy with this default state.
     templateSelectionState = 'not-selected',
-    copyLabel = 'Copy prompt',
-    copyTitle = 'Copy prompt',
+    copyLabel = 'Copy Task',
+    copyTitle = 'Copy Task',
     onCopySuccess,
     onBeforeCopy
   }: Props = $props()

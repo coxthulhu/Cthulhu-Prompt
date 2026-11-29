@@ -24,12 +24,12 @@ export const loadPromptCollectionInitialData = async (
   const promptCollectionEntry = data.promptCollection.committedStore.getEntry(payload.promptCollectionId)
 
   if (!promptCollectionEntry) {
-    return { success: false, error: 'Prompt collection not loaded' }
+    return { success: false, error: 'Collection not loaded' }
   }
 
   if (!data.workspace.committedStore.getEntry(payload.workspaceId)?.committed.projects.some((project) =>
     project.collectionEntries.some((entry) => entry.id === payload.promptCollectionId))) {
-    return { success: false, error: 'Prompt collection does not belong to the workspace' }
+    return { success: false, error: 'Collection does not belong to the workspace' }
   }
 
   try {
@@ -67,7 +67,7 @@ export const loadPromptCollectionInitialData = async (
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    return { success: false, error: message || 'Failed to load prompt collection initial data' }
+    return { success: false, error: message || 'Failed to load collection data' }
   }
 }
 

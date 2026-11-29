@@ -22,7 +22,7 @@ type PromptStatusItem = SimpleSelectorButtonItem & {
 /** Completion action shared by the current Active statuses. */
 const completeAction: QuickStatusAction = {
   icon: Check,
-  label: 'Complete prompt',
+  label: 'Complete task',
   hoverVariant: 'success',
   testId: 'prompt-complete-button',
   status: PromptStatus.Completed
@@ -35,7 +35,7 @@ const statusPresentation: Record<PromptStatus, PromptStatusItem> = {
     forwardAction: completeAction,
     backwardAction: {
       icon: Clock,
-      label: 'Move prompt to Backlog',
+      label: 'Move task to Backlog',
       hoverVariant: 'neutral',
       testId: 'prompt-backlog-button',
       status: PromptStatus.Backlog
@@ -53,13 +53,13 @@ const statusPresentation: Record<PromptStatus, PromptStatusItem> = {
     forwardAction: completeAction,
     backwardAction: {
       icon: CircleDashed,
-      label: 'Set prompt to Todo',
+      label: 'Set task to Todo',
       hoverVariant: 'neutral',
       testId: 'prompt-previous-status-button',
       status: PromptStatus.Todo
     },
     label: 'In Progress',
-    detail: 'Mark this prompt as underway',
+    detail: 'Mark this task as underway',
     icon: Play,
     iconClass: 'prompt-editor-status-option-icon-in-progress',
     tone: 'warning',
@@ -70,13 +70,13 @@ const statusPresentation: Record<PromptStatus, PromptStatusItem> = {
     id: PromptStatus.Backlog,
     forwardAction: {
       icon: CircleDashed,
-      label: 'Set prompt to Todo',
+      label: 'Set task to Todo',
       hoverVariant: 'neutral',
       testId: 'prompt-todo-button',
       status: PromptStatus.Todo
     },
     label: 'Backlog',
-    detail: 'Save this prompt for future work',
+    detail: 'Save this task for future work',
     icon: Clock,
     iconClass: 'prompt-editor-status-option-icon-todo',
     variant: 'todo',
@@ -86,14 +86,14 @@ const statusPresentation: Record<PromptStatus, PromptStatusItem> = {
     id: PromptStatus.Completed,
     backwardAction: {
       icon: CircleDashed,
-      label: 'Uncomplete prompt',
+      label: 'Uncomplete task',
       hoverVariant: 'neutral',
       testId: 'prompt-uncomplete-button',
       status: PromptStatus.Todo
     },
     label: 'Complete',
     selectedLabel: 'Completed',
-    detail: 'Move this prompt to completed',
+    detail: 'Move this task to completed',
     icon: Check,
     iconClass: 'prompt-editor-status-option-icon-completed',
     tone: 'success',
@@ -104,7 +104,7 @@ const statusPresentation: Record<PromptStatus, PromptStatusItem> = {
     id: PromptStatus.Archived,
     omitFromMenu: true,
     label: 'Archived',
-    detail: 'Archived prompts must be restored to another status',
+    detail: 'Archived tasks must be restored to another status',
     icon: Archive,
     variant: 'archived'
   }

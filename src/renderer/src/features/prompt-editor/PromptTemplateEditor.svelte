@@ -10,16 +10,10 @@
 
   type Props = Omit<
     ComponentProps<typeof MarkdownContentEditor>,
-    | 'contentLabel'
     | 'metadataTemplateLabel'
     | 'metadataTemplateState'
     | 'modelUri'
     | 'compactLayoutMaxWidthPx'
-    | 'copyLabel'
-    | 'copyTitle'
-    | 'deleteLabel'
-    | 'deleteDialogTitle'
-    | 'deleteDialogDescription'
     | 'onTitleChange'
     | 'onTextChange'
   >
@@ -31,15 +25,9 @@
   {...props}
   {promptId}
   contentKind="template"
-  contentLabel="template"
   metadataTemplateLabel={null}
   modelUri={createPromptTemplateEditorModelUri(promptId)}
   compactLayoutMaxWidthPx={PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX}
-  copyLabel="Copy template"
-  copyTitle="Copy template"
-  deleteLabel="Delete template"
-  deleteDialogTitle="Delete Template"
-  deleteDialogDescription="Are you sure you want to permanently delete this template?"
   onTitleChange={(title) => setPromptTemplateTitle(promptId, title)}
   onTextChange={(text, measurement) =>
     setPromptTemplateText(promptId, text, measurement)}

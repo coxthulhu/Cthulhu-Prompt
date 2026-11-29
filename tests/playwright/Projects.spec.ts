@@ -375,7 +375,7 @@ describe('Persisted projects', () => {
     expect(await readRecord(electronApp, 'promptCollection', 'removed-tasks').then(Boolean)).toBe(false)
     expect(await rows(electronApp, `SELECT json_extract(data, '$.displayName') AS name FROM content.records
       JOIN content.project_collections ON collection_id = id WHERE kind = 'promptCollection' AND project_id = ${toSqlText(replacementId)} ORDER BY name`))
-      .toEqual([{ name: 'My Prompts' }, { name: 'My Routines' }, { name: 'My Templates' }])
+      .toEqual([{ name: 'My Routines' }, { name: 'My Tasks' }, { name: 'My Templates' }])
     expect(await readWorkspaceState(electronApp, workspaceId, 'collection-order', 'removed')).toBeNull()
     expect(await readWorkspaceState(electronApp, workspaceId, 'collection-favorites', defaultId)).toBeNull()
     await testHelpers.navigateToHomeScreen()

@@ -48,7 +48,7 @@ export const loadPromptCollectionInitial = async (
 
   // Prune client state against the reconciled collection state after applying the load result.
   if (!promptCollectionsCollection.get(promptCollectionId)) {
-    throw new Error('Prompt collection not loaded after initial load')
+    throw new Error('Collection not loaded after initial load')
   }
   const nextGraph = collectPromptCollectionGraphIds([promptCollectionId])
   /** Remove only notes proven absent from this collection's refreshed graph. */

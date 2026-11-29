@@ -109,7 +109,7 @@ describe('Single prompt editor', () => {
     await expect(mainWindow.locator('.prompt-collection-header-breadcrumb button')).toHaveText([
       'Default Project', 'Content', 'Active', `Prompt ${promptId.slice(1)}`
     ])
-    await expect(mainWindow.getByTestId('prompt-collection-find-button')).toHaveAttribute('title', 'Find in Prompt (Control + F)')
+    await expect(mainWindow.getByTestId('prompt-collection-find-button')).toHaveAttribute('title', 'Find in Task (Control + F)')
     expect(await getMonacoEditorText(mainWindow, BODY)).toBe(`Body ${promptId.slice(1)} Second line Third line`)
     await expect(mainWindow.locator(SCREEN).getByTestId('prompt-open-button')).toHaveCount(0)
     await expect(mainWindow.locator(SCREEN).getByTestId('prompt-close-button')).toBeVisible()

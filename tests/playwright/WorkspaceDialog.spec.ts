@@ -2,9 +2,11 @@ import { basename, join } from 'node:path'
 import { readFile, readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
-import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord, rows } from '../helpers/WorkspaceDatabaseHelpers'
+import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
+import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { checkFileExists, readTextFile } from '../helpers/PromptPersistenceTestHelpers'
-import { readUserPersistence, runSqlQuery, runSqlStatement, seedUserPersistence } from '../helpers/UserPersistenceHelpers'
+import { readUserPersistence, runSqlQuery, runSqlStatement, seedUserPersistence, toSqlText } from '../helpers/UserPersistenceHelpers'
 
 /** Managed-workspace lifecycle across the real renderer, main connection and profile filesystem. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -16,10 +18,64 @@ const fixture = (path: string, name: string, id: string) => createWorkspaceWithC
 }], { settings: { workspaceId: id, workspaceName: name } })
 
 describe('Managed workspace databases', () => {
+  test('migrates saved task names on open and retries a failed rename atomically', async ({ testSetup, electronApp }) => {
+    /** Existing workspace with both generations of fallback titles in the same collection. */
+    const path = '/ws/task-names'
+    await testSetup.setupFilesystem(createWorkspaceWithCollections(path, [{
+      folderName: 'MyPrompts', displayName: 'My Prompts', promptCollectionId: 'tasks',
+      prompts: [
+        { id: 'base', fallbackTitle: 'New Prompt', promptText: 'Keep New Prompt in the body.' },
+        { id: 'one', fallbackTitle: 'New Prompt 1', promptText: '' },
+        { id: 'taken', fallbackTitle: 'New Task', promptText: '' },
+        { id: 'named', title: 'New Prompt', promptText: '' },
+        { id: 'archived', fallbackTitle: 'New Prompt 4', promptText: '', status: PromptStatus.Archived, finalizedAt: '2026-11-01T12:00:00Z' }
+      ]
+    }]))
+    testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(path))
+    /** Preparing the fixture publishes a managed file without opening it. */
+    const name = await testSetup.prepareWorkspaceFixture()
+    /** The secondary connection name allows inspection after a failed Open detaches the workspace. */
+    const profile = await electronApp.evaluate(({ app }) => app.getPath('userData'))
+    /** Attach only while seeding or inspecting the on-disk test database. */
+    const attach = `ATTACH DATABASE ${toSqlText(join(profile, 'Workspaces', name + '.cthulhuprompt'))} AS fixture`
+    await runSqlStatement(electronApp, attach)
+    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 2')
+    await runSqlStatement(electronApp, `CREATE TRIGGER fixture.reject_rename BEFORE UPDATE ON records
+      WHEN OLD.kind = 'prompt' BEGIN SELECT RAISE(ABORT, 'test rename failure'); END`)
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+    /** Open through Home so the failure and retry exercise the production migration. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
+    await mainWindow.getByTestId('open-workspace-button').click()
+    await mainWindow.getByRole('dialog', { name: 'Open Workspace' }).getByRole('button', { name, exact: true }).click()
+    await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Workspace' })).toContainText('test rename failure')
+    await mainWindow.keyboard.press('Escape')
+    testSetup.removeRendererErrorsContaining('IPC invocation error')
+    await runSqlStatement(electronApp, attach)
+    expect(await rows(electronApp, 'PRAGMA fixture.user_version')).toEqual([{ user_version: 2 }])
+    expect(await rows(electronApp, "SELECT json_extract(data, '$.displayName') AS name FROM fixture.records WHERE kind = 'promptCollection' AND id = 'tasks'")).toEqual([{ name: 'My Prompts' }])
+    await runSqlStatement(electronApp, 'DROP TRIGGER fixture.reject_rename')
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.navigateToPromptCollections('My Tasks')
+    expect(await readRecord(electronApp, 'promptCollection', 'tasks')).toMatchObject({ displayName: 'My Tasks', folderName: 'MyTasks' })
+    expect(await readRecord(electronApp, 'prompt', 'base')).toMatchObject({ title: '', fallbackTitle: 'New Task 2', promptText: 'Keep New Prompt in the body.' })
+    expect(await readRecord(electronApp, 'prompt', 'one')).toMatchObject({ fallbackTitle: 'New Task 1' })
+    expect(await readRecord(electronApp, 'prompt', 'taken')).toMatchObject({ fallbackTitle: 'New Task' })
+    expect(await readRecord(electronApp, 'prompt', 'named')).toMatchObject({ title: 'New Prompt' })
+    expect(await readRecord(electronApp, 'prompt', 'archived')).toMatchObject({ fallbackTitle: 'New Task 4' })
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 3 }])
+    // A later user rename must survive another open after the upgrade has committed.
+    await waitForRendererPersistence(mainWindow)
+    await runSqlStatement(electronApp, `UPDATE content.records SET data = json_set(data, '$.displayName', 'My Prompts', '$.folderName', 'MyPrompts')
+      WHERE kind = 'promptCollection' AND id = 'tasks'`)
+    await mainWindow.reload()
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+  })
+
   test('renames the default workspace file and restores its content and tabs at the new path', async ({ testSetup, electronApp }) => {
     /** The real first-launch database is also the source of the example to edit. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ firstLaunch: true })
-    await mainWindow.getByRole('button', { name: 'Open My Prompts' }).click()
+    await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
     /** Workspace identity also owns the user's saved tab session. */
     const workspaceIdentity = async () => (await runSqlQuery(electronApp, 'SELECT id FROM content.workspace')).rows![0].id
     /** Renaming must retain the same file contents and private session owner. */
@@ -57,8 +113,8 @@ describe('Managed workspace databases', () => {
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('workspace-ready-path')).toHaveText(renamed)
     expect(await workspaceIdentity()).toBe(originalId)
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Prompts', 'My Templates', 'My Routines', 'New Tab'])
-    await mainWindow.getByRole('tab', { name: 'My Prompts', exact: true }).click()
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Templates', 'My Routines', 'New Tab'])
+    await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('Keep this edit')
   })
 
@@ -125,7 +181,7 @@ describe('Managed workspace databases', () => {
   test('keeps the original workspace open if remembering the renamed file fails', async ({ testSetup, electronApp }) => {
     /** Simulate a disk write failure after Windows has moved the managed file. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ firstLaunch: true })
-    await mainWindow.getByRole('button', { name: 'Open My Prompts' }).click()
+    await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
     await testHelpers.navigateToHomeScreen()
     /** Original path must remain usable after the transaction rolls back. */
     const original = (await readUserPersistence(electronApp)).lastWorkspaceInfoPath

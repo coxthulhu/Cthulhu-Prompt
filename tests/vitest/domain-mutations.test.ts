@@ -734,7 +734,7 @@ describe('shared domain mutation planners', () => {
         statusFolderId: PromptStatusFolderId.Active,
         contentId: 'prompt',
         title: '',
-        fallbackTitle: 'New Prompt',
+        fallbackTitle: 'New Task',
         promptText: 'Text',
         createdAt: '2026-08-30T12:00:00Z',
         categoryId: null,

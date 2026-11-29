@@ -401,7 +401,7 @@ describe('Prompt categories', () => {
       `[data-testid="category-editor-${PROMPT_CATEGORY_ID}"]`
     )
     await expect(categoryEditor).toContainText('Code Review')
-    await expect(categoryEditor).toContainText('1 prompt')
+    await expect(categoryEditor).toContainText('1 task')
     await expect(categoryEditor).not.toContainText('collection')
     await expect(mainWindow.locator('[data-testid^="prompt-divider-add-category"]')).toHaveCount(0)
     await categoryEditor.locator('[data-testid="category-editor-manage-button"]').click()
@@ -460,14 +460,14 @@ describe('Prompt categories', () => {
     const collapsedCategorySummary = mainWindow.locator(
       `[data-testid="category-collapsed-summary-${PROMPT_CATEGORY_ID}"]`
     )
-    await expect(collapsedCategorySummary).toContainText('1 prompt hidden')
+    await expect(collapsedCategorySummary).toContainText('1 task hidden')
     /** Category drags cannot activate the prompt-only collapsed summary target. */
     await beginPromptTreeCategoryRowDrag(mainWindow, 'Second')
     await moveActiveDragToTarget(
       mainWindow,
       `[data-testid="category-collapsed-summary-${PROMPT_CATEGORY_ID}"]`
     )
-    await expect(collapsedCategorySummary).toContainText('1 prompt hidden')
+    await expect(collapsedCategorySummary).toContainText('1 task hidden')
     await expect(collapsedCategorySummary.locator('.promptDividerRow')).toHaveCount(0)
     await finishActiveDrag(mainWindow)
 
@@ -509,7 +509,7 @@ describe('Prompt categories', () => {
         (await findRecord(electronApp, 'prompt', 'title', 'Uncategorized Prompt'))
       )
       .toMatchObject({ category: PROMPT_CATEGORY_ID })
-    await expect(collapsedCategorySummary).toContainText('2 prompts hidden')
+    await expect(collapsedCategorySummary).toContainText('2 tasks hidden')
 
     /** Reopen the destination category before continuing with editor-handle coverage. */
     await categoryEditor.locator('[data-testid="category-editor-content-toggle"]').click()
@@ -1001,7 +1001,7 @@ describe('Prompt categories', () => {
       /A brief summary to help you recognize this category\./
     )
     await expect(categoryDialog).toHaveText(
-      /Describe what belongs here and how to use these prompts\./
+      /Describe what belongs here and how to use these tasks\./
     )
     /** Rendered dialog width matches the requested desktop design. */
     const dialogWidthPx = await categoryDialog.locator('.cthulhuUiPopupSurface').evaluate(
@@ -1165,8 +1165,8 @@ describe('Prompt categories', () => {
 
     await manageButton.click()
     await expect(reviewSelector).toHaveAttribute('aria-pressed', 'true')
-    await expect(reviewSelector).toContainText('2 prompts')
-    await expect(secondSelector).toContainText('1 prompt')
+    await expect(reviewSelector).toContainText('2 tasks')
+    await expect(secondSelector).toContainText('1 task')
     await expect(saveButton).toBeDisabled()
     await categoryName.fill('Edited Review')
     await secondSelector.click()

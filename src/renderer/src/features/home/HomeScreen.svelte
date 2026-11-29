@@ -180,13 +180,13 @@
             <CountDisplay
               icon={FileText}
               count={promptCount}
-              label="Prompts"
+              label="Tasks, Templates & Routines"
               data-testid="home-prompt-count-stat"
             />
             <CountDisplay
               icon={Folders}
               count={promptCollectionCount}
-              label="Prompt Collections"
+              label="Collections"
               data-testid="home-prompt-collection-count-stat"
             />
           </div>
@@ -231,7 +231,7 @@
           <Row
             icon={LayoutGrid}
             label="Open a new tab to get started"
-            detail="Your prompt collections open in tabs at the top of the window."
+            detail="Your collections open in tabs at the top of the window."
             wrapDetail
             class="p-4"
           >

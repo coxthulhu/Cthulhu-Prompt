@@ -258,9 +258,9 @@
     return promptIds.size
   })
   const workspacePromptCollectionCount = $derived(selectedWorkspacePromptCollections.length)
-  /** Welcome targets the first task collection named My Prompts in workspace order. */
-  const myPrompts = $derived(selectedWorkspacePromptCollections.find(
-    (collection) => collection.kind === 'prompt' && collection.displayName === 'My Prompts'
+  /** Welcome targets the first task collection named My Tasks in workspace order. */
+  const myTasks = $derived(selectedWorkspacePromptCollections.find(
+    (collection) => collection.kind === 'prompt' && collection.displayName === 'My Tasks'
   ))
   /** Mounted prompt-collection screen used for sidebar actions owned by that screen. */
   let promptCollectionScreen = $state<PromptCollectionScreenHandle | null>(null)
@@ -620,16 +620,16 @@
     setSidebarExpanded(true)
   }
 
-  /** Reuses a My Prompts collection tab, opens the collection, or leaves a new tab ready to pick one. */
+  /** Reuses a My Tasks collection tab, opens the collection, or leaves a new tab ready to pick one. */
   const openWelcomeTab = (): void => {
     /** A full-screen prompt tab keeps its independent editor location. */
-    const existing = myPrompts && workTabs.find((tab) => tab.mode.collectionId === myPrompts.id && !tab.mode.openPromptId)
+    const existing = myTasks && workTabs.find((tab) => tab.mode.collectionId === myTasks.id && !tab.mode.openPromptId)
     if (existing) {
       selectWorkTab(existing.id)
       return
     }
     addWorkTab()
-    if (myPrompts) openCollectionInWorkTab(myPrompts.id)
+    if (myTasks) openCollectionInWorkTab(myTasks.id)
   }
 
   /** Closes a work tab; closing the selected tab selects its right neighbour, else its left, else Home. */
@@ -781,7 +781,7 @@
 
 {#if showWelcomeDialog}
   <WelcomeDialog bind:open={showWelcomeDialog}
-    action={isWorkspaceReady ? myPrompts ? 'Open My Prompts' : 'Open New Tab' : null}
+    action={isWorkspaceReady ? myTasks ? 'Open My Tasks' : 'Open New Tab' : null}
     onopen={openWelcomeTab} />
 {/if}
 

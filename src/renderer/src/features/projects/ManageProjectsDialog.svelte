@@ -273,7 +273,7 @@
         />
         <ManagementDescriptionField
           id="manage-project-full-description-input"
-          help="Describe what this project covers and how its prompts are used."
+          help="Describe what this project covers and how its collections are used."
           modelKey={`${modelOwnerId}-${editorSessionId}-${selectedDraft.id}`}
           bind:value={selectedDraft.description}
         />

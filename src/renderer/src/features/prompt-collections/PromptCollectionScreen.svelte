@@ -150,7 +150,7 @@
               {collectionItemLabel[controller.contentKind]}s ({controller.visiblePromptIds.length})
             </h2>
             <p class="mt-6 text-red-500">
-              Error loading {controller.contentKind}s:
+              Error loading {collectionItemLabel[controller.contentKind].toLowerCase()}s:
               {controller.errorMessage}
             </p>
           </div>
@@ -217,7 +217,7 @@
 <ConfirmationDialog
   open={deletePromptCollectionTarget !== null}
   title="Delete Collection"
-  description="This collection and everything inside it will be permanently deleted, including completed and archived prompts."
+  description={`This collection and everything inside it will be permanently deleted, including ${deletePromptCollectionTarget?.kind === 'prompt' ? 'completed and archived tasks' : 'archived items'}.`}
   confirmationText="Yes, I want to delete this collection and all of its contents."
   confirmText="Delete collection"
   confirmTestId="prompt-collection-confirm-delete-button"

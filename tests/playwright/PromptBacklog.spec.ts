@@ -191,7 +191,7 @@ describe('Backlog prompts', () => {
 
     /** Backlog ghost action whose workflow identity must drive prompt creation. */
     const action = mainWindow.locator('[data-testid="prompt-tree-backlog-empty-status"]')
-    await expect(action).toHaveText('No backlog prompts. Click to add.')
+    await expect(action).toHaveText('No backlog tasks. Click to add.')
     await action.click()
 
     await expect(mainWindow.locator('[data-testid="prompt-collection-backlog-filter"]')).toHaveAttribute(

@@ -771,7 +771,7 @@ describe('Prompt collection find dialog', () => {
       await mainWindow.locator(`${promptEditorSelector(promptId)} [data-testid="prompt-delete-more-options-button"]`).click()
       await mainWindow.getByTestId('prompt-delete-menu-item').click()
       /** The foreground confirmation must finish before the collection scope changes. */
-      const dialog = mainWindow.getByRole('dialog', { name: 'Delete Prompt', exact: true })
+      const dialog = mainWindow.getByRole('dialog', { name: 'Delete Task', exact: true })
       await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
       await expect(mainWindow.locator(promptEditorSelector(promptId))).toHaveCount(0)
       await expect.poll(() => getFindMatchesLabelText(mainWindow))

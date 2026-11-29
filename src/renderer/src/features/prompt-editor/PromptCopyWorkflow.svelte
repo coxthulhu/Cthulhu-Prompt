@@ -114,7 +114,7 @@
 
 <PromptTemplateSelectionDialog
   bind:open={isTemplateSelectionDialogOpen}
-  itemLabel={contentKind === 'routine' ? 'routine' : 'prompt'}
+  itemLabel={contentKind === 'routine' ? 'routine' : 'task'}
   {workspaceId}
   mode={templateSelectionMode}
   selectedTemplates={templateSelectionPromptId
@@ -129,8 +129,8 @@
   open={pendingCopyConfirmation !== null}
   variant="informational"
   icon={Copy}
-  title="Copy Prompt"
-  description={`Copying this prompt will move it from ${pendingCopyConfirmation?.status} to In Progress.`}
+  title="Copy Task"
+  description={`Copying this task will move it from ${pendingCopyConfirmation?.status} to In Progress.`}
   confirmText="Copy and Move"
   confirmTestId="prompt-confirm-copy-button"
   closeOnOutsideClick={false}

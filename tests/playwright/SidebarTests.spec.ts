@@ -216,7 +216,7 @@ test.describe('Sidebar Tests', () => {
     })
 
     expect(workspaceSetupResult!.workspaceReady).toBe(true)
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
 
     await testHelpers.navigateToSettingsScreen()
     expect(await testHelpers.getActiveScreen()).toBe('settings')

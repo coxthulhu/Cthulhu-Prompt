@@ -148,28 +148,28 @@
   ]
   const promptDropdownItems: DropdownPopupItem[] = [
     { id: 'improve', label: 'Improve wording', icon: Sparkles, variant: 'accent' },
-    { id: 'copy', label: 'Copy prompt', icon: ClipboardList },
+    { id: 'copy', label: 'Copy Task', icon: ClipboardList },
     { id: 'duplicate', label: 'Duplicate', icon: Copy },
     { id: 'rename', label: 'Rename', icon: Pencil },
-    { id: 'delete', label: 'Delete prompt', icon: Trash2, variant: 'danger' }
+    { id: 'delete', label: 'Delete task', icon: Trash2, variant: 'danger' }
   ]
   const detailedDropdownItems: DropdownPopupMoreOptionsItem[] = [
     {
       id: 'engineering',
       label: 'Engineering Workflows',
-      detailParts: ['18 prompts', 'Updated 12m ago'],
+      detailParts: ['18 tasks', 'Updated 12m ago'],
       icon: Folder
     },
     {
       id: 'release',
       label: 'Release Notes',
-      detailParts: ['9 prompts', 'Updated 1h ago'],
+      detailParts: ['9 tasks', 'Updated 1h ago'],
       icon: FileText
     },
     {
       id: 'review',
       label: 'Code Review',
-      detailParts: ['14 prompts', 'Updated yesterday'],
+      detailParts: ['14 tasks', 'Updated yesterday'],
       icon: ClipboardList
     }
   ]
@@ -195,7 +195,7 @@
       id: 'tasks',
       label: 'Task Collection',
       bullets: [
-        'One-time prompts for individual pieces of work',
+        'One-time tasks for individual pieces of work',
         'Refined with the AI and checked off when they are complete',
         'Guided by an applied template'
       ],
@@ -214,19 +214,19 @@
     {
       id: 'copy-markdown',
       label: 'Copy as Markdown',
-      detail: 'Include title and prompt body',
+      detail: 'Include title and task body',
       icon: ClipboardList
     },
     {
       id: 'duplicate-prompt',
-      label: 'Duplicate Prompt',
+      label: 'Duplicate Task',
       detail: 'Create a copy in this collection',
       icon: Copy
     },
     {
       id: 'archive-prompt',
-      label: 'Archive Prompt',
-      detail: 'Move out of active prompt lists',
+      label: 'Archive Task',
+      detail: 'Move out of active task lists',
       icon: Archive
     }
   ]
@@ -407,8 +407,8 @@
                 {@render componentLabel('CopyButton')}
                 <CopyButton
                   text="Copyable prompt text"
-                  label="Copy prompt"
-                  copiedLabel="Copied prompt"
+                  label="Copy Task"
+                  copiedLabel="Copied Task"
                   testId="test-screen-copy-button"
                 />
               </div>
@@ -468,8 +468,8 @@
                 <div class="variant-controls icon-only-controls">
                   <SplitIconButton
                     icon={Copy}
-                    label="Copy prompt"
-                    title="Copy prompt"
+                    label="Copy Task"
+                    title="Copy Task"
                     mainHoverVariant="accent"
                     moreOptionsHoverVariant="neutral"
                     moreOptions={iconButtonMoreOptionsItems}
@@ -593,8 +593,8 @@
 
             <Card label="Card: Workspace details">
               <div class="flex flex-wrap items-center gap-6 p-4">
-                <CountDisplay icon={FileText} count={24} label="Prompts" />
-                <CountDisplay icon={Folders} count={3} label="Prompt Collections" />
+                <CountDisplay icon={FileText} count={24} label="Tasks, Templates & Routines" />
+                <CountDisplay icon={Folders} count={3} label="Collections" />
                 <CountDisplay count={0} label="Templates" />
               </div>
               <DisplayRow
@@ -661,17 +661,17 @@
                 </div>
 
                 <div class="variant-row">
-                  <span class="text-sm">DropdownPopupSimple: prompts</span>
+                  <span class="text-sm">DropdownPopupSimple: tasks</span>
                   <div class="variant-controls">
                     <DropdownPopupSimple
-                      label="Prompt actions"
+                      label="Task actions"
                       items={promptDropdownItems}
                       testId="prompt-dropdown-menu"
                     >
                       {#snippet trigger(dropdown)}
                         <IconButton
                           icon={MoreHorizontal}
-                          label="Prompt actions"
+                          label="Task actions"
                           ariaHaspopup={dropdown.ariaHaspopup}
                           ariaExpanded={dropdown.ariaExpanded}
                           buttonAction={dropdown.triggerAction}
@@ -734,7 +734,7 @@
                     variant="tile"
                     icon={FileText}
                     text="Bug Triage"
-                    detailParts={['14 prompts', 'Today']}
+                    detailParts={['14 tasks', 'Today']}
                     showChevron={false}
                     testId="test-screen-tile-selector"
                   />
@@ -1135,8 +1135,8 @@
 
 <ConfirmationDialog
   bind:open={ConfirmationDialogOpen}
-  title="Delete Prompt"
-  description="Are you sure you want to permanently delete this prompt?"
+  title="Delete Task"
+  description="Are you sure you want to permanently delete this task?"
   confirmText="Delete"
   onconfirm={() => {
     ConfirmationDialogOpen = false

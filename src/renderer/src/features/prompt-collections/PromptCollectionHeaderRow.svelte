@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { collectionItemLabel, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
   import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
   import PageHeader from '@renderer/common/cthulhu-ui/layout/PageHeader.svelte'
   import { FolderCog, Pencil, Trash2 } from '@lucide/svelte'
@@ -29,7 +30,7 @@
     orderedPromptCount: number
     /** Counts displayed beside registered group filters. */
     statusGroupCounts: Record<PromptStatusFolderId, number>
-    contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
+    contentKind: PromptCollectionKind
     screenMode: PromptCollectionScreenMode
     onDeletePromptCollection: () => void
     onManageCategories: () => void
@@ -63,7 +64,7 @@
       title={collectionDisplayName}
       titleTooltip={collectionDisplayName}
       titleTestId="prompt-collection-title"
-      subtitle={contentKind === 'routine' ? 'Routines' : isTemplateCollection ? 'Prompt Templates' : 'Task Prompts'}
+      subtitle={isTemplateCollection ? 'Prompt Templates' : `${collectionItemLabel[contentKind]}s`}
       subtitleTestId="prompt-collection-subtitle"
     >
       {#snippet titleAction()}
@@ -84,7 +85,7 @@
   <!-- Keep filters and collection actions aligned within the existing virtual row height. -->
   <div class="prompt-collection-toolbar">
       <ButtonBarSelector
-        label={`Filter ${contentKind}s`}
+        label={`Filter ${collectionItemLabel[contentKind].toLowerCase()}s`}
         items={statusFilterItems}
         selectedId={screenMode}
         onselect={onScreenModeChange}

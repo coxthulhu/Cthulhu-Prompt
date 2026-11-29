@@ -20,7 +20,7 @@
   let {
     onAddPrompt,
     mode = 'add',
-    contentLabel = 'Prompt',
+    contentLabel = 'Task',
     disabled = false,
     revealed = false,
     testId,
@@ -30,7 +30,7 @@
   }: {
     onAddPrompt?: () => void
     mode?: 'add' | 'separator'
-    contentLabel?: 'Prompt' | 'Template' | 'Routine'
+    contentLabel?: 'Task' | 'Template' | 'Routine'
     disabled?: boolean
     /** Keeps the add button visible while retaining hover and focus colors. */
     revealed?: boolean

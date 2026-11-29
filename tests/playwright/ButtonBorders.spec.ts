@@ -150,14 +150,14 @@ describe('Button styling', () => {
     await expect(disabledToggleButton).toHaveCSS('border-top-color', neutralBorder)
 
     const compoundButton = mainWindow.locator('.cthulhuUiSplitIconButton').filter({
-      has: mainWindow.getByRole('button', { name: 'Copy prompt', exact: true })
+      has: mainWindow.getByRole('button', { name: 'Copy Task', exact: true })
     })
     const compoundMainButton = compoundButton.getByRole('button', {
-      name: 'Copy prompt',
+      name: 'Copy Task',
       exact: true
     })
     const compoundChevronButton = compoundButton.getByRole('button', {
-      name: 'Copy prompt More Options',
+      name: 'Copy Task More Options',
       exact: true
     })
     // Both actions retain outer borders around a single shared divider.
@@ -195,13 +195,13 @@ describe('Button styling', () => {
     await mainWindow.keyboard.press('Escape')
 
     const simpleDropdownTrigger = mainWindow.getByRole('button', {
-      name: 'Prompt actions',
+      name: 'Task actions',
       exact: true
     })
     await simpleDropdownTrigger.click()
     const simpleDropdownItem = mainWindow
-      .getByRole('menu', { name: 'Prompt actions' })
-      .getByRole('menuitem', { name: 'Copy prompt', exact: true })
+      .getByRole('menu', { name: 'Task actions' })
+      .getByRole('menuitem', { name: 'Copy Task', exact: true })
     await simpleDropdownItem.hover()
     await expect(simpleDropdownItem).toHaveCSS('background-color', neutralFill)
     await mainWindow.keyboard.press('Escape')
@@ -425,13 +425,13 @@ describe('Button styling', () => {
 
     // Both menu row variants follow the same idle-to-hover foreground transition.
     const simpleDropdownTrigger = mainWindow.getByRole('button', {
-      name: 'Prompt actions',
+      name: 'Task actions',
       exact: true
     })
     await simpleDropdownTrigger.click()
     const simpleDropdownItem = mainWindow
-      .getByRole('menu', { name: 'Prompt actions' })
-      .getByRole('menuitem', { name: 'Copy prompt', exact: true })
+      .getByRole('menu', { name: 'Task actions' })
+      .getByRole('menuitem', { name: 'Copy Task', exact: true })
     await expect(simpleDropdownItem).toHaveCSS('color', hoverableText)
     await expect(simpleDropdownItem.locator('svg')).toHaveCSS('color', hoverableIcon)
     await simpleDropdownItem.hover()
@@ -442,7 +442,7 @@ describe('Button styling', () => {
     // Detailed menu subtitles join their title and icon at full white on hover.
     const compoundChevronButton = mainWindow
       .locator('.cthulhuUiSplitIconButton')
-      .getByRole('button', { name: 'Copy prompt More Options', exact: true })
+      .getByRole('button', { name: 'Copy Task More Options', exact: true })
     await compoundChevronButton.click()
     const detailedDropdownItem = mainWindow
       .locator('[data-testid="icon-button-more-options-menu"]')

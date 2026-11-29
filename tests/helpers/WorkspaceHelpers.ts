@@ -29,7 +29,7 @@ export async function setupWorkspaceViaUI(page: Page, name: string): Promise<{
   }
 }
 
-/** Creates a workspace and waits for its automatically selected My Prompts collection. */
+/** Creates a workspace and waits for its automatically selected My Tasks collection. */
 export async function createWorkspaceViaUI(page: Page): Promise<{
   setupDialogAppeared: boolean
   workspaceReady: boolean

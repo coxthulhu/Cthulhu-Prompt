@@ -86,7 +86,7 @@
     open?: boolean
     workspaceId: string | null
     /** Identifies the item being copied in the picker instructions. */
-    itemLabel: 'prompt' | 'routine'
+    itemLabel: 'task' | 'routine'
     selectedTemplates?: PromptTemplateReference[] | null
     mode?: TemplateDialogMode
     onselect: (templates: PromptTemplateReference[] | null) => void | Promise<void>

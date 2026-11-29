@@ -771,7 +771,7 @@
 {/snippet}
 
 {#snippet collapsedSummaryRow({ row, rowId, rowHeightPx })}
-  {@const summaryText = `${row.promptCount} ${contentKind}${row.promptCount === 1 ? '' : 's'} hidden. Click to expand...`}
+  {@const summaryText = `${row.promptCount} ${collectionItemLabel[contentKind].toLowerCase()}${row.promptCount === 1 ? '' : 's'} hidden. Click to expand...`}
   <DropTarget
     getOptions={() => getPromptDividerDropOptions(rowId, row.categoryId, null)}
     class="h-full"

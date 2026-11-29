@@ -23,7 +23,7 @@ export const getCollectionContentKind = (kind: PromptCollectionKind): PromptColl
   kind === 'template' ? 'template' : 'prompt'
 
 /** Singular noun used for content actions and collection summaries. */
-export const collectionItemLabel = { prompt: 'Prompt', template: 'Template', routine: 'Routine' } as const
+export const collectionItemLabel = { prompt: 'Task', template: 'Template', routine: 'Routine' } as const
 
 /** Ordered prompt or template reference stored inside one category group. */
 export type CategoryOrderEntryRef = PromptEntryRef | PromptTemplateEntryRef | NoteEntryRef

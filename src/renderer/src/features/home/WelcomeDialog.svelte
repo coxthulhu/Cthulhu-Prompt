@@ -47,7 +47,7 @@
       description="You can rename the default workspace on Home, and rename its project and collections from a New Tab. Use the tabs at the top to switch between open collections."
     >
       {#snippet tip()}
-        To open another prompt collection, click + (New Tab) and choose it from the list.
+        To open another collection, click + (New Tab) and choose it from the list.
       {/snippet}
     </NumberedStepRow>
     <NumberedStepRow
@@ -66,8 +66,8 @@
     <NumberedStepRow
       number={3}
       icon={FileText}
-      title="Add a prompt task"
-      description="Select the My Prompts tab and add the change you want your AI to make. Include context, requirements, and details. Name your tasks and group them into custom categories."
+      title="Add a task"
+      description="Select the My Tasks tab and add the change you want your AI to make. Include context, requirements, and details. Name your tasks and group them into custom categories."
     >
       {#snippet tip()}
         Backlog<ArrowRight size={14} aria-hidden="true" />
@@ -80,7 +80,7 @@
       number={4}
       icon={Zap}
       title="Pick a template. Copy and go."
-      description="Use the quick template button in the prompt editor to assign a template, or choose no template, and copy the combined text. Paste into your AI tool and send it off!"
+      description="Use the quick template button in the task editor to assign a template, or choose no template, and copy the combined text. Paste into your AI tool and send it off!"
     >
       {#snippet tip()}
         <Check size={16} class="welcomeCheck shrink-0" aria-hidden="true" />

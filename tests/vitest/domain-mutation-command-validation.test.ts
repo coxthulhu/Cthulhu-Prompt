@@ -176,7 +176,7 @@ describe('domain mutation command validation', () => {
       promptCollectionId: 'prompts',
       contentId: 'prompt',
       title: '',
-      fallbackTitle: 'New Prompt',
+      fallbackTitle: 'New Task',
       promptText: '',
       createdAt,
       categoryId: null,

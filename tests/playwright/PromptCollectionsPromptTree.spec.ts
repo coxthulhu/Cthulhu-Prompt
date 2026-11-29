@@ -564,13 +564,13 @@ describe('Prompt collection prompt tree', () => {
     )
     await expect(mainWindow.locator(CATEGORY_ADD_TO_TOP_BUTTON)).toHaveAttribute(
       'aria-label',
-      'Add Prompt to top of category Category'
+      'Add Task to top of category Category'
     )
     await mainWindow.locator(CATEGORY_ADD_TO_TOP_BUTTON).click()
     /** Newly biased editor identified by its generated untitled-prompt placeholder. */
     const createdEditor = mainWindow
       .locator(PROMPT_EDITOR_PREFIX_SELECTOR)
-      .filter({ has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Prompt"]`) })
+      .filter({ has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Task"]`) })
     await expect(createdEditor).toHaveCount(1)
     /** Stable generated ID used to compare the category's resulting tree order. */
     const createdPromptId = (await createdEditor.getAttribute('data-testid'))!.replace(
@@ -658,7 +658,7 @@ describe('Prompt collection prompt tree', () => {
 
     /** Newly created editor proves the inline action follows normal category creation. */
     const editor = mainWindow.locator(PROMPT_EDITOR_PREFIX_SELECTOR).filter({
-      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Prompt"]`)
+      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Task"]`)
     })
     await expect(editor).toHaveCount(1)
     /** Generated ID connects the focused editor with its replacement tree row. */
@@ -694,7 +694,7 @@ describe('Prompt collection prompt tree', () => {
 
     /** Active ghost action that creates the first uncategorized prompt. */
     const action = mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')
-    await expect(action).toHaveText('No active prompts. Click to add.')
+    await expect(action).toHaveText('No active tasks. Click to add.')
     await expect(action).toHaveCSS('font-size', '14px')
     /** Unindented shared row geometry used by a status-level action. */
     const actionRow = action.locator('..').locator('..')
@@ -709,7 +709,7 @@ describe('Prompt collection prompt tree', () => {
     )
     /** Newly created editor proves the status action follows normal collection creation. */
     const editor = mainWindow.locator(PROMPT_EDITOR_PREFIX_SELECTOR).filter({
-      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Prompt"]`)
+      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Task"]`)
     })
     await expect(editor).toHaveCount(1)
     /** Generated identity connects the focused editor with its new Active tree row. */
@@ -887,7 +887,7 @@ describe('Prompt collection prompt tree', () => {
     await testHelpers.navigateToPromptCollections(COMPLETED_TREE_COLLECTION_NAME)
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
     await expect(mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')).toHaveText(
-      'No active prompts. Click to add.'
+      'No active tasks. Click to add.'
     )
     await expect(mainWindow.locator(PROMPT_TREE_HOST_SELECTOR)).toHaveCount(0)
     await mainWindow.locator('[data-testid="prompt-collection-active-filter"]').click()
@@ -1256,7 +1256,7 @@ describe('Prompt collection prompt tree', () => {
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
     await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
 
-    await expect(mainWindow.locator(UNOPENED_COLLECTION_PROMPT_1_SELECTOR)).toHaveText('New Prompt')
-    await expect(mainWindow.locator(UNOPENED_COLLECTION_PROMPT_2_SELECTOR)).toHaveText('New Prompt 1')
+    await expect(mainWindow.locator(UNOPENED_COLLECTION_PROMPT_1_SELECTOR)).toHaveText('New Task')
+    await expect(mainWindow.locator(UNOPENED_COLLECTION_PROMPT_2_SELECTOR)).toHaveText('New Task 1')
   })
 })

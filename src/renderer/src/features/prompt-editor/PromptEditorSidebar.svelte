@@ -21,7 +21,7 @@
     promptId,
     promptCollectionId,
     contentKind = 'prompt',
-    contentLabel = 'prompt',
+    contentLabel = 'task',
     title,
     isDragEnabled = true,
     onPromptTreeDrop

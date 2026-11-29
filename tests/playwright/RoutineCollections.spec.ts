@@ -14,7 +14,7 @@ describe('Routine collections', () => {
   test('copies active and archived routines with templates and restores them after fullscreen archiving', async ({ testSetup, electronApp }) => {
     /** First launch supplies the bundled routine and workspace-wide template library. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
-    await mainWindow.getByRole('button', { name: 'Open My Prompts' }).click()
+    await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
     await mainWindow.getByRole('tab', { name: 'My Routines' }).click()
     await stubClipboard(mainWindow)
     /** Persisted example supplies the expected plain clipboard text and stable editor identity. */
@@ -28,7 +28,7 @@ describe('Routine collections', () => {
     await expect(editor.locator('.prompt-editor-metadata-template')).toHaveText('No template')
     for (let copy = 0; copy < 2; copy++) {
       await mainWindow.evaluate(() => navigator.clipboard.writeText(''))
-      await editor.getByRole('button', { name: 'Copy routine', exact: true }).click()
+      await editor.getByRole('button', { name: 'Copy Routine', exact: true }).click()
       await expect.poll(() => readClipboardText(mainWindow)).toBe(routine.promptText)
     }
     await waitForRendererPersistence(mainWindow)
@@ -54,7 +54,7 @@ describe('Routine collections', () => {
     const archived = await readRecord(electronApp, 'prompt', routine.id)
     expect(archived).toMatchObject({ status: 'Archived', templates: [{ id: template.id }], finalizedAt: expect.any(String) })
     await mainWindow.evaluate(() => navigator.clipboard.writeText(''))
-    await editor.getByRole('button', { name: 'Copy routine', exact: true }).click()
+    await editor.getByRole('button', { name: 'Copy Routine', exact: true }).click()
     await expect.poll(() => readClipboardText(mainWindow)).toBe(wrapped)
     await waitForRendererPersistence(mainWindow)
     expect(await readRecord(electronApp, 'prompt', routine.id)).toEqual(archived)
@@ -81,7 +81,7 @@ describe('Routine collections', () => {
   test('accepts routine-to-routine moves and rejects moves to task and template libraries', async ({ testSetup, electronApp }) => {
     /** Exercise the main move command with the same current revisions a renderer sends. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
-    await mainWindow.getByRole('button', { name: 'Open My Prompts' }).click()
+    await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
     await mainWindow.getByTestId('new-tab-button').click()
     await mainWindow.locator('button[data-testid^="new-tab-new-collection-"]').first().click()
     await mainWindow.getByTestId('create-prompt-collection-type-routine').click()
@@ -92,7 +92,7 @@ describe('Routine collections', () => {
     const routine = (await findRecord(electronApp, 'prompt', 'title', 'Update the Changelog'))!
     const source = (await findCollection(electronApp, 'MyRoutines', 'routine'))!
     const workspaceId = String((await rows(electronApp, 'SELECT id FROM content.workspace'))[0].id)
-    for (const [folder, kind] of [['MyPrompts', 'prompt'], ['MyTemplates', 'template'], ['OtherRoutines', 'routine']] as const) {
+    for (const [folder, kind] of [['MyTasks', 'prompt'], ['MyTemplates', 'template'], ['OtherRoutines', 'routine']] as const) {
       /** Only the final destination shares the routine workflow. */
       const destination = (await findCollection(electronApp, folder, kind))!
       const result = await mainWindow.evaluate(async ({ workspaceId, from, to, id }) => {
@@ -151,7 +151,7 @@ describe('Routine collections', () => {
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect.poll(() => findCollection(electronApp, 'MyRoutines3', 'routine')).toMatchObject({ displayName: 'My Routines 3' })
     expect(await routineNames()).toEqual([{ name: 'My Routines 3' }])
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 2 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 3 }])
     expect(await readRecord(electronApp, 'promptCollection', 'tasks')).toMatchObject({ kind: 'prompt', displayName: 'my routines' })
     await deleteStarter()
     await waitForRendererPersistence(mainWindow)

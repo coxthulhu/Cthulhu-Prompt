@@ -1,4 +1,4 @@
-import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import { collectionItemLabel, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import { getOrderedMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { formatPromptModifiedRelative } from '@renderer/features/prompt-editor/promptModifiedTime'
 
@@ -6,7 +6,7 @@ import { formatPromptModifiedRelative } from '@renderer/features/prompt-editor/p
 export type PromptCollectionDetails = {
   /** Active content count, including Backlog for task collections. */
   count: number
-  /** Count with its content noun, such as "3 prompts". */
+  /** Count with its content noun, such as "3 tasks". */
   countText: string
   /** Capitalized time since the newest content change, or null when no content has a modification time. */
   modifiedText: string | null
@@ -40,7 +40,7 @@ export const getPromptCollectionDetails = (
 
   return {
     count: entryIds.length,
-    countText: `${entryIds.length} ${promptCollection.kind}${entryIds.length === 1 ? '' : 's'}`,
+    countText: `${entryIds.length} ${collectionItemLabel[promptCollection.kind].toLowerCase()}${entryIds.length === 1 ? '' : 's'}`,
     modifiedText: relativeTime && `${relativeTime[0]!.toUpperCase()}${relativeTime.slice(1)}`
   }
 }

@@ -143,7 +143,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       '[data-testid="category-editor-template-category"]'
     )
     await expect(categoryEditor).toContainText('1 template')
-    await expect(categoryEditor).not.toContainText('completed prompt')
+    await expect(categoryEditor).not.toContainText(/completed/i)
     await expect(
       categoryEditor.locator('[data-testid="category-drag-handle"]')
     ).toBeVisible()
@@ -615,7 +615,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     )
     await expect(deleteDialog).toBeVisible()
     await expect(deleteDialog).toContainText(
-      'This collection and everything inside it will be permanently deleted, including completed and archived prompts.'
+      'This collection and everything inside it will be permanently deleted, including completed and archived tasks.'
     )
     /** Acknowledgement must gate deletion and reset after dismissing the dialog. */
     const acknowledgement = deleteDialog.getByRole('checkbox', {
@@ -739,7 +739,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(mainWindow.locator(PROMPT_COLLECTION_HOST)).toBeVisible()
     await expect(mainWindow.locator(PROMPT_TREE_HOST)).toHaveCount(0)
     await expect(mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')).toHaveText(
-      'No active prompts. Click to add.'
+      'No active tasks. Click to add.'
     )
     // The selected collection is represented by the collection action, not a duplicate category row.
     await expect(
@@ -751,7 +751,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(
       mainWindow
         .locator(PROMPT_COLLECTION_HOST)
-        .getByText('No active prompts in this collection.')
+        .getByText('No active tasks in this collection.')
     ).toBeVisible()
     expect((await findCollection(electronApp, 'TestCollection'))?.settings.collectionDescription).toBeNull()
 
@@ -761,7 +761,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
       const emptyMessage = Array.from(host.querySelectorAll('p')).find(
         (paragraph) =>
-          paragraph.textContent?.trim() === 'No active prompts in this collection.'
+          paragraph.textContent?.trim() === 'No active tasks in this collection.'
       )
       const placeholderRow = emptyMessage?.closest('.prompt-collection-section-row')
       return Boolean(placeholderRow?.querySelector('.promptCollectionSectionGutter'))
@@ -842,7 +842,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     ).toBeLessThanOrEqual(0)
     /** Header geometry guards the fixed virtualizer estimate and toolbar alignment. */
     const rootHeaderGeometry = await rootHeader.evaluate((element) => {
-      const filterBar = element.querySelector<HTMLElement>('[role="group"][aria-label="Filter prompts"]')
+      const filterBar = element.querySelector<HTMLElement>('[role="group"][aria-label="Filter tasks"]')
       const titleRow = element.querySelector<HTMLElement>('.prompt-collection-screen-header')
       const subtitle = element.querySelector<HTMLElement>('[data-testid="prompt-collection-subtitle"]')
       const titleLine = element.querySelector<HTMLElement>('.cthulhuUiPageHeaderTitleLine')

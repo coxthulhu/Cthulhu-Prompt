@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
+import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections, getWorkspaceInfoPath } from '../fixtures/WorkspaceFixtures'
 import {
   readUserPersistence,
   readTabSession,
@@ -24,16 +24,16 @@ describe('Welcome Dialog', () => {
     /** Visible introduction whose persistence must not depend on closing it. */
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
     await expect(welcome).toBeVisible()
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
     expect((await runSqlQuery(electronApp, "SELECT COUNT(*) AS count FROM content.records WHERE kind = 'promptTemplate'")).rows)
       .toEqual([{ count: 3 }])
     await expect(welcome.getByRole('heading', { level: 2 })).toHaveText([
       'Make the workspace yours',
       'Build a prompt template',
-      'Add a prompt task',
+      'Add a task',
       'Pick a template. Copy and go.'
     ])
-    await expect(welcome.getByRole('button', { name: 'Open My Prompts' })).toBeVisible()
+    await expect(welcome.getByRole('button', { name: 'Open My Tasks' })).toBeVisible()
     await expect(welcome.getByRole('button', { name: /workspace/i })).toHaveCount(0)
     await expect(welcome.locator('[data-testid="dialog-subtitle"]')).toHaveText(
       'Your first prompt, from workspace to clipboard.'
@@ -43,10 +43,10 @@ describe('Welcome Dialog', () => {
     await expect(steps).toHaveCount(4)
     await expect(steps.nth(0)).toContainText('rename the default workspace on Home, and rename its project and collections')
     await expect(steps.nth(0)).toContainText('tabs at the top to switch between open collections')
-    await expect(steps.nth(0)).toContainText('open another prompt collection, click + (New Tab)')
+    await expect(steps.nth(0)).toContainText('open another collection, click + (New Tab)')
     await expect(steps.nth(1)).toContainText('Optional')
     await expect(steps.nth(1)).toContainText('My Templates tab')
-    await expect(steps.nth(2)).toContainText('My Prompts tab')
+    await expect(steps.nth(2)).toContainText('My Tasks tab')
     await expect.poll(async () => (await readUserPersistence(electronApp)).hasShownWelcome).toBe(1)
     await expect(welcome).toBeVisible()
     /** Real profile path verifies the default went into the managed workspace folder. */
@@ -54,8 +54,8 @@ describe('Welcome Dialog', () => {
     expect((await readUserPersistence(electronApp)).lastWorkspaceInfoPath).toBe(join(profile, 'Workspaces', 'DefaultWorkspace.cthulhuprompt'))
     await welcome.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(welcome).toHaveCount(0)
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Prompts', 'My Templates', 'My Routines'])
-    await expect(mainWindow.getByRole('tab', { name: 'My Prompts', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
+    await expect(mainWindow.getByRole('tab', { name: 'My Tasks', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(3)
     await mainWindow.getByTestId('prompt-title').first().fill('My first edit')
     // Leaving the workspace flushes pending edits; opening it again checks persistence.
@@ -70,7 +70,7 @@ describe('Welcome Dialog', () => {
     await expect(welcome).toHaveCount(0)
     await mainWindow.getByTestId('open-workspace-button').click()
     await mainWindow.getByRole('dialog', { name: 'Open Workspace' }).getByRole('button', { name: 'Default Workspace', exact: true }).click()
-    await mainWindow.getByRole('tab', { name: 'My Prompts', exact: true }).click()
+    await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('My first edit')
   })
 
@@ -136,32 +136,39 @@ describe('Welcome Dialog', () => {
     await expect(mainWindow.getByRole('dialog', { name: 'Open Workspace' })).toContainText('No workspaces available')
   })
 
-  test('opens My Prompts from Home and reopens its collection when the tab was closed', async ({ testSetup }) => {
+  test('opens My Tasks from Home and reopens its collection when the tab was closed', async ({ testSetup }) => {
     /** New users start with all three starter collections open. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
     /** Primary action reused on first launch and when reopened from Home. */
-    const open = mainWindow.getByRole('button', { name: 'Open My Prompts', exact: true })
+    const open = mainWindow.getByRole('button', { name: 'Open My Tasks', exact: true })
     await open.click()
     /** Work tab order distinguishes selection from opening a duplicate tab. */
     const tabs = mainWindow.getByTestId('work-tab').getByRole('tab')
     await mainWindow.getByTestId('nav-button-home').click()
     await mainWindow.getByTestId('show-welcome-button').click()
     await open.click()
-    await expect(tabs).toHaveText(['My Prompts', 'My Templates', 'My Routines'])
+    await expect(tabs).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     await expect(tabs).toHaveText(['My Templates', 'My Routines'])
     await mainWindow.getByTestId('nav-button-home').click()
     await mainWindow.getByTestId('show-welcome-button').click()
     await open.click()
-    await expect(tabs).toHaveText(['My Templates', 'My Routines', 'My Prompts'])
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+    await expect(tabs).toHaveText(['My Templates', 'My Routines', 'My Tasks'])
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
   })
 
-  test('leaves a populated catalog alone and opens a New Tab if My Prompts is absent', async ({ testSetup, electronApp }) => {
+  test('leaves a populated catalog alone and opens a New Tab if My Tasks is absent', async ({ testSetup, electronApp }) => {
     /** An existing managed workspace with no remembered selection. */
     const workspacePath = '/ws/welcome-open'
-    await testSetup.setupFilesystem(createWorkspaceWithCollections(workspacePath, []))
+    // The template library already owns the target name in this project.
+    await testSetup.setupFilesystem({
+      ...createWorkspaceWithTemplateCollections(workspacePath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
+      ...createWorkspaceWithCollections(workspacePath, [{
+        folderName: 'MyPrompts', displayName: 'My Prompts',
+        prompts: [{ id: 'existing-task', title: '', fallbackTitle: 'New Prompt 2', promptText: 'Existing task text' }]
+      }])
+    })
     testSetup.selectWorkspaceFixture(getWorkspaceInfoPath(workspacePath))
     /** Import before first launch so the managed catalog is already populated. */
     const name = await testSetup.prepareWorkspaceFixture()
@@ -188,6 +195,11 @@ describe('Welcome Dialog', () => {
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect(mainWindow.getByTestId('work-tab')).toHaveCount(2)
     await expect(mainWindow.getByTestId('work-tab').last()).toHaveAttribute('data-selected', 'true')
+    await mainWindow.getByText('My Tasks 2', { exact: true }).click()
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks 2')
+    await expect(mainWindow.getByTestId('prompt-title')).toHaveAttribute('placeholder', 'New Task 2...')
+    await mainWindow.getByTestId('prompt-divider-add-initial').click()
+    await expect(mainWindow.getByTestId('prompt-title').first()).toHaveAttribute('placeholder', 'New Task...')
   })
 
   test('keeps content and actions reachable at the minimum window size', async ({ electronApp, testSetup }) => {
@@ -209,7 +221,7 @@ describe('Welcome Dialog', () => {
       return bounds.top >= -1 && bounds.bottom <= window.innerHeight + 1
     })).toBe(true)
     await expect(welcome.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
-    await expect(welcome.getByRole('button', { name: 'Open My Prompts' })).toBeInViewport({ ratio: 1 })
+    await expect(welcome.getByRole('button', { name: 'Open My Tasks' })).toBeInViewport({ ratio: 1 })
     await expect(welcome.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
     /** Shared row columns must stay aligned when descriptions and tips wrap. */
     const rows = welcome.getByRole('listitem')
@@ -240,7 +252,7 @@ describe('Welcome Dialog', () => {
     })).toBe(true)
     await welcome.getByRole('heading', { name: 'Pick a template. Copy and go.', exact: true }).scrollIntoViewIfNeeded()
     await expect(welcome.getByRole('heading', { name: 'Pick a template. Copy and go.', exact: true })).toBeInViewport()
-    await expect(welcome.getByRole('button', { name: 'Open My Prompts' })).toBeInViewport({ ratio: 1 })
+    await expect(welcome.getByRole('button', { name: 'Open My Tasks' })).toBeInViewport({ ratio: 1 })
     await expect(welcome.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
   })
 })

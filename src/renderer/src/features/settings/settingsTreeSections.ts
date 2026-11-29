@@ -19,7 +19,7 @@ export const settingsTreeSections: SettingsTreeSection[] = [
     targetTestId: 'settings-section-editor-layout',
     rows: [
       { id: 'font-size', label: 'Font Size', targetTestId: 'editor-layout-font-size-row' },
-      { id: 'new-prompt-focus', label: 'New Prompt Focus', targetTestId: 'editor-layout-new-prompt-focus-row' },
+      { id: 'new-prompt-focus', label: 'New Item Focus', targetTestId: 'editor-layout-new-prompt-focus-row' },
       { id: 'min-lines', label: 'Minimum Line Count', targetTestId: 'editor-layout-min-lines-row' },
       { id: 'max-lines', label: 'Maximum Line Count', targetTestId: 'editor-layout-max-lines-row' },
       { id: 'note-reserved-lines', label: 'Attached Note Reserved Lines', targetTestId: 'editor-layout-note-reserved-lines-row' },

@@ -80,7 +80,7 @@ describe('Prompt collection storage', () => {
     // The created task collection identifies its type in the overview header.
     await expect(
       mainWindow.getByTestId('prompt-collection-subtitle')
-    ).toHaveText('Task Prompts')
+    ).toHaveText('Tasks')
     await expect(mainWindow.locator('[data-testid="prompt-collection-manage-categories-button"]')).toBeVisible()
     await expect(mainWindow.locator('[data-testid^="prompt-divider-add-category-"]')).toHaveCount(0)
 
@@ -197,7 +197,7 @@ describe('Prompt collection storage', () => {
       .click()
     await mainWindow.locator('[data-testid="prompt-delete-menu-item"]').click()
     await mainWindow
-      .locator('[role="dialog"][aria-label="Delete Prompt"] button:has-text("Delete")')
+      .locator('[role="dialog"][aria-label="Delete Task"] button:has-text("Delete")')
       .click()
     await expect
       .poll(() => readPromptCollectionEntryIds(electronApp, ALPHA_NAME))

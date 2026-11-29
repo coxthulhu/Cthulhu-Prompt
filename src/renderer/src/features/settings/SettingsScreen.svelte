@@ -78,14 +78,14 @@
     {
       id: 'title',
       label: 'Title',
-      detail: 'Start by naming your prompt',
+      detail: 'Start in the title field',
       icon: TextCursorInput,
       testId: 'new-prompt-focus-option-title'
     },
     {
       id: 'editor',
       label: 'Editor',
-      detail: 'Start by writing your prompt',
+      detail: 'Start in the text editor',
       icon: Type,
       testId: 'new-prompt-focus-option-editor'
     }
@@ -381,13 +381,13 @@
 
         <ControlRow
           testId="editor-layout-new-prompt-focus-row"
-          label="New Prompt Focus"
-          detail="Choose which field receives focus when creating a prompt or prompt template."
+          label="New Item Focus"
+          detail="Choose which field receives focus when creating a task, template, or routine."
         >
           {#snippet control()}
             <SimpleSelectorButton
               class="settingsSelector"
-              label="New prompt focus"
+              label="New item focus"
               items={newPromptFocusItems}
               selectedItem={selectedNewPromptFocusItem}
               showIcon
@@ -448,7 +448,7 @@
         <ControlRow
           testId="editor-layout-max-lines-row"
           label="Maximum Line Count"
-          detail="Shared maximum visible lines for a prompt or template and its attached note. Must exceed the note reserved lines by at least 5."
+          detail="Maximum visible lines shared by the editor and its attached note. Must exceed the note reserved lines by at least 5."
         >
           {#snippet control()}
             <FloatingValidationMessage message={displayMaxLinesError} textTestId="max-lines-error">
@@ -484,7 +484,7 @@
         <ControlRow
           testId="editor-layout-note-reserved-lines-row"
           label="Attached Note Reserved Lines"
-          detail="Note lines kept from the shared maximum above before the prompt or template uses them. The note can also grow into any lines the prompt or template leaves unused."
+          detail="Lines reserved for the attached note. The note can also use any lines the editor leaves unused."
         >
           {#snippet control()}
             <FloatingValidationMessage message={validation.noteReservedLinesError} textTestId="note-reserved-lines-error">

@@ -285,13 +285,13 @@ const buildFallbackTitleWorkspace = () =>
       prompts: [
         {
           id: 'active-new-prompt',
-          title: 'New Prompt',
+          title: 'New Task',
           promptText: 'Active titles do not reserve fallback names.'
         },
         {
           id: 'fallback-new-prompt',
           title: '',
-          promptText: 'Fallback prompt already reserves New Prompt.'
+          promptText: 'Fallback prompt already reserves New Task.'
         },
         {
           id: 'clear-title-target',
@@ -304,15 +304,15 @@ const buildFallbackTitleWorkspace = () =>
 
 const buildCompletedFallbackGapWorkspace = () => {
   const activePrompts = [
-    { id: 'fallback-gap-base', fallbackTitle: 'New Prompt' },
-    { id: 'fallback-gap-1', fallbackTitle: 'New Prompt 1' },
-    { id: 'fallback-gap-2', fallbackTitle: 'New Prompt 2' },
-    { id: 'fallback-gap-4', fallbackTitle: 'New Prompt 4' }
+    { id: 'fallback-gap-base', fallbackTitle: 'New Task' },
+    { id: 'fallback-gap-1', fallbackTitle: 'New Task 1' },
+    { id: 'fallback-gap-2', fallbackTitle: 'New Task 2' },
+    { id: 'fallback-gap-4', fallbackTitle: 'New Task 4' }
   ]
   const completedPrompt: PromptPersisted = {
     id: 'completed-fallback-gap-3',
     title: '',
-    fallbackTitle: 'New Prompt 3',
+    fallbackTitle: 'New Task 3',
     createdAt: '2023-01-02T00:00:00.000Z',
     modifiedAt: '2023-01-03T00:00:00.000Z',
     status: PromptStatus.Completed,
@@ -620,7 +620,7 @@ describe('Prompt collection prompt management', () => {
     expect(newPromptId).toBeTruthy()
     await expect(mainWindow.locator(promptTitleSelector(newPromptId!))).toHaveAttribute(
       'placeholder',
-      'New Prompt 1...'
+      'New Task 1...'
     )
     await expectEditedIndicator(mainWindow, newPromptId!)
   })
@@ -646,14 +646,14 @@ describe('Prompt collection prompt management', () => {
     )
     expect(newPromptId).toBeTruthy()
     const titleInput = mainWindow.locator(promptTitleSelector(newPromptId!))
-    await expect(titleInput).toHaveAttribute('placeholder', 'New Prompt 3...')
+    await expect(titleInput).toHaveAttribute('placeholder', 'New Task 3...')
 
     await expect
       .poll(
         async () => {
           const [firstAvailable, nextAfterVisibleGap] = await Promise.all([
-            containsPrompt(electronApp, COMPLETED_FALLBACK_GAP_COLLECTION_NAME, newPromptId!, 'New Prompt 3'),
-            containsPrompt(electronApp, COMPLETED_FALLBACK_GAP_COLLECTION_NAME, newPromptId!, 'New Prompt 5')
+            containsPrompt(electronApp, COMPLETED_FALLBACK_GAP_COLLECTION_NAME, newPromptId!, 'New Task 3'),
+            containsPrompt(electronApp, COMPLETED_FALLBACK_GAP_COLLECTION_NAME, newPromptId!, 'New Task 5')
           ])
           return { firstAvailable, nextAfterVisibleGap }
         },
@@ -663,7 +663,7 @@ describe('Prompt collection prompt management', () => {
         firstAvailable: true,
         nextAfterVisibleGap: false
       })
-    await expect(titleInput).toHaveAttribute('placeholder', 'New Prompt 3...')
+    await expect(titleInput).toHaveAttribute('placeholder', 'New Task 3...')
   })
 
   test('regenerates the fallback title when an active title is cleared', async ({ testSetup }) => {
@@ -678,7 +678,7 @@ describe('Prompt collection prompt management', () => {
     await setPromptTitle(mainWindow, 'clear-title-target', '')
     await expect(mainWindow.locator(promptTitleSelector('clear-title-target'))).toHaveAttribute(
       'placeholder',
-      'New Prompt 1...'
+      'New Task 1...'
     )
   })
 
@@ -956,7 +956,7 @@ describe('Prompt collection prompt management', () => {
     await expect(dividerActions).toHaveCSS('transition-duration', '0.12s')
     await expect(dividerActions).toHaveCSS('transition-timing-function', 'ease')
     await expect(dividerRow.locator('.cthulhuUiSeparator')).toHaveCount(2)
-    await expect(dividerButton).toHaveText('Add Prompt')
+    await expect(dividerButton).toHaveText('Add Task')
     await expect(dividerActions.getByRole('button')).toHaveCount(1)
     expect(dividerButtonBoxBefore).not.toBeNull()
     expect(dividerButtonIconBox).not.toBeNull()
@@ -2478,7 +2478,7 @@ describe('Prompt collection prompt management', () => {
     ).toHaveAttribute('aria-pressed', 'true')
     await expect(
       mainWindow.locator('[data-testid="prompt-tree-completed-empty-status"]')
-    ).toHaveText('No completed prompts. Click to view.')
+    ).toHaveText('No completed tasks. Click to view.')
     await expect(
       mainWindow.locator('[data-testid="prompt-tree-completed-virtual-window"]')
     ).toHaveCount(0)
@@ -2491,7 +2491,7 @@ describe('Prompt collection prompt management', () => {
       mainWindow.locator('[data-testid="prompt-collection-completed-filter"]')
     ).toHaveAttribute('aria-pressed', 'true')
     await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toContainText(
-      'No completed prompts in this collection.'
+      'No completed tasks in this collection.'
     )
     const emptyCompletedCollectionTitle = mainWindow.locator(
       '[data-testid="prompt-collection-header"]'
@@ -2506,7 +2506,7 @@ describe('Prompt collection prompt management', () => {
       mainWindow.locator('[data-testid="category-editor-manage-button"]')
     ).toHaveCount(0)
     await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).not.toContainText(
-      'Click the Add Prompt button'
+      'Click the Add Task button'
     )
     /** Active sash used to persist a non-default collection-specific status-tree split. */
     const activeAccordionSash = mainWindow.locator(
@@ -2592,7 +2592,7 @@ describe('Prompt collection prompt management', () => {
     const activeEditor = mainWindow.locator(promptEditorSelector('completed-mode-active'))
     /** Primary archive action whose label and glyph must both follow the default action. */
     const archiveButton = activeEditor.locator('[data-testid="prompt-archive-button"]')
-    await expect(archiveButton).toHaveAttribute('aria-label', 'Archive prompt')
+    await expect(archiveButton).toHaveAttribute('aria-label', 'Archive task')
     await expect(archiveButton.locator('.lucide-archive')).toBeVisible()
     await mainWindow.locator(statusMoreOptionsSelector('completed-mode-active')).click()
     await expect(
@@ -2607,7 +2607,7 @@ describe('Prompt collection prompt management', () => {
     await archiveButton.click()
 
     await expect.poll(() => readRecord(electronApp, 'prompt', 'completed-mode-active')).toMatchObject({ status: 'Archived' })
-    await expect(mainWindow.locator('[role="dialog"][aria-label="Delete Prompt"]')).toHaveCount(0)
+    await expect(mainWindow.locator('[role="dialog"][aria-label="Delete Task"]')).toHaveCount(0)
 
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
     await mainWindow.locator('[data-testid="prompt-collection-archived-filter"]').click()
@@ -2686,7 +2686,7 @@ describe('Prompt collection prompt management', () => {
     ).toContainText('Archived')
     await expect(activeEditor.locator('[data-testid="prompt-delete-more-options-button"]')).toHaveCount(0)
     await activeEditor.locator('[data-testid="prompt-delete-button"]').click()
-    await expect(mainWindow.locator('[role="dialog"][aria-label="Delete Prompt"]')).toBeVisible()
+    await expect(mainWindow.locator('[role="dialog"][aria-label="Delete Task"]')).toBeVisible()
     await mainWindow.getByRole('button', { name: 'Cancel' }).click()
 
     await beginPromptTreeRowDrag(mainWindow, 'archived-mode-newest', 'archived')
@@ -2745,7 +2745,7 @@ describe('Prompt collection prompt management', () => {
     const emptyDeleteSelector = `${promptEditorSelector(emptyPromptId!)} [data-testid="prompt-delete-button"]`
     await testHelpers.scrollVirtualElementIntoView(PROMPT_COLLECTION_HOST_SELECTOR, emptyDeleteSelector)
     const emptyDeleteButton = mainWindow.locator(emptyDeleteSelector)
-    await expect(emptyDeleteButton).toHaveAttribute('aria-label', 'Delete prompt')
+    await expect(emptyDeleteButton).toHaveAttribute('aria-label', 'Delete task')
     await expect(emptyDeleteButton.locator('.lucide-trash-2')).toBeVisible()
     await expect(
       emptyPromptEditor.locator('[data-testid="prompt-delete-more-options-button"]')
@@ -2754,7 +2754,7 @@ describe('Prompt collection prompt management', () => {
     await expect(mainWindow.locator('[data-testid="prompt-archive-menu-item"]')).toBeVisible()
     await mainWindow.keyboard.press('Escape')
     await emptyDeleteButton.click()
-    await expect(mainWindow.locator('text=Delete Prompt')).toHaveCount(0)
+    await expect(mainWindow.locator('text=Delete Task')).toHaveCount(0)
     await expect(mainWindow.locator(promptEditorSelector(emptyPromptId!))).toHaveCount(0)
     await waitForPromptCount(mainWindow, 2)
 
@@ -2765,9 +2765,9 @@ describe('Prompt collection prompt management', () => {
     await deleteButton.click()
     await mainWindow.locator('[data-testid="prompt-delete-menu-item"]').click()
 
-    const dialog = mainWindow.locator('[role="dialog"][aria-label="Delete Prompt"]')
+    const dialog = mainWindow.locator('[role="dialog"][aria-label="Delete Task"]')
     await expect(dialog).toBeVisible()
-    await expect(dialog.locator('text=Delete Prompt')).toBeVisible()
+    await expect(dialog.locator('text=Delete Task')).toBeVisible()
     await expect(dialog.getByRole('checkbox')).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled()
 
