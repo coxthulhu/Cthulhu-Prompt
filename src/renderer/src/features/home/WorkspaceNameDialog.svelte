@@ -131,7 +131,7 @@
         <TitleSubtitleStack class="mb-[7px]">
           <Title title="Add Examples" variant="small" />
           <Subtitle
-            text="Include example tasks, templates, and routines in the starter collections."
+            text="Include example prompts in the starter collections."
           />
         </TitleSubtitleStack>
         <ToggleButton

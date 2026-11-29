@@ -381,13 +381,13 @@
 
         <ControlRow
           testId="editor-layout-new-prompt-focus-row"
-          label="New Item Focus"
-          detail="Choose which field receives focus when creating a task, template, or routine."
+          label="New Prompt Focus"
+          detail="Choose which field receives focus when creating a prompt."
         >
           {#snippet control()}
             <SimpleSelectorButton
               class="settingsSelector"
-              label="New item focus"
+              label="New prompt focus"
               items={newPromptFocusItems}
               selectedItem={selectedNewPromptFocusItem}
               showIcon

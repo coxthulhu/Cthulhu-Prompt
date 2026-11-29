@@ -137,7 +137,7 @@
       icon: Home,
       title: 'Create a workspace',
       description:
-        'Give your workspace a name. Your projects, prompts, and templates are saved together in a workspace database. Use the tabs at the top to switch between open collections.'
+        'Give your workspace a name. Your projects and prompts are saved together in a workspace database. Use the tabs at the top to switch between open collections.'
     },
     {
       icon: Layers,
@@ -667,7 +667,7 @@
                 <div class="title-stack mb-[7px]">
                   <div class="title text-sm" data-variant="small">Add Examples</div>
                   <span class="subtitle min-w-0 truncate text-sm" data-wrap="true">
-                    Include example prompts and templates in the My Prompts and My Templates collections.
+                    Include example prompts in the starter collections.
                   </span>
                 </div>
                 <button

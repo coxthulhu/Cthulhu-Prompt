@@ -51,7 +51,7 @@ describe('Settings Sidebar', () => {
     await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
     await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveText([
       'Font Size',
-      'New Item Focus',
+      'New Prompt Focus',
       'Minimum Line Count',
       'Maximum Line Count',
       'Attached Note Reserved Lines',

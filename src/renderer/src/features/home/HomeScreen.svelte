@@ -168,7 +168,7 @@
             <CountDisplay
               icon={FileText}
               count={promptCount}
-              label="Tasks, Templates & Routines"
+              label="Prompts"
               data-testid="home-prompt-count-stat"
             />
             <CountDisplay

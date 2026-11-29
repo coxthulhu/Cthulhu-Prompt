@@ -593,7 +593,7 @@
 
             <Card label="Card: Workspace details">
               <div class="flex flex-wrap items-center gap-6 p-4">
-                <CountDisplay icon={FileText} count={24} label="Tasks, Templates & Routines" />
+                <CountDisplay icon={FileText} count={24} label="Prompts" />
                 <CountDisplay icon={Folders} count={3} label="Collections" />
                 <CountDisplay count={0} label="Templates" />
               </div>

@@ -181,7 +181,7 @@ describe('Home Screen', () => {
       await testHelpers.navigateToHomeScreen()
       const promptStat = mainWindow.locator('[data-testid="home-prompt-count-stat"]')
       await expect(promptStat.locator('strong')).toHaveText('5')
-      await expect(promptStat).toContainText('Tasks, Templates & Routines')
+      await expect(promptStat).toContainText('Prompts')
       const promptCollectionStat = mainWindow.locator(
         '[data-testid="home-prompt-collection-count-stat"]'
       )
