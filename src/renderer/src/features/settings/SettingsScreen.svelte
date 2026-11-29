@@ -448,7 +448,7 @@
         <ControlRow
           testId="editor-layout-max-lines-row"
           label="Maximum Line Count"
-          detail="Maximum visible lines shared by the editor and its attached note. Must exceed the note reserved lines by at least 5."
+          detail="Sets the maximum visible lines for the editor and its note."
         >
           {#snippet control()}
             <FloatingValidationMessage message={displayMaxLinesError} textTestId="max-lines-error">
@@ -484,7 +484,7 @@
         <ControlRow
           testId="editor-layout-note-reserved-lines-row"
           label="Attached Note Reserved Lines"
-          detail="Lines reserved for the attached note. The note can also use any lines the editor leaves unused."
+          detail="Lines kept for the attached note, plus any the editor leaves unused."
         >
           {#snippet control()}
             <FloatingValidationMessage message={validation.noteReservedLinesError} textTestId="note-reserved-lines-error">
