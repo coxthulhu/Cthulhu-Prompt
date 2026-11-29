@@ -1,6 +1,6 @@
 import { findCollection, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
-import { clickPromptCollectionItem, showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
+import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
@@ -714,7 +714,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     })
 
     await createButton.click()
-    await clickPromptCollectionItem(mainWindow, 'Test Collection')
+    // Creating the collection opens it in the New Tab's place.
     await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
       'Test Collection'
     )
@@ -730,11 +730,6 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       })
     ).toBe(false)
 
-    await testHelpers.navigateToPromptCollections('Test Collection')
-
-    await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
-      'Test Collection'
-    )
     await expect(mainWindow.locator(PROMPT_COLLECTION_HOST)).toBeVisible()
     await expect(mainWindow.locator(PROMPT_TREE_HOST)).toHaveCount(0)
     await expect(mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')).toHaveText(
@@ -787,8 +782,8 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(createCollectionDialog.getByLabel('Collection Name')).toBeVisible()
     await mainWindow.locator('[data-testid="create-prompt-collection-name-input"]').fill('Snippets')
     await mainWindow.locator('[data-testid="create-prompt-collection-button"]').click()
-    await mainWindow.locator('[data-testid^="new-tab-collection-"]').filter({ has: mainWindow.getByText('Snippets', { exact: true }) }).click()
 
+    // Creating the collection opens it in the New Tab's place.
     await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText('Snippets')
     await expect(mainWindow.locator('[data-testid="prompt-collection-title"]')).toHaveText(
       'Snippets'

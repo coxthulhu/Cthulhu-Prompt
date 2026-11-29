@@ -263,6 +263,7 @@
     .find((group) => group.project.id === createCollectionProjectId)
     ?.collections.map(({ collection }) => collection) ?? []}
   isPromptCollectionListLoading={false}
+  onCreated={onOpenCollection}
 />
 
 <style>

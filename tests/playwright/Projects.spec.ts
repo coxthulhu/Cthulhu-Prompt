@@ -127,7 +127,7 @@ describe('Persisted projects', () => {
     await mainWindow.getByTestId(`new-tab-new-collection-${info.id}`).click()
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('Tasks')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
-    await mainWindow.getByTestId(`new-tab-project-${info.id}`).locator('[data-testid^="new-tab-collection-"]').filter({ has: mainWindow.getByText('Tasks', { exact: true }) }).click()
+    // Creating the collection opens it in the New Tab's place.
     await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(0)
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Templates', 'Tasks'])

@@ -161,7 +161,7 @@ describe('Prompt Collection Order', () => {
     expect(await findCollection(electronApp, 'RetryCollection').then(Boolean)).toBe(false)
     await runSqlStatement(electronApp, 'DROP TRIGGER reject_collection_order')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
-    await testHelpers.navigateToPromptCollections('Retry Collection')
+    // The successful retry opens the created collection.
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Retry Collection')
     await expect.poll(() => readWorkspacePromptCollectionIds(electronApp, workspacePath)).toEqual([
       expect.any(String), ...COMBINED_ALPHABETICAL_IDS, expect.stringMatching(/^[a-f0-9]{32}$/)

@@ -25,6 +25,7 @@
     /** Collections in the project receiving the new collection. */
     promptCollections: PromptCollection[]
     isPromptCollectionListLoading: boolean
+    /** Opens the created collection once its creation succeeds. */
     onCreated?: (promptCollectionId: string) => void
   }>()
 

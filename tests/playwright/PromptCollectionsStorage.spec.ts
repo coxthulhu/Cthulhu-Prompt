@@ -1,5 +1,5 @@
 import { findCollection, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
-import { clickPromptCollectionItem, showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
+import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
 import { readWorkspaceCollectionOrder } from '../helpers/UserPersistenceHelpers'
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
@@ -31,13 +31,12 @@ const BETA_NAME = 'Beta'
 const FIRST_PROMPT_TITLE = 'Alpha First'
 const SECOND_PROMPT_TITLE = 'Alpha Second'
 
-// Creates and selects a prompt collection through the production creation dialog.
+// Creates a prompt collection through the production creation dialog, which opens it.
 const createCollection = async (page: Page, folderName: string): Promise<void> => {
   await showCollectionBrowser(page)
   await openCollectionCreation(page)
   await page.locator(COLLECTION_NAME_INPUT).fill(folderName)
   await page.locator(COLLECTION_CREATE_BUTTON).click()
-  await clickPromptCollectionItem(page, folderName)
   await expect(page.locator(selectedCollectionTitleSelector)).toContainText(folderName)
 }
 
@@ -72,9 +71,8 @@ describe('Prompt collection storage', () => {
     await expect(mainWindow.getByLabel('Collection Name')).toBeVisible()
     await mainWindow.locator(COLLECTION_NAME_INPUT).fill(ALPHA_NAME)
     await mainWindow.locator(COLLECTION_CREATE_BUTTON).click()
-    await clickPromptCollectionItem(mainWindow, ALPHA_NAME)
 
-    // The selected prompt collection exposes category creation without add-category dividers.
+    // Creating opens the collection, whose screen exposes category creation without add-category dividers.
     const selectedCollection = mainWindow.locator(selectedCollectionTitleSelector)
     await expect(selectedCollection).toContainText(ALPHA_NAME)
     // The created task collection identifies its type in the overview header.
