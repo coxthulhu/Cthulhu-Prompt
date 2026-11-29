@@ -203,7 +203,7 @@ describe('Single prompt editor', () => {
     await openPrompt(mainWindow, 'p0')
     await mainWindow.getByTestId('prompt-collection-find-button').click()
     await mainWindow.getByTestId('prompt-find-input').fill(FIND_QUERY)
-    await expect(mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')).toHaveText('1 of 1')
+    await expect(mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')).toHaveText('? of 1')
   })
 
   test('follows Active and Backlog moves without changing accordion sections and closes when finalized or deleted', async ({ testSetup }) => {

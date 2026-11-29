@@ -2211,7 +2211,7 @@ describe('Prompt collection prompt management', () => {
       .fill('Newest completed body marker')
     await expect(
       mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')
-    ).toHaveText('1 of 1')
+    ).toHaveText('? of 1')
     await mainWindow.keyboard.press('Escape')
 
     await mainWindow.locator(uncompleteSelector('completed-mode-newest')).click()

@@ -664,6 +664,7 @@ describe('Prompt template collection UI', () => {
     await focusMonacoEditor(mainWindow, TEMPLATE_EDITOR)
     await mainWindow.keyboard.press('Control+F')
     await mainWindow.locator('[data-testid="prompt-find-input"]').fill(FIND_MATCH)
+    await mainWindow.locator('[data-testid="prompt-find-input"]').press('Enter')
     await expect(
       mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')
     ).toHaveText('1 of 2')

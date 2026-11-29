@@ -79,6 +79,11 @@ describe('Measured Find Scrolling', () => {
     try {
       await mainWindow.keyboard.press('Control+F')
       await mainWindow.locator(FIND_INPUT).fill(QUERY)
+      // Typing alone leaves the sidebar category, selection, and main rows untouched.
+      await expect(mainWindow.getByTestId('prompt-find-widget')).toContainText('? of 1')
+      await expect(mainWindow.locator(toggleSelector)).toHaveAttribute('aria-expanded', 'false')
+      await expect(mainWindow.locator(selector)).toHaveCount(0)
+      await mainWindow.locator(FIND_INPUT).press('Enter')
       /** Previously unmounted prompt is now prepared inside its expanded category. */
       await expect(mainWindow.locator(`${selector} ${MONACO_PLACEHOLDER_SELECTOR}`)).toBeAttached()
       await expect(mainWindow.locator(toggleSelector)).toHaveAttribute('aria-expanded', 'true')
@@ -114,27 +119,32 @@ describe('Measured Find Scrolling', () => {
       /** Find retains focus while its target section is measured. */
       const input = mainWindow.locator(FIND_INPUT)
       await input.fill(QUERY)
+      await input.press('Enter')
       if (section === 'body') await expect(mainWindow.locator(`${selector} .currentFindMatch`)).toBeVisible()
       /** Current match offset used to place the target inside the band, away from the center. */
       const initialOffset = await getMatchTopOffset(mainWindow, selector, section)
       /** Absolute scroll offset before deliberate in-band placement. */
       const initialScroll = await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)
       await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, initialScroll + initialOffset - 150)
-      /** In-band viewport must survive incremental query typing unchanged. */
+      /** In-band viewport must survive repeated navigation to the same match unchanged. */
       const inBandScroll = await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)
       expect(Math.abs(await getMatchTopOffset(mainWindow, selector, section) - 150)).toBeLessThanOrEqual(1)
-      await input.fill(QUERY.slice(0, -1))
+      await input.press('Enter')
       await expect(mainWindow.getByTestId('prompt-find-widget')).toContainText('1 of 1')
+      // Let any deferred reveal adjustment render before confirming the in-band viewport held still.
+      await mainWindow.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }))
       expect(await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(inBandScroll)
       expect(Math.abs(await getMatchTopOffset(mainWindow, selector, section) - 150)).toBeLessThanOrEqual(1)
 
       await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, inBandScroll + 90)
       expect(Math.abs(await getMatchTopOffset(mainWindow, selector, section) - 60)).toBeLessThanOrEqual(1)
-      /** Input and scroll reads share one browser task, proving the hydrated path does not defer adjustment. */
-      const immediateScroll = await mainWindow.evaluate(({ query, inputSelector, matchSelector }) => {
-        /** Native input receives the same input event as ordinary typing. */
+      /** Enter and scroll reads share one browser task, proving the hydrated path does not defer adjustment. */
+      const immediateScroll = await mainWindow.evaluate(({ inputSelector, matchSelector }) => {
+        /** Native input receives the same Enter keydown as ordinary navigation. */
         const input = document.querySelector<HTMLTextAreaElement>(inputSelector)!
-        /** Scroll offset before and after synchronous query handling. */
+        /** Scroll offset before and after synchronous Enter handling. */
         const before = window.svelteVirtualWindowTestControls!.getScrollTop!('prompt-collection-virtual-window')
         /** Existing match and viewport bounds determine the exact same-task scroll destination. */
         const matchRect = document.querySelector(matchSelector)!.getBoundingClientRect()
@@ -142,11 +152,9 @@ describe('Measured Find Scrolling', () => {
         const hostRect = document.querySelector('[data-testid="prompt-collection-virtual-window"]')!.getBoundingClientRect()
         /** Expected raw offset before rendering any deferred changes. */
         const expected = before! + matchRect.top + matchRect.height / 2 - (hostRect.top + hostRect.height / 2)
-        input.value = query
-        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
         return { expected, after: window.svelteVirtualWindowTestControls!.getScrollTop!('prompt-collection-virtual-window') }
       }, {
-        query: QUERY,
         inputSelector: FIND_INPUT,
         matchSelector: `${selector} ${section === 'title' ? PROMPT_TITLE_SELECTOR : '.currentFindMatch'}`
       })
@@ -179,6 +187,7 @@ describe('Measured Find Scrolling', () => {
         /** Distant title forces mounting while its Monaco body remains unhydrated. */
         const input = mainWindow.locator(FIND_INPUT)
         await input.fill(QUERY)
+        await input.press('Enter')
         /** Pending target must mount without a preliminary viewport adjustment. */
         const selector = promptEditorSelector('measured-30')
         await expect(mainWindow.locator(`${selector} ${MONACO_PLACEHOLDER_SELECTOR}`)).toBeAttached()

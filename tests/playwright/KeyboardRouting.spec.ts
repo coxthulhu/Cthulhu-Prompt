@@ -27,6 +27,7 @@ describe('Keyboard routing', () => {
       const matches = mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')
       await mainWindow.keyboard.press('Control+F')
       await findInput.fill('code')
+      await findInput.press('Enter')
       await expect(matches).toHaveText(/\d+ of [1-9]\d*/)
       /** Search position before an unrelated dialog takes keyboard ownership. */
       const originalMatches = await matches.innerText()

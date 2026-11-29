@@ -17,11 +17,10 @@ export type PromptCollectionFindMatch = {
   sectionMatchIndex: number
 }
 
-/** Ordered selection bounds plus the active caret used when editing the find query. */
+/** Ordered selection bounds that Find navigates from. */
 export type PromptCollectionFindSelection = {
   startOffset: number
   endOffset: number
-  cursorOffset: number
 }
 
 export type PromptCollectionFindAnchor = PromptCollectionFindSelection & {

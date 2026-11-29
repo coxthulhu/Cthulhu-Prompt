@@ -70,8 +70,6 @@
   let lastSelectionAnchor = $state<PromptCollectionFindAnchor | null>(null)
   let returnFocusTarget = $state<PromptCollectionFindFocusRequest | null>(null)
   let shouldSelectCurrentMatch = $state(true)
-  // Preserve the editor anchor whenever Ctrl+F requests a fresh search.
-  let preserveSelectionOnNextSearch = false
   let lastSearchInputs: SearchInputs = { queryKey: '', scopeKey: '', searchRevision: 0 }
   const query = $derived(matchText)
 
@@ -118,7 +116,6 @@
   // Run a full search pass and update derived counts/indexes.
   const runSearch = (resetSelection: boolean) => {
     if (query.length === 0) {
-      preserveSelectionOnNextSearch = false
       shouldSelectCurrentMatch = true
       cancelMatchReveal()
       matchCountsByEntity = []
@@ -140,29 +137,21 @@
         sum + entry.sectionCounts.reduce((sectionSum, section) => sectionSum + section.count, 0),
       0
     )
-    if (totalMatches === 0) cancelMatchReveal()
+    if (resetSelection || totalMatches === 0) cancelMatchReveal()
     if (resetSelection) {
-      const preserveSelection = preserveSelectionOnNextSearch
-      preserveSelectionOnNextSearch = false
       if (totalMatches <= 0) {
         shouldSelectCurrentMatch = true
         currentMatchIndex = 0
         return
       }
-      if (preserveSelection) {
-        // Passive match position mirrors Monaco without selecting or revealing a result.
-        const anchoredMatchIndex = lastSelectionAnchor
-          ? getMatchIndexAtAnchor(lastSelectionAnchor, nextCounts)
-          : null
-        currentMatchIndex = anchoredMatchIndex ?? Math.min(currentMatchIndex, totalMatches)
-        shouldSelectCurrentMatch = false
-        return
-      }
-      // Query edits start at the stored cursor; word expansion only supplies the initial query.
-      const anchorIndex = lastSelectionAnchor
-        ? getMatchIndexFromAnchor(lastSelectionAnchor, 1, lastSelectionAnchor.cursorOffset)
+      // Like Monaco with cursorMoveOnType off, a new query reports its position at the last navigated result or
+      // editor selection without selecting or revealing a result; Enter and F3 navigate from there.
+      retainMatchSelectionAnchor()
+      const anchoredMatchIndex = lastSelectionAnchor
+        ? getMatchIndexAtAnchor(lastSelectionAnchor, nextCounts)
         : null
-      setCurrentMatchIndex(anchorIndex ?? 1)
+      currentMatchIndex = anchoredMatchIndex ?? Math.min(currentMatchIndex, totalMatches)
+      shouldSelectCurrentMatch = false
       return
     }
 
@@ -203,14 +192,6 @@
       ? null
       : getPromptCollectionFindMatchForIndex(currentMatchIndex, matchCountsByEntity)
   )
-
-  /** Searches input edits immediately so hydrated targets measure within the same input event. */
-  const handleQueryChange = (nextQuery: string): void => {
-    cancelMatchReveal()
-    matchText = nextQuery
-    runSearch(true)
-    lastSearchInputs = buildSearchInputs({ query, entityIds, searchRevision })
-  }
 
   const getItem = (entityId: string): PromptCollectionFindItem | null =>
     itemByEntityId.get(entityId) ?? null
@@ -314,17 +295,15 @@
       lastSelectionAnchor = {
         entityId: returnFocusTarget.entityId,
         sectionKey: returnFocusTarget.sectionKey,
-        ...returnFocusTarget.selection,
-        cursorOffset: returnFocusTarget.selection.endOffset
+        ...returnFocusTarget.selection
       }
     }
   }
 
   const openFindDialogFromSelection = () => {
-    // Ctrl+F starts from the retained result; ordinary query edits keep their original anchor.
+    // Ctrl+F seeds the query from the last navigated result unless an editor selection replaced it.
     retainMatchSelectionAnchor()
     const nextMatchText = getSelectionMatchText()
-    preserveSelectionOnNextSearch = true
     if (nextMatchText && nextMatchText !== matchText) {
       matchText = nextMatchText
     }
@@ -461,7 +440,7 @@
     return findMatchInItemFromSection(item, startSectionIndex, direction, boundaryOffset)
   }
 
-  /** Traverses from the query caret or an explicit next/previous selection boundary. */
+  /** Traverses from an explicit next/previous selection boundary. */
   const getMatchIndexFromAnchor = (
     anchor: PromptCollectionFindAnchor,
     direction: TraversalDirection,
@@ -547,7 +526,6 @@
       // F3 adopts the selection or cursor word only when there is no retained search text.
       if (query.length === 0) matchText = getSelectionMatchText() ?? ''
       isFindOpen = true
-      preserveSelectionOnNextSearch = true
       runSearch(true)
       lastSearchInputs = buildSearchInputs({ query, entityIds, searchRevision })
     }
@@ -732,7 +710,6 @@
       onClose={closeFindDialog}
       onPrevious={handlePrevious}
       onNext={handleNext}
-      onQueryChange={handleQueryChange}
     />
   {/if}
 </div>

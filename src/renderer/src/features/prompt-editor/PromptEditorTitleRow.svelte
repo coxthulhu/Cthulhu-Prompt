@@ -232,11 +232,7 @@
     const input = event.currentTarget as HTMLInputElement
     const startOffset = input.selectionStart ?? input.value.length
     const endOffset = input.selectionEnd ?? startOffset
-    onSelectionChange?.({
-      startOffset,
-      endOffset,
-      cursorOffset: input.selectionDirection === 'backward' ? startOffset : endOffset
-    })
+    onSelectionChange?.({ startOffset, endOffset })
   }
 
   const handleTitleKeydown = (event: KeyboardEvent) => {

@@ -414,7 +414,7 @@
     pendingCursorPosition = null
   }
 
-  /** Reports the active caret separately so backward selections retain their query-edit anchor. */
+  /** Reports the selected range that Find navigates from. */
   const reportSelectionAnchor = (
     targetEditor: monaco.editor.IStandaloneCodeEditor,
     selection: monaco.Selection | null
@@ -422,11 +422,10 @@
     if (!onSelectionChange || !selection) return null
     const model = targetEditor.getModel()
     if (!model) return null
-    /** Original model offsets for the ordered range and its active endpoint. */
+    /** Original model offsets for the ordered range. */
     const offsets = {
       startOffset: model.getOffsetAt(selection.getStartPosition()),
-      endOffset: model.getOffsetAt(selection.getEndPosition()),
-      cursorOffset: model.getOffsetAt(selection.getPosition())
+      endOffset: model.getOffsetAt(selection.getEndPosition())
     }
     onSelectionChange(offsets)
     return offsets

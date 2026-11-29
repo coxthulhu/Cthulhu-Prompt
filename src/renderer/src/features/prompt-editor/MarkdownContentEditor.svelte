@@ -450,11 +450,7 @@
       title,
       startOffset == null || endOffset == null
         ? null
-        : {
-            startOffset,
-            endOffset,
-            cursorOffset: titleInputRef?.selectionDirection === 'backward' ? startOffset : endOffset
-          }
+        : { startOffset, endOffset }
     )
   }
 
@@ -470,7 +466,7 @@
     onEditorLifecycle?.(editor, isActive)
   }
 
-  /** Retains title selection direction for subsequent query edits. */
+  /** Reports the title selection that Find navigates from. */
   const reportTitleSelection = (selection: PromptCollectionFindSelection) => {
     findContext?.reportSelection({
       entityId: promptId,
@@ -479,7 +475,7 @@
     })
   }
 
-  /** Retains Monaco's active caret independently of the selected range. */
+  /** Reports the Monaco selection that Find navigates from. */
   const reportBodySelection = (selection: PromptCollectionFindSelection) => {
     findContext?.reportSelection({
       entityId: promptId,

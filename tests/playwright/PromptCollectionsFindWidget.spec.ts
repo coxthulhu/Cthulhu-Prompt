@@ -35,7 +35,7 @@ const LIVE_COUNT_QUERY = 'cthulhu-live-find-count-marker'
 const LIVE_POSITION_QUERY = 'cthulhu-live-find-position-marker'
 /** One occurrence per prompt makes scope changes distinguish result identity from ordinal position. */
 const SCOPE_CHANGE_QUERY = 'scopefindmarker'
-/** Unique incremental query used to repeat sidebar reveals for one prompt-tree row. */
+/** Unique title query whose prefixes match only the sidebar target prompt. */
 const SMALL_SIDEBAR_QUERY = 'qzxv-sidebar-center-marker'
 /** Prompt kept away from both tree boundaries during the small-viewport regression. */
 const SMALL_SIDEBAR_TARGET_PROMPT_ID = 'small-sidebar-prompt-30'
@@ -637,7 +637,7 @@ describe('Prompt collection find dialog', () => {
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
       await testHelpers.setupWorkspaceViaUI()
       await testHelpers.navigateToPromptCollections('Find Scope')
-      /** Initial editor supplies a predictable query-edit anchor before the first result. */
+      /** Initial editor supplies a predictable anchor for the first Enter, before the first result. */
       const firstEditor = promptEditorSelector('find-scope-1')
       /** Second editor must retain its result even after its ordinal changes. */
       const secondEditor = promptEditorSelector('find-scope-2')
@@ -648,6 +648,7 @@ describe('Prompt collection find dialog', () => {
       /** Query input retains its contents while scope changes update the counter. */
       const findInput = mainWindow.locator(FIND_INPUT)
       await findInput.fill(SCOPE_CHANGE_QUERY)
+      await findInput.press('Enter')
       await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 3')
       await findInput.press('Enter')
       await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
@@ -765,6 +766,7 @@ describe('Prompt collection find dialog', () => {
     const findInput = mainWindow.locator(FIND_INPUT)
     await findInput.fill(SCOPE_CHANGE_QUERY)
     await findInput.press('Enter')
+    await findInput.press('Enter')
     await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
 
     for (const promptId of ['find-scope-1', 'find-scope-2']) {
@@ -843,8 +845,8 @@ describe('Prompt collection find dialog', () => {
 
   // Exercise both selection producers through actual keyboard selection and search input.
   for (const section of ['body', 'title'] as const) {
-    /** Backward selections must search from their active caret when the query changes. */
-    test(`searches query edits from a backward ${section} selection caret`, async ({ testSetup }) => {
+    /** Query edits leave a backward selection in place, and Enter navigates from its end like Monaco. */
+    test(`navigates query edits from the end of a backward ${section} selection`, async ({ testSetup }) => {
       /** Repeated suffix distinguishes the selection's start from its end. */
       const workspacePath = `/ws/find-backward-query-${section}`
       testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, 'alpha beta / beta'))
@@ -863,47 +865,58 @@ describe('Prompt collection find dialog', () => {
       // Move to the end of the first phrase, then select it back to the beginning.
       for (let step = 0; step < 10; step += 1) await mainWindow.keyboard.press('ArrowRight')
       await mainWindow.keyboard.press('Shift+Home')
+      /** Reads the title's native selection, including its direction. */
+      const getTitleSelection = () => title.evaluate((input: HTMLInputElement) => ({
+        start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection
+      }))
       if (section === 'body') {
         await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
           selectedText: 'alpha beta', selectionStartColumn: 11, positionColumn: 1
         })
       } else {
-        await expect.poll(() => title.evaluate((input: HTMLInputElement) => ({
-          start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection
-        }))).toEqual({ start: 0, end: 10, direction: 'backward' })
+        await expect.poll(getTitleSelection).toEqual({ start: 0, end: 10, direction: 'backward' })
       }
       await mainWindow.keyboard.press('Control+F')
-      /** Changing the seeded phrase must select its first suffix, not the later occurrence. */
+      /** Changing the seeded phrase reports the intersecting suffix without selecting it. */
       const findInput = mainWindow.locator(FIND_INPUT)
       await expect(findInput).toHaveValue('alpha beta')
       await findInput.fill('beta')
       await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText('1 of 2')
+      if (section === 'body') {
+        await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
+          selectedText: 'alpha beta', positionColumn: 1
+        })
+      } else {
+        await expect.poll(getTitleSelection).toEqual({ start: 0, end: 10, direction: 'backward' })
+      }
+      await findInput.press('Enter')
+      await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText('2 of 2')
       await expect(findInput).toBeFocused()
       if (section === 'body') {
         await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-          selectedText: 'beta', startColumn: 7
+          selectedText: 'beta', startColumn: 14
         })
       } else {
-        await expect(mainWindow.locator(`${editorSelector} [data-testid="prompt-title-find-match"]`).first())
+        await expect(mainWindow.locator(`${editorSelector} [data-testid="prompt-title-find-match"]`).nth(1))
           .toHaveAttribute('data-current', 'true')
       }
       await findInput.press('Escape')
       if (section === 'body') {
         await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
         await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-          selectedText: 'beta', startColumn: 7
+          selectedText: 'beta', startColumn: 14
         })
       } else {
         await expect(title).toBeFocused()
         await expect.poll(() => title.evaluate((input: HTMLInputElement) => ({
           start: input.selectionStart, end: input.selectionEnd
-        }))).toEqual({ start: 6, end: 10 })
+        }))).toEqual({ start: 13, end: 17 })
       }
     })
 
-    /** Exact query changes must navigate even when case-insensitive results are unchanged. */
-    test(`navigates case-only query edits from the ${section} caret`, async ({ testSetup }) => {
-      /** Two occurrences distinguish passive opening from active query-edit navigation. */
+    /** A case-only query change must re-search so Enter navigates with the new query. */
+    test(`navigates after a case-only query edit from the ${section} selection`, async ({ testSetup }) => {
+      /** Two occurrences distinguish a collapsed caret from the end of a forward selection. */
       const workspacePath = `/ws/find-case-only-query-${section}`
       testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, 'foo foo'))
       testSetup.selectWorkspaceFixture(workspacePath)
@@ -917,7 +930,7 @@ describe('Prompt collection find dialog', () => {
       const title = mainWindow.locator(`${editorSelector} ${PROMPT_TITLE_SELECTOR}`)
       /** Find input is remounted for each caret case. */
       const findInput = mainWindow.locator(FIND_INPUT)
-      // Cover passive opening from a collapsed caret and from a forward selection.
+      // Cover navigation from a collapsed caret and from a forward selection.
       for (const selectWord of [false, true]) {
         if (section === 'body') await focusMonacoEditor(mainWindow, editorSelector)
         else await title.focus()
@@ -930,6 +943,7 @@ describe('Prompt collection find dialog', () => {
         await mainWindow.keyboard.press('Control+F')
         await expect(findInput).toHaveValue('foo')
         await findInput.fill('FOO')
+        await findInput.press('Enter')
         await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText(selectWord ? '2 of 2' : '1 of 2')
         await expect(findInput).toBeFocused()
         if (section === 'body') {
@@ -974,7 +988,7 @@ describe('Prompt collection find dialog', () => {
         /** Establish the query before manually anchoring navigation in the edited section. */
         const findInput = mainWindow.locator(FIND_INPUT)
         await findInput.fill(unicodeCase.query)
-        await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText('1 of 2')
+        await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText('? of 2')
         if (section === 'body') await focusMonacoEditor(mainWindow, editorSelector)
         else await title.focus()
         await mainWindow.keyboard.press('Control+Home')
@@ -1100,6 +1114,9 @@ describe('Prompt collection find dialog', () => {
     const findInput = mainWindow.locator(FIND_INPUT)
     await mainWindow.locator(FIND_BUTTON).click()
     await findInput.fill('needle')
+    await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText('? of 3')
+    await expect(matches.nth(0)).toHaveAttribute('data-current', 'false')
+    await findInput.press('Enter')
     await expect(mainWindow.locator(FIND_MATCHES_LABEL)).toHaveText('1 of 3')
     await expect(matches).toHaveCount(2)
     await expect(matches.nth(0)).toHaveAttribute('data-current', 'true')
@@ -1298,7 +1315,10 @@ describe('Prompt collection find dialog', () => {
 
     await mainWindow.locator(FIND_BUTTON).click()
     await mainWindow.locator(FIND_INPUT).fill('best practices')
+    await mainWindow.locator(FIND_INPUT).press('Enter')
 
+    await expect.poll(() => getCurrentFindMatchRowTestId(mainWindow)).toBe('prompt-editor-dev-1')
+    await expect(mainWindow.getByTestId('prompt-tree-active-prompt-dev-1')).toHaveAttribute('aria-current', 'true')
     await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toBeVisible()
   })
 
@@ -1337,7 +1357,7 @@ describe('Prompt collection find dialog', () => {
 
     await mainWindow.keyboard.press('Control+F')
     await mainWindow.locator(FIND_INPUT).fill(LIVE_COUNT_QUERY)
-    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 1')
+    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('? of 1')
 
     await focusMonacoEditor(mainWindow, editorSelector)
     await mainWindow.keyboard.type(LIVE_COUNT_QUERY)
@@ -1391,7 +1411,7 @@ describe('Prompt collection find dialog', () => {
     const findInput = mainWindow.locator(FIND_INPUT)
     await mainWindow.keyboard.press('Control+F')
     await findInput.fill(LIVE_POSITION_QUERY)
-    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 1')
+    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('? of 1')
 
     await focusMonacoEditor(mainWindow, secondEditorSelector)
     await mainWindow.keyboard.press('End')
@@ -1441,6 +1461,7 @@ describe('Prompt collection find dialog', () => {
     const findInput = mainWindow.locator(FIND_INPUT)
     await mainWindow.keyboard.press('Control+F')
     await findInput.fill('best practices')
+    await findInput.press('Enter')
     await expect.poll(() => getCurrentFindMatchRowTestId(mainWindow)).toBe('prompt-editor-dev-1')
 
     const addAfterDevTwoSelector = '[data-testid="prompt-divider-add-after-dev-2"]'
@@ -1589,6 +1610,8 @@ describe('Prompt collection find dialog', () => {
       const findInput = mainWindow.locator(FIND_INPUT)
       await expect(findInput).toHaveValue('alpha')
       await findInput.fill('beta')
+      await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('? of 3')
+      await findInput.press('Enter')
       await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 3')
       await findInput.press('Enter')
       await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
@@ -1626,8 +1649,8 @@ describe('Prompt collection find dialog', () => {
     })
   }
 
-  // Query edits search from the actual cursor, including prefixes and suffixes of its word.
-  test('searches changed queries from the cursor without expanding its word', async ({ testSetup }) => {
+  // Enter after a query edit navigates from the actual cursor, including prefixes and suffixes of its word.
+  test('navigates changed queries from the cursor without expanding its word', async ({ testSetup }) => {
     /** Repeated prefixes and suffixes distinguish cursor-based lookup from wrapping. */
     const workspacePath = '/ws/find-query-cursor-boundary'
     testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
@@ -1656,6 +1679,7 @@ describe('Prompt collection find dialog', () => {
       await mainWindow.keyboard.press('Control+F')
       await expect(findInput).toHaveValue('foobar')
       await findInput.fill(cursorCase.query)
+      await findInput.press('Enter')
       await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
         selectedText: cursorCase.query, startColumn: cursorCase.column
       })
@@ -1917,6 +1941,7 @@ describe('Prompt collection find dialog', () => {
     await expect(findInput).toBeVisible()
     await findInput.fill(TYPING_ANCHOR_QUERY)
     await findInput.press('Enter')
+    await findInput.press('Enter')
     await expect
       .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
       .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 3, startColumn: 1 })
@@ -2163,45 +2188,66 @@ describe('Prompt collection find dialog', () => {
     await expect(findInput).toHaveValue('Analysis')
   })
 
-  test('jumps to the first match after the original cursor location while typing', async ({
-    testSetup
-  }) => {
-    const workspacePath = '/ws/find-typing-anchor'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
+  // Like Monaco with cursorMoveOnType off, typing only previews results; Enter performs the first reveal.
+  test('keeps the collection still while typing until Enter reveals a match', async ({ testSetup }) => {
+    /** Sixty prompts place the only match far below the initial viewport. */
+    const workspacePath = '/ws/find-typing-stays-still'
+    testSetup.setWorkspaceFixtures(buildSmallSidebarFindWorkspace(workspacePath))
     testSetup.selectWorkspaceFixture(workspacePath)
-
+    /** Running application and navigation helpers for the distant-match collection. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       workspace: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Anchor')
-    const editorSelector = promptEditorSelector('typing-anchor-1')
-    await mainWindow.waitForSelector(editorSelector, { state: 'attached' })
-
-    await focusMonacoEditor(mainWindow, editorSelector)
-    await mainWindow.keyboard.press('Home')
-    await mainWindow.keyboard.press('ArrowDown')
-
+    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    await testHelpers.navigateToPromptCollections('Small Sidebar')
+    /** Sidebar tree viewport that a find reveal would scroll to the target prompt. */
+    const treeSelector = '[data-testid="prompt-tree-active-virtual-window"]'
+    /** Collection position that no keystroke may change. */
+    const originalScrollTop = await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)
+    /** Sidebar position that no keystroke may change. */
+    const originalTreeScrollTop = await testHelpers.getElementScrollTop(treeSelector)
+    /** Find input receiving matching prefixes and then a nonmatching character. */
     const findInput = mainWindow.locator(FIND_INPUT)
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeVisible()
 
-    await findInput.type('h')
-    await expect
-      .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
-      .toMatchObject({ selectedText: 'h', startLineNumber: 3, startColumn: 1 })
+    /** Confirms that a query edit requested no reveal, which would mount the target or select it in the sidebar. */
+    const expectNoReveal = async () => {
+      // Let any query-driven reveal effects run before measuring.
+      await mainWindow.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          })
+      )
+      expect(await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR))
+        .toBe(originalScrollTop)
+      expect(await testHelpers.getElementScrollTop(treeSelector)).toBe(originalTreeScrollTop)
+      await expect(mainWindow.locator(promptEditorSelector(SMALL_SIDEBAR_TARGET_PROMPT_ID))).toHaveCount(0)
+      await expect(mainWindow.locator(
+        `[data-testid="prompt-tree-active-prompt-${SMALL_SIDEBAR_TARGET_PROMPT_ID}"][aria-current="true"]`
+      )).toHaveCount(0)
+    }
 
-    await findInput.type('e')
-    await expect
-      .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
-      .toMatchObject({ selectedText: 'he', startLineNumber: 3, startColumn: 1 })
+    // Matching prefixes followed by a nonmatching character reproduce an overshooting search.
+    for (const character of `${SMALL_SIDEBAR_QUERY.slice(0, 4)}!`) {
+      await findInput.pressSequentially(character)
+      await expect
+        .poll(() => getFindMatchesLabelText(mainWindow))
+        .toBe(character === '!' ? 'No results' : '? of 1')
+      await expectNoReveal()
+    }
 
-    await findInput.type('llo')
+    await findInput.press('Backspace')
+    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('? of 1')
+    await expectNoReveal()
+    await findInput.press('Enter')
+    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 1')
     await expect
-      .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
-      .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 3, startColumn: 1 })
+      .poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR))
+      .toBeGreaterThan(originalScrollTop)
+    await expect(mainWindow.getByTestId(`prompt-tree-active-prompt-${SMALL_SIDEBAR_TARGET_PROMPT_ID}`))
+      .toHaveAttribute('aria-current', 'true')
   })
 
   test('centers repeated find reveals in a sidebar section too small for the scroll band', async ({
@@ -2252,7 +2298,7 @@ describe('Prompt collection find dialog', () => {
       .poll(async () => Math.abs((await activeViewport.boundingBox())!.height - 64))
       .toBeLessThanOrEqual(2)
 
-    /** Find input whose incremental prefixes repeatedly select the same target prompt. */
+    /** Find input whose repeated Enter presses select the same target prompt. */
     const findInput = mainWindow.locator(FIND_INPUT)
     /** Target tree row whose center must remain stable after every reveal request. */
     const targetTreeRow = mainWindow.locator(
@@ -2260,11 +2306,12 @@ describe('Prompt collection find dialog', () => {
     )
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeVisible()
+    await findInput.fill(SMALL_SIDEBAR_QUERY)
 
-    for (const character of SMALL_SIDEBAR_QUERY.slice(0, 4)) {
-      await findInput.pressSequentially(character)
+    for (let step = 0; step < 4; step += 1) {
+      await findInput.press('Enter')
       await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 1')
-      // Let the query-driven navigation and sidebar reveal effects finish before measuring.
+      // Let the navigation and sidebar reveal effects finish before measuring.
       await mainWindow.evaluate(
         () =>
           new Promise<void>((resolve) => {
@@ -2275,7 +2322,7 @@ describe('Prompt collection find dialog', () => {
         .poll(async () => {
           /** Visible viewport geometry defining the desired center line. */
           const viewportBox = await activeViewport.boundingBox()
-          /** Repeatedly revealed row geometry after the latest query update. */
+          /** Repeatedly revealed row geometry after the latest Enter reveal. */
           const targetRowBox = await targetTreeRow.boundingBox()
           if (!viewportBox || !targetRowBox) return Number.POSITIVE_INFINITY
           /** Distance between the target row center and constrained viewport center. */
@@ -2289,7 +2336,8 @@ describe('Prompt collection find dialog', () => {
     }
   })
 
-  test('keeps the original typing anchor when the query is changed or cleared', async ({
+  // The last navigated result stays the editor selection, so a changed or retyped query resumes after it.
+  test('navigates from the last result after the query is changed, cleared, and retyped', async ({
     testSetup
   }) => {
     const workspacePath = '/ws/find-typing-anchor-reset'
@@ -2314,15 +2362,32 @@ describe('Prompt collection find dialog', () => {
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeVisible()
 
+    // The passive position counts the match before the untouched caret.
     await findInput.fill(TYPING_ANCHOR_QUERY)
     await expect
+      .poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 })
+      .toBe('1 of 3')
+    await expect
       .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
-      .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 3, startColumn: 1 })
+      .toMatchObject({ selectedText: '', startLineNumber: 2, startColumn: 1 })
 
     await findInput.press('Enter')
     await expect
       .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
-      .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 4, startColumn: 1 })
+      .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 3, startColumn: 1 })
+
+    // A different query counts and navigates from the selected result rather than the original caret.
+    await findInput.fill('marker')
+    await expect
+      .poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 })
+      .toBe('2 of 4')
+    await findInput.press('Enter')
+    await expect
+      .poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 })
+      .toBe('3 of 4')
+    await expect
+      .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
+      .toMatchObject({ selectedText: 'marker', startLineNumber: 3, startColumn: 14 })
 
     await findInput.fill('')
     await expect
@@ -2331,8 +2396,16 @@ describe('Prompt collection find dialog', () => {
 
     await findInput.fill(TYPING_ANCHOR_QUERY)
     await expect
+      .poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 })
+      .toBe('2 of 3')
+    await expect
       .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
-      .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 3, startColumn: 1 })
+      .toMatchObject({ selectedText: 'marker', startLineNumber: 3, startColumn: 14 })
+
+    await findInput.press('Enter')
+    await expect
+      .poll(() => getMonacoSelectionState(mainWindow, editorSelector), { timeout: 5000 })
+      .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 4, startColumn: 1 })
   })
 
   test('focuses the current match after closing the find widget', async ({ testSetup }) => {
@@ -2615,6 +2688,7 @@ describe('Prompt collection find dialog', () => {
         await mainWindow.keyboard.press('Control+F')
         await expect(findInput).toBeVisible()
         await findInput.fill(trackingCase.query)
+        await findInput.press('Enter')
         await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 1')
 
         /** Prompt row whose wrapped body changes its height during hydration. */
@@ -2690,6 +2764,7 @@ describe('Prompt collection find dialog', () => {
 
     const uniqueQuery = VIRTUAL_FIND_MARKER
     await findInput.fill(uniqueQuery)
+    await findInput.press('Enter')
     await expect(mainWindow.locator('[data-testid="prompt-find-widget"]')).not.toContainText(
       'No results'
     )
@@ -2975,6 +3050,7 @@ describe('Prompt collection find dialog', () => {
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeVisible()
     await findInput.fill(LOOP_REGRESSION_QUERY)
+    await findInput.press('Enter')
 
     const expectedRowIdsByStep = promptIds.map((promptId) => `prompt-editor-${promptId}`)
     const totalMatches = expectedRowIdsByStep.length
@@ -3027,6 +3103,7 @@ describe('Prompt collection find dialog', () => {
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeVisible()
     await findInput.fill(RAPID_LOOP_QUERY)
+    await findInput.press('Enter')
     await expect.poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 }).toBe('1 of 11')
 
     await mainWindow.evaluate((selector) => {
