@@ -2,8 +2,17 @@ import { readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { setNewPromptFocus } from '../helpers/SettingsHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
-import { isMonacoEditorFocused, waitForMonacoEditor } from '../helpers/MonacoHelpers'
-import { PROMPT_TITLE_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
+import {
+  focusMonacoEditor,
+  getMonacoEditorText,
+  isMonacoEditorFocused,
+  waitForMonacoEditor
+} from '../helpers/MonacoHelpers'
+import {
+  MONACO_PLACEHOLDER_SELECTOR,
+  PROMPT_TITLE_SELECTOR,
+  promptEditorSelector
+} from '../helpers/PromptCollectionSelectors'
 import {
   createWorkspaceWithCollections,
   createWorkspaceWithTemplateCollections
@@ -84,5 +93,41 @@ describe('New prompt focus', () => {
         }
       })
     }
+  }
+
+  // Focus the user moves while the new editor hydrates must win over the queued creation focus.
+  for (const target of ['new prompt title', 'existing prompt editor'] as const) {
+    test(`keeps focus moved to the ${target} before the new prompt hydrates`, async ({ testSetup }) => {
+      /** Sample collection supplies an existing editor beside the inserted prompt. */
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+      await testHelpers.navigateToPromptCollections('Development')
+      /** Existing editor hydrated before the queue pauses so it can take focus. */
+      const existingEditorSelector = promptEditorSelector('dev-1')
+      await waitForMonacoEditor(mainWindow, existingEditorSelector)
+      /** Existing IDs distinguish the inserted row without relying on fallback-title text. */
+      const previousIds = await getPromptEditorIds(mainWindow)
+
+      // Paused hydration keeps the creation focus queued while the user focuses another field.
+      await mainWindow.evaluate(() => window.svelteVirtualWindowTestControls!.pauseMonacoHydration())
+      await mainWindow.getByTestId('prompt-divider-add-after-dev-1').click()
+      await expect.poll(async () => (await getPromptEditorIds(mainWindow)).length).toBe(previousIds.length + 1)
+      /** Generated ID of the inserted prompt whose editor is still a placeholder. */
+      const createdId = (await getPromptEditorIds(mainWindow)).find((id) => !previousIds.includes(id))!
+      /** Inserted editor that would take focus once it hydrates. */
+      const createdEditorSelector = promptEditorSelector(createdId)
+      /** Inserted title, available before its editor hydrates. */
+      const createdTitle = mainWindow.locator(createdEditorSelector).locator(PROMPT_TITLE_SELECTOR)
+      if (target === 'new prompt title') await createdTitle.click()
+      else await focusMonacoEditor(mainWindow, existingEditorSelector)
+      // The user's focus must move before the new editor hydrates for this to exercise the race.
+      await expect(mainWindow.locator(createdEditorSelector).locator(MONACO_PLACEHOLDER_SELECTOR)).toBeAttached()
+
+      await mainWindow.evaluate(() => window.svelteVirtualWindowTestControls!.resumeMonacoHydration())
+      await waitForMonacoEditor(mainWindow, createdEditorSelector)
+      // Typing lands wherever focus ended up, so the default Editor focus setting would steal this text.
+      await mainWindow.keyboard.type('Typed')
+      if (target === 'new prompt title') await expect(createdTitle).toHaveValue('Typed')
+      else await expect.poll(() => getMonacoEditorText(mainWindow, existingEditorSelector)).toContain('Typed')
+    })
   }
 })

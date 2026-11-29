@@ -72,6 +72,8 @@ export type PromptContentRevealRequest = PromptNavigationTarget & PromptContentR
 export type PromptFocusRequest = {
   screenCollectionId: string
   promptId: string
+  /** Element focused when creation queued this request; focus elsewhere means the user moved on. */
+  focusedElement: Element | null
 }
 
 export type PromptTreeExpansionRequest = PromptNavigationTarget & {
@@ -238,7 +240,11 @@ export const createPromptNavigationContextValue = (): PromptNavigationContext =>
       : null
 
     if (focusPromptId) {
-      promptFocusRequests.request({ screenCollectionId, promptId: focusPromptId })
+      promptFocusRequests.request({
+        screenCollectionId,
+        promptId: focusPromptId,
+        focusedElement: document.activeElement
+      })
     } else {
       promptFocusRequests.clear()
     }

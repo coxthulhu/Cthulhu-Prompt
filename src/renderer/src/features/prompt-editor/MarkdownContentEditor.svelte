@@ -627,7 +627,8 @@
     })
   })
 
-  // Side effect: reveal newly created prompts/templates and focus the preferred field once hydrated.
+  // Side effect: reveal newly created prompts/templates and focus the preferred field once hydrated,
+  // unless the user focused another element while hydration was pending.
   $effect(() => {
     const request = promptNavigation.promptFocusRequests.pending
     if (
@@ -638,6 +639,13 @@
       return
     }
     if (!isHydrated || !editorInstance) return
+
+    /** Element holding focus now; body means focus was dropped rather than moved. */
+    const focusedElement = document.activeElement
+    if (focusedElement !== request.payload.focusedElement && focusedElement !== document.body) {
+      promptNavigation.promptFocusRequests.cancel(request)
+      return
+    }
 
     promptNavigation.promptFocusRequests.consume(request, () => {
       if (scrollToWithinWindowBand && rowElement) {
