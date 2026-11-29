@@ -487,6 +487,8 @@
 
     const measuredWidthPx = targetContainer.getBoundingClientRect().width
     if (measuredWidthPx <= 0) return
+    /** Virtual width this measurement belongs to, so a width change while the model resolves still relayouts. */
+    const measuredContainerWidthPx = containerWidthPx
 
     let disposed = false
     let cleanupEditor = (): void => {}
@@ -556,7 +558,15 @@
       monacoHeightPx = measureContentHeightPx()
       nextEditor.layout({ width: measuredWidthPx, height: monacoHeightPx })
       restoreEditorViewStateWithScrollSuppression(nextEditor, initialViewStateJson)
-      lastContainerWidthPx = containerWidthPx
+      lastContainerWidthPx = measuredContainerWidthPx
+      // The settings effect compares against the configuration this editor was just created and laid out with, so its
+      // first run skips a redundant option update, width read, and synchronous relayout.
+      lastFontSizeEffectEditor = nextEditor
+      lastAppliedPromptFontSize = sizingConfig.fontSize
+      lastAppliedPromptEditorMinLines = sizingConfig.minLines
+      lastAppliedPromptEditorMaxLines = sizingConfig.maxLines
+      lastAppliedFixedHeightPx = fixedHeightPx
+      lastAppliedShowLineNumbers = showLineNumbers
       emitChange(nextEditor.getValue(), false, monacoHeightPx)
       onFindMatchReveal?.(revealFindMatch)
       isEditorReady = true
