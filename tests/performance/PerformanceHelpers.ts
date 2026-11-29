@@ -39,6 +39,8 @@ export type MeasurementResult = Omit<FrameSample, 'elapsedMs'> & {
   p50FrameMs: number
   p95FrameMs: number
   maxFrameMs: number
+  /** Frames that missed at least one display refresh, which is between one and two frame intervals at 50–60 Hz. */
+  framesOver25Ms: number
   framesOver50Ms: number
   longFrameBlockingMs: number
 }
@@ -88,13 +90,23 @@ const TRACE_CATEGORIES = [
   'v8.execute'
 ]
 
+/** Whether the profiling run also records CSS selector statistics, which slows it considerably. */
+const recordSelectorStats = process.env.PERF_SELECTOR_STATS === '1'
+
+/** Category DevTools adds for "Enable CSS selector stats", attaching per-selector match costs to each style recalc. */
+const SELECTOR_STATS_CATEGORY = 'disabled-by-default-blink.debug'
+
 /** Starts a trace through the page target as the DevTools Performance panel does, so DevTools can identify the main thread. */
 export const startTracing = async (page: Page): Promise<CDPSession> => {
   /** Session that owns the trace until it is streamed to disk. */
   const session = await page.context().newCDPSession(page)
   await session.send('Tracing.start', {
     transferMode: 'ReturnAsStream',
-    traceConfig: { includedCategories: TRACE_CATEGORIES, traceBufferSizeInKb: 512 * 1024 }
+    traceConfig: {
+      includedCategories: recordSelectorStats ? [...TRACE_CATEGORIES, SELECTOR_STATS_CATEGORY] : TRACE_CATEGORIES,
+      // Selector statistics add an event to every style recalc, so they get a larger buffer before data is lost.
+      traceBufferSizeInKb: (recordSelectorStats ? 1024 : 512) * 1024
+    }
   })
   return session
 }
@@ -264,6 +276,7 @@ const summarizeFrames = (label: string, { frameIntervalsMs, longAnimationFrames 
   p50FrameMs: round(percentile(frameIntervalsMs, 0.5)),
   p95FrameMs: round(percentile(frameIntervalsMs, 0.95)),
   maxFrameMs: round(Math.max(...frameIntervalsMs)),
+  framesOver25Ms: frameIntervalsMs.filter((interval) => interval > 25).length,
   framesOver50Ms: frameIntervalsMs.filter((interval) => interval > 50).length,
   longFrameBlockingMs: round(longAnimationFrames.reduce((total, frame) => total + frame.blockingDuration, 0)),
   frameIntervalsMs: frameIntervalsMs.map(round),
@@ -318,6 +331,7 @@ const SUMMARY_COLUMNS: Array<[string, keyof MeasurementResult]> = [
   ['P50 frame ms', 'p50FrameMs'],
   ['P95 frame ms', 'p95FrameMs'],
   ['Max frame ms', 'maxFrameMs'],
+  ['Frames >25 ms', 'framesOver25Ms'],
   ['Frames >50 ms', 'framesOver50Ms'],
   ['LoAF blocking ms', 'longFrameBlockingMs']
 ]

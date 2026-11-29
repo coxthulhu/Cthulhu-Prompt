@@ -17,7 +17,11 @@ def main(args: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description='Run the rendering performance scenarios.')
     parser.add_argument('--no-profile', action='store_true', help='Skip the DevTools profiling run.')
     parser.add_argument('--scenario', action='append', default=[], help='Run only this scenario; repeatable.')
+    parser.add_argument('--selector-stats', action='store_true',
+                        help='Also record CSS selector statistics in the profiling run, which slows that run.')
     options = parser.parse_args(args)
+    if options.selector_stats and options.no_profile:
+        parser.error('--selector-stats is recorded by the profiling run, so it cannot be combined with --no-profile.')
 
     env = os.environ.copy()
     env['VITE_LOG_LEVEL'] = 'warn'
@@ -34,6 +38,7 @@ def main(args: Sequence[str]) -> int:
     env['PLAYWRIGHT_RUN_ID'] = uuid4().hex
     env['PERF_OUTPUT_DIR'] = str(output_directory.resolve())
     env['PERF_PROFILE'] = '0' if options.no_profile else '1'
+    env['PERF_SELECTOR_STATS'] = '1' if options.selector_stats else '0'
     env['PERF_SCENARIOS'] = ','.join(options.scenario)
     # Windows TEMP also supplies Node's os.tmpdir() in the Electron processes.
     profile_directory = Path(env['TEMP']) / 'CthulhuPromptPlaywright' / env['PLAYWRIGHT_RUN_ID']

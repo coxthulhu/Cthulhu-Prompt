@@ -75,7 +75,7 @@ Run these WSL wrappers directly from the repository root. They switch to the rep
 - `./scripts/wsl-linttypecheck.sh` — Run ESLint and TypeScript checks with `npm run lint` followed by `npm run typecheck`.
 - `./scripts/wsl-vitest.sh [arguments...]` — Run the Vitest suite with `npm run test:vitest`; any arguments are forwarded to Vitest.
 - `./scripts/wsl-playwright.sh [arguments...]` — Run Playwright with `npm run test:playwright`; any arguments are forwarded to Playwright. See the Playwright section below for examples and additional rules.
-- `./scripts/wsl-playwright-performance.sh [--no-profile] [--scenario name]...` — Run the rendering performance tests with `npm run test:playwright-performance`. Never run it without explicit permission from the user. See the performance section below.
+- `./scripts/wsl-playwright-performance.sh [--no-profile] [--selector-stats] [--scenario name]...` — Run the rendering performance tests with `npm run test:playwright-performance`. Never run it without explicit permission from the user. See the performance section below.
 - `./scripts/wsl-vscode.sh [path [line [column]]]` — Open the repository, a file, or a specific file position in Windows VS Code. For Codex tool calls, use `sandbox_permissions="require_escalated"`. Relative paths resolve from the repository root. Use `./scripts/wsl-vscode.sh --diff left-path right-path` to open two files in the VS Code diff editor.
 
 ### Running Playwright (Windows)
@@ -98,7 +98,7 @@ Only run the performance tests when the user explicitly gives permission. They r
 
 - `tests/performance/PromptCollectionPerformance.spec.ts` holds every scenario and uses its own config, so the regular Playwright suite never runs it. Each run imports the fixture workspace into a real on-disk workspace database.
 - Each scenario runs three measured runs with minimal frame tracking, then a profiling run that records a DevTools performance trace with labelled transitions. There are no pass/fail thresholds.
-- `--no-profile` skips the profiling run when only checking baselines. `--scenario name` limits the run to that scenario and can be repeated.
+- `--no-profile` skips the profiling run when only checking baselines. `--scenario name` limits the run to that scenario and can be repeated. `--selector-stats` also records CSS selector statistics in the profiling run's trace, which slows that run, so compare its timings only with other selector-stats traces; the measured runs are unaffected.
 - `home-collection-switching` measures first opens and returns between Home and four large collection tabs, returns that switch directly from one tab to the next, and opening a collection from a new tab.
 - `prompt-collection-scrolling` measures ten seconds of mouse-wheel scrolling in each of three task collections with 1,000 25-line prompts apiece.
 - On success the script prints `COMPLETE temp/performance/<Timestamp>`. That folder holds `summary.md` (medians of the measured runs), `results.json` (raw frame intervals and long animation frames), `<scenario>.trace.json` (open in the DevTools Performance panel or Perfetto), and `playwright-output.txt`. On failure the script prints the build or Playwright output followed by `FAILED temp/performance/<Timestamp>`, which keeps any completed runs.
