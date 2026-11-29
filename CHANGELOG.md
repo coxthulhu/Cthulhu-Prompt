@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.40
+
+### Changes
+
+- Renamed prompts to tasks throughout the app. Existing My Prompts collections are renamed to My Tasks, and untitled New Prompt items to New Task.
+- Open a collection created from the New Tab screen in that tab.
+- Keep Find from jumping to a match while typing the query. Enter and F3 go to the next match from the last result or the editor selection.
+- Removed the Import button on Home and the automatic import of workspaces saved as Markdown folders before 0.0.38.
+- Switch tabs and scroll collections faster.
+- Hide the collection loading overlay without a fade.
+
+### Fixed
+
+- Fixed editors leaving blank space after folding a section and cutting off text after unfolding one.
+
 ## 0.0.39
 
 ### Changes
