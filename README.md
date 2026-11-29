@@ -26,7 +26,7 @@ If Windows SmartScreen shows "Windows protected your PC" the first time you run 
 
 ### Your First Prompt
 
-The first time you start Cthulhu Prompt, it creates a **Default Workspace** with example content and opens the **Welcome** guide. The workspace's three collections, **My Tasks**, **My Templates**, and **My Routines**, open in tabs at the top of the window.
+The first time you start Cthulhu Prompt, it creates a **Default Workspace** with example content and opens the **Welcome** guide. The workspace's three collections, **My Tasks**, **My Routines**, and **My Templates**, open in tabs at the top of the window.
 
 1. **Write a template (optional).** In the **My Templates** tab, write reusable instructions for how the AI should work, like investigating a bug or implementing a feature with Q&A. Your task's text is added to the template when you copy it.
 2. **Add a task.** In the **My Tasks** tab, describe the change you want the AI to make, with context, requirements, and details. Name your tasks and group them into categories.

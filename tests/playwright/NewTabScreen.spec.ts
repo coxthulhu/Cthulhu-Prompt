@@ -346,7 +346,7 @@ describe('New Tab Screen', () => {
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     await expectSectionNames(mainWindow, ['Harbor API', 'Default Project', 'Lantern Mobile'])
     await expect(getSections(mainWindow).nth(2).locator('[data-testid^="new-tab-collection-"]'))
-      .toHaveText([/My Tasks\s*0 tasks/, /My Templates\s*0 templates/, tileText.routines])
+      .toHaveText([/My Tasks\s*0 tasks/, tileText.routines, /My Templates\s*0 templates/])
 
     // Edit Project opens Manage Projects to that project, and a rename shows on the New Tab screen.
     await mainWindow.getByTestId(`new-tab-edit-project-${harborProjectId}`).click()

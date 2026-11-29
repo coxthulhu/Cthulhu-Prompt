@@ -60,7 +60,7 @@ export const createWorkspace = (workspaceName: string, examples: boolean, firstL
   /** Starter libraries and tabs use the same order. */
   const collections = STARTER_COLLECTION_KINDS.map((kind) => createStarterCollection(newId(), kind))
   /** Each library receives its own example content. */
-  const [prompts, templates, routines] = collections
+  const [prompts, routines, templates] = collections
   source.promptCollection = collections
   source.projects.push({ id: newId(), name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
     collectionEntries: collections.map((collection) => collectionEntryRef(collection.id)) })

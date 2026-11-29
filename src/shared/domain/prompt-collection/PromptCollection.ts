@@ -13,7 +13,7 @@ import {
 export type PromptCollectionKind = 'prompt' | 'template' | 'routine'
 
 /** Starter libraries in their initial project and tab order. */
-export const STARTER_COLLECTION_KINDS = ['prompt', 'template', 'routine'] as const
+export const STARTER_COLLECTION_KINDS = ['prompt', 'routine', 'template'] as const
 
 /** Routines share task prompt records and template references. */
 export type PromptCollectionContentKind = 'prompt' | 'template'

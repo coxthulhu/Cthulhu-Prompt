@@ -272,7 +272,7 @@ describe('Home Screen', () => {
       expect(setupResult.workspaceReady).toBe(true)
       /** All three collection tabs open as part of workspace creation. */
       const tabs = mainWindow.getByTestId('work-tab').getByRole('tab')
-      await expect(tabs).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
+      await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
@@ -280,7 +280,7 @@ describe('Home Screen', () => {
       // The newly created session survives a reload with the same selected collection.
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
-      await expect(tabs).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
+      await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await testHelpers.navigateToHomeScreen()
@@ -292,9 +292,9 @@ describe('Home Screen', () => {
 
       // Later selection and tab closure must replace the initial defaults permanently.
       await tabs.nth(1).click()
-      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Templates')
+      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
       await mainWindow.getByTestId('work-tab-close').nth(0).press('Enter')
-      await expect(tabs).toHaveText(['My Templates', 'My Routines'])
+      await expect(tabs).toHaveText(['My Routines', 'My Templates'])
       await expect.poll(async () => {
         /** Observe the saved two remaining tabs before reloading the renderer. */
         const saved = (await readTabSession(electronApp, workspaceId)).user
@@ -302,9 +302,9 @@ describe('Home Screen', () => {
       }).toEqual([2, true])
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
-      await expect(tabs).toHaveText(['My Templates', 'My Routines'])
+      await expect(tabs).toHaveText(['My Routines', 'My Templates'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
-      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Templates')
+      await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
     })
 
     test('keeps create workspace dialog open after outside click', async ({ testSetup }) => {
@@ -362,7 +362,7 @@ describe('Home Screen', () => {
         mainWindow.locator('[data-testid="create-workspace-submit-button"]')
       ).toBeEnabled()
       await mainWindow.click('[data-testid="create-workspace-submit-button"]')
-      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
+      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'visible',
@@ -447,20 +447,17 @@ describe('Home Screen', () => {
         mainWindow.locator('[data-testid^="new-tab-collection-"]')
       ).toHaveCount(3)
       await expect(
-        mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
-      ).toHaveText(/My Routines\s*1 routine/)
-      await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(0)
       ).toContainText('My Tasks')
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
-      ).toContainText('My Templates')
+      ).toHaveText(/My Routines\s*1 routine/)
       await expect(
-        mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
-      ).toContainText('3 templates')
+        mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
+      ).toHaveText(/My Templates\s*3 templates/)
       await mainWindow
         .locator('[data-testid^="new-tab-collection-"]')
-        .nth(1)
+        .nth(2)
         .click()
       // The tree lists every template, unlike the virtualized editors below the viewport.
       await expect(
@@ -494,7 +491,7 @@ describe('Home Screen', () => {
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'false')
 
       await mainWindow.click('[data-testid="create-workspace-submit-button"]')
-      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Templates', 'My Routines'])
+      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'visible',
@@ -518,21 +515,18 @@ describe('Home Screen', () => {
         mainWindow.locator('[data-testid^="new-tab-collection-"]')
       ).toHaveCount(3)
       await expect(
-        mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
-      ).toHaveText(/My Routines\s*0 routines/)
-      await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(0)
       ).toContainText('My Tasks')
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
-      ).toContainText('My Templates')
+      ).toHaveText(/My Routines\s*0 routines/)
       await expect(
-        mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
-      ).toContainText('0 templates')
+        mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
+      ).toHaveText(/My Templates\s*0 templates/)
 
       await mainWindow
         .locator('[data-testid^="new-tab-collection-"]')
-        .nth(1)
+        .nth(2)
         .click()
       await expect(mainWindow.locator('[data-testid="prompt-collection-header-collection"]')).toHaveText(
         'My Templates'
