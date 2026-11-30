@@ -7,7 +7,6 @@
     FolderPlus,
     Folders,
     LayoutGrid,
-    Pencil,
     Plus,
     X
   } from '@lucide/svelte'
@@ -161,7 +160,8 @@
         data-testid="home-primary-card"
       >
         <WorkspaceSummary {workspaceName} {workspacePath} pathTestId="workspace-ready-path"
-          openFolderTestId="home-open-workspace-folder-button" />
+          openFolderTestId="home-open-workspace-folder-button" renameDisabled={isWorkspaceActionDisabled}
+          onRename={() => showCatalogDialog('rename')} />
         <Separator />
         <div class="flex flex-wrap items-center justify-between gap-5 p-4">
           <div class="flex flex-wrap items-center gap-[22px]">
@@ -197,8 +197,6 @@
               onclick={() => showCatalogDialog('create')}
               disabled={isWorkspaceActionDisabled}
             />
-            <Button testId="rename-workspace-button" icon={Pencil} text="Rename" appearance="outline"
-              onclick={() => showCatalogDialog('rename')} disabled={!isWorkspaceReady || isWorkspaceActionDisabled} />
             <Button
               testId="close-workspace-button"
               icon={X}

@@ -16,6 +16,8 @@
     detail?: string
     wrapDetail?: boolean
     detailExtra?: Snippet
+    /** Inline action, such as a rename pencil, that follows the label on its baseline. */
+    labelAction?: Snippet
     trailing?: Snippet
     trailingLayout?: RowTrailingLayout
     class?: string
@@ -35,6 +37,7 @@
     detail,
     wrapDetail = false,
     detailExtra,
+    labelAction,
     trailing,
     trailingLayout = 'single',
     class: className,
@@ -64,13 +67,24 @@
     />
   {/if}
 
-  <TitleSubtitleStack>
+  {#snippet rowTitle()}
     <Title
       title={label}
       variant={variant === 'workspace' ? 'workspace' : variant === 'dialog-heading' ? 'dialog' : 'row'}
       tooltip={labelTitle}
       data-testid={labelTestId}
     />
+  {/snippet}
+
+  <TitleSubtitleStack>
+    {#if labelAction}
+      <div class="cthulhuUiRowLabelLine">
+        {@render rowTitle()}
+        {@render labelAction()}
+      </div>
+    {:else}
+      {@render rowTitle()}
+    {/if}
     {#if detail}
       <Subtitle text={detail} wrap={wrapDetail} title={detailTitle} data-testid={detailTestId} />
     {/if}
@@ -103,6 +117,14 @@
 
   .cthulhuUiRow[data-variant='dialog-heading'] .cthulhuUiRowTrailing {
     align-self: flex-start;
+  }
+
+  .cthulhuUiRowLabelLine {
+    /* Matches PageHeader's title action placement so the action follows a truncating label. */
+    align-items: baseline;
+    display: flex;
+    gap: 11px;
+    min-width: 0;
   }
 
   .cthulhuUiRowDetailExtra {

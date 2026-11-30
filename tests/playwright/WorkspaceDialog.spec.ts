@@ -85,7 +85,7 @@ describe('Managed workspace databases', () => {
     testSetup.setWorkspaceFixtures(fixture(other, 'Other Workspace', 'other'))
     testSetup.selectWorkspaceFixture(other)
     await testSetup.prepareWorkspaceFixture()
-    await mainWindow.getByTestId('rename-workspace-button').click()
+    await mainWindow.getByTestId('workspace-title-edit').click()
     /** Name is prefilled and remains editable after a validation error. */
     const name = mainWindow.getByTestId('rename-workspace-name-input')
     /** Rename submits the current workspace without recreating its contents. */
@@ -158,7 +158,7 @@ describe('Managed workspace databases', () => {
     await runSqlStatement(electronApp, `CREATE TRIGGER fail_rename BEFORE INSERT ON workspace_state
       WHEN NEW.state_type = 'application-machine' AND json_extract(NEW.data_json, '$.lastWorkspaceInfoPath') LIKE '%RenameRetry.cthulhuprompt'
       BEGIN SELECT RAISE(ABORT, 'Rename write failed'); END`)
-    await mainWindow.getByTestId('rename-workspace-button').click()
+    await mainWindow.getByTestId('workspace-title-edit').click()
     await mainWindow.getByTestId('rename-workspace-name-input').fill('Rename Retry')
     await mainWindow.getByTestId('rename-workspace-submit-button').click()
     await expect(mainWindow.getByTestId('rename-workspace-submit-error')).toContainText('Rename write failed')

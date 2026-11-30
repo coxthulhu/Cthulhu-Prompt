@@ -48,11 +48,44 @@ describe('Home Screen', () => {
     await expect(mainWindow.getByTestId('home-primary-card')).toContainText('No workspace open')
     await expect(mainWindow.getByTestId('close-workspace-button')).toBeDisabled()
     await expect(mainWindow.getByTestId('home-open-workspace-folder-button')).toBeDisabled()
+    // Without a workspace there is no name to rename, so the title has no pencil.
+    await expect(mainWindow.getByTestId('workspace-title-edit')).toHaveCount(0)
     await expect(mainWindow.getByTestId('show-welcome-button')).toBeVisible()
     await expect(mainWindow.getByTestId('get-started-github-issues-link')).toHaveAttribute(
       'href',
       'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
     )
+  })
+
+  test('places the workspace rename pencil after the workspace title', async ({ testSetup }) => {
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      workspace: { scenario: 'minimal' }
+    })
+
+    await testHelpers.navigateToHomeScreen()
+    const card = mainWindow.getByTestId('home-primary-card')
+    /** Workspace name title in the card's summary row. */
+    const title = card.locator('.cthulhuUiRow .cthulhuUiTitle')
+    const pencil = mainWindow.getByTestId('workspace-title-edit')
+    await expect(title).toHaveText('minimal')
+    await expect(pencil).toBeEnabled()
+    await expect(pencil).toHaveAttribute('aria-label', 'Rename workspace')
+    // The action row no longer carries a separate Rename button.
+    await expect(card.getByRole('button', { name: 'Rename', exact: true })).toHaveCount(0)
+
+    const [titleBox, pencilBox, lineBox] = await Promise.all([
+      title.boundingBox(),
+      pencil.boundingBox(),
+      card.locator('.cthulhuUiRowLabelLine').boundingBox()
+    ])
+    // The pencil follows the title at the same gap as the collection title's pencil, inside the title line.
+    expect(Math.abs(pencilBox!.x - (titleBox!.x + titleBox!.width) - 11)).toBeLessThanOrEqual(1)
+    expect(pencilBox!.y).toBeGreaterThanOrEqual(lineBox!.y - 1)
+    expect(pencilBox!.y + pencilBox!.height).toBeLessThanOrEqual(lineBox!.y + lineBox!.height + 1)
+    expect(Math.abs(lineBox!.height - titleBox!.height)).toBeLessThanOrEqual(1)
+
+    await pencil.click()
+    await expect(mainWindow.getByTestId('rename-workspace-name-input')).toHaveValue('minimal')
   })
 
   test('keeps the workspace card and actions within the screen at narrow and wide sizes', async ({
