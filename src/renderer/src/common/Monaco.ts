@@ -1,7 +1,19 @@
 import * as monaco from 'monaco-editor'
 import { getService, IFileService, ITextFileService } from '@codingame/monaco-vscode-api'
+import { EditorExtensionsRegistry } from '@codingame/monaco-vscode-api/vscode/vs/editor/browser/editorExtensions'
 
 export const PROMPT_EDITOR_MODEL_URI_ROOT = '/cthulhu-prompt'
+
+/** Editor features the app leaves out of every editor. Inline completions (ghost text) has no providers in the app,
+    and each instance adds a `<style>` element to the document when created and removes it when disposed, so editors
+    building and disposing while a collection scrolls would keep changing the document's stylesheets. */
+const EXCLUDED_EDITOR_CONTRIBUTION_IDS = new Set(['editor.contrib.inlineCompletionsController'])
+const getRegisteredEditorContributions = EditorExtensionsRegistry.getEditorContributions
+// Side effect: every editor reads its features from this registry when it is created.
+Object.assign(EditorExtensionsRegistry, {
+  getEditorContributions: () =>
+    getRegisteredEditorContributions().filter((contribution) => !EXCLUDED_EDITOR_CONTRIBUTION_IDS.has(contribution.id))
+})
 
 // Note: closeFindWidget stays enabled so Esc can still dismiss any stray widget.
 const DISABLED_FIND_COMMANDS = [
