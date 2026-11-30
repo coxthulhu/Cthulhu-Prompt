@@ -39,11 +39,11 @@ describe('Prompt collection selector metadata', () => {
       .locator(SIDEBAR_PROMPT_COLLECTION_DROPDOWN_ITEM)
       .filter({ hasText: 'Empty Root' })
 
-    await expect(hierarchyItem).toContainText('4 tasks')
+    await expect(hierarchyItem).toContainText('4 Tasks')
     await expect(hierarchyItem).toContainText(
       '2 days ago'
     )
-    await expect(emptyRootItem).toContainText('0 tasks')
+    await expect(emptyRootItem).toContainText('0 Tasks')
     await expect(emptyRootItem).not.toContainText('ago')
     await hierarchyItem.click()
 

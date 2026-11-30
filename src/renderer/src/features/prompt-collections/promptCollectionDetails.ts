@@ -6,7 +6,7 @@ import { formatPromptModifiedRelative } from '@renderer/features/prompt-editor/p
 export type PromptCollectionDetails = {
   /** Active content count, including Backlog for task collections. */
   count: number
-  /** Count with its content noun, such as "3 tasks". */
+  /** Count with its capitalized content noun, such as "3 Tasks". */
   countText: string
   /** Capitalized time since the newest content change, or null when no content has a modification time. */
   modifiedText: string | null
@@ -40,7 +40,7 @@ export const getPromptCollectionDetails = (
 
   return {
     count: entryIds.length,
-    countText: `${entryIds.length} ${collectionItemLabel[promptCollection.kind].toLowerCase()}${entryIds.length === 1 ? '' : 's'}`,
+    countText: `${entryIds.length} ${collectionItemLabel[promptCollection.kind]}${entryIds.length === 1 ? '' : 's'}`,
     modifiedText: relativeTime && `${relativeTime[0]!.toUpperCase()}${relativeTime.slice(1)}`
   }
 }

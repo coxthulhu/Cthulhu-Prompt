@@ -102,8 +102,8 @@
         variant="tile"
         icon={collectionIcons[collection.kind]}
         text={collection.displayName}
+        title={collection.displayName}
         detailParts={details.modifiedText ? [details.countText, details.modifiedText] : [details.countText]}
-        showChevron={false}
         openInTab={openCollectionIds.includes(collection.id)}
         rowState={draggedId === collection.id ? 'dragging' : draggedId ? 'drag-idle' : 'idle'}
         selectionVariant="accent"

@@ -97,7 +97,6 @@
           iconClass="text-[var(--ui-secondary-icon-glyph)]"
           text={item.text}
           detail={item.detail}
-          showChevron={false}
           selected={selectedId === item.id}
           rowState={getRowState(item.id)}
           selectionVariant="accent"

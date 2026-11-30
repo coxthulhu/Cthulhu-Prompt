@@ -62,12 +62,12 @@ const workspaceFiles = {
 
 /** Tile text for each fixture collection: name, then its count. */
 const tileText = {
-  routines: /My Routines\s*0 routines/,
-  bugTriage: /Bug Triage\s*2 tasks/,
-  featureWork: /Feature Work\s*1 task(?!s)/,
-  codeReview: /Code Review\s*1 template(?!s)/,
-  endpointTests: /Endpoint Tests\s*1 task(?!s)/,
-  releaseNotes: /Release Notes\s*2 templates/
+  routines: /My Routines\s*0 Routines/,
+  bugTriage: /Bug Triage\s*2 Tasks/,
+  featureWork: /Feature Work\s*1 Task(?!s)/,
+  codeReview: /Code Review\s*1 Template(?!s)/,
+  endpointTests: /Endpoint Tests\s*1 Task(?!s)/,
+  releaseNotes: /Release Notes\s*2 Templates/
 }
 
 /** Project sections in display order. */
@@ -346,7 +346,7 @@ describe('New Tab Screen', () => {
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     await expectSectionNames(mainWindow, ['Harbor API', 'Default Project', 'Lantern Mobile'])
     await expect(getSections(mainWindow).nth(2).locator('[data-testid^="new-tab-collection-"]'))
-      .toHaveText([/My Tasks\s*0 tasks/, tileText.routines, /My Templates\s*0 templates/])
+      .toHaveText([/My Tasks\s*0 Tasks/, tileText.routines, /My Templates\s*0 Templates/])
 
     // Edit Project opens Manage Projects to that project, and a rename shows on the New Tab screen.
     await mainWindow.getByTestId(`new-tab-edit-project-${harborProjectId}`).click()

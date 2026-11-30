@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    ArrowRight, BookOpen, Check, ChevronRight, Clock, Database, ExternalLink, FileText,
+    ArrowRight, BookOpen, Check, Clock, Database, ExternalLink, FileText,
     FolderKanban, FolderOpen, FolderPlus, Folders, HardDrive, Home, Layers, LayoutGrid, Plus,
     X, Zap,
     type LucideIcon
@@ -18,17 +18,16 @@
   import CthulhuPromptWordmark from '@renderer/common/cthulhu-ui/layout/CthulhuPromptWordmark.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import NumberedStepRow from '@renderer/common/cthulhu-ui/layout/NumberedStepRow.svelte'
-  import OpenIndicator from '@renderer/common/cthulhu-ui/layout/OpenIndicator.svelte'
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import SelectorButton from '@renderer/common/cthulhu-ui/selectors/SelectorButton.svelte'
 
   // Visual baseline of HomeScreen and its Welcome, Open Workspace, Create Workspace, and error dialogs, built from the
-  // shared cthulhu-ui components. The Open Workspace rows stay local until a shared row matches them. The shell's
-  // workspace loading, the managed workspace catalog, and Explorer are simulated locally; no preload, IPC, or domain
-  // imports.
+  // shared cthulhu-ui components. The shell's workspace loading, the managed workspace catalog, and Explorer are
+  // simulated locally; no preload, IPC, or domain imports.
 
   type MockWorkspace = {
     name: string
@@ -454,53 +453,33 @@
       {#each sortedCatalog as entry (entry.path)}
         {@const isCurrent = entry.path === workspace?.path}
         <li class="min-w-0">
-          <button
-            type="button"
-            class="workspace-option"
-            aria-current={isCurrent ? 'true' : undefined}
+          <!-- The open workspace shows the open indicator in place of its last opened time. -->
+          <SelectorButton
+            variant="tile"
+            size="large"
+            icon={Database}
+            text={entry.name}
             title={entry.path}
-            data-testid="open-workspace-option"
-            disabled={isWorkspaceLoading}
+            detailParts={[
+              { icon: FileText, count: entry.promptCount, text: entry.promptCount === 1 ? 'Prompt' : 'Prompts' },
+              {
+                icon: Folders,
+                count: entry.promptCollectionCount,
+                text: entry.promptCollectionCount === 1 ? 'Collection' : 'Collections'
+              },
+              { icon: FolderKanban, count: entry.projectCount, text: entry.projectCount === 1 ? 'Project' : 'Projects' }
+            ]}
+            trailingDetailParts={[
+              ...(isCurrent ? [] : [{ icon: Clock, text: entry.lastOpened }]),
+              { icon: HardDrive, text: entry.fileSize }
+            ]}
+            openInTab={isCurrent}
+            openTitle="Currently open"
+            chevron="navigate"
+            ariaCurrent={isCurrent ? 'true' : undefined}
+            testId="open-workspace-option"
             onclick={() => selectWorkspace(entry)}
-          >
-            <span class="workspace-option-icon">
-              <Database size={24} strokeWidth={1.75} aria-hidden="true" />
-            </span>
-            <span class="workspace-option-body">
-              <span class="workspace-option-name text-base leading-6 font-semibold">{entry.name}</span>
-              <span class="workspace-option-stats text-sm leading-5">
-                <span class="workspace-option-stat">
-                  <FileText size={14} aria-hidden="true" />
-                  <strong>{entry.promptCount}</strong>{entry.promptCount === 1 ? 'Prompt' : 'Prompts'}
-                </span>
-                <span class="workspace-option-stat">
-                  <Folders size={14} aria-hidden="true" />
-                  <strong>{entry.promptCollectionCount}</strong>{entry.promptCollectionCount === 1
-                    ? 'Collection'
-                    : 'Collections'}
-                </span>
-                <span class="workspace-option-stat">
-                  <FolderKanban size={14} aria-hidden="true" />
-                  <strong>{entry.projectCount}</strong>{entry.projectCount === 1 ? 'Project' : 'Projects'}
-                </span>
-              </span>
-            </span>
-            <span class="workspace-option-meta text-sm leading-5">
-              {#if isCurrent}
-                <!-- The open workspace shows the open indicator in place of its last opened time, at the meta
-                     column's text size. -->
-                <OpenIndicator class="h-6 text-sm leading-5" title="Currently open" />
-              {:else}
-                <span class="workspace-option-meta-item h-6">
-                  <Clock size={14} aria-hidden="true" />{entry.lastOpened}
-                </span>
-              {/if}
-              <span class="workspace-option-meta-item h-5">
-                <HardDrive size={14} aria-hidden="true" />{entry.fileSize}
-              </span>
-            </span>
-            <ChevronRight class="workspace-option-chevron" size={18} aria-hidden="true" />
-          </button>
+          />
         </li>
       {/each}
     </ul>
@@ -511,13 +490,6 @@
       <Subtitle text="Create a workspace to see it here." />
     </div>
   {/if}
-
-  {#snippet secondaryActions()}
-    <!-- Dialog renders secondary actions after Cancel, so the count orders itself first and pushes Cancel right. -->
-    <span class="order-first mr-auto self-center text-sm leading-5 text-[var(--ui-muted-text)]">
-      {catalog.length} {catalog.length === 1 ? 'workspace' : 'workspaces'}
-    </span>
-  {/snippet}
 </Dialog>
 
 <Dialog
@@ -608,129 +580,5 @@
 
   .welcome-completed {
     color: var(--ui-normal-text);
-  }
-
-  /* Open Workspace list: one row per workspace with its counts, last opened time or open indicator, and size. Rows
-     take the New Tab collection tiles' surface, border, text, and hover colors. */
-  .workspace-option {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    min-width: 0;
-    padding: 14px 12px 14px 16px;
-    border: 1px solid var(--ui-neutral-muted-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    background-color: var(--ui-neutral-normal-surface);
-    color: var(--ui-hoverable-text);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-  }
-
-  .workspace-option:hover,
-  .workspace-option:focus-visible {
-    border-color: var(--ui-neutral-hover-border);
-    background-color: var(--ui-neutral-action-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .workspace-option:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
-    outline-offset: 2px;
-  }
-
-  .workspace-option:disabled {
-    cursor: default;
-    opacity: 0.5;
-    pointer-events: none;
-  }
-
-  .workspace-option-icon {
-    display: flex;
-    flex: 0 0 auto;
-    color: var(--ui-secondary-icon-glyph);
-    transition: color var(--ui-animation-duration-standard) ease;
-  }
-
-  .workspace-option:is(:hover, :focus-visible) .workspace-option-icon {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .workspace-option-body {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  /* The name inherits the row's hoverable text, brightening with it like a tile's name. */
-  .workspace-option-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .workspace-option-stats {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 16px;
-    row-gap: 2px;
-    min-width: 0;
-    color: var(--ui-secondary-text);
-  }
-
-  .workspace-option-stat {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-  }
-
-  .workspace-option-stat strong {
-    color: var(--ui-normal-text);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  /* Stat and meta icons and labels take the Home screen count display's colors, which stay put on hover. */
-  .workspace-option-stat :global(svg),
-  .workspace-option-meta-item :global(svg) {
-    flex: 0 0 auto;
-    color: var(--ui-secondary-icon-glyph);
-  }
-
-  .workspace-option-meta {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-    color: var(--ui-secondary-text);
-    white-space: nowrap;
-  }
-
-  .workspace-option-meta-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .workspace-option :global(.workspace-option-chevron) {
-    flex: 0 0 auto;
-    margin-left: 2px;
-    color: var(--ui-muted-icon-glyph);
-    transition:
-      color var(--ui-animation-duration-standard) ease,
-      transform var(--ui-animation-duration-standard) ease;
-  }
-
-  .workspace-option:is(:hover, :focus-visible) :global(.workspace-option-chevron) {
-    color: var(--ui-hoverable-icon-glyph);
-    transform: translateX(2px);
   }
 </style>

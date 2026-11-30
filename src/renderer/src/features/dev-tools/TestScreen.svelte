@@ -8,11 +8,14 @@
     Check,
     CircleCheckBig,
     ClipboardList,
+    Clock,
     Copy,
+    Database,
     Download,
     FileText,
     Folder,
     Folders,
+    HardDrive,
     IterationCw,
     Layers,
     ListRestart,
@@ -363,8 +366,7 @@
                     variant="tile"
                     icon={CandidateIcon}
                     text="Daily Standup"
-                    detailParts={['5 routines', 'Today']}
-                    showChevron={false}
+                    detailParts={['5 Routines', 'Today']}
                   />
                 </div>
               {/each}
@@ -567,6 +569,7 @@
                     icon={Folder}
                     text="Idle selector"
                     detail="Hover to compare"
+                    chevron="dropdown"
                     testId="test-screen-idle-selector-button"
                   />
                   <SelectorButton
@@ -574,6 +577,7 @@
                     text="Selected selector"
                     detail="Selected state"
                     selected
+                    chevron="dropdown"
                     testId="test-screen-selected-selector-button"
                   />
                 </div>
@@ -734,16 +738,14 @@
                     variant="tile"
                     icon={FileText}
                     text="Bug Triage"
-                    detailParts={['14 tasks', 'Today']}
-                    showChevron={false}
+                    detailParts={['14 Tasks', 'Today']}
                     testId="test-screen-tile-selector"
                   />
                   <SelectorButton
                     variant="tile"
                     icon={Layers}
                     text="Code Review"
-                    detailParts={['6 templates', 'Yesterday']}
-                    showChevron={false}
+                    detailParts={['6 Templates', 'Yesterday']}
                     openInTab
                     testId="test-screen-open-tile-selector"
                   />
@@ -751,8 +753,49 @@
               </div>
 
               <div class="component-sample">
-                {@render componentLabel('OpenIndicator')}
-                <OpenIndicator />
+                {@render componentLabel('SelectorButton: large tile with counts, trailing details, and navigate chevron')}
+                <div class="stack">
+                  <SelectorButton
+                    variant="tile"
+                    size="large"
+                    icon={Database}
+                    text="Product Development"
+                    detailParts={[
+                      { icon: FileText, count: 47, text: 'Prompts' },
+                      { icon: Folders, count: 6, text: 'Collections' }
+                    ]}
+                    trailingDetailParts={[{ icon: HardDrive, text: '1.8 MB' }]}
+                    openInTab
+                    openTitle="Currently open"
+                    chevron="navigate"
+                    ariaCurrent="true"
+                    testId="test-screen-large-open-tile-selector"
+                  />
+                  <SelectorButton
+                    variant="tile"
+                    size="large"
+                    icon={Database}
+                    text="Client Website Redesign"
+                    detailParts={[
+                      { icon: FileText, count: 18, text: 'Prompts' },
+                      { icon: Folders, count: 3, text: 'Collections' }
+                    ]}
+                    trailingDetailParts={[
+                      { icon: Clock, text: 'Yesterday, 4:15 PM' },
+                      { icon: HardDrive, text: '640 KB' }
+                    ]}
+                    chevron="navigate"
+                    testId="test-screen-large-tile-selector"
+                  />
+                </div>
+              </div>
+
+              <div class="component-sample">
+                {@render componentLabel('OpenIndicator: default and large')}
+                <div class="stack">
+                  <OpenIndicator />
+                  <OpenIndicator size="large" />
+                </div>
               </div>
 
               <div class="component-sample">

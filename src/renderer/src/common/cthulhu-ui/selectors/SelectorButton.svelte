@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import type { Action } from 'svelte/action'
-  import { ChevronDown, ChevronUp, type LucideIcon } from '@lucide/svelte'
+  import { ChevronDown, ChevronRight, ChevronUp, type LucideIcon } from '@lucide/svelte'
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import '@renderer/common/cthulhu-ui/buttons/button.css'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
@@ -10,6 +10,11 @@
 
   /** Row style: 'tile' is a bordered card for grids, such as the New Tab screen's collections. */
   export type SelectorButtonVariant = 'default' | 'tile'
+  /** 'large' rows, such as the Open Workspace list, use larger type, padding, and icon, and lay their details out as a
+      stat line separated by spacing. */
+  export type SelectorButtonSize = 'default' | 'large'
+  /** 'dropdown' marks a popup trigger and reports its expanded state; 'navigate' points to a destination. */
+  export type SelectorButtonChevron = 'none' | 'dropdown' | 'navigate'
   export type SelectorButtonSelectionVariant = 'neutral' | 'accent'
   export type SelectorButtonRowState =
     | 'idle'
@@ -24,8 +29,11 @@
     | {
         text: string
         icon?: LucideIcon
+        /** Bold value shown before the text, such as a count. */
+        count?: number
         testId?: string
       }
+  type ResolvedDetailPart = Exclude<SelectorButtonDetailPart, string>
   type SelectorButtonAction = Action<HTMLButtonElement, unknown>
 
   type Props = {
@@ -33,14 +41,19 @@
     text: string
     detail?: string
     detailParts?: SelectorButtonDetailPart[]
+    /** Right-aligned lines before the chevron; the first lines up with the text, the rest with the details. */
+    trailingDetailParts?: SelectorButtonDetailPart[]
     open?: boolean
-    /** Shows the open indicator in the trailing column, for rows without a chevron or trailing accessory. */
+    /** Shows the open indicator as the first trailing detail line. */
     openInTab?: boolean
+    /** Tooltip for the open indicator, which defaults to its in-another-tab wording. */
+    openTitle?: string
     selected?: boolean
     variant?: SelectorButtonVariant
+    size?: SelectorButtonSize
     rowState?: SelectorButtonRowState
     selectionVariant?: SelectorButtonSelectionVariant
-    showChevron?: boolean
+    chevron?: SelectorButtonChevron
     /** Prevents activation and applies the shared disabled appearance. */
     disabled?: boolean
     class?: string
@@ -49,9 +62,11 @@
     leadingAccessoryTestId?: string
     trailingAccessory?: Snippet
     testId?: string
+    title?: string
     role?: string
     ariaHaspopup?: 'false' | 'true' | 'menu' | 'listbox' | 'tree' | 'grid' | 'dialog'
     ariaExpanded?: boolean
+    ariaCurrent?: 'page' | 'step' | 'location' | 'date' | 'time' | 'true' | 'false'
     ariaPressed?: boolean
     ariaSelected?: boolean
     buttonAction?: SelectorButtonAction | null
@@ -66,13 +81,16 @@
     text,
     detail,
     detailParts,
+    trailingDetailParts,
     open = false,
     openInTab = false,
+    openTitle,
     selected = false,
     variant = 'default',
+    size = 'default',
     rowState = 'idle',
     selectionVariant = 'neutral',
-    showChevron = true,
+    chevron = 'none',
     disabled = false,
     class: className,
     iconClass,
@@ -80,9 +98,11 @@
     leadingAccessoryTestId,
     trailingAccessory,
     testId,
+    title,
     role,
     ariaHaspopup,
     ariaExpanded,
+    ariaCurrent,
     ariaPressed,
     ariaSelected,
     buttonAction = null,
@@ -90,35 +110,56 @@
     onclick
   }: Props = $props()
 
+  const resolveDetailParts = (parts: SelectorButtonDetailPart[]): ResolvedDetailPart[] =>
+    parts.map((detailPart) => (typeof detailPart === 'string' ? { text: detailPart } : detailPart))
+  const formatDetailPart = (detailPart: ResolvedDetailPart): string =>
+    detailPart.count === undefined ? detailPart.text : `${detailPart.count} ${detailPart.text}`
+
   const resolvedButtonAction = $derived(buttonAction ?? noopButtonAction)
   const resolvedDetailParts = $derived(
-    (detailParts?.length ? detailParts : detail ? [detail] : []).map((detailPart) =>
-      typeof detailPart === 'string' ? { text: detailPart } : detailPart
-    )
+    resolveDetailParts(detailParts?.length ? detailParts : detail ? [detail] : [])
   )
-  const detailTitle = $derived(
-    resolvedDetailParts.map((detailPart) => detailPart.text).join(' \u00b7 ')
-  )
+  const resolvedTrailingDetailParts = $derived(resolveDetailParts(trailingDetailParts ?? []))
+  /** Details truncate to one line, so their tooltip carries the full text. */
+  const detailTitle = $derived(resolvedDetailParts.map(formatDetailPart).join(' · '))
+  const hasTrailingDetails = $derived(openInTab || resolvedTrailingDetailParts.length > 0)
+  const hasTrailing = $derived(hasTrailingDetails || Boolean(trailingAccessory) || chevron !== 'none')
+  /** Text and detail line classes; trailing detail lines reuse them so both columns line up. */
+  const textLineClass = $derived(size === 'large' ? 'text-base leading-6' : 'text-sm leading-5')
+  const detailLineClass = $derived(size === 'large' ? 'text-sm leading-5' : 'text-xs leading-4.5')
+  const trailingFirstLineClass = $derived(size === 'large' ? 'text-sm leading-6' : 'text-xs leading-5')
 </script>
+
+{#snippet detailPartContent(detailPart: ResolvedDetailPart)}
+  {#if detailPart.icon}
+    {@const DetailIcon = detailPart.icon}
+    <DetailIcon class="cthulhuUiSelectorButtonDetailIcon" size={size === 'large' ? 14 : 10} aria-hidden="true" />
+  {/if}
+  {#if detailPart.count !== undefined}
+    <strong class="cthulhuUiSelectorButtonDetailCount">{detailPart.count}</strong>
+  {/if}
+  {detailPart.text}
+{/snippet}
 
 <button
   use:resolvedButtonAction={buttonActionParameter}
   type="button"
   class={mergeClasses('cthulhuUiButtonBase cthulhuUiSelectorButton', className)}
   data-open={open ? 'true' : 'false'}
-  data-open-in-tab={openInTab ? 'true' : 'false'}
   data-variant={variant}
+  data-size={size}
   data-selected={selected ? 'true' : 'false'}
   data-row-state={rowState}
   data-selection-variant={selectionVariant}
-  data-chevron={showChevron ? 'true' : 'false'}
+  data-chevron={chevron}
   data-leading-accessory={leadingAccessory ? 'true' : 'false'}
-  data-trailing-accessory={trailingAccessory ? 'true' : 'false'}
   data-testid={testId}
+  {title}
   {disabled}
   {role}
   aria-haspopup={ariaHaspopup}
-  aria-expanded={ariaExpanded ?? (showChevron ? open : undefined)}
+  aria-expanded={ariaExpanded ?? (chevron === 'dropdown' ? open : undefined)}
+  aria-current={ariaCurrent}
   aria-pressed={ariaPressed}
   aria-selected={ariaSelected}
   {onclick}
@@ -133,56 +174,77 @@
   <IconCell
     icon={Icon}
     {iconClass}
-    variant="compact"
+    variant={size === 'large' ? 'standard' : 'compact'}
     class="cthulhuUiSelectorButtonIconCell"
   />
 
   <span class="cthulhuUiSelectorButtonTextStack">
-    <span class="cthulhuUiSelectorButtonText text-sm leading-5">{text}</span>
+    <span class="cthulhuUiSelectorButtonText {textLineClass}">{text}</span>
     {#if resolvedDetailParts.length}
-      <!-- Button details are explicitly excluded from default line heights to retain their spacing. -->
-      <span class="cthulhuUiSelectorButtonDetail text-xs leading-4.5" title={detailTitle}>
-        {#each resolvedDetailParts as detailPart, index (`${index}-${detailPart}`)}
-          {#if index > 0}
+      <!-- Button details are explicitly excluded from default line heights to retain their spacing. Default rows
+           separate parts with dots; large rows separate them with spacing. -->
+      <span class="cthulhuUiSelectorButtonDetail {detailLineClass}" title={detailTitle}>
+        {#each resolvedDetailParts as detailPart, index (index)}
+          {#if index > 0 && size === 'default'}
             <SeparatorDot />
           {/if}
           <span class="cthulhuUiSelectorButtonDetailText min-w-0 truncate" data-testid={detailPart.testId}>
-            {#if detailPart.icon}
-              {@const DetailIcon = detailPart.icon}
-              <DetailIcon class="cthulhuUiSelectorButtonDetailIcon" size={10} aria-hidden="true" />
-            {/if}
-            {detailPart.text}
+            {@render detailPartContent(detailPart)}
           </span>
         {/each}
       </span>
     {/if}
   </span>
 
-  {#if openInTab}
-    <OpenIndicator class="cthulhuUiSelectorButtonOpenIndicator" />
-  {/if}
+  {#if hasTrailing}
+    <!-- One auto-sized column holds the trailing details, then the accessory or chevron. -->
+    <span class="cthulhuUiSelectorButtonTrailing">
+      {#if hasTrailingDetails}
+        <span class="cthulhuUiSelectorButtonTrailingDetails">
+          {#if openInTab}
+            <OpenIndicator {size} title={openTitle} class={trailingFirstLineClass} />
+          {/if}
+          {#each resolvedTrailingDetailParts as detailPart, index (index)}
+            <span
+              class="cthulhuUiSelectorButtonTrailingDetail {index === 0 && !openInTab
+                ? trailingFirstLineClass
+                : detailLineClass}"
+              data-testid={detailPart.testId}
+            >
+              {@render detailPartContent(detailPart)}
+            </span>
+          {/each}
+        </span>
+      {/if}
 
-  {#if trailingAccessory}
-    <span class="cthulhuUiSelectorButtonTrailingAccessory">
-      {@render trailingAccessory()}
-    </span>
-  {:else if showChevron}
-    <span class="cthulhuUiSelectorButtonChevronWrap cthulhuUiSelectorButtonChevron">
-      {#if open}
-        <ChevronUp size={20} aria-hidden="true" />
-      {:else}
-        <ChevronDown size={20} aria-hidden="true" />
+      {#if trailingAccessory}
+        <span class="cthulhuUiSelectorButtonTrailingAccessory">
+          {@render trailingAccessory()}
+        </span>
+      {:else if chevron === 'dropdown'}
+        <span class="cthulhuUiSelectorButtonChevronWrap cthulhuUiSelectorButtonChevron">
+          {#if open}
+            <ChevronUp size={20} aria-hidden="true" />
+          {:else}
+            <ChevronDown size={20} aria-hidden="true" />
+          {/if}
+        </span>
+      {:else if chevron === 'navigate'}
+        <span class="cthulhuUiSelectorButtonNavigateChevron">
+          <ChevronRight size={18} aria-hidden="true" />
+        </span>
       {/if}
     </span>
   {/if}
 </button>
 
 <style>
+  /* Icon, gap, text, and an auto trailing column that collapses to nothing when the row has no trailing content. */
   .cthulhuUiSelectorButton {
     border-radius: var(--cthulhu-ui-radius-card);
     color: var(--ui-hoverable-text);
     display: grid;
-    grid-template-columns: 34px 8px minmax(0, 1fr) 22px;
+    grid-template-columns: 34px 8px minmax(0, 1fr) auto;
     padding: 8px;
     text-align: left;
     transition:
@@ -192,21 +254,8 @@
     width: 100%;
   }
 
-  .cthulhuUiSelectorButton[data-chevron='false'][data-trailing-accessory='false'] {
-    grid-template-columns: 34px 8px minmax(0, 1fr);
-  }
-
-  /* The open indicator takes a trailing column sized to its label. */
-  .cthulhuUiSelectorButton[data-open-in-tab='true'][data-chevron='false'][data-trailing-accessory='false'] {
-    grid-template-columns: 34px 8px minmax(0, 1fr) auto;
-  }
-
   .cthulhuUiSelectorButton[data-leading-accessory='true'] {
-    grid-template-columns: 16px 2px 34px 8px minmax(0, 1fr) 22px;
-  }
-
-  .cthulhuUiSelectorButton[data-leading-accessory='true'][data-chevron='false'][data-trailing-accessory='false'] {
-    grid-template-columns: 16px 2px 34px 8px minmax(0, 1fr);
+    grid-template-columns: 16px 2px 34px 8px minmax(0, 1fr) auto;
   }
 
   .cthulhuUiSelectorButton:where(:not(:disabled)[data-row-state='idle']:hover),
@@ -238,7 +287,7 @@
     border: 1px solid var(--ui-ghost-surface);
   }
 
-  .cthulhuUiSelectorButton[data-selection-variant='accent'][data-chevron='true'] {
+  .cthulhuUiSelectorButton[data-selection-variant='accent'][data-size='default'][data-chevron='dropdown'] {
     padding: 7px;
   }
 
@@ -281,6 +330,7 @@
   .cthulhuUiSelectorButton :global(.cthulhuUiSelectorButtonIconCell) {
     color: var(--ui-hoverable-icon-glyph);
     grid-column: 1;
+    transition: color var(--ui-animation-duration-standard) ease;
   }
 
   .cthulhuUiSelectorButton:where(
@@ -355,18 +405,51 @@
     gap: 5px;
   }
 
-  .cthulhuUiSelectorButtonDetailText :global(.cthulhuUiSelectorButtonDetailIcon) {
+  .cthulhuUiSelectorButton :global(.cthulhuUiSelectorButtonDetailIcon) {
     flex: 0 0 auto;
+  }
+
+  .cthulhuUiSelectorButtonDetailCount {
+    color: var(--ui-normal-text);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* Without trailing details, the accessory and chevron sit at the top of the row, as fixed-height grid items do. */
+  .cthulhuUiSelectorButtonTrailing {
+    display: flex;
+    gap: 8px;
+    grid-column: 4;
+    min-width: 0;
+  }
+
+  .cthulhuUiSelectorButton[data-leading-accessory='true'] .cthulhuUiSelectorButtonTrailing {
+    grid-column: 6;
+  }
+
+  /* Trailing details stretch to the row and center their lines, so a lone open indicator stays vertically centered. */
+  .cthulhuUiSelectorButtonTrailingDetails {
+    align-items: flex-end;
+    color: var(--ui-secondary-text);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    justify-content: center;
+    padding-left: 8px;
+    white-space: nowrap;
+  }
+
+  .cthulhuUiSelectorButtonTrailingDetail {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+  }
+
+  .cthulhuUiSelectorButtonTrailingDetail :global(.cthulhuUiSelectorButtonDetailIcon) {
+    color: var(--ui-secondary-icon-glyph);
   }
 
   .cthulhuUiSelectorButton :global(.cthulhuUiSelectorButtonChevronWrap) {
     color: var(--ui-hoverable-icon-glyph);
-    grid-column: 4;
-  }
-
-  .cthulhuUiSelectorButton[data-leading-accessory='true']
-    :global(.cthulhuUiSelectorButtonChevronWrap) {
-    grid-column: 6;
   }
 
   .cthulhuUiSelectorButtonChevron {
@@ -380,20 +463,28 @@
   .cthulhuUiSelectorButtonTrailingAccessory {
     align-items: center;
     display: flex;
-    grid-column: 4;
     height: 22px;
     justify-content: center;
     width: 22px;
   }
 
-  .cthulhuUiSelectorButton[data-leading-accessory='true']
-    .cthulhuUiSelectorButtonTrailingAccessory {
-    grid-column: 6;
+  /* The navigate chevron brightens and nudges toward its destination on hover and focus. */
+  .cthulhuUiSelectorButtonNavigateChevron {
+    align-items: center;
+    color: var(--ui-muted-icon-glyph);
+    display: flex;
+    height: 22px;
+    justify-content: center;
+    transition:
+      color var(--ui-animation-duration-standard) ease,
+      transform var(--ui-animation-duration-standard) ease;
+    width: 22px;
   }
 
-  .cthulhuUiSelectorButton :global(.cthulhuUiSelectorButtonOpenIndicator) {
-    grid-column: 4;
-    padding-left: 8px;
+  .cthulhuUiSelectorButton:where(:not(:disabled):hover, :not(:disabled):focus-visible)
+    .cthulhuUiSelectorButtonNavigateChevron {
+    color: var(--ui-hoverable-icon-glyph);
+    transform: translateX(2px);
   }
 
   /* Tiles sit on a raised, bordered surface that brightens with its icon on hover and focus; these rules follow the
@@ -407,6 +498,12 @@
   .cthulhuUiSelectorButton[data-variant='tile']:where(:not(:disabled):hover, :not(:disabled):focus-visible) {
     background-color: var(--ui-neutral-action-fill);
     border-color: var(--ui-neutral-hover-border);
+  }
+
+  /* Tiles stand apart in grids and lists, so they take the shared button focus ring. */
+  .cthulhuUiSelectorButton[data-variant='tile']:focus-visible {
+    outline: 2px solid var(--ui-neutral-focus-border);
+    outline-offset: 2px;
   }
 
   .cthulhuUiSelectorButton[data-variant='tile'] :global(.cthulhuUiSelectorButtonIconCell) {
@@ -424,5 +521,37 @@
 
   .cthulhuUiSelectorButton[data-variant='tile'] .cthulhuUiSelectorButtonDetail {
     color: var(--ui-muted-text);
+  }
+
+  /* Large rows take a roomier 12px padding and center their columns. These rules follow the tile rules so large
+     details win their specificity ties. */
+  .cthulhuUiSelectorButton[data-size='large'] {
+    align-items: center;
+    padding: 12px;
+  }
+
+  .cthulhuUiSelectorButton[data-size='large'] .cthulhuUiSelectorButtonTextStack {
+    gap: 4px;
+  }
+
+  /* Large details form a stat line, separated by spacing instead of dots, whose icons and labels keep their colors on
+     hover. Like default details, the line truncates rather than wrapping. */
+  .cthulhuUiSelectorButton[data-size='large'] .cthulhuUiSelectorButtonDetail {
+    color: var(--ui-secondary-text);
+    gap: 16px;
+  }
+
+  .cthulhuUiSelectorButton[data-size='large'] .cthulhuUiSelectorButtonDetail :global(.cthulhuUiSelectorButtonDetailIcon) {
+    color: var(--ui-secondary-icon-glyph);
+  }
+
+  .cthulhuUiSelectorButton[data-size='large'] .cthulhuUiSelectorButtonTrailing {
+    align-items: center;
+    gap: 14px;
+  }
+
+  .cthulhuUiSelectorButton[data-size='large'] .cthulhuUiSelectorButtonTrailingDetails {
+    gap: 4px;
+    padding-left: 14px;
   }
 </style>

@@ -484,10 +484,10 @@ describe('Home Screen', () => {
       ).toContainText('My Tasks')
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
-      ).toHaveText(/My Routines\s*1 routine/)
+      ).toHaveText(/My Routines\s*1 Routine/)
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
-      ).toHaveText(/My Templates\s*3 templates/)
+      ).toHaveText(/My Templates\s*3 Templates/)
       await mainWindow
         .locator('[data-testid^="new-tab-collection-"]')
         .nth(2)
@@ -552,10 +552,10 @@ describe('Home Screen', () => {
       ).toContainText('My Tasks')
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(1)
-      ).toHaveText(/My Routines\s*0 routines/)
+      ).toHaveText(/My Routines\s*0 Routines/)
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
-      ).toHaveText(/My Templates\s*0 templates/)
+      ).toHaveText(/My Templates\s*0 Templates/)
 
       await mainWindow
         .locator('[data-testid^="new-tab-collection-"]')
