@@ -5,21 +5,32 @@ on:
   push:
     tags:
       - 'v*'
+      # The windows-signing environment allows only v* tags. Reserve these for manual tests.
+      - '!v*-signing-test'
+  # Dispatch on a vX.Y.Z-signing-test tag pointing at the commit to test.
+  workflow_dispatch:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    environment: windows-signing
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ARTIFACT_SIGNING_MODULE_VERSION: '0.1.20'
+      AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+      AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+      AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+      AZURE_SIGNING_PUBLISHER: ${{ vars.AZURE_SIGNING_PUBLISHER }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -29,20 +40,54 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Verify tag matches package version
+        if: github.event_name == 'push'
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      # electron-builder can start two GitHub publishers that each create a draft when none exists,
-      # splitting the uploads between them. An existing draft gives every upload one release to find.
-      - name: Create the draft release
-        shell: bash
+      - name: Build application
+        run: npm run build
+      - name: Install Artifact Signing module
+        shell: pwsh
+        run: Install-Module -Name ArtifactSigning -RequiredVersion $env:ARTIFACT_SIGNING_MODULE_VERSION -Repository PSGallery -Scope CurrentUser -Force
+      - name: Azure login
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Package and sign Windows executables
+        run: npx electron-builder --config build/electron-builder.signed.mjs --win --publish=never
+      - name: Verify final Windows signatures
+        shell: pwsh
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes ""
-      - name: Build and upload to a draft release (Windows)
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          ./build/sign-windows.ps1 -Path 'dist/win-unpacked/cthulhuprompt.exe'
+          ./build/sign-windows.ps1 -Path "dist/CthulhuPrompt_${version}_Windows_Setup.exe"
+          ./build/sign-windows.ps1 -Path "dist/CthulhuPrompt_${version}_Windows_Portable.exe"
+      - name: Upload signed test installers
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-windows-test
+          if-no-files-found: error
+          path: |
+            dist/*_Windows_Setup.exe
+            dist/*_Windows_Portable.exe
+      - name: Upload verified assets to the draft and publish with changelog notes
+        if: github.event_name == 'push'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm run build
-          npx electron-builder --win --publish=always
-      - name: Publish release with changelog notes
-        shell: bash
-        run: node scripts/publish-release.mjs "$GITHUB_REF_NAME" coxthulhu/Cthulhu-Prompt
+          tag="$GITHUB_REF_NAME"
+          if draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" != true ]]; then
+              echo "Release $tag is already published" >&2
+              exit 1
+            fi
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$tag" --notes ""
+          fi
+          base="dist/CthulhuPrompt_${tag#v}_Windows"
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
+            "${base}_Setup.exe" "${base}_Setup.exe.blockmap" "${base}_Portable.exe" dist/latest.yml
+          node scripts/publish-release.mjs "$tag" "$GITHUB_REPOSITORY"
