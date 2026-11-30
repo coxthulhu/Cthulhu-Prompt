@@ -34,7 +34,7 @@
   const collectionTypeOptions: OptionCardSelectorItem<PromptCollectionKind>[] = [
     {
       id: 'prompt',
-      label: 'Task Collection',
+      label: 'Task Prompts',
       bullets: [
         'Describes one piece of work',
         'Refine it with the AI, then run it',
@@ -46,7 +46,7 @@
     },
     {
       id: 'routine',
-      label: 'Routine Collection',
+      label: 'Routine Prompts',
       bullets: [
         'Save work you do repeatedly',
         'Copy a routine whenever you need it',
@@ -58,7 +58,7 @@
     },
     {
       id: 'template',
-      label: 'Template Collection',
+      label: 'Template Prompts',
       bullets: [
         'Wraps a task when applied to it',
         'Guides how the AI does the work',

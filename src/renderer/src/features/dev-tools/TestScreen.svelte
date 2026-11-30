@@ -193,7 +193,7 @@
   const optionCardSelectorItems: OptionCardSelectorItem<'tasks' | 'templates'>[] = [
     {
       id: 'tasks',
-      label: 'Task Collection',
+      label: 'Task Prompts',
       bullets: [
         'One-time tasks for individual pieces of work',
         'Refined with the AI and checked off when they are complete',
@@ -204,7 +204,7 @@
     },
     {
       id: 'templates',
-      label: 'Template Collection',
+      label: 'Template Prompts',
       bullets: ['Reusable instructions that wrap a task', 'Describe how the AI should work and respond'],
       icon: Layers,
       testId: 'test-screen-option-card-templates'

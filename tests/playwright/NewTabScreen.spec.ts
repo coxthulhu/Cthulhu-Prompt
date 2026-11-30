@@ -373,9 +373,9 @@ describe('New Tab Screen', () => {
     // The focused name field sits above three equal-width cards. Task is selected by default.
     await mainWindow.getByTestId(`new-tab-new-collection-${harborProjectId}`).click()
     await expect(dialog.getByTestId('create-prompt-collection-type-selector').getByRole('button')).toHaveText([
-      /Task Collection\s*Describes one piece of work.*Apply a template to guide the work/,
-      /Routine Collection\s*Save work you do repeatedly/,
-      /Template Collection\s*Wraps a task when applied to it.*Sets response rules, like "be concise"/
+      /Task Prompts\s*Describes one piece of work.*Apply a template to guide the work/,
+      /Routine Prompts\s*Save work you do repeatedly/,
+      /Template Prompts\s*Wraps a task when applied to it.*Sets response rules, like "be concise"/
     ])
     const typeFieldBox = (await dialog.getByTestId('create-prompt-collection-type-field').boundingBox())!
     const nameFieldBox = (await dialog.getByTestId('prompt-collection-name-field').boundingBox())!
