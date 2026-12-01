@@ -114,8 +114,6 @@
   let titleMirror = $state<HTMLDivElement | null>(null)
   /** Horizontal input offset applied to the highlight mirror. */
   let titleScrollLeft = $state(0)
-  /** Available title width; resizing also reveals the current match again. */
-  let titleWidth = $state(0)
   /** Literal, case-insensitive occurrences while the find dialog is open. */
   const titleMatches = $derived(
     findRequest?.isOpen && findRequest.query
@@ -137,19 +135,28 @@
 
   // Side effect: reveal a navigated title occurrence horizontally without changing focus or selection.
   $effect(() => {
-    if (!titleWidth || !titleMatches.length || !inputRef || !titleMirror || currentTitleMatchIndex == null) return
+    if (currentTitleMatchIndex == null || !titleMatches.length || !inputRef || !titleMirror) return
     /** Current occurrence's geometry in the unscrolled mirror. */
     const match = titleMirror.querySelector<HTMLElement>('[data-current="true"]')
     if (!match) return
-    /** Pixel bounds measured from the same font and text as the native input. */
-    const start = match.offsetLeft
-    const end = start + match.offsetWidth
-    if (start < inputRef.scrollLeft) {
-      inputRef.scrollLeft = start
-    } else if (end > inputRef.scrollLeft + inputRef.clientWidth) {
-      inputRef.scrollLeft = Math.min(start, end - inputRef.clientWidth)
+    const input = inputRef
+    const revealMatch = () => {
+      const width = input.clientWidth
+      if (!width) return
+      const start = match.offsetLeft
+      const end = start + match.offsetWidth
+      if (start < input.scrollLeft) {
+        input.scrollLeft = start
+      } else if (end > input.scrollLeft + width) {
+        input.scrollLeft = Math.min(start, end - width)
+      }
+      titleScrollLeft = input.scrollLeft
     }
-    syncTitleScroll()
+    revealMatch()
+    // Track size only while this input has a match to keep in view.
+    const observer = new ResizeObserver(revealMatch)
+    observer.observe(input)
+    return () => observer.disconnect()
   })
 
   // Delete dialog state keeps confirmation behavior with the isolated delete section.
@@ -340,7 +347,7 @@
 
     <div class="prompt-editor-title-copy grid min-w-0 gap-1">
       {#if onTitleChange}
-        <div class="prompt-editor-title-field" bind:clientWidth={titleWidth}>
+        <div class="prompt-editor-title-field">
           <div class="prompt-editor-title-highlights text-sm leading-5" aria-hidden="true">
             <div
               class="prompt-editor-title-mirror"
