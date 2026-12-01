@@ -5,10 +5,10 @@ import { resolveAvailablePromptFallbackTitle, type PromptFallbackTitleCandidate 
 import Database from 'better-sqlite3'
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { DomainEntityMap } from '@shared/domain/DomainChanges'
-import { prepareWorkspaceName, type Workspace, type WorkspaceListEntry } from '@shared/domain/workspace/Workspace'
+import { prepareWorkspaceName, type Workspace, type WorkspaceListEntry, type WorkspacePickerEntry } from '@shared/domain/workspace/Workspace'
 import type { Project } from '@shared/domain/workspace/Project'
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
 import { SqliteDataAccess } from './SqliteDataAccess'
@@ -56,21 +56,40 @@ export const listWorkspacePaths = (): string[] => {
     .map((entry) => join(directory, entry.name))
 }
 
-/** Reads display names and IDs directly from managed databases. */
+/** Reads each managed workspace through a short-lived, read-only connection. */
+const readWorkspaceCatalog = <T>(read: (db: Database.Database, entry: WorkspaceListEntry) => T): T[] =>
+  listWorkspacePaths().map((path) => {
+    /** A read-only catalog lookup leaves the active attachment alone. */
+    const db = new Database(path, { readonly: true, fileMustExist: true })
+    try {
+      /** Identity is read from the file so discovery needs no separate registry. */
+      const identity = db.prepare('SELECT id, name FROM workspace').get() as { id: string; name: string }
+      return read(db, { ...identity, path })
+    } finally {
+      db.close()
+    }
+  })
+
+/** Create and Rename only need workspace identities to check for collisions. */
 export const listWorkspaces = (): WorkspaceListEntry[] =>
-  listWorkspacePaths()
-    .map((path) => {
-      /** A read-only catalog lookup leaves the active attachment alone. */
-      const db = new Database(path, { readonly: true, fileMustExist: true })
-      try {
-        /** Identity is read from the file so discovery needs no separate registry. */
-        const identity = db.prepare('SELECT id, name FROM workspace').get() as { id: string; name: string }
-        return { ...identity, path }
-      } finally {
-        db.close()
-      }
-    })
-    .sort((left, right) => left.name.localeCompare(right.name))
+  readWorkspaceCatalog((_db, entry) => entry).sort((left, right) => left.name.localeCompare(right.name))
+
+/** Pins the current workspace, then orders the rest by most recent open and name. */
+export const listWorkspacePickerEntries = (): WorkspacePickerEntry[] =>
+  readWorkspaceCatalog((db, entry) => {
+    /** Indexed record counts include tasks, routines and templates in every status. */
+    const counts = db.prepare(`SELECT
+      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptTemplate')) AS promptCount,
+      (SELECT COUNT(*) FROM records WHERE kind = 'promptCollection') AS collectionCount,
+      (SELECT COUNT(*) FROM projects) AS projectCount`).get() as Pick<WorkspacePickerEntry, 'promptCount' | 'collectionCount' | 'projectCount'>
+    return {
+      ...entry, ...counts,
+      fileSizeBytes: statSync(entry.path).size,
+      lastOpenedAt: WorkspaceStateDataAccess.read(entry.id, 'workspace-last-opened', null)?.lastOpenedAt ?? null,
+      isCurrent: entry.path.toLowerCase() === activeDatabasePath?.toLowerCase()
+    }
+  }).sort((left, right) => Number(right.isCurrent) - Number(left.isCurrent) ||
+    (right.lastOpenedAt ?? 0) - (left.lastOpenedAt ?? 0) || left.name.localeCompare(right.name))
 
 /** Persists public metadata and membership. Display ordering is owned by the main database. */
 const writeProjects = (db: Database.Database, schema: 'main' | 'content', projects: Project[]): void => {

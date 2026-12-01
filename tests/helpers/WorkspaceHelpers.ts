@@ -8,18 +8,18 @@ import { isButtonVisible } from './ButtonHelpers'
  */
 
 /**
- * Opens a named workspace from the Home screen's managed workspace list.
+ * Opens the tile for a managed database using its full path.
  */
-export async function setupWorkspaceViaUI(page: Page, name: string): Promise<{
+export async function setupWorkspaceViaUI(page: Page, path: string): Promise<{
   setupDialogAppeared: boolean
   workspaceReady: boolean
 }> {
   await page.getByTestId('nav-button-home').click()
   await page.click('[data-testid="open-workspace-button"]')
 
-  await page.getByRole('dialog', { name: 'Open Workspace' }).getByRole('button', { name, exact: true }).click()
+  await page.getByRole('dialog', { name: 'Open Workspace' }).getByTitle(path, { exact: true }).click()
   // A previous workspace can still be active while its pending edits flush.
-  await page.waitForFunction((name) => window.playwrightTestControls!.projects.getWorkspace()?.workspaceName === name, name)
+  await page.waitForFunction((path) => window.playwrightTestControls!.projects.getWorkspace()?.workspacePath === path, path)
 
   const workspaceReady = await isWorkspaceReady(page)
 

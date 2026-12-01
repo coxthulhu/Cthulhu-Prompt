@@ -18,12 +18,12 @@
   import LinkButton from '@renderer/common/cthulhu-ui/buttons/LinkButton.svelte'
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
-  import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
-  import type { WorkspaceListEntry } from '@shared/domain/workspace/Workspace'
+  import type { WorkspaceListEntry, WorkspacePickerEntry } from '@shared/domain/workspace/Workspace'
   import { ipcInvoke } from '@renderer/data/IpcFramework/IpcInvoke'
   import type { WorkspaceSelectionResult } from '@renderer/features/workspace/types'
   import WorkspaceSummary from '@renderer/features/workspace/WorkspaceSummary.svelte'
   import WorkspaceNameDialog from './WorkspaceNameDialog.svelte'
+  import OpenWorkspaceDialog from './OpenWorkspaceDialog.svelte'
 
   const workspaceOpenErrorFallbackText = 'Failed to open workspace. Please try again.'
 
@@ -74,10 +74,10 @@
 
   const githubIssuesUrl = 'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
 
-  /** Available managed workspaces for the current dialog. */
+  /** Existing managed names for Create and Rename validation. */
   let workspaces = $state<WorkspaceListEntry[]>([])
-  /** Whether the clickable workspace list is visible. */
-  let showOpenDialog = $state(false)
+  /** The Open dialog owns its catalog snapshot until dismissed. */
+  let pickerEntries = $state.raw<WorkspacePickerEntry[] | null>(null)
   /** A newly mounted form owns one Create or Rename draft. */
   let nameDialog = $state<'create' | 'rename' | null>(null)
   /** Tracks the catalog request before opening a workspace dialog. */
@@ -86,7 +86,7 @@
   // Side effect: defer updater notifications while Home owns a picker or dialog.
   $effect(() => {
     onWorkflowBusy(Boolean(nameDialog) ||
-      showWorkspaceOpenErrorDialog || showOpenDialog || isSelectingWorkspace || isWorkspaceLoading)
+      showWorkspaceOpenErrorDialog || pickerEntries !== null || isSelectingWorkspace || isWorkspaceLoading)
   })
 
   // Side effect: release the workflow block if navigation unmounts Home.
@@ -100,22 +100,25 @@
     showWorkspaceOpenErrorDialog = true
   }
 
-  /** Refreshes available names before opening the picker or a workspace name form. */
+  /** Refreshes the catalog details needed by the requested dialog. */
   const showCatalogDialog = async (dialog: 'open' | 'create' | 'rename') => {
     isSelectingWorkspace = true
     try {
-      workspaces = await ipcInvoke<WorkspaceListEntry[]>('list-workspaces')
-      if (dialog === 'open') showOpenDialog = true
-      else nameDialog = dialog
+      if (dialog === 'open') {
+        pickerEntries = await ipcInvoke<WorkspacePickerEntry[]>('list-workspace-picker-entries')
+      } else {
+        workspaces = await ipcInvoke<WorkspaceListEntry[]>('list-workspaces')
+        nameDialog = dialog
+      }
     } catch (error) { showWorkspaceOpenError(getErrorMessage(error)) }
     finally { isSelectingWorkspace = false }
   }
 
   /** Loads a clicked database using the shell's normal workspace-switching workflow. */
-  const selectWorkspace = async (workspace: WorkspaceListEntry) => {
-    showOpenDialog = false
+  const selectWorkspace = async (path: string) => {
+    pickerEntries = null
     /** Surface failures here while the shell restores the selected workspace session. */
-    const result = await onWorkspaceSelect(workspace.path)
+    const result = await onWorkspaceSelect(path)
     if (!result.success) showWorkspaceOpenError(result.message)
   }
 
@@ -234,16 +237,9 @@
     </div>
   </section>
 
-  <Dialog bind:open={showOpenDialog} icon={FolderOpen} title="Open Workspace" submitText="" showSubmitButton={false}
-    scrollBody class="w-full max-w-md">
-    <div class="grid gap-2 p-4">
-      {#each workspaces as workspace (workspace.id)}
-        <Button text={workspace.name} appearance="outline" onclick={() => selectWorkspace(workspace)} />
-      {:else}
-        <p class="text-sm text-[var(--ui-muted-text)]">No workspaces available.</p>
-      {/each}
-    </div>
-  </Dialog>
+  {#if pickerEntries}
+    <OpenWorkspaceDialog workspaces={pickerEntries} onselect={selectWorkspace} onclose={() => { pickerEntries = null }} />
+  {/if}
 
   {#if nameDialog}
     <WorkspaceNameDialog

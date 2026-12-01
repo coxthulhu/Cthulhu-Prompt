@@ -71,7 +71,7 @@ describe('Welcome Dialog', () => {
     await expect(mainWindow.locator('[data-testid="startup-loading-overlay"]')).toHaveCount(0)
     await expect(welcome).toHaveCount(0)
     await mainWindow.getByTestId('open-workspace-button').click()
-    await mainWindow.getByRole('dialog', { name: 'Open Workspace' }).getByRole('button', { name: 'Default Workspace', exact: true }).click()
+    await mainWindow.getByTestId('open-workspace-option').getByText('Default Workspace', { exact: true }).click()
     await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('My first edit')
   })
@@ -135,7 +135,8 @@ describe('Welcome Dialog', () => {
     await expect(welcome).toHaveCount(0)
     // A returning profile with an empty catalog stays empty on a real application launch.
     await mainWindow.getByTestId('open-workspace-button').click()
-    await expect(mainWindow.getByRole('dialog', { name: 'Open Workspace' })).toContainText('No workspaces available')
+    await expect(mainWindow.getByTestId('open-workspace-empty')).toContainText('No workspaces yet')
+    await expect(mainWindow.getByTestId('open-workspace-empty')).toContainText('Create a workspace to see it here.')
   })
 
   test('opens My Tasks from Home and reopens its collection when the tab was closed', async ({ testSetup }) => {
@@ -188,9 +189,9 @@ describe('Welcome Dialog', () => {
     await mainWindow.getByTestId('open-workspace-button').click()
     /** The fixture must be visible before checking the populated catalog for an unwanted default. */
     const picker = mainWindow.getByRole('dialog', { name: 'Open Workspace' })
-    await expect(picker.getByRole('button', { name, exact: true })).toBeVisible()
+    await expect(picker.getByText(name, { exact: true })).toBeVisible()
     await expect(picker.getByRole('button', { name: 'Default Workspace' })).toHaveCount(0)
-    await picker.getByRole('button', { name, exact: true }).click()
+    await picker.getByText(name, { exact: true }).click()
     await expect(mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })).toHaveCount(0)
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await testHelpers.navigateToHomeScreen()

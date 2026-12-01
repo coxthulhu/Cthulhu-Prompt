@@ -8,7 +8,7 @@ import * as uiValidationHelpers from './UiValidationHelpers'
 
 /** IPC gates exposed through both setup and page-bound helpers. */
 export interface IpcControls {
-  prepareWorkspaceFixture: () => Promise<{ name: string }>
+  prepareWorkspaceFixture: () => Promise<{ path: string }>
   pauseIpcChannel: (channel: string) => Promise<void>
   resumeIpcChannel: (channel: string) => Promise<void>
 }
@@ -35,7 +35,7 @@ export function createPageHelpers(mainWindow: Page, ipcControls: IpcControls) {
     /** Validate page structure using this test’s main window. */
     validatePageStructure: () => uiValidationHelpers.validatePageStructure(mainWindow),
     /** Setup workspace via u i using this test’s main window. */
-    setupWorkspaceViaUI: async () => workspaceHelpers.setupWorkspaceViaUI(mainWindow, (await ipcControls.prepareWorkspaceFixture()).name),
+    setupWorkspaceViaUI: async () => workspaceHelpers.setupWorkspaceViaUI(mainWindow, (await ipcControls.prepareWorkspaceFixture()).path),
     /** Create workspace via u i using this test’s main window. */
     createWorkspaceViaUI: () => workspaceHelpers.createWorkspaceViaUI(mainWindow),
     /** Clear workspace via u i using this test’s main window. */

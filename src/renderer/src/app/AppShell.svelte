@@ -54,7 +54,7 @@
     createWorkspace,
     renameWorkspace
   } from '@renderer/data/Mutations/WorkspaceMutations'
-  import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { ipcInvoke, runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import {
     setWorkspaceSelectionContext,
     type WorkspaceSelectionContext
@@ -372,6 +372,8 @@
     setSelectedWorkspaceId(workspaceId)
     await restoreWorkspaceScreenFromPersistence()
     await syncLastWorkspaceInfoPath(workspaceInfoPath)
+    // Startup restores and manual selections both reach this point after the workspace opens.
+    await runIpcBestEffort(() => ipcInvoke<void>('record-workspace-open', workspaceId))
   }
 
   /** Restores this workspace's tabs and selected screen for every workspace-opening route. */

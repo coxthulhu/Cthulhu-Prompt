@@ -1,11 +1,11 @@
 import { basename, join } from 'node:path'
-import { readFile, readdir } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
 import { readRecord, rows } from '../helpers/WorkspaceDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import { readUserPersistence, runSqlQuery, runSqlStatement, seedUserPersistence, toSqlText } from '../helpers/UserPersistenceHelpers'
+import { readUserPersistence, readWorkspaceState, runSqlQuery, runSqlStatement, seedUserPersistence, seedWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
 
 /** Managed-workspace lifecycle across the real renderer, main connection and profile filesystem. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -32,7 +32,7 @@ describe('Managed workspace databases', () => {
     }]))
     testSetup.selectWorkspaceFixture(path)
     /** Preparing the fixture publishes a managed file without opening it. */
-    const { name, path: databasePath } = await testSetup.prepareWorkspaceFixture()
+    const { id, name, path: databasePath } = await testSetup.prepareWorkspaceFixture()
     /** Attach only while seeding or inspecting the on-disk test database. */
     const attach = `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`
     await runSqlStatement(electronApp, attach)
@@ -43,8 +43,9 @@ describe('Managed workspace databases', () => {
     /** Open through Home so the failure and retry exercise the production migration. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await mainWindow.getByTestId('open-workspace-button').click()
-    await mainWindow.getByRole('dialog', { name: 'Open Workspace' }).getByRole('button', { name, exact: true }).click()
+    await mainWindow.getByTestId('open-workspace-option').getByText(name, { exact: true }).click()
     await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Workspace' })).toContainText('test rename failure')
+    expect(await readWorkspaceState(electronApp, id, 'workspace-last-opened', null)).toBeNull()
     await mainWindow.keyboard.press('Escape')
     testSetup.removeRendererErrorsContaining('IPC invocation error')
     await runSqlStatement(electronApp, attach)
@@ -115,23 +116,38 @@ describe('Managed workspace databases', () => {
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('Keep this edit')
   })
 
-  test('lists managed workspaces by name, opens the selected database, and reveals it in Explorer', async ({ testSetup, electronApp }) => {
+  test('shows workspace totals and file size, opens the selected database, and reveals it in Explorer', async ({ testSetup, electronApp }) => {
     const path = '/ws/writing'
     testSetup.setWorkspaceFixtures(fixture(path, 'Story Notes', 'story'))
-    await testSetup.prepareWorkspaceFixture(path)
+    /** Compare the picker with the actual managed database on disk. */
+    const story = await testSetup.prepareWorkspaceFixture(path)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.createWorkspaceViaUI()
     await testHelpers.navigateToHomeScreen()
     await mainWindow.getByTestId('open-workspace-button').click()
     const dialog = mainWindow.getByRole('dialog', { name: 'Open Workspace' })
-    /** Match just the two workspace choices in catalog order. */
-    const names = dialog.getByRole('button', { name: /^(Story Notes|Test Workspace)$/ })
-    await expect(names).toHaveText(['Story Notes', 'Test Workspace'])
-    await names.first().click()
+    /** The current tile leads and counts the seeded tasks, routine, and templates. */
+    const options = dialog.getByTestId('open-workspace-option')
+    await expect(options).toHaveCount(2)
+    await expect(options.first()).toHaveAttribute('aria-current', 'true')
+    await expect(options.first()).toHaveAccessibleName(/Test Workspace.*7 Prompts.*3 Collections.*1 Project.*Open/)
+    await expect(options.first().getByTitle('Currently open')).toBeVisible()
+    await expect(options.first().getByTestId('workspace-last-opened')).toHaveCount(0)
+    /** Unopened files show counts and size with no clock or timestamp. */
+    const storyTile = options.nth(1)
+    await expect(storyTile).toHaveAttribute('title', story.path)
+    await expect(storyTile).toHaveAccessibleName(/Story Notes.*1 Prompt\b.*2 Collections.*1 Project\b/)
+    await expect(storyTile).toContainText(`${Math.round((await stat(story.path)).size / 1024)} KB`)
+    await expect(storyTile.getByTestId('workspace-last-opened')).toHaveCount(0)
+    await storyTile.click()
     await testHelpers.navigateToPromptCollections('Tasks')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveValue('Plan')
     expect(await readRecord(electronApp, 'prompt', 'task')).toMatchObject({ status: 'Todo', promptText: 'Preserve this text' })
     await testHelpers.navigateToHomeScreen()
+    await mainWindow.getByTestId('open-workspace-button').click()
+    await expect(options.first()).toHaveAccessibleName(/^Story Notes/)
+    await expect(options.nth(1).getByTestId('workspace-last-opened')).toBeVisible()
+    await mainWindow.keyboard.press('Escape')
     /** The remembered path is the file that Windows Explorer should reveal. */
     const database = (await readUserPersistence(electronApp)).lastWorkspaceInfoPath!
     expect(basename(database)).toBe('StoryNotes.cthulhuprompt')
@@ -146,6 +162,62 @@ describe('Managed workspace databases', () => {
     await mainWindow.getByTestId('create-workspace-name-input').fill('storynotes')
     await expect(mainWindow.getByTestId('create-workspace-submit-button')).toBeDisabled()
     await expect(mainWindow.getByTestId('create-workspace-name-error')).toContainText('already exists')
+  })
+
+  test('pins the restored workspace and sorts dated and unopened tiles with local time labels', async ({ testSetup, electronApp }) => {
+    /** A fixed local noon makes Today and Yesterday independent of the time the suite runs. */
+    const noon = new Date(2026, 10, 20, 12)
+    /** Alphabetical names deliberately differ from the expected history order. */
+    const visits = [
+      ['Abby', null], ['Archive', new Date(2025, 8, 5)], ['A Z', null],
+      ['Current', new Date(2024, 0, 1)], ['Recent', new Date(noon.getTime() - 59_000)],
+      ['Today', new Date(noon.getTime() - 60_000)], ['Yesterday', new Date(2026, 10, 19, 16)]
+    ] as const
+    for (const [name, date] of visits) {
+      /** The managed filename for A Z drops its space, reversing its order with Abby on disk. */
+      const root = '/ws/' + name
+      /** The large archived prompt and second project exercise size and cross-project totals. */
+      const files = createWorkspaceWithCollections(root, [{
+        folderName: 'Tasks', displayName: 'Tasks', prompts: [{
+          id: 'example', promptText: name === 'A Z' ? 'x'.repeat(1_300_000) : 'Example',
+          status: PromptStatus.Archived, finalizedAt: '2025-09-05T12:00:00Z'
+        }]
+      }], { settings: { workspaceId: name, workspaceName: name } })
+      if (name === 'A Z') files[root + '/Ideas/ProjectInfo.json'] = JSON.stringify({ id: 'ideas', name: 'Ideas', abbreviation: 'ID' })
+      testSetup.setWorkspaceFixtures(files)
+      /** Seed visit history independently of file creation and modification times. */
+      const entry = await testSetup.prepareWorkspaceFixture(root)
+      if (date) await seedWorkspaceState(electronApp, entry.id, 'workspace-last-opened', null, { lastOpenedAt: date.getTime() }, 'machine-specific')
+      if (name === 'Current') await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: entry.path })
+    }
+    /** Startup should refresh the remembered workspace's previous visit. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
+    await testHelpers.navigateToHomeScreen()
+    await expect.poll(async () => (await readWorkspaceState<{ lastOpenedAt: number }>(
+      electronApp, 'Current', 'workspace-last-opened', null
+    ))?.lastOpenedAt).toBeGreaterThan(new Date(2024, 0, 1).getTime())
+    // Even an older timestamp must not move the open workspace below another tile.
+    await seedWorkspaceState(electronApp, 'Current', 'workspace-last-opened', null, { lastOpenedAt: 1 }, 'machine-specific')
+    await mainWindow.clock.setFixedTime(noon)
+    await mainWindow.getByTestId('open-workspace-button').click()
+    /** The two unvisited files share the last position group and sort by name. */
+    const tiles = mainWindow.getByTestId('open-workspace-option')
+    await expect(tiles).toHaveText([/^\s*Current/, /^\s*Recent/, /^\s*Today/, /^\s*Yesterday/, /^\s*Archive/, /^\s*A Z/, /^\s*Abby/])
+    /** Chromium's local formats account for the user's date order and 12- or 24-hour clock. */
+    const labels = await mainWindow.evaluate(() => {
+      /** The two recent dates share the same local time formatting rules. */
+      const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+      return [
+        'Just now', 'Today, ' + time.format(new Date(2026, 10, 20, 11, 59)),
+        'Yesterday, ' + time.format(new Date(2026, 10, 19, 16)),
+        new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(2025, 8, 5))
+      ]
+    })
+    await expect(tiles.getByTestId('workspace-last-opened')).toHaveText(labels)
+    await expect(tiles.nth(5)).toHaveAccessibleName(/1 Prompt\b.*3 Collections.*2 Projects/)
+    /** Use the real file length to verify MB rounding through the rendered tile. */
+    const largeFile = await stat((await testSetup.prepareWorkspaceFixture('/ws/A Z')).path)
+    await expect(tiles.nth(5)).toContainText(`${Number((largeFile.size / 1024 ** 2).toFixed(1))} MB`)
   })
 
   test('keeps the original workspace open if remembering the renamed file fails', async ({ testSetup, electronApp }) => {
@@ -176,7 +248,7 @@ describe('Managed workspace databases', () => {
     await runSqlStatement(electronApp, 'PRAGMA content.user_version = 1')
     await testHelpers.clearWorkspaceViaUI()
     await mainWindow.getByTestId('open-workspace-button').click()
-    await mainWindow.getByRole('dialog', { name: 'Open Workspace' }).getByRole('button', { name: 'minimal', exact: true }).click()
+    await mainWindow.getByTestId('open-workspace-option').getByText('minimal', { exact: true }).click()
     await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Workspace' })).toContainText('Unsupported workspace database version')
     // The SQLite header stores user_version as a four-byte big-endian integer at offset 60.
     expect((await readFile(path)).readUInt32BE(60)).toBe(1)

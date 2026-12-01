@@ -17,8 +17,19 @@ export interface Workspace extends WorkspaceCollections {
   workspaceName: string
 }
 
-/** A workspace displayed by the Open dialog. */
+/** Managed workspace identity used for discovery and name validation. */
 export type WorkspaceListEntry = { id: string; name: string; path: string }
+
+/** A snapshot of one managed workspace for Home's Open Workspace dialog. */
+export interface WorkspacePickerEntry extends WorkspaceListEntry {
+  promptCount: number
+  collectionCount: number
+  projectCount: number
+  fileSizeBytes: number
+  /** Last successful open on this machine, in epoch milliseconds. */
+  lastOpenedAt: number | null
+  isCurrent: boolean
+}
 
 /** Uses the same filename, validation and uniqueness rules in the dialog and on disk. */
 export const prepareWorkspaceName = (input: string, catalog: WorkspaceListEntry[]) => {

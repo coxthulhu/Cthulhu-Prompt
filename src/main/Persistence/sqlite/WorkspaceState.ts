@@ -49,6 +49,8 @@ export type WorkspaceStateData = {
   'workspace-navigation': WorkspaceScreenSelection & { lastCollectionIdByProject: Record<string, string | null> }
   'tab-session-user': TabSessionUserState
   'tab-session-machine': TabSessionMachineState
+  /** Most recent successful open of this workspace on the current machine. */
+  'workspace-last-opened': { lastOpenedAt: number }
   /** User-owned project order, keyed by workspace. */
   'project-order': { ids: string[] }
   /** Combined task and template order, keyed by project. */
@@ -76,6 +78,7 @@ export const WORKSPACE_STATE_SCOPES = {
   'workspace-navigation': StorageScope.UserSpecific,
   'tab-session-user': StorageScope.UserSpecific,
   'tab-session-machine': StorageScope.MachineSpecific,
+  'workspace-last-opened': StorageScope.MachineSpecific,
   'project-order': StorageScope.UserSpecific,
   'collection-order': StorageScope.UserSpecific,
   'collection-favorites': StorageScope.UserSpecific,
