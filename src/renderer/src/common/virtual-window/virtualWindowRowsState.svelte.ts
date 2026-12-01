@@ -17,6 +17,15 @@ export const createVirtualWindowRowsState = <TRow extends { kind: string }>(
   const { getItems, getRowRegistry, getMeasurementWidth, getViewportHeight, getDevicePixelRatio } =
     options
 
+  // A new measured height changes offsets but usually leaves every estimate valid.
+  const estimatedHeights = $derived.by(() => {
+    const width = getMeasurementWidth()
+    if (width <= 0) return []
+    const height = getViewportHeight()
+    const registry = getRowRegistry()
+    return getItems().map(({ row }) => registry[row.kind].estimateHeight(row, width, height))
+  })
+
   const rowStates = $derived.by(() => {
     const measurementWidth = getMeasurementWidth()
     if (measurementWidth <= 0) return []
@@ -24,7 +33,7 @@ export const createVirtualWindowRowsState = <TRow extends { kind: string }>(
       getItems(),
       getRowRegistry(),
       measurementWidth,
-      getViewportHeight(),
+      estimatedHeights,
       getDevicePixelRatio(),
       options.getResizeAnchor()
     )

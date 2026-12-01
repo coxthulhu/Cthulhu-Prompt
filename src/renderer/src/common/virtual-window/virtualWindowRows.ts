@@ -46,7 +46,7 @@ export const buildRows = <TRow extends { kind: string }>(
   nextItems: VirtualWindowItem<TRow>[],
   registry: VirtualWindowRowTypeRegistry<TRow>,
   width: number,
-  viewportHeightPx: number,
+  estimatedHeights: readonly number[],
   dpr: number,
   resizeAnchor: VirtualWindowResizeAnchor | null
 ): VirtualRowState<TRow>[] => {
@@ -59,7 +59,7 @@ export const buildRows = <TRow extends { kind: string }>(
     // Keep the top row mounted at its previous height while its new width is unmeasured.
     const estimatedHeight = item.id === resizeAnchor?.rowId
       ? resizeAnchor.height
-      : entry.estimateHeight(item.row, width, viewportHeightPx)
+      : estimatedHeights[index]
     const measuredHeightPx = entry.lookupMeasuredHeight?.(item.row, width, safeDpr) ?? null
     const resolvedHeightCssPx = resolveRowHeightCssPx(estimatedHeight, measuredHeightPx)
     const heightDevicePx = toDevicePixelHeight(resolvedHeightCssPx, safeDpr)
