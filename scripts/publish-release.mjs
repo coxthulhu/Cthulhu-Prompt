@@ -37,7 +37,7 @@ export function buildReleaseNotes(tag, repository, changelog) {
     '',
     '| Platform | Link |',
     '| --- | --- |',
-    `| Windows Installer (Recommended)<br><sub>Self-Updating</sub> | [Download](<${base}/${setup}>) |`,
+    `| Windows Installer (Recommended) | [Download](<${base}/${setup}>) |`,
     `| Windows Portable | [Download](<${base}/${portable}>) |`,
     '<!-- downloads:end -->',
     '',
