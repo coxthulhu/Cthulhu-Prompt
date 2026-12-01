@@ -1,0 +1,15 @@
+diff --git a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.js b/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.js
+--- a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.js
++++ b/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/browser/viewParts/overlayWidgets/overlayWidgets.js
+@@ -160,7 +160,10 @@
+         }
+     }
+     prepareRender(ctx) {
+-        this._viewDomNodeRect = getDomNodePagePosition(this._viewDomNode.domNode);
++        // Only fixed overflow widgets use page coordinates in _renderWidget.
++        if (this._context.configuration.options.get(EditorOption.fixedOverflowWidgets)) {
++            this._viewDomNodeRect = getDomNodePagePosition(this._viewDomNode.domNode);
++        }
+     }
+     render(ctx) {
+         this._domNode.setWidth(this._editorWidth);
