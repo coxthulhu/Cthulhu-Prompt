@@ -71,7 +71,7 @@ describe('publish release', () => {
       '',
       '| Platform | Link |',
       '| --- | --- |',
-      `| Windows Installer | [Download](<${downloadBase}/CthulhuPrompt_1.2.3_Windows_Setup.exe>) |`,
+      `| Windows Installer (Recommended)<br><sub>Self-Updating</sub> | [Download](<${downloadBase}/CthulhuPrompt_1.2.3_Windows_Setup.exe>) |`,
       `| Windows Portable | [Download](<${downloadBase}/CthulhuPrompt_1.2.3_Windows_Portable.exe>) |`,
       '<!-- downloads:end -->',
       '',
