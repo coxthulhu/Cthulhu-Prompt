@@ -73,15 +73,18 @@ export const findNearestEligibleRow = <TRow extends { kind: string }>(
   let candidate: VirtualRowState<TRow> | null = null
   let bestDistance = Number.POSITIVE_INFINITY
 
-  rows.forEach((row) => {
-    if (isEligible && !isEligible(row.rowData)) return
+  for (const row of rows) {
+    // Rows are ordered by offset. A later row cannot beat this bound or win a tie.
+    if (row.offset - midlinePx >= bestDistance) break
+    if (isEligible && !isEligible(row.rowData)) continue
     // Prefer the row that actually spans the midline; otherwise use nearest edge distance.
     const distance = distanceToRowBounds(row)
     if (distance < bestDistance) {
       bestDistance = distance
       candidate = row
+      if (distance === 0) break
     }
-  })
+  }
 
   return candidate
 }
