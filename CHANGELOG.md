@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.0.41
+
+### New Features
+
+- Added prompt, collection, and project counts, file size, and last opened time to each workspace in the Open Workspace dialog, which lists the open workspace first and the rest by most recently opened.
+
+### Changes
+
+- Sign the app, installer, and portable executable with Azure Artifact Signing, and check that downloaded updates are signed by the same publisher.
+- Use Prompts as the collective term for tasks, routines, and templates, such as in the Home counts and the New Prompt Focus setting.
+- Name the Create Collection dialog's type cards Task Prompts, Routine Prompts, and Template Prompts.
+- Moved Rename on Home to a pencil button after the workspace title.
+- Open My Routines before My Templates in new workspaces.
+- List the Define Example Tasks in Files example before the Add Birthday Date to Settings Page example in new workspaces with examples.
+- Capitalize the counts on New Tab collection tiles, such as 3 Tasks, and show the collection name on hover.
+- Use one keyboard focus outline for every control.
+- Shortened the editor line count setting descriptions.
+- Scroll collections faster.
+
+### Fixed
+
+- Fixed a new prompt taking focus after another control was focused while it loaded.
+
 ## 0.0.40
 
 ### Changes
