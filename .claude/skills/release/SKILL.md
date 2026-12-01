@@ -12,7 +12,12 @@ Daily work stays on `main`. Pushing a `v*` tag runs `.github/workflows/publish-w
 Next version: `0.0.(x+1)` during alpha, otherwise `0.(n+1).0`.
 
 1. On a clean, up-to-date `main`, review `git log $(git describe --tags --abbrev=0)..HEAD`.
-2. Add `## X.Y.Z` to the top of `CHANGELOG.md`, using `### New Features`, `### Changes`, and `### Fixed` (omit empty ones) in the style of earlier entries.
+2. Add `## X.Y.Z` to the top of `CHANGELOG.md` with these sections, omitting empty ones:
+   - `### New Features` — new features, largest first.
+   - `### Feature Updates` — user-facing updates to existing features, including performance improvements and removals, largest first.
+   - `### Bug Fixes & Technical Changes` — one flat list of every bug fix, followed by technical changes that aren't visible in the UI.
+
+   Write each entry as a plain description of the new behavior, with no fixed leading verb, e.g. "Find no longer jumps to a match while typing."
 3. Open the new section in VS Code with `./scripts/wsl-vscode.sh CHANGELOG.md <line of ## X.Y.Z>` and stop. Do not continue until the user approves it; apply any requested edits and reopen the section in VS Code.
 4. Set the version in `package.json` and both top-level `version` fields of `package-lock.json`.
 5. Commit those three files as `Release vX.Y.Z`, then `git tag -a vX.Y.Z -m vX.Y.Z`.

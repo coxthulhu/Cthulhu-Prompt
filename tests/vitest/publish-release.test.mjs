@@ -17,17 +17,17 @@ const changelog = [
   '',
   '## 1.2.3',
   '',
-  '### Changes',
+  '### Feature Updates',
   '',
   '- Keep `code`, $variables, and [links](https://example.com).',
   '',
-  '### Fixed',
+  '### Bug Fixes & Technical Changes',
   '',
   '- Fixed a bug.',
   '',
   '## 1.2.2',
   '',
-  '### Fixed',
+  '### Bug Fixes & Technical Changes',
   '',
   '- Older fix.',
   ''
@@ -75,11 +75,11 @@ describe('publish release', () => {
       `| Windows Portable | [Download](<${downloadBase}/CthulhuPrompt_1.2.3_Windows_Portable.exe>) |`,
       '<!-- downloads:end -->',
       '',
-      '## Changes',
+      '## Feature Updates',
       '',
       '- Keep `code`, $variables, and [links](https://example.com).',
       '',
-      '## Fixed',
+      '## Bug Fixes & Technical Changes',
       '',
       '- Fixed a bug.',
       ''
@@ -88,7 +88,7 @@ describe('publish release', () => {
 
   it('reads the oldest section through the end of the changelog', () => {
     publishRelease('v1.2.2', repository, changelog)
-    expect(ghCall().notes.endsWith('## Fixed\n\n- Older fix.\n')).toBe(true)
+    expect(ghCall().notes.endsWith('## Bug Fixes & Technical Changes\n\n- Older fix.\n')).toBe(true)
   })
 
   it.each([
@@ -97,7 +97,7 @@ describe('publish release', () => {
     ['v1.2.3', false],
     ['v1.2.10', false]
   ])('publishes the %s draft with prerelease=%s', (tag, prerelease) => {
-    publishRelease(tag, repository, `## ${tag.slice(1)}\n\n### Fixed\n\n- Fix.\n`)
+    publishRelease(tag, repository, `## ${tag.slice(1)}\n\n### Bug Fixes & Technical Changes\n\n- Fix.\n`)
     expect(ghCall().args).toEqual([
       'release', 'edit', tag, '--repo', repository, '--title', tag,
       '--draft=false', `--prerelease=${prerelease}`, '--notes-file', '-'
