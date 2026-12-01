@@ -14,7 +14,7 @@
     type VirtualWindowViewportMetrics
   } from './virtualWindowTypes'
   import type { VirtualRowState } from './virtualWindowRows'
-  import { overlayRowWrapperStyle, rowWrapperStyle } from './virtualWindowRowStyles'
+  import { overlayRowWrapperStyle, rowWrapperStyle, rowWrapperTransform } from './virtualWindowRowStyles'
   import Scrollbar from '@renderer/common/scrollbar/Scrollbar.svelte'
   import { WHEEL_SCROLL_MULTIPLIER } from '@renderer/common/scrollTimings'
   import { useVirtualWindowCallbacks } from './virtualWindowCallbacks.svelte.ts'
@@ -294,7 +294,10 @@
 
       <div style="position:absolute; inset:0;">
         {#each visibleRows as row (row.id)}
-          <div style={rowWrapperStyle(row, scrollTopPx, devicePixelRatio)}>
+          <div
+            style={rowWrapperStyle(row)}
+            style:transform={rowWrapperTransform(row, scrollTopPx, devicePixelRatio)}
+          >
             <div
               style={`width:100%; padding-left:${leftScrollPaddingPx}px; padding-right:${rightScrollPaddingPx}px;`}
             >
@@ -313,7 +316,10 @@
         {#if rowNeedsOverlay(row)}
           {@const overlayRowElement = overlayRowElements.get(row.id) ?? null}
           {@const overlaySnippet = getOverlaySnippet(row.rowData)}
-          <div style={overlayRowWrapperStyle(row, scrollTopPx, devicePixelRatio)}>
+          <div
+            style={overlayRowWrapperStyle(row)}
+            style:transform={rowWrapperTransform(row, scrollTopPx, devicePixelRatio)}
+          >
             <div
               use:registerOverlayRow={row.id}
               style={`width:100%; height:100%; position:relative; overflow:visible; padding-left:${leftScrollPaddingPx}px; padding-right:${rightScrollPaddingPx}px;`}
