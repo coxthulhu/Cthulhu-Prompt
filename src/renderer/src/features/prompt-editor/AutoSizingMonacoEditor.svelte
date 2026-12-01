@@ -553,10 +553,10 @@
       const keyDownDisposable = nextEditor.onKeyDown(handleBoundaryKeyDown)
       const hiddenAreasDisposable = nextEditor.onDidChangeHiddenAreas(handleHiddenAreasChange)
 
-      // Created at the measured width, so its wrapped content height is known and one layout applies it; each layout
-      // renders synchronously and forces a page layout. Restored folds resize the editor through handleHiddenAreasChange.
+      // Apply the measured dimensions immediately and let Monaco paint with the next animation frame.
+      // Restored folds can still resize the editor synchronously through handleHiddenAreasChange.
       monacoHeightPx = measureContentHeightPx()
-      nextEditor.layout({ width: measuredWidthPx, height: monacoHeightPx })
+      nextEditor.layout({ width: measuredWidthPx, height: monacoHeightPx }, true)
       restoreEditorViewStateWithScrollSuppression(nextEditor, initialViewStateJson)
       lastContainerWidthPx = measuredContainerWidthPx
       // The settings effect compares against the configuration this editor was just created and laid out with, so its
