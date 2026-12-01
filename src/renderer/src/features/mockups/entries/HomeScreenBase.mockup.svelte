@@ -738,7 +738,7 @@
                 </div>
                 <div class="relative">
                   <input
-                    class="text-input flex h-10 w-full min-w-0 rounded-[6px] border px-3.5 py-1 text-sm font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    class="text-input flex h-10 w-full min-w-0 rounded-[6px] border px-3.5 py-1 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                     type="text"
                     bind:value={workspaceName}
                     aria-label="Workspace Name"
@@ -1138,7 +1138,6 @@
     color: var(--ui-normal-text);
     transition:
       color 120ms,
-      box-shadow 120ms,
       background-color 120ms,
       border-color 120ms;
   }
@@ -1152,17 +1151,14 @@
     color: var(--ui-normal-text);
   }
 
+  /* Focus takes the same outline as buttons; the danger border alone marks an invalid value. */
   .text-input:focus-visible {
-    border-color: var(--ui-neutral-focus-border);
-    box-shadow: 0 0 0 3px var(--ui-neutral-emphasis-surface);
+    outline: 2px solid var(--ui-neutral-focus-border);
+    outline-offset: 2px;
   }
 
   .text-input[aria-invalid='true'] {
     border-color: var(--ui-danger-strong-border);
-  }
-
-  .text-input[aria-invalid='true']:focus-visible {
-    box-shadow: 0 0 0 3px var(--ui-danger-normal-ring);
   }
 
   /* Danger message rows; the floating variant lifts validation above the dialog content. */

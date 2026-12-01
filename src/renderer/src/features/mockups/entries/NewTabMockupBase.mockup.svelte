@@ -1583,6 +1583,21 @@
     opacity: 0.5;
   }
 
+  /* Pill controls draw the shared focus outline inside their visible pill rather than around the full-height hit area,
+     which keeps it clear of neighboring pills and the scrolling tab strip's edges. */
+  .titlebar__screen:focus-visible,
+  .titlebar__new-tab:focus-visible,
+  .titlebar__tab-select:focus-visible {
+    outline: none;
+  }
+
+  .titlebar__screen:focus-visible::before,
+  .titlebar__new-tab:focus-visible::before,
+  .titlebar__tab:has(.titlebar__tab-select:focus-visible)::before {
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: -2px;
+  }
+
   /* ---- Tab strip overlay scrollbar, copied from the shared Scrollbar along the bottom of the tabs ---- */
 
   .tabScrollbar {
@@ -1652,6 +1667,12 @@
 
   .titlebar__control:hover {
     background: var(--ui-neutral-action-fill);
+  }
+
+  /* Window controls touch the window edges, so they draw the shared focus outline inside. */
+  .titlebar__control:focus-visible {
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: -2px;
   }
 
   .titlebar__control:active {
@@ -1820,6 +1841,12 @@
     color: var(--ui-normal-text);
   }
 
+  /* Dim icon buttons take the shared focus outline like every other control. */
+  .mockIconButton:focus-visible {
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: 2px;
+  }
+
   /* ---- Outline buttons ---- */
 
   .mockButton {
@@ -1845,7 +1872,7 @@
   }
 
   .mockButton:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 
@@ -1978,13 +2005,11 @@
     padding: 4px 14px;
     border: 1px solid var(--ui-neutral-normal-border);
     border-radius: var(--cthulhu-ui-radius-control);
-    outline: none;
     background-color: var(--ui-neutral-field-surface);
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
     transition:
       color var(--ui-animation-duration-standard),
-      box-shadow var(--ui-animation-duration-standard),
       background-color var(--ui-animation-duration-standard),
       border-color var(--ui-animation-duration-standard);
   }
@@ -1998,17 +2023,14 @@
     color: var(--ui-normal-text);
   }
 
+  /* Focus takes the shared outline; the danger border alone marks an invalid value. */
   .textInput:focus-visible {
-    border-color: var(--ui-neutral-focus-border);
-    box-shadow: var(--cthulhu-ui-shadow-focus);
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: 2px;
   }
 
   .textInput[aria-invalid='true'] {
     border-color: var(--ui-danger-strong-border);
-  }
-
-  .textInput[aria-invalid='true']:focus-visible {
-    box-shadow: var(--cthulhu-ui-shadow-focus-danger);
   }
 
   /* The search text starts after the 16px icon and an 8px gap. */
@@ -2093,7 +2115,7 @@
   }
 
   .draggableTitle:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 
@@ -2512,7 +2534,7 @@
   }
 
   .optionCard:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 

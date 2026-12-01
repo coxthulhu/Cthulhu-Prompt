@@ -4389,7 +4389,7 @@
 
   .base-filter-bar button:focus-visible,
   .base-categories-button:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 
@@ -4625,10 +4625,6 @@
   .base-editor-sidebar button:disabled {
     opacity: 0.5;
     pointer-events: none;
-  }
-
-  .base-editor-sidebar:focus-within {
-    box-shadow: inset 0 0 0 2px var(--ui-neutral-focus-border);
   }
 
   .base-editor-sidebar:hover button,
@@ -4917,7 +4913,7 @@
     --cthulhu-ui-simple-selector-border: var(--ui-neutral-hover-border);
 
     background: var(--ui-neutral-action-fill);
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 
@@ -5506,9 +5502,28 @@
     border-color: var(--ui-neutral-hover-border);
   }
 
+  /* Every control takes the shared focus outline outside its edge. */
   button:focus-visible,
   input:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: 2px;
+  }
+
+  /* Controls that fill clipped rows, menus, or the divider draw the shared focus outline inside, clear of their
+     neighbors and the clipping edge: accordion headers, tree rows and their Add actions, menu items, divider buttons,
+     the attached note header, and management selector rows. */
+  :is(
+      .base-accordion-header,
+      .base-tree-toggle-button,
+      .base-tree-prompt-button,
+      .base-tree-action-button,
+      .base-simple-menu-item,
+      .base-status-menu-item,
+      .base-divider-line-button,
+      .base-divider-action-button,
+      .base-attached-note-header,
+      .base-management-selector-item
+    ):focus-visible {
     outline-offset: -2px;
   }
   .base-category-chevron :global(svg) { transition: transform var(--ui-animation-duration-fast) ease-out; }
@@ -5549,8 +5564,9 @@
   .base-name-control { position: relative; min-width: 0; }
   .base-name-input { box-sizing: border-box; width: 100%; height: 40px; border-radius: var(--cthulhu-ui-radius-control); background: var(--ui-neutral-field-surface); color: var(--ui-normal-text); border: 1px solid var(--ui-neutral-normal-border); padding: 4px 14px; font-weight: var(--font-weight-semibold); }
   .base-name-input::placeholder { color: var(--ui-muted-text); }
-  .base-name-input:focus-visible { outline: none; border-color: var(--ui-neutral-focus-border); box-shadow: var(--cthulhu-ui-shadow-focus); }
-  .base-name-input[aria-invalid='true'] { border-color: var(--ui-danger-strong-border); box-shadow: var(--cthulhu-ui-shadow-focus-danger); }
+  /* Focus takes the shared outline; the danger border alone marks an invalid value. */
+  .base-name-input:focus-visible { outline: var(--cthulhu-ui-focus-outline); outline-offset: 2px; }
+  .base-name-input[aria-invalid='true'] { border-color: var(--ui-danger-strong-border); }
   .base-name-error { position: absolute; top: 100%; left: 0; z-index: 10; margin-top: 2px; height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--cthulhu-ui-radius-control); white-space: nowrap; background: color-mix(in oklch, var(--ui-card-solid-surface) 76%, var(--ui-danger-strong-border)); box-shadow: 0 8px 18px var(--ui-card-normal-shadow); }
   .base-name-error :global(svg) { color: var(--ui-danger-icon-glyph); }
   .base-name-dialog .base-dialog-confirm-button { border-color: var(--ui-accent-muted-border); font-weight: var(--font-weight-semibold); padding-inline: 14px; }
@@ -5593,10 +5609,10 @@
   .base-management-field-heading span,
   .base-management-field-detail { color: var(--ui-muted-text); }
   .base-management-field-control { min-width: 0; position: relative; }
-  .base-management-input { background: var(--ui-neutral-field-surface); border: 1px solid var(--ui-neutral-normal-border); border-radius: var(--cthulhu-ui-radius-control); box-sizing: border-box; color: var(--ui-normal-text); font-weight: var(--font-weight-semibold); height: 40px; min-width: 0; outline: none; padding: 4px 14px; width: 100%; }
-  .base-management-input:focus-visible { border-color: var(--ui-neutral-focus-border); box-shadow: var(--cthulhu-ui-shadow-focus); outline: none; }
+  .base-management-input { background: var(--ui-neutral-field-surface); border: 1px solid var(--ui-neutral-normal-border); border-radius: var(--cthulhu-ui-radius-control); box-sizing: border-box; color: var(--ui-normal-text); font-weight: var(--font-weight-semibold); height: 40px; min-width: 0; padding: 4px 14px; width: 100%; }
+  /* Focus takes the shared outline; the danger border alone marks an invalid value. */
+  .base-management-input:focus-visible { outline: var(--cthulhu-ui-focus-outline); outline-offset: 2px; }
   .base-management-input[aria-invalid='true'] { border-color: var(--ui-danger-strong-border); }
-  .base-management-input[aria-invalid='true']:focus-visible { box-shadow: var(--cthulhu-ui-shadow-focus-danger); }
   .base-management-description-editor { background: var(--ui-editor-content-surface); border: 1px solid var(--ui-neutral-normal-border); border-radius: var(--cthulhu-ui-radius-control); display: block; min-width: 0; overflow: hidden; }
   .base-manage-dialog .base-dialog-confirm-button:disabled { cursor: default; opacity: 0.5; pointer-events: none; }
   .base-confirmation-dialog { max-width: 520px; padding-top: 16px; background: var(--ui-card-overlay-surface); }
@@ -5630,7 +5646,7 @@
     pointer-events: none;
   }
   .base-confirmation-checkbox input:checked + span { background: var(--ui-danger-selection-fill); border-color: var(--ui-danger-selection-border); color: var(--ui-normal-text); }
-  .base-confirmation-checkbox input:focus-visible + span { outline: 2px solid var(--ui-danger-strong-border); outline-offset: 2px; }
+  .base-confirmation-checkbox input:focus-visible + span { outline: var(--cthulhu-ui-focus-outline); outline-offset: 2px; }
   .base-confirmation-dialog .base-dialog-confirm-button { background: var(--ui-danger-action-fill); border-color: var(--ui-danger-muted-border); font-weight: var(--font-weight-semibold); }
   .base-confirmation-dialog .base-dialog-confirm-button:hover { background: var(--ui-danger-action-hover-fill); border-color: var(--ui-danger-muted-hover-border); }
   .base-confirmation-dialog .base-dialog-confirm-button:disabled { opacity: 0.5; pointer-events: none; }
