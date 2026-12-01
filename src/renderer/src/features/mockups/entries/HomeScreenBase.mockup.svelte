@@ -1,29 +1,43 @@
 <script lang="ts">
   import type { Action } from 'svelte/action'
   import {
-    AlertCircle, ArrowRight, BookOpen, Check, ExternalLink, FileText, FolderOpen, FolderPlus,
-    Folders, Home, Layers, LayoutGrid, Plus, X, Zap,
+    AlertCircle, ArrowRight, BookOpen, Check, ChevronRight, Clock, Database, ExternalLink, FileText,
+    FolderKanban, FolderOpen, FolderPlus, Folders, HardDrive, Home, Layers, LayoutGrid, Pencil, Plus, X, Zap,
     type LucideIcon
   } from '@lucide/svelte'
 
-  // Visual baseline of HomeScreen and its Welcome, Open Workspace, Create Workspace, and error dialogs.
-  // Only Svelte, Lucide icons, and palette colors are shared with the application. The shell's
-  // workspace loading, the managed workspace catalog, and Explorer are
-  // simulated locally; no preload, IPC, or domain imports.
+  // Visual baseline of HomeScreen and the dialogs it opens: Welcome (shown by the shell), Open Workspace,
+  // Create Workspace, Rename Workspace, and Failed to Open Workspace. Only Svelte, Lucide icons, and palette
+  // colors are shared with the application. The shell's workspace loading, the managed workspace catalog, and
+  // Explorer are simulated locally; no preload, IPC, domain, or cthulhu-ui imports.
 
   type MockWorkspace = {
+    /** Survives renames, which move the workspace to a new managed file. */
+    id: string
     name: string
-    /** Managed database file shown under the name. */
+    /** Managed database file shown under the name and as the picker row tooltip. */
     path: string
+    /** Tasks, routines, and templates in every status. */
     promptCount: number
-    promptCollectionCount: number
+    collectionCount: number
+    projectCount: number
+    fileSizeBytes: number
+    /** Last successful open on this machine, in epoch milliseconds; null when never opened here. */
+    lastOpenedAt: number | null
     /** Restored work tabs hide the New Tab callout. */
     hasWorkTabs: boolean
+    /** A My Tasks collection turns Welcome's action into Open My Tasks instead of Open New Tab. */
+    hasMyTasks: boolean
     /** Failure the shell reports when this database is opened. */
     openError?: string
   }
 
-  type DialogKind = 'welcome' | 'open' | 'create' | 'error'
+  /** Catalog snapshot row taken when the Open Workspace dialog opens. */
+  type PickerEntry = MockWorkspace & { isCurrent: boolean }
+
+  type DetailPart = { icon: LucideIcon; text: string; count?: number; testId?: string }
+
+  type DialogKind = 'welcome' | 'open' | 'create' | 'rename' | 'error'
 
   type ActionButton = {
     text: string
@@ -35,36 +49,71 @@
     onclick?: () => void
   }
 
+  type IconButtonOptions = {
+    icon: LucideIcon
+    label: string
+    title?: string
+    size?: 'default' | 'compact-large-icon'
+    baseVariant?: 'normal' | 'muted'
+    hoverVariant?: 'neutral' | 'glyph'
+    disabled?: boolean
+    testId?: string
+    onclick?: () => void
+  }
+
   const workspacesDirectory = 'C:\\Users\\Alex\\AppData\\Roaming\\CthulhuPrompt\\Workspaces'
   /** Managed filenames drop all whitespace from the display name. */
   const toFileName = (name: string) => name.replace(/\s+/g, '')
-  const mockWorkspace = (
-    name: string,
-    promptCount: number,
-    promptCollectionCount: number,
-    hasWorkTabs: boolean,
-    openError?: string
-  ): MockWorkspace => ({
-    name,
-    path: `${workspacesDirectory}\\${toFileName(name)}.cthulhuprompt`,
-    promptCount,
-    promptCollectionCount,
-    hasWorkTabs,
-    openError
-  })
+  const toWorkspacePath = (name: string) => `${workspacesDirectory}\\${toFileName(name)}.cthulhuprompt`
 
-  // Sample catalog: Product Development starts open without tabs, so the New Tab callout shows;
-  // the other workspaces restore tabs, and Research Archive fails to open.
-  const sampleCatalog = [
-    mockWorkspace('Product Development', 47, 6, false),
-    mockWorkspace('Client Website Redesign', 18, 3, true),
-    mockWorkspace('Game Jam Prototypes', 12, 2, true),
-    mockWorkspace('Personal Scratchpad', 6, 2, true),
-    mockWorkspace('Research Archive', 31, 4, true, 'database is locked')
+  /** Sample open times are relative to when the mockup mounts, so the picker's labels stay current. */
+  const mountedAt = new Date()
+  const minutesAgo = (minutes: number) => mountedAt.getTime() - minutes * 60_000
+  const daysAgoAt = (days: number, hour: number, minute: number) =>
+    new Date(mountedAt.getFullYear(), mountedAt.getMonth(), mountedAt.getDate() - days, hour, minute).getTime()
+
+  // Sample catalog: Product Development starts open without tabs, so the New Tab callout shows. Game Jam Prototypes
+  // has no My Tasks collection, Personal Scratchpad shows the singular labels, Team Shared Prompts has never been
+  // opened here, and Research Archive fails to open. Replace it with [] to preview the empty picker and the
+  // no-workspace Home state.
+  const sampleCatalog: MockWorkspace[] = [
+    {
+      id: 'product-development', name: 'Product Development', path: toWorkspacePath('Product Development'),
+      promptCount: 47, collectionCount: 6, projectCount: 2, fileSizeBytes: 1_887_437,
+      lastOpenedAt: minutesAgo(3), hasWorkTabs: false, hasMyTasks: true
+    },
+    {
+      id: 'client-website-redesign', name: 'Client Website Redesign', path: toWorkspacePath('Client Website Redesign'),
+      promptCount: 18, collectionCount: 3, projectCount: 1, fileSizeBytes: 421_888,
+      lastOpenedAt: minutesAgo(95), hasWorkTabs: true, hasMyTasks: true
+    },
+    {
+      id: 'game-jam-prototypes', name: 'Game Jam Prototypes', path: toWorkspacePath('Game Jam Prototypes'),
+      promptCount: 12, collectionCount: 4, projectCount: 1, fileSizeBytes: 274_432,
+      lastOpenedAt: daysAgoAt(1, 16, 40), hasWorkTabs: true, hasMyTasks: false
+    },
+    {
+      id: 'personal-scratchpad', name: 'Personal Scratchpad', path: toWorkspacePath('Personal Scratchpad'),
+      promptCount: 1, collectionCount: 3, projectCount: 1, fileSizeBytes: 98_304,
+      lastOpenedAt: daysAgoAt(6, 10, 5), hasWorkTabs: true, hasMyTasks: true
+    },
+    {
+      id: 'research-archive', name: 'Research Archive', path: toWorkspacePath('Research Archive'),
+      promptCount: 231, collectionCount: 14, projectCount: 4, fileSizeBytes: 6_710_886,
+      lastOpenedAt: daysAgoAt(74, 14, 20), hasWorkTabs: true, hasMyTasks: true,
+      openError: 'Unsupported workspace database version'
+    },
+    {
+      id: 'team-shared-prompts', name: 'Team Shared Prompts', path: toWorkspacePath('Team Shared Prompts'),
+      promptCount: 64, collectionCount: 5, projectCount: 2, fileSizeBytes: 2_516_582,
+      lastOpenedAt: null, hasWorkTabs: false, hasMyTasks: true
+    }
   ]
-  /** Edit to preview the inline creation failure, which the sample catalog cannot produce. */
-  const simulatedCreateError = null as string | null
+  /** Edit to preview the Create and Rename inline save failure, which the sample catalog cannot produce. */
+  const simulatedSaveError = null as string | null
   const githubIssuesUrl = 'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
+  // eslint-disable-next-line no-control-regex
+  const illegalNameCharacters = /[<>:"/\\|?*\x00-\x1f]/
   const reservedNames = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i
 
   /** Header and frame settings for each dialog. */
@@ -79,11 +128,23 @@
       widthClass: 'max-w-[800px]',
       scrollBody: true
     },
-    open: { icon: FolderOpen, title: 'Open Workspace', widthClass: 'max-w-md', scrollBody: true },
+    open: {
+      icon: FolderOpen,
+      title: 'Open Workspace',
+      subtitle: 'Choose a workspace to open.',
+      widthClass: 'max-w-[640px]',
+      scrollBody: true
+    },
     create: {
       icon: FolderPlus,
       title: 'Create Workspace',
       subtitle: 'Choose a name for your new workspace.',
+      widthClass: 'max-w-[620px]'
+    },
+    rename: {
+      icon: Pencil,
+      title: 'Rename Workspace',
+      subtitle: 'Choose a new name for this workspace.',
       widthClass: 'max-w-[620px]'
     },
     error: { icon: AlertCircle, title: 'Failed to Open Workspace', widthClass: 'max-w-[576px]' }
@@ -92,9 +153,9 @@
   const welcomeSteps: Array<{ icon: LucideIcon; title: string; badge?: string; description: string }> = [
     {
       icon: Home,
-      title: 'Create a workspace',
+      title: 'Make the workspace yours',
       description:
-        'Give your workspace a name. Your projects and prompts are saved together in a workspace database. Use the tabs at the top to switch between open collections.'
+        'You can rename the default workspace on Home, and rename its project and collections from a New Tab. Use the tabs at the top to switch between open collections.'
     },
     {
       icon: Layers,
@@ -105,53 +166,71 @@
     },
     {
       icon: FileText,
-      title: 'Add a prompt task',
+      title: 'Add a task',
       description:
-        'Select the My Prompts tab and add the change you want your AI to make. Include context, requirements, and details. Name your tasks and group them into custom categories.'
+        'Select the My Tasks tab and add the change you want your AI to make. Include context, requirements, and details. Name your tasks and group them into custom categories.'
     },
     {
       icon: Zap,
       title: 'Pick a template. Copy and go.',
       description:
-        'Use the quick template button in the prompt editor to assign a template, or choose no template, and copy the combined text. Paste into your AI tool and send it off!'
+        'Use the quick template button in the task editor to assign a template, or choose no template, and copy the combined text. Paste into your AI tool and send it off!'
     }
   ]
 
   // Local sample state keeps the screen and its dialogs independent of the real workspace.
   let catalog = $state.raw<MockWorkspace[]>(sampleCatalog)
-  let workspace = $state.raw<MockWorkspace | null>(sampleCatalog[0])
+  let workspaceId = $state<string | null>(sampleCatalog[0]?.id ?? null)
   /** Simulated shell workspace actions in flight. */
   let workspaceActionCount = $state(0)
+  /** Tracks the simulated catalog request before a workspace dialog opens. */
+  let isSelectingWorkspace = $state(false)
   let dialog = $state<DialogKind | null>(null)
   let errorText = $state('')
+  /** The Open dialog owns its catalog snapshot and reference time until dismissed. */
+  let pickerEntries = $state.raw<PickerEntry[]>([])
+  let pickerOpenedAt = $state.raw(new Date())
+  /** Create and Rename validate against the catalog snapshot taken when they open. */
+  let nameDialogCatalog = $state.raw<MockWorkspace[]>([])
+  let initialName = $state('')
   let workspaceName = $state('')
   let includeExamples = $state(true)
   let hasInteractedWithName = $state(false)
   let submissionError = $state<string | null>(null)
 
+  const workspace = $derived(catalog.find((entry) => entry.id === workspaceId) ?? null)
   const isWorkspaceLoading = $derived(workspaceActionCount > 0)
-  /** The catalog lists workspaces by name. */
-  const sortedCatalog = $derived([...catalog].sort((left, right) => left.name.localeCompare(right.name)))
-  /** Mirrors the live naming rules, including case- and space-insensitive duplicates. */
+  /** Prevents concurrent workspace workflows and duplicate catalog requests. */
+  const isWorkspaceActionDisabled = $derived(isWorkspaceLoading || isSelectingWorkspace)
+  /** The shell's Welcome action targets My Tasks, else a New Tab, and is hidden without a workspace. */
+  const welcomeAction = $derived(workspace ? (workspace.hasMyTasks ? 'Open My Tasks' : 'Open New Tab') : null)
+  /** Mirrors the managed naming rules, including case- and space-insensitive duplicates. */
   const workspaceNameError = $derived.by(() => {
     const fileName = toFileName(workspaceName)
     if (!workspaceName.trim()) return 'Workspace name cannot be empty'
     if (workspaceName.length > 100) return 'Workspace name must be 100 characters or less'
-    // eslint-disable-next-line no-control-regex
-    if (/[<>:"/\\|?*\x00-\x1f]/.test(workspaceName)) {
+    if (illegalNameCharacters.test(workspaceName)) {
       return 'Workspace name contains illegal characters: < > : " / \\ | ? *'
     }
     if (reservedNames.test(fileName)) return 'This is a reserved system name and cannot be used'
     if (workspaceName.startsWith('.') || workspaceName.endsWith('.')) {
       return 'Workspace name cannot start or end with dots'
     }
-    if (catalog.some((entry) => toFileName(entry.name).toLowerCase() === fileName.toLowerCase())) {
+    if (nameDialogCatalog.some((entry) => toFileName(entry.name).toLowerCase() === fileName.toLowerCase())) {
       return 'A workspace with this name already exists'
     }
     return null
   })
   const displayedWorkspaceNameError = $derived(hasInteractedWithName ? workspaceNameError : null)
-  const submitDisabled = $derived(Boolean(workspaceNameError || isWorkspaceLoading))
+  /** A rename needs an actual name change and both actions require a valid name. */
+  const submitDisabled = $derived(
+    Boolean(workspaceNameError || isWorkspaceLoading || workspaceName.trim() === initialName)
+  )
+  const submitText = $derived(
+    dialog === 'rename'
+      ? isWorkspaceLoading ? 'Renaming...' : 'Rename Workspace'
+      : isWorkspaceLoading ? 'Creating...' : 'Create Workspace'
+  )
 
   /** Simulated work timers, cancelled if the mockup unmounts; clearing a fired timer is a no-op. */
   const timers: number[] = []
@@ -165,20 +244,53 @@
     for (const id of timers) window.clearTimeout(id)
   })
 
-  const resetCreateForm = () => {
-    workspaceName = ''
-    includeExamples = true
-    hasInteractedWithName = false
-    submissionError = null
+  /** Formats the local open time for recent days and a short date for older visits. */
+  const formatLastOpened = (timestamp: number, now: Date): string => {
+    if (now.getTime() - timestamp < 60_000) return 'Just now'
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    const opened = new Date(timestamp)
+    const day = opened.toDateString()
+    if (day === now.toDateString() || day === yesterday.toDateString()) {
+      return `${day === now.toDateString() ? 'Today' : 'Yesterday'}, ${opened.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+    }
+    return opened.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
   }
 
-  /** Create resets its form on dismissal and cannot be dismissed while creating. */
-  const closeDialog = () => {
-    if (dialog === 'create') {
-      if (isWorkspaceLoading) return
-      resetCreateForm()
-    }
-    dialog = null
+  /** Displays whole KB below 1 MB and at most one decimal place above it. */
+  const formatFileSize = (bytes: number): string => {
+    const kb = bytes / 1024
+    return kb < 1024 ? `${Math.round(kb)} KB` : `${Math.round((kb / 1024) * 10) / 10} MB`
+  }
+
+  const pluralize = (count: number, singular: string) => (count === 1 ? singular : `${singular}s`)
+
+  const getDetailParts = (entry: PickerEntry): DetailPart[] => [
+    { icon: FileText, count: entry.promptCount, text: pluralize(entry.promptCount, 'Prompt') },
+    { icon: Folders, count: entry.collectionCount, text: pluralize(entry.collectionCount, 'Collection') },
+    { icon: FolderKanban, count: entry.projectCount, text: pluralize(entry.projectCount, 'Project') }
+  ]
+
+  /** The current workspace shows the Open indicator in place of its last-opened time. */
+  const getTrailingDetailParts = (entry: PickerEntry): DetailPart[] => [
+    ...(!entry.isCurrent && entry.lastOpenedAt !== null
+      ? [{ icon: Clock, text: formatLastOpened(entry.lastOpenedAt, pickerOpenedAt), testId: 'workspace-last-opened' }]
+      : []),
+    { icon: HardDrive, text: formatFileSize(entry.fileSizeBytes) }
+  ]
+
+  /** Details truncate to one line, so their tooltip carries the full text. */
+  const formatDetailTitle = (parts: DetailPart[]) =>
+    parts.map((part) => (part.count === undefined ? part.text : `${part.count} ${part.text}`)).join(' · ')
+
+  /** Pins the current workspace, then orders the rest by most recent open and name. */
+  const comparePickerEntries = (left: PickerEntry, right: PickerEntry) =>
+    Number(right.isCurrent) - Number(left.isCurrent) ||
+    (right.lastOpenedAt ?? 0) - (left.lastOpenedAt ?? 0) ||
+    left.name.localeCompare(right.name)
+
+  /** Records a successful open, which the picker uses for its order and last-opened time. */
+  const recordWorkspaceOpen = (id: string) => {
+    catalog = catalog.map((entry) => (entry.id === id ? { ...entry, lastOpenedAt: Date.now() } : entry))
   }
 
   const showError = (message: string) => {
@@ -186,33 +298,76 @@
     dialog = 'error'
   }
 
-  /** The shell closes the current workspace first, and stays closed when loading fails. */
-  const selectWorkspace = async (entry: MockWorkspace) => {
-    dialog = null
-    workspaceActionCount += 1
-    workspace = null
-    await wait(700)
-    workspaceActionCount -= 1
-    if (entry.openError) showError(entry.openError)
-    else workspace = entry
+  /** Refreshes the catalog details needed by the requested dialog, which mounts with a fresh form or snapshot. */
+  const showCatalogDialog = async (kind: 'open' | 'create' | 'rename') => {
+    isSelectingWorkspace = true
+    await wait(120)
+    isSelectingWorkspace = false
+    if (kind === 'open') {
+      pickerOpenedAt = new Date()
+      pickerEntries = catalog
+        .map((entry) => ({ ...entry, isCurrent: entry.id === workspaceId }))
+        .sort(comparePickerEntries)
+    } else {
+      nameDialogCatalog = kind === 'rename' ? catalog.filter((entry) => entry.id !== workspaceId) : catalog
+      initialName = kind === 'rename' ? (workspace?.name ?? '') : ''
+      workspaceName = initialName
+      includeExamples = true
+      hasInteractedWithName = false
+      submissionError = null
+    }
+    dialog = kind
   }
 
-  /** New workspaces hold My Prompts and My Templates, three examples each, and a tab for both. */
-  const createWorkspace = async () => {
+  /** Create and Rename cannot be dismissed while the shell saves and reopens the workspace. */
+  const closeDialog = () => {
+    if ((dialog === 'create' || dialog === 'rename') && isWorkspaceLoading) return
+    dialog = null
+  }
+
+  /** The shell closes the current workspace first, and stays closed when loading fails. */
+  const selectWorkspace = async (entry: PickerEntry) => {
+    dialog = null
+    workspaceActionCount += 1
+    workspaceId = null
+    await wait(700)
+    workspaceActionCount -= 1
+    if (entry.openError) {
+      showError(entry.openError)
+      return
+    }
+    workspaceId = entry.id
+    recordWorkspaceOpen(entry.id)
+  }
+
+  /** Saves the new or renamed file, then reopens it like the shell; a failure keeps the draft for a retry. */
+  const saveWorkspaceName = async () => {
     if (submitDisabled) return
     submissionError = null
     const name = workspaceName.trim()
+    const isRename = dialog === 'rename'
     workspaceActionCount += 1
-    await wait(900)
-    workspaceActionCount -= 1
-    if (simulatedCreateError) {
-      submissionError = simulatedCreateError
+    await wait(600)
+    if (simulatedSaveError) {
+      workspaceActionCount -= 1
+      submissionError = simulatedSaveError
       return
     }
-    const created = mockWorkspace(name, includeExamples ? 6 : 0, 2, true)
-    catalog = [...catalog, created]
-    workspace = created
-    resetCreateForm()
+    // New workspaces hold My Tasks, My Routines, and My Templates in one project, with a tab for each collection;
+    // the examples add three tasks, a routine, and three templates.
+    const saved: MockWorkspace = isRename && workspace
+      ? { ...workspace, name, path: toWorkspacePath(name) }
+      : {
+          id: `created-${Date.now()}`, name, path: toWorkspacePath(name),
+          promptCount: includeExamples ? 7 : 0, collectionCount: 3, projectCount: 1,
+          fileSizeBytes: includeExamples ? 196_608 : 151_552, lastOpenedAt: null, hasWorkTabs: true, hasMyTasks: true
+        }
+    catalog = isRename ? catalog.map((entry) => (entry.id === saved.id ? saved : entry)) : [...catalog, saved]
+    workspaceId = null
+    await wait(300)
+    workspaceActionCount -= 1
+    workspaceId = saved.id
+    recordWorkspaceOpen(saved.id)
     dialog = null
   }
 
@@ -271,12 +426,35 @@
   </button>
 {/snippet}
 
+{#snippet iconButton(button: IconButtonOptions)}
+  {@const Icon = button.icon}
+  <button
+    type="button"
+    class="button-surface icon-button"
+    aria-label={button.label}
+    title={button.title}
+    data-size={button.size ?? 'default'}
+    data-base-variant={button.baseVariant ?? 'normal'}
+    data-hover-variant={button.hoverVariant ?? 'neutral'}
+    data-testid={button.testId}
+    disabled={button.disabled}
+    onclick={button.onclick}
+  ><Icon size={20} aria-hidden="true" /></button>
+{/snippet}
+
 {#snippet countDisplay(CountIcon: LucideIcon, count: number, label: string, testId: string)}
   <span class="count-display text-sm leading-5" data-testid={testId}>
     <CountIcon class="shrink-0" size={18} aria-hidden="true" />
     <strong class="count-display-value text-base leading-6 font-semibold">{count}</strong>
     <span>{label}</span>
   </span>
+{/snippet}
+
+{#snippet detailPartContent(part: DetailPart)}
+  {@const PartIcon = part.icon}
+  <PartIcon class="detail-icon" size={14} aria-hidden="true" />
+  {#if part.count !== undefined}<strong class="detail-count">{part.count}</strong>{/if}
+  {part.text}
 {/snippet}
 
 <section class="home-base font-sans" data-testid="base-home-mockup">
@@ -310,13 +488,30 @@
       <!-- The cards stack closer to each other than to the header. -->
       <div class="flex flex-col gap-3">
         <div class="card-surface overflow-hidden" role="region" aria-label="Workspace" data-testid="home-primary-card">
+          <!-- Workspace details, rename pencil, and Explorer action. -->
           <div class="row p-4">
             <span class="icon-cell" data-variant="large">
               <FolderOpen size={32} strokeWidth={1.5} aria-hidden="true" />
             </span>
             <div class="title-stack">
-              <div class="title text-2xl leading-8" data-variant="workspace" title={workspace?.name}>
-                {workspace?.name ?? 'No workspace open'}
+              <div class="row-label-line">
+                <div class="title text-2xl leading-8" data-variant="workspace" title={workspace?.name}>
+                  {workspace?.name ?? 'No workspace open'}
+                </div>
+                <!-- Only an open workspace has a name to rename. -->
+                {#if workspace}
+                  {@render iconButton({
+                    icon: Pencil,
+                    label: 'Rename workspace',
+                    title: 'Rename workspace',
+                    size: 'compact-large-icon',
+                    baseVariant: 'muted',
+                    hoverVariant: 'glyph',
+                    testId: 'workspace-title-edit',
+                    disabled: isWorkspaceActionDisabled,
+                    onclick: () => showCatalogDialog('rename')
+                  })}
+                {/if}
               </div>
               <span
                 class="subtitle min-w-0 truncate text-sm"
@@ -326,15 +521,14 @@
               >{workspace?.path ?? 'Open a workspace or create one to get started.'}</span>
             </div>
             <span class="row-trailing">
-              <button
-                type="button"
-                class="button-surface icon-button"
-                aria-label="Open Workspace Folder"
-                title="Open Workspace Folder"
-                data-testid="home-open-workspace-folder-button"
-                disabled={!workspace}
-                onclick={() => { /* Windows Explorer is outside this self-contained preview. */ }}
-              ><ExternalLink size={20} aria-hidden="true" /></button>
+              {@render iconButton({
+                icon: ExternalLink,
+                label: 'Open Workspace Folder',
+                title: 'Open Workspace Folder',
+                testId: 'home-open-workspace-folder-button',
+                disabled: !workspace,
+                onclick: () => { /* Windows Explorer is outside this self-contained preview. */ }
+              })}
             </span>
           </div>
           <div class="separator"></div>
@@ -343,8 +537,8 @@
               {@render countDisplay(FileText, workspace?.promptCount ?? 0, 'Prompts', 'home-prompt-count-stat')}
               {@render countDisplay(
                 Folders,
-                workspace?.promptCollectionCount ?? 0,
-                'Prompt Collections',
+                workspace?.collectionCount ?? 0,
+                'Collections',
                 'home-prompt-collection-count-stat'
               )}
             </div>
@@ -355,8 +549,8 @@
                 variant: workspace ? 'neutral' : 'accent',
                 appearance: workspace ? 'outline' : 'filled',
                 testId: 'open-workspace-button',
-                disabled: isWorkspaceLoading,
-                onclick: () => { dialog = 'open' }
+                disabled: isWorkspaceActionDisabled,
+                onclick: () => showCatalogDialog('open')
               })}
               {@render actionButton({
                 icon: FolderPlus,
@@ -364,16 +558,16 @@
                 variant: workspace ? 'neutral' : 'accent',
                 appearance: workspace ? 'outline' : 'filled',
                 testId: 'create-workspace-button',
-                disabled: isWorkspaceLoading,
-                onclick: () => { dialog = 'create' }
+                disabled: isWorkspaceActionDisabled,
+                onclick: () => showCatalogDialog('create')
               })}
               {@render actionButton({
                 icon: X,
                 text: 'Close',
                 appearance: 'outline',
                 testId: 'close-workspace-button',
-                disabled: !workspace || isWorkspaceLoading,
-                onclick: () => { workspace = null }
+                disabled: !workspace || isWorkspaceActionDisabled,
+                onclick: () => { workspaceId = null }
               })}
             </div>
           </div>
@@ -387,7 +581,7 @@
               <div class="title-stack">
                 <div class="title text-base" data-variant="row">Open a new tab to get started</div>
                 <span class="subtitle min-w-0 truncate text-sm" data-wrap="true">
-                  Your prompt collections open in tabs at the top of the window.
+                  Your collections open in tabs at the top of the window.
                 </span>
               </div>
               <span class="row-trailing">
@@ -412,7 +606,7 @@
     {@const frame = dialogFrames[dialog]}
     {@const FrameIcon = frame.icon}
     {@const title = frame.title}
-    {@const closeDisabled = dialog === 'create' && isWorkspaceLoading}
+    {@const closeDisabled = (dialog === 'create' || dialog === 'rename') && isWorkspaceLoading}
     <!-- svelte-ignore a11y_no_redundant_roles (Matches the explicit role used by the live dialogs.) -->
     <dialog class="popup-layer" role="dialog" aria-label={title} aria-modal="true" use:showModalLayer>
       <div
@@ -433,13 +627,7 @@
               {/if}
             </div>
             <span class="row-trailing">
-              <button
-                type="button"
-                class="button-surface icon-button"
-                aria-label="Close"
-                disabled={closeDisabled}
-                onclick={closeDialog}
-              ><X size={20} aria-hidden="true" /></button>
+              {@render iconButton({ icon: X, label: 'Close', disabled: closeDisabled, onclick: closeDialog })}
             </span>
           </div>
         </div>
@@ -448,7 +636,7 @@
 
         <div class="dialog-body" data-scrollable={frame.scrollBody ?? false}>
           {#if dialog === 'welcome'}
-            <!-- Four steps guide the user from creating a workspace to copying a prompt. -->
+            <!-- Four steps guide the user from the starter workspace to copying a prompt. -->
             <ol class="m-0 list-none px-3" data-testid="welcome-steps">
               {#each welcomeSteps as step, index (step.title)}
                 {@const StepIcon = step.icon}
@@ -463,7 +651,7 @@
                     <p>{step.description}</p>
                     <div class="step-tip text-sm leading-5">
                       {#if index === 0}
-                        To open another prompt collection, click + (New Tab) and choose it from the list.
+                        To open another collection, click + (New Tab) and choose it from the list.
                       {:else if index === 1}
                         <span class="welcome-workflow">Investigate a bug</span>
                         <span class="welcome-workflow">Implement a feature</span>
@@ -483,24 +671,69 @@
               {/each}
             </ol>
           {:else if dialog === 'open'}
-            <div class="grid gap-2 p-4">
-              {#each sortedCatalog as entry (entry.path)}
-                {@render actionButton({ text: entry.name, appearance: 'outline', onclick: () => selectWorkspace(entry) })}
-              {:else}
-                <p class="text-sm text-[var(--ui-muted-text)]">No workspaces available.</p>
-              {/each}
-            </div>
-          {:else if dialog === 'create'}
-            <!-- Standard stacked dialog fields for workspace creation options. -->
+            {#if pickerEntries.length}
+              <ul class="m-0 grid list-none gap-2 px-0 py-4" data-testid="open-workspace-list">
+                {#each pickerEntries as entry (entry.id)}
+                  {@const detailParts = getDetailParts(entry)}
+                  {@const trailingParts = getTrailingDetailParts(entry)}
+                  <li class="min-w-0">
+                    <!-- Large tile: name over a stat line, then right-aligned open state, history, and size. -->
+                    <button
+                      type="button"
+                      class="workspace-tile"
+                      title={entry.path}
+                      aria-current={entry.isCurrent ? 'true' : undefined}
+                      data-testid="open-workspace-option"
+                      onclick={() => selectWorkspace(entry)}
+                    >
+                      <span class="tile-icon-cell"><Database size={24} aria-hidden="true" /></span>
+                      <span class="tile-text-stack">
+                        <span class="tile-text text-base leading-6">{entry.name}</span>
+                        <span class="tile-detail text-sm leading-5" title={formatDetailTitle(detailParts)}>
+                          {#each detailParts as part (part.text)}
+                            <span class="tile-detail-text min-w-0 truncate">{@render detailPartContent(part)}</span>
+                          {/each}
+                        </span>
+                      </span>
+                      <span class="tile-trailing">
+                        <span class="tile-trailing-details">
+                          {#if entry.isCurrent}
+                            <span class="open-indicator text-sm leading-6" title="Currently open">
+                              <span class="open-indicator-dot" aria-hidden="true"></span>
+                              Open
+                            </span>
+                          {/if}
+                          {#each trailingParts as part, index (part.text)}
+                            <span
+                              class="tile-trailing-detail text-sm {index === 0 && !entry.isCurrent ? 'leading-6' : 'leading-5'}"
+                              data-testid={part.testId}
+                            >{@render detailPartContent(part)}</span>
+                          {/each}
+                        </span>
+                        <span class="tile-chevron"><ChevronRight size={18} aria-hidden="true" /></span>
+                      </span>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <div class="flex flex-col items-center gap-1 px-4 py-10 text-center" data-testid="open-workspace-empty">
+                <FolderOpen class="mb-2 text-[var(--ui-muted-icon-glyph)]" size={32} strokeWidth={1.5} aria-hidden="true" />
+                <div class="title text-base" data-variant="row">No workspaces yet</div>
+                <span class="subtitle min-w-0 truncate text-sm" data-wrap="true">Create a workspace to see it here.</span>
+              </div>
+            {/if}
+          {:else if dialog === 'create' || dialog === 'rename'}
+            <!-- Standard stacked dialog fields shared by Create and Rename. -->
             <div class="grid min-w-0 gap-[17px] overflow-visible px-4 py-4">
-              <div data-testid="create-workspace-name-field">
+              <div data-testid={`${dialog}-workspace-name-field`}>
                 <div class="title-stack mb-[7px]">
                   <div class="flex items-center gap-1">
                     <div class="title text-sm" data-variant="small">Workspace Name</div>
                     <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
                   </div>
-                  <span id="mock-create-workspace-name-help" class="subtitle min-w-0 truncate text-sm" data-wrap="true">
-                    Enter a name for the new workspace.
+                  <span id="mock-workspace-name-help" class="subtitle min-w-0 truncate text-sm" data-wrap="true">
+                    This name is also used for the workspace file.
                   </span>
                 </div>
                 <div class="relative">
@@ -509,14 +742,20 @@
                     type="text"
                     bind:value={workspaceName}
                     aria-label="Workspace Name"
-                    aria-describedby="mock-create-workspace-name-help"
+                    aria-describedby="mock-workspace-name-help"
                     placeholder="Name..."
-                    data-testid="create-workspace-name-input"
+                    data-testid={`${dialog}-workspace-name-input`}
                     aria-invalid={displayedWorkspaceNameError ? 'true' : undefined}
                     disabled={isWorkspaceLoading}
                     oninput={() => {
                       hasInteractedWithName = true
                       submissionError = null
+                    }}
+                    onkeydown={(event) => {
+                      if (dialog === 'rename' && event.key === 'Enter' && !event.isComposing) {
+                        event.preventDefault()
+                        void saveWorkspaceName()
+                      }
                     }}
                   />
                   {#if displayedWorkspaceNameError}
@@ -524,7 +763,7 @@
                     <div
                       class="message-row absolute top-full left-0 mt-0.5 inline-flex h-11 items-center gap-2 rounded-[6px] px-3 text-sm whitespace-nowrap"
                       data-floating="true"
-                      data-testid="create-workspace-name-error"
+                      data-testid={`${dialog}-workspace-name-error`}
                     >
                       <AlertCircle size={16} aria-hidden="true" />
                       {displayedWorkspaceNameError}
@@ -536,43 +775,43 @@
               {#if submissionError}
                 <div
                   class="message-row inline-flex h-11 w-full items-center gap-2 rounded-[6px] px-3 text-sm"
-                  data-testid="create-workspace-submit-error"
+                  data-testid={`${dialog}-workspace-submit-error`}
                 >
                   <AlertCircle size={16} aria-hidden="true" />
                   {submissionError}
                 </div>
               {/if}
 
-              <div data-testid="create-workspace-examples-row">
-                <div class="title-stack mb-[7px]">
-                  <div class="title text-sm" data-variant="small">Add Examples</div>
-                  <span class="subtitle min-w-0 truncate text-sm" data-wrap="true">
-                    Include example prompts in the starter collections.
-                  </span>
+              {#if dialog === 'create'}
+                <div data-testid="create-workspace-examples-row">
+                  <div class="title-stack mb-[7px]">
+                    <div class="title text-sm" data-variant="small">Add Examples</div>
+                    <span class="subtitle min-w-0 truncate text-sm" data-wrap="true">
+                      Include example prompts in the starter collections.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    class="button-surface toggle-button text-sm leading-5 font-semibold"
+                    data-appearance="filled"
+                    data-testid="create-workspace-examples-toggle"
+                    aria-pressed={includeExamples}
+                    disabled={isWorkspaceLoading}
+                    onclick={() => { includeExamples = !includeExamples }}
+                  >
+                    <span class="toggle-track flex h-6 w-10 items-center rounded-full p-1 transition duration-[120ms]">
+                      <span class="toggle-thumb h-4 w-4 rounded-full"></span>
+                    </span>
+                    <span class="w-[64px] text-left">{includeExamples ? 'Enabled' : 'Disabled'}</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  class="button-surface toggle-button text-sm leading-5 font-semibold"
-                  data-appearance="filled"
-                  data-testid="create-workspace-examples-toggle"
-                  aria-pressed={includeExamples}
-                  disabled={isWorkspaceLoading}
-                  onclick={() => { includeExamples = !includeExamples }}
-                >
-                  <span class="toggle-track flex h-6 w-10 items-center rounded-full p-1 transition duration-[120ms]">
-                    <span class="toggle-thumb h-4 w-4 rounded-full"></span>
-                  </span>
-                  <span class="w-[64px] text-left">{includeExamples ? 'Enabled' : 'Disabled'}</span>
-                </button>
-              </div>
+              {/if}
             </div>
           {:else}
             <div class="flex min-w-0 flex-col gap-3 py-4">
               <section class="space-y-2">
                 <div class="title text-sm" data-variant="small">Message</div>
-                <p class="error-message text-sm">
-                  The workspace could not be opened.
-                </p>
+                <p class="error-message text-sm">The workspace could not be opened.</p>
               </section>
               <section class="space-y-2">
                 <div class="title text-sm" data-variant="small">Details</div>
@@ -586,31 +825,28 @@
         <div class="separator"></div>
 
         <div class="dialog-footer">
-          {#if dialog === 'welcome'}
+          {@render actionButton({
+            text: dialog === 'error' ? 'Close' : 'Cancel',
+            disabled: closeDisabled,
+            onclick: closeDialog
+          })}
+          {#if dialog === 'welcome' && welcomeAction}
+            <!-- The collection or New Tab this opens is outside this self-contained preview. -->
             {@render actionButton({
-              icon: FolderOpen,
-              text: 'Open Workspace',
-              testId: 'welcome-open-workspace-button',
-              onclick: () => { dialog = 'open' }
-            })}
-            {@render actionButton({
-              icon: FolderPlus,
-              text: 'Create Workspace',
+              icon: ArrowRight,
+              text: welcomeAction,
               variant: 'accent',
-              testId: 'welcome-create-workspace-button',
-              onclick: () => { dialog = 'create' }
+              testId: 'welcome-open-tab-button',
+              onclick: () => { dialog = null }
             })}
-          {:else if dialog === 'create'}
-            {@render actionButton({ text: 'Cancel', disabled: closeDisabled, onclick: closeDialog })}
+          {:else if dialog === 'create' || dialog === 'rename'}
             {@render actionButton({
-              text: isWorkspaceLoading ? 'Creating...' : 'Create Workspace',
+              text: submitText,
               variant: 'accent',
-              testId: 'create-workspace-submit-button',
+              testId: `${dialog}-workspace-submit-button`,
               disabled: submitDisabled,
-              onclick: createWorkspace
+              onclick: saveWorkspaceName
             })}
-          {:else}
-            {@render actionButton({ text: dialog === 'error' ? 'Close' : 'Cancel', onclick: closeDialog })}
           {/if}
         </div>
       </div>
@@ -666,6 +902,14 @@
 
   .row[data-variant='dialog-heading'] .row-trailing {
     align-self: flex-start;
+  }
+
+  /* The rename pencil follows the truncating workspace name on its baseline. */
+  .row-label-line {
+    display: flex;
+    align-items: baseline;
+    gap: 11px;
+    min-width: 0;
   }
 
   .row-trailing {
@@ -845,6 +1089,26 @@
     padding: 0;
   }
 
+  .icon-button[data-size='compact-large-icon'] {
+    width: 36px;
+    height: 28px;
+  }
+
+  .icon-button[data-base-variant='muted'] {
+    --button-text: var(--ui-muted-icon-glyph);
+  }
+
+  /* Glyph-only actions stay borderless and brighten only their glyph. */
+  .icon-button[data-hover-variant='glyph'] {
+    border: 0;
+  }
+
+  .icon-button[data-hover-variant='glyph']:hover,
+  .icon-button[data-hover-variant='glyph']:focus-visible {
+    background: var(--ui-ghost-surface);
+    color: var(--ui-normal-text);
+  }
+
   .toggle-button {
     display: flex;
     flex: 0 1 auto;
@@ -901,6 +1165,7 @@
     box-shadow: 0 0 0 3px var(--ui-danger-normal-ring);
   }
 
+  /* Danger message rows; the floating variant lifts validation above the dialog content. */
   .message-row {
     background: var(--ui-danger-normal-surface);
     color: var(--ui-normal-text);
@@ -914,6 +1179,157 @@
     z-index: 30;
     background: color-mix(in oklch, var(--ui-card-solid-surface) 76%, var(--ui-danger-strong-border));
     box-shadow: 0 8px 18px var(--ui-card-normal-shadow);
+  }
+
+  /* Open Workspace rows: a raised, bordered tile whose icon, border, and chevron brighten on hover and focus. */
+  .workspace-tile {
+    display: grid;
+    grid-template-columns: 34px 8px minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--ui-neutral-muted-border);
+    border-radius: 8px;
+    background-color: var(--ui-neutral-normal-surface);
+    color: var(--ui-hoverable-text);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .workspace-tile:hover,
+  .workspace-tile:focus-visible {
+    border-color: var(--ui-neutral-hover-border);
+    background-color: var(--ui-neutral-action-fill);
+    color: var(--ui-normal-text);
+  }
+
+  .workspace-tile:focus-visible {
+    outline: 2px solid var(--ui-neutral-focus-border);
+    outline-offset: 2px;
+  }
+
+  .tile-icon-cell {
+    display: flex;
+    grid-column: 1;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    color: var(--ui-secondary-icon-glyph);
+    transition: color 120ms ease;
+  }
+
+  .workspace-tile:is(:hover, :focus-visible) .tile-icon-cell {
+    color: var(--ui-hoverable-icon-glyph);
+  }
+
+  .tile-text-stack {
+    display: flex;
+    grid-column: 3;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .tile-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Stat line separated by spacing; its icons and labels keep their colors on hover and truncate rather than wrap. */
+  .tile-detail {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-secondary-text);
+  }
+
+  .tile-detail-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .workspace-tile :global(.detail-icon) {
+    flex: 0 0 auto;
+    color: var(--ui-secondary-icon-glyph);
+  }
+
+  .detail-count {
+    color: var(--ui-normal-text);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .tile-trailing {
+    display: flex;
+    grid-column: 4;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  /* Right-aligned lines: the first lines up with the name, the rest with the stat line. */
+  .tile-trailing-details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    padding-left: 14px;
+    color: var(--ui-secondary-text);
+    white-space: nowrap;
+  }
+
+  .tile-trailing-detail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .open-indicator {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ui-secondary-text);
+    white-space: nowrap;
+  }
+
+  .open-indicator-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--ui-success-normal-text);
+  }
+
+  /* The navigate chevron brightens and nudges toward its destination on hover and focus. */
+  .tile-chevron {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    color: var(--ui-muted-icon-glyph);
+    transition:
+      color 120ms ease,
+      transform 120ms ease;
+  }
+
+  .workspace-tile:is(:hover, :focus-visible) .tile-chevron {
+    color: var(--ui-hoverable-icon-glyph);
+    transform: translateX(2px);
   }
 
   /* Native modal layer: the surface centers in a padded, full-viewport dialog element. */
