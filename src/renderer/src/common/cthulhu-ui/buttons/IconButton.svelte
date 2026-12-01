@@ -212,8 +212,4 @@
     border-color: var(--ui-neutral-normal-border);
     color: var(--ui-normal-text);
   }
-
-  .cthulhuUiIconButton[data-base-variant='dim']:focus-visible {
-    outline: none;
-  }
 </style>

@@ -173,6 +173,10 @@
     text-align: left;
     width: 100%;
   }
+  /* The header spans the clipped editor card, so it draws the shared focus outline inside. */
+  .attached-note-header:focus-visible {
+    outline-offset: -2px;
+  }
   .attached-note-header :global(.attached-note-icon) {
     color: var(--ui-normal-text);
     flex: 0 0 auto;

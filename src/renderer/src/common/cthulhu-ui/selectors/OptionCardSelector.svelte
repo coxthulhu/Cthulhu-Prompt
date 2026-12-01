@@ -84,11 +84,6 @@
     color: var(--ui-normal-text);
   }
 
-  .cthulhuUiOptionCardSelectorOption:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
-    outline-offset: 2px;
-  }
-
   /* Choosing the selected option again does nothing, so it keeps its accent colors while hovered. */
   .cthulhuUiOptionCardSelectorOption[aria-pressed='true'] {
     border-color: var(--ui-accent-normal-border);

@@ -197,6 +197,12 @@
   background-color: var(--ui-neutral-normal-surface);
 }
 
+/* Tree rows sit 2px apart inside a clipped virtual window, so the rows and their action buttons draw the shared focus
+   outline inside. */
+:is(.sidebarPromptTreeToggleButton, .sidebarPromptTreeSettingsButton, .sidebarPromptTreeActionButton):focus-visible {
+  outline-offset: -2px;
+}
+
 .sidebarPromptTreeSettingsRow {
   width: 100%;
   padding-block: 1px;

@@ -126,21 +126,13 @@
     min-width: 0;
     transition:
       background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease,
-      box-shadow var(--ui-animation-duration-standard) ease;
+      border-color var(--ui-animation-duration-standard) ease;
   }
 
-  .cthulhuUiNumericStepperInput:focus-within {
-    box-shadow: var(--cthulhu-ui-shadow-focus);
-  }
-
-  .cthulhuUiNumericStepperInput[data-invalid='true']:focus-within {
-    box-shadow: var(--cthulhu-ui-shadow-focus-danger);
-  }
-
-  .cthulhuUiNumericStepperInput:focus-within .cthulhuUiNumericStepperInputButton,
-  .cthulhuUiNumericStepperInput:focus-within .cthulhuUiNumericStepperInputValue {
-    border-color: var(--ui-neutral-focus-border);
+  /* The whole stepper takes the shared focus outline while its field has focus; the step buttons draw their own. */
+  .cthulhuUiNumericStepperInput:has(.cthulhuUiNumericStepperInputNative:focus-visible) {
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: 2px;
   }
 
   .cthulhuUiNumericStepperInput[data-invalid='true'] .cthulhuUiNumericStepperInputButton,

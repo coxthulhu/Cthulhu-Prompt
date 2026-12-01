@@ -134,11 +134,6 @@
     padding: 6px 8px;
   }
 
-  .cthulhuUiDropdownPopupMoreOptionsItem:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
-    outline-offset: -2px;
-  }
-
   .cthulhuUiDropdownPopupMoreOptionsItem
     :global(.cthulhuUiDropdownPopupMoreOptionsIcon) {
     color: var(--ui-hoverable-icon-glyph);

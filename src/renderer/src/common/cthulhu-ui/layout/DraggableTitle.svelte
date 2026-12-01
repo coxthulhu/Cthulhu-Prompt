@@ -85,11 +85,6 @@
     box-shadow: inset 0 0 0 1px var(--ui-info-muted-border);
   }
 
-  .cthulhuUiDraggableTitle:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
-    outline-offset: 2px;
-  }
-
   .cthulhuUiDraggableTitleGrip {
     align-items: center;
     align-self: center;

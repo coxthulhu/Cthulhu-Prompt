@@ -50,7 +50,6 @@
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
-  --ring: oklch(0.556 0 0);
   --muted-foreground: oklch(0.708 0 0);
   --titlebar-height: 44px;
   --titlebar-button-width: 46px;
@@ -65,18 +64,25 @@
   --cthulhu-ui-shadow-focus: 0 0 0 3px var(--ui-neutral-emphasis-surface);
   --cthulhu-ui-shadow-focus-danger: 0 0 0 3px var(--ui-danger-normal-ring);
   --cthulhu-ui-shadow-thumb: 0 1px 2px var(--ui-shadow-raised);
+  /* Shared keyboard focus outline; controls that fill a clipped row, menu, or strip draw it inside with a -2px offset. */
+  --cthulhu-ui-focus-outline: 2px solid var(--ui-neutral-focus-border);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-border: var(--border);
-  --color-ring: var(--ring);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+
+  /* Replaces Chromium's default focus ring for every control; component styles can still move or suppress it. */
+  :focus-visible {
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-base text-foreground font-normal;

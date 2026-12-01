@@ -165,8 +165,4 @@
   .prompt-editor-sidebar:focus-within :global(.cthulhuUiIconButton[data-size='sidebar-rail']) {
     border-bottom-color: var(--ui-neutral-normal-border);
   }
-
-  .prompt-editor-sidebar:focus-within {
-    box-shadow: inset 0 0 0 2px var(--ui-neutral-focus-border);
-  }
 </style>

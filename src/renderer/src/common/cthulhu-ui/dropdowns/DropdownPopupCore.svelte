@@ -328,4 +328,9 @@
     background: var(--ui-neutral-action-fill);
     color: var(--ui-normal-text);
   }
+
+  /* Stacked menu rows draw the shared focus outline inside, clear of their neighbors and the scrolling menu edge. */
+  :global(.cthulhuUiDropdownPopupItem:focus-visible) {
+    outline-offset: -2px;
+  }
 </style>

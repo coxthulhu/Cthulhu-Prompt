@@ -46,11 +46,6 @@
   color: var(--ui-normal-text);
 }
 
-.cthulhuUiButtonSurface:focus-visible {
-  outline: 2px solid var(--ui-neutral-focus-border);
-  outline-offset: 2px;
-}
-
 .cthulhuUiButtonSurface[data-borderless='true'] {
   border: 0;
 }

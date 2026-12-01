@@ -187,6 +187,11 @@
     color: var(--ui-normal-text);
   }
 
+  /* Headers span their clipped section's full width, so they draw the shared focus outline inside. */
+  .cthulhuUiAccordionHeader:focus-visible {
+    outline-offset: -2px;
+  }
+
   .cthulhuUiAccordionHeader[data-drop-state='over'] {
     background: var(--ui-info-normal-surface);
     box-shadow: inset 0 0 0 1px var(--ui-info-strong-border);

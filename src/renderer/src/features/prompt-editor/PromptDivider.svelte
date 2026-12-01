@@ -218,9 +218,9 @@
     border-color: var(--ui-accent-normal-border);
   }
 
+  /* Divider buttons fill the divider row, so they draw the shared focus outline inside. */
   .promptDividerSeparatorButton:focus-visible,
   .promptDividerActionButton:focus-visible {
-    outline: 2px solid var(--ui-neutral-focus-border);
     outline-offset: -2px;
   }
 </style>

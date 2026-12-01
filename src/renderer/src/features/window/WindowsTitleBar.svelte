@@ -705,6 +705,43 @@
     opacity: 0.5;
   }
 
+  /* Pill controls draw the shared focus outline inside their visible pill rather than around the full-height hit area,
+     which keeps it clear of neighboring pills and the scrolling tab strip's edges. */
+  .titlebar__screen:focus-visible,
+  .titlebar__new-tab:focus-visible,
+  .titlebar__tab-select:focus-visible {
+    outline: none;
+  }
+
+  .titlebar__screen:focus-visible::before,
+  .titlebar__new-tab:focus-visible::before,
+  .titlebar__tab:has(.titlebar__tab-select:focus-visible)::before {
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: -2px;
+  }
+
+  /* Window controls touch the window edges, so they draw the shared focus outline inside. */
+  .titlebar__control:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The opaque tab strip and New Tab fills would cover the bar's own inside outline, so a pass-through overlay above
+     every control draws it; app-region none keeps the overlay out of the window's drag and no-drag regions. */
+  .titlebar:focus-visible {
+    outline: none;
+  }
+
+  .titlebar:focus-visible::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-offset: -2px;
+    pointer-events: none;
+    -webkit-app-region: none;
+    content: '';
+  }
+
   /* Background label 8px left of the updates button and three window controls; the opaque tab strip and New Tab button hide it when they reach it. */
   .titlebar__execution-folder {
     position: absolute;

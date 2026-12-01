@@ -264,6 +264,11 @@
     color: var(--ui-normal-text);
   }
 
+  /* List rows sit 2px apart in scrolling panels, so they draw the shared focus outline inside; tiles keep it outside. */
+  .cthulhuUiSelectorButton[data-variant='default']:focus-visible {
+    outline-offset: -2px;
+  }
+
   .cthulhuUiSelectorButton[data-open='true'],
   .cthulhuUiSelectorButton[data-selected='true'],
   .cthulhuUiSelectorButton[data-row-state='active'],

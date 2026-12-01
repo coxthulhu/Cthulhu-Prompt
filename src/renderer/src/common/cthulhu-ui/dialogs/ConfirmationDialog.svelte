@@ -135,8 +135,9 @@
     pointer-events: none;
   }
 
+  /* The transparent native input hides its own outline, so the visible mark draws the shared focus outline. */
   .cthulhuUiConfirmationDialogCheckboxInput:focus-visible + :global(.cthulhuUiConfirmationDialogCheckboxMark) {
-    outline: 2px solid var(--ui-danger-strong-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 </style>

@@ -148,7 +148,7 @@
     --cthulhu-ui-simple-selector-border: var(--ui-neutral-hover-border);
 
     background: var(--ui-neutral-action-fill);
-    outline: 2px solid var(--ui-neutral-focus-border);
+    outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
   }
 

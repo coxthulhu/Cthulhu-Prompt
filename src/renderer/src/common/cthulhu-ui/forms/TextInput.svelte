@@ -51,7 +51,7 @@
   <input
     bind:this={ref}
     class={mergeClasses(
-      'cthulhuUiTextInput flex h-10 min-w-0 rounded-[var(--cthulhu-ui-radius-control)] border px-3.5 py-1 text-sm font-semibold outline-none transition-[color,box-shadow,background-color,border-color] duration-[var(--ui-animation-duration-standard)] disabled:cursor-not-allowed disabled:opacity-50',
+      'cthulhuUiTextInput flex h-10 min-w-0 rounded-[var(--cthulhu-ui-radius-control)] border px-3.5 py-1 text-sm font-semibold transition-[color,background-color,border-color] duration-[var(--ui-animation-duration-standard)] disabled:cursor-not-allowed disabled:opacity-50',
       readonlyDisplay ? 'cursor-default' : null,
       inputClass
     )}
@@ -92,17 +92,9 @@
     color: var(--ui-normal-text);
   }
 
-  .cthulhuUiTextInput:focus-visible {
-    border-color: var(--ui-neutral-focus-border);
-    box-shadow: var(--cthulhu-ui-shadow-focus);
-  }
-
+  /* Focus uses the shared outline from app.css; the danger border alone marks an invalid value. */
   .cthulhuUiTextInput[aria-invalid='true'] {
     border-color: var(--ui-danger-strong-border);
-  }
-
-  .cthulhuUiTextInput[aria-invalid='true']:focus-visible {
-    box-shadow: var(--cthulhu-ui-shadow-focus-danger);
   }
 
   /* The icon sits at the text's usual 14px inset past the 1px border, and brightens while the field has focus. */
