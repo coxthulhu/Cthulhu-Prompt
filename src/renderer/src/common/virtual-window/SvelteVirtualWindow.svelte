@@ -234,7 +234,10 @@
     devicePixelRatio,
     rowHeightPx: row.height,
     measuredHeightPx: row.measuredHeightPx,
-    hydrationPriority: hydrationPriorityByRowId.get(row.id) ?? Number.POSITIVE_INFINITY,
+    // Only queued editors need to subscribe to changing scroll priorities.
+    get hydrationPriority() {
+      return hydrationPriorityByRowId.get(row.id) ?? Number.POSITIVE_INFINITY
+    },
     shouldDehydrate: shouldDehydrateRow(row),
     overlayRowElement,
     scrollToWithinWindowBand,
