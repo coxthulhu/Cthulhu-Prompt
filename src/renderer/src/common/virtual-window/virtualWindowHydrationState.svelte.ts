@@ -10,6 +10,8 @@ type VirtualWindowHydrationStateOptions<TRow extends { kind: string }> = {
   getViewportRows: () => VirtualRowState<TRow>[]
   getRowRegistry: () => VirtualWindowRowTypeRegistry<TRow>
   getViewportHeight: () => number
+  /** Fraction of the viewport height, from its top, where the midline row is sampled. */
+  getMidlineRatio: () => number
   getResolvedScrollTopPx: () => number
   getResolvedScrollBottomPx: () => number
   getWidthResizeActive: () => boolean
@@ -39,8 +41,8 @@ export const createVirtualWindowHydrationState = <TRow extends { kind: string }>
   const overlayRowElements = new SvelteMap<string, HTMLDivElement>()
   const isHydrationPriorityEligible = (rowData: TRow): boolean =>
     getRowRegistry()[rowData.kind].hydrationPriorityEligible ?? false
-  const isCenterRowEligible = (rowData: TRow): boolean =>
-    getRowRegistry()[rowData.kind].centerRowEligible ?? false
+  const isMidlineRowEligible = (rowData: TRow): boolean =>
+    getRowRegistry()[rowData.kind].midlineRowEligible ?? false
 
   // Derive hydration priorities so rows closest to the viewport center hydrate first.
   const hydrationPriorityByRowId = $derived.by(() => {
@@ -72,15 +74,16 @@ export const createVirtualWindowHydrationState = <TRow extends { kind: string }>
     return priorities
   })
 
-  const centerRow = $derived.by(() => {
+  const midlineRow = $derived.by(() => {
     const rowStates = getRowStates()
     const viewportHeight = getViewportHeight()
     if (rowStates.length === 0 || viewportHeight <= 0) return null
-    const viewportCenterPx = getResolvedScrollTopPx() + viewportHeight / 2
-    return findNearestEligibleRow(rowStates, viewportCenterPx, isCenterRowEligible)
+    /** Absolute content offset of the viewport midline. */
+    const midlinePx = getResolvedScrollTopPx() + viewportHeight * options.getMidlineRatio()
+    return findNearestEligibleRow(rowStates, midlinePx, isMidlineRowEligible)
   })
-  const centerRowId = $derived(centerRow?.id ?? null)
-  const centerRowData = $derived(centerRow?.rowData ?? null)
+  const midlineRowId = $derived(midlineRow?.id ?? null)
+  const midlineRowData = $derived(midlineRow?.rowData ?? null)
 
   const rowNeedsOverlay = (row: VirtualRowState<TRow>): boolean =>
     getRowRegistry()[row.rowData.kind].overlayRow != null
@@ -126,7 +129,7 @@ export const createVirtualWindowHydrationState = <TRow extends { kind: string }>
     rowNeedsOverlay,
     shouldDehydrateRow,
     isRowHydrated,
-    getCenterRowId: () => centerRowId,
-    getCenterRowData: () => centerRowData
+    getMidlineRowId: () => midlineRowId,
+    getMidlineRowData: () => midlineRowData
   }
 }

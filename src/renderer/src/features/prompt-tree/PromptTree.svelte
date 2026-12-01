@@ -81,10 +81,7 @@
   } from './promptTreeDrag'
   import { createBlankPromptInCollection } from '../prompt-collections/createBlankPromptInCollection'
   import { createBlankPromptTemplateInCollection } from '../prompt-collections/createBlankPromptTemplateInCollection'
-  import {
-    PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX,
-    PROMPT_COLLECTION_VERTICAL_BIAS_PX
-  } from '../prompt-collections/promptCollectionScrollOffsets'
+  import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '../prompt-collections/promptCollectionScrollOffsets'
 
   type CollectionListState = 'no-workspace' | 'loading' | 'empty' | 'ready'
   type PromptTreeBulkExpansionRequest = {
@@ -527,10 +524,7 @@
               scrollType: 'vertical-bias' as const,
               verticalBiasPx: PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX
             }
-          : {
-              scrollType: 'vertical-bias' as const,
-              verticalBiasPx: PROMPT_COLLECTION_VERTICAL_BIAS_PX
-            }),
+          : { scrollType: 'midline' as const }),
         expandContent: source === 'category-open'
       },
       treeExpansion: source === 'category-open' ? 'owner' : undefined
@@ -588,10 +582,7 @@
       row,
       source: 'prompt-tree-create',
       forceRequest: true,
-      contentReveal: {
-        scrollType: 'vertical-bias',
-        verticalBiasPx: PROMPT_COLLECTION_VERTICAL_BIAS_PX
-      },
+      contentReveal: { scrollType: 'midline' },
       focusPromptId: contentId,
       treeExpansion: 'owner'
     })

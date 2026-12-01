@@ -109,10 +109,7 @@ import {
 import { collectFinalizedPrompts } from './promptCollectionCompletedPrompts'
 import { getPromptDisplayTitle as getPromptTitleText } from '@shared/domain/prompt/promptFallbackTitle'
 import { createPromptTreePromptDragController } from '@renderer/features/prompt-tree/promptTreeDrag'
-import {
-  PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX,
-  PROMPT_COLLECTION_VERTICAL_BIAS_PX
-} from './promptCollectionScrollOffsets'
+import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from './promptCollectionScrollOffsets'
 
 /** Virtual prompt-collection row currently aligned with sidebar navigation. */
 export type ActivePromptScreenRow =
@@ -331,7 +328,7 @@ export const createPromptCollectionScreenController = ({
     workspaceId ? (lookupPromptCollectionScrollTop(tabView, screenCollectionId, screenMode) ?? 0) : 0
 
   let initialPromptCollectionScrollTopPx = $state(getRestoredPromptCollectionScrollTop())
-  let latestCenteredPromptScreenRow = $state<ActivePromptScreenRow | null>(null)
+  let latestMidlinePromptScreenRow = $state<ActivePromptScreenRow | null>(null)
   let scrollTopPx = $state(getRestoredPromptCollectionScrollTop())
   /** Category currently owning the breadcrumb's padded viewport sample point. */
   let breadcrumbCategoryId = $state<string | null>(null)
@@ -558,14 +555,14 @@ export const createPromptCollectionScreenController = ({
   }
 
   const resolveScrollFollowRow = (
-    nextCenteredRow: ActivePromptScreenRow | null
+    nextMidlineRow: ActivePromptScreenRow | null
   ): ActivePromptScreenRow | null => {
     // Treat near-zero virtual scroll values as the collection page header.
     if (scrollTopPx < TOP_SCROLL_EPSILON_PX) {
       return { kind: 'collection-header', contentOwnerId: screenCollectionId }
     }
 
-    return nextCenteredRow
+    return nextMidlineRow
   }
 
   const clearManualSelectionSource = () => {
@@ -582,7 +579,7 @@ export const createPromptCollectionScreenController = ({
     }
 
     const fallbackRow = resolveScrollFollowRow(
-      latestCenteredPromptScreenRow ?? activePromptScreenRow
+      latestMidlinePromptScreenRow ?? activePromptScreenRow
     )
     if (!fallbackRow) {
       return
@@ -916,7 +913,7 @@ export const createPromptCollectionScreenController = ({
     errorMessage = null
     initialPromptCollectionScrollTopPx = restoredScrollTop
     scrollTopPx = restoredScrollTop
-    latestCenteredPromptScreenRow = isFinalMode ? null : initialSelectionTarget
+    latestMidlinePromptScreenRow = isFinalMode ? null : initialSelectionTarget
 
     if (shouldApplyInitialReveal) {
       const source = explicitSelectionTarget
@@ -930,10 +927,7 @@ export const createPromptCollectionScreenController = ({
               scrollType: 'vertical-bias',
               verticalBiasPx: PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX
             }
-          : {
-              scrollType: 'vertical-bias',
-              verticalBiasPx: PROMPT_COLLECTION_VERTICAL_BIAS_PX
-            }
+          : { scrollType: 'midline' }
       const result = promptNavigation.select({
         screenCollectionId,
         contentOwnerId: initialSelectionTarget.contentOwnerId,
@@ -1029,8 +1023,8 @@ export const createPromptCollectionScreenController = ({
 
     promptNavigation.contentRevealRequests.consume(request, (payload) => {
       const rowId = toPromptCollectionRowId(toActivePromptScreenTarget(payload))
-      if (payload.scrollType === 'center') {
-        scrollApi!.scrollToAndTrackRow(rowId, { type: 'center' })
+      if (payload.scrollType === 'midline') {
+        scrollApi!.scrollToAndTrackRow(rowId, { type: 'midline' })
       } else if (payload.scrollType === 'vertical-bias') {
         scrollApi!.scrollToAndTrackRow(rowId, {
           type: 'vertical-bias',
@@ -1355,15 +1349,15 @@ export const createPromptCollectionScreenController = ({
     )
   }
 
-  const handleVirtualCenterRowChange = (nextCenteredRow: ActivePromptScreenRow | null) => {
-    latestCenteredPromptScreenRow = nextCenteredRow
+  const handleVirtualMidlineRowChange = (nextMidlineRow: ActivePromptScreenRow | null) => {
+    latestMidlinePromptScreenRow = nextMidlineRow
     if (hasManualSelectionSource()) return
-    setCurrentCollectionSelection(resolveScrollFollowRow(latestCenteredPromptScreenRow), 'scroll-follow')
+    setCurrentCollectionSelection(resolveScrollFollowRow(latestMidlinePromptScreenRow), 'scroll-follow')
   }
 
   const handleVirtualUserScroll = () => {
     clearManualSelectionSource()
-    setCurrentCollectionSelection(resolveScrollFollowRow(latestCenteredPromptScreenRow), 'scroll-follow')
+    setCurrentCollectionSelection(resolveScrollFollowRow(latestMidlinePromptScreenRow), 'scroll-follow')
   }
 
   return {
@@ -1482,7 +1476,7 @@ export const createPromptCollectionScreenController = ({
     setViewportMetrics,
     handleVirtualScrollTopChange,
     preserveScrollForScreenMode,
-    handleVirtualCenterRowChange,
+    handleVirtualMidlineRowChange,
     handleVirtualUserScroll
   }
 }

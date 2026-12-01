@@ -127,13 +127,13 @@
     defineVirtualWindowRowRegistry<PromptTreeRow>({
       'collection': {
         estimateHeight: () => PROMPT_TREE_ROW_HEIGHT_PX,
-        centerRowEligible: true,
+        midlineRowEligible: true,
         overlayRow: { snippet: promptTreeCollectionRowOverlay },
         snippet: collectionRow
       },
       category: {
         estimateHeight: () => PROMPT_TREE_ROW_HEIGHT_PX,
-        centerRowEligible: true,
+        midlineRowEligible: true,
         overlayRow: { snippet: promptTreeCategoryRowOverlay },
         snippet: categoryRow
       },

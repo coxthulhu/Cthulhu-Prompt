@@ -29,8 +29,10 @@ const EMPTY_TEMPLATE_COLLECTION_ID = 'template-empty-collection'
 const TEMPLATE_ID = 'template-ui-existing'
 const TEMPLATE_EDITOR = promptEditorSelector(TEMPLATE_ID)
 const FIND_MATCH = 'template-collection-find-marker'
-/** Preferred viewport-top offset used for sidebar template creation. */
-const TEMPLATE_CREATION_VERTICAL_BIAS_PX = 300
+/** Reading midline, as a fraction of the viewport height, used for sidebar template creation. */
+const TEMPLATE_CREATION_MIDLINE_RATIO = 0.35
+/** Smallest viewport fraction that midline centering leaves above the created template. */
+const TEMPLATE_CREATION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
 
 const createTemplateUiWorkspace = () =>
   createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
@@ -266,7 +268,7 @@ describe('Prompt template collection UI', () => {
     await testHelpers.navigateToPromptCollections('Templates')
 
     await electronApp.evaluate(({ BrowserWindow }) => {
-      /** Active window enlarged enough to leave 300px above and below a short template row. */
+      /** Active window enlarged enough to center a short template row on the midline without clamping. */
       const window = BrowserWindow.getAllWindows()[0]
       if (!window) throw new Error('Missing main window')
       window.setSize(window.getBounds().width, 1000)
@@ -300,27 +302,33 @@ describe('Prompt template collection UI', () => {
     await expect
       .poll(async () => {
         return await mainWindow.evaluate(
-          ({ hostSelector, targetSelector, verticalBiasPx }) => {
-            /** Main virtual viewport containing the biased template editor. */
+          ({ hostSelector, targetSelector, midlineRatio, minimumTopRatio }) => {
+            /** Main virtual viewport containing the midline-centered template editor. */
             const host = document.querySelector<HTMLElement>(hostSelector)
             /** Newly created template editor targeted by navigation. */
             const target = document.querySelector<HTMLElement>(targetSelector)
             if (!host || !target) return Number.POSITIVE_INFINITY
 
-            /** Viewport and target geometry proving the full 300px bias can fit. */
+            /** Viewport and target geometry proving midline centering can fit. */
             const hostRect = host.getBoundingClientRect()
             const targetRect = target.getBoundingClientRect()
+            /** Top offset that centers the template on the midline, held at the minimum top ratio. */
+            const midlineTopPx = Math.max(
+              hostRect.height * midlineRatio - targetRect.height / 2,
+              hostRect.height * minimumTopRatio
+            )
             /** Symmetric space remaining around the complete template row. */
-            const availableSymmetricBiasPx = (hostRect.height - targetRect.height) / 2
-            if (availableSymmetricBiasPx < verticalBiasPx) {
+            const symmetricTopPx = (hostRect.height - targetRect.height) / 2
+            if (symmetricTopPx < midlineTopPx) {
               return Number.POSITIVE_INFINITY
             }
-            return Math.abs(targetRect.top - hostRect.top - verticalBiasPx)
+            return Math.abs(targetRect.top - hostRect.top - midlineTopPx)
           },
           {
             hostSelector: PROMPT_COLLECTION_HOST_SELECTOR,
             targetSelector: promptEditorSelector(createdTemplateId),
-            verticalBiasPx: TEMPLATE_CREATION_VERTICAL_BIAS_PX
+            midlineRatio: TEMPLATE_CREATION_MIDLINE_RATIO,
+            minimumTopRatio: TEMPLATE_CREATION_MIDLINE_MINIMUM_TOP_RATIO
           }
         )
       })

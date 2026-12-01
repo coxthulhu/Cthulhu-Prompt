@@ -190,7 +190,7 @@
             onScrollApiChange={controller.setScrollApi}
             onViewportMetricsChange={controller.setViewportMetrics}
             onScrollTopChange={controller.handleVirtualScrollTopChange}
-            onCenterRowChange={controller.handleVirtualCenterRowChange}
+            onMidlineRowChange={controller.handleVirtualMidlineRowChange}
             breadcrumbSampleOffsetPx={controller.breadcrumbSampleOffsetPx}
             onBreadcrumbCategoryChange={controller.handleBreadcrumbCategoryChange}
             onUserScroll={controller.handleVirtualUserScroll}

@@ -1,9 +1,9 @@
 import type { VirtualWindowViewportMetrics } from './virtualWindowTypes'
 
 type VirtualWindowCallbacksOptions<TRow extends { kind: string }> = {
-  getOnCenterRowChange: () => ((row: TRow | null, rowId: string | null) => void) | undefined
-  getCenterRowId: () => string | null
-  getCenterRowData: () => TRow | null
+  getOnMidlineRowChange: () => ((row: TRow | null, rowId: string | null) => void) | undefined
+  getMidlineRowId: () => string | null
+  getMidlineRowData: () => TRow | null
   /** Returns the consumer notified when the configured sample point enters another row. */
   getOnSampleRowChange: () => ((row: TRow | null, rowId: string | null) => void) | undefined
   /** Returns the virtual-row ID currently containing the configured sample point. */
@@ -20,9 +20,9 @@ export const useVirtualWindowCallbacks = <TRow extends { kind: string }>(
   options: VirtualWindowCallbacksOptions<TRow>
 ) => {
   const {
-    getOnCenterRowChange,
-    getCenterRowId,
-    getCenterRowData,
+    getOnMidlineRowChange,
+    getMidlineRowId,
+    getMidlineRowData,
     getOnSampleRowChange,
     getSampleRowId,
     getSampleRowData,
@@ -32,8 +32,8 @@ export const useVirtualWindowCallbacks = <TRow extends { kind: string }>(
     getDevicePixelRatio
   } = options
 
-  let lastCenterRowChangeCallback: ((row: TRow | null, rowId: string | null) => void) | null = null
-  let lastCenterRowId: string | null = null
+  let lastMidlineRowChangeCallback: ((row: TRow | null, rowId: string | null) => void) | null = null
+  let lastMidlineRowId: string | null = null
   /** Last sample callback used to ensure a newly supplied consumer receives the current row. */
   let lastSampleRowChangeCallback: ((row: TRow | null, rowId: string | null) => void) | null = null
   /** Last reported sample-row ID used to suppress duplicate notifications. */
@@ -42,24 +42,24 @@ export const useVirtualWindowCallbacks = <TRow extends { kind: string }>(
   let lastSampleRowData: TRow | null = null
   let lastViewportMetrics: VirtualWindowViewportMetrics | null = null
 
-  // Side effect: notify consumers when the centered eligible row changes.
+  // Side effect: notify consumers when the eligible row on the midline changes.
   $effect(() => {
-    const onCenterRowChange = getOnCenterRowChange()
-    if (!onCenterRowChange) {
-      lastCenterRowChangeCallback = null
-      lastCenterRowId = null
+    const onMidlineRowChange = getOnMidlineRowChange()
+    if (!onMidlineRowChange) {
+      lastMidlineRowChangeCallback = null
+      lastMidlineRowId = null
       return
     }
 
-    if (onCenterRowChange !== lastCenterRowChangeCallback) {
-      lastCenterRowChangeCallback = onCenterRowChange
-      lastCenterRowId = null
+    if (onMidlineRowChange !== lastMidlineRowChangeCallback) {
+      lastMidlineRowChangeCallback = onMidlineRowChange
+      lastMidlineRowId = null
     }
 
-    const centerRowId = getCenterRowId()
-    if (centerRowId === lastCenterRowId) return
-    lastCenterRowId = centerRowId
-    onCenterRowChange(getCenterRowData(), centerRowId)
+    const midlineRowId = getMidlineRowId()
+    if (midlineRowId === lastMidlineRowId) return
+    lastMidlineRowId = midlineRowId
+    onMidlineRowChange(getMidlineRowData(), midlineRowId)
   })
 
   // Side effect: notify consumers when the configured sample point enters another row.

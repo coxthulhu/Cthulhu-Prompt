@@ -44,10 +44,7 @@
   import { findCollectionProject } from '@shared/domain/workspace/Project'
   import { promptEditorRowId } from './promptCollectionRowIds'
   import { deleteMarkdownContent, setMarkdownContentStatus } from './markdownContentActions'
-  import {
-    PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX,
-    PROMPT_COLLECTION_VERTICAL_BIAS_PX
-  } from './promptCollectionScrollOffsets'
+  import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from './promptCollectionScrollOffsets'
 
   /** Full-screen editor for one prompt or template, shown beside the unchanged collection sidebar. */
   let { sidebarModeData }: {
@@ -173,12 +170,9 @@
       row,
       source: 'header',
       forceRequest: true,
-      contentReveal: {
-        scrollType: 'vertical-bias',
-        verticalBiasPx: row.startsWith('prompt:')
-          ? PROMPT_COLLECTION_VERTICAL_BIAS_PX
-          : PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX
-      }
+      contentReveal: row.startsWith('prompt:')
+        ? { scrollType: 'midline' }
+        : { scrollType: 'vertical-bias', verticalBiasPx: PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX }
     })
   }
 

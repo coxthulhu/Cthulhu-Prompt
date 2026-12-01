@@ -40,7 +40,7 @@ export type ScrollToWithinWindowBand = (
 
 /** Placement retained while a tracked virtual row finishes measuring. */
 export type TrackedRowScrollPlacement =
-  | { type: 'center' }
+  | { type: 'midline' }
   | { type: 'vertical-bias'; verticalBiasPx: number }
 
 /** Scrolls to one row and retains its requested placement while measurements change. */
@@ -77,7 +77,7 @@ export type VirtualWindowRowTypeRegistryEntry<TRow> = {
   snippet: VirtualWindowRowSnippet<TRow>
   overlayRow?: VirtualWindowOverlayRowConfig<TRow>
   hydrationPriorityEligible?: boolean
-  centerRowEligible?: boolean
+  midlineRowEligible?: boolean
   dehydrateOnWidthResize?: boolean
 }
 

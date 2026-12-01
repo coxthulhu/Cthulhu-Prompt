@@ -67,6 +67,7 @@ const setup = () => {
         return lastRow ? lastRow.offset + lastRow.height : 0
       },
       getViewportHeight: () => client.get(viewportHeight),
+      getMidlineRatio: () => 0.35,
       getOnUserScroll: () => undefined,
       getOnScrollTopChange: () => onScroll,
       getInitialScrollTopPx: () => 0,
@@ -135,6 +136,18 @@ describe('virtual window scroll effects', () => {
     client.flush()
     expect(scroll.getScrollTopPx()).toBe(800)
     expect(scroll.getResolvedScrollTopPx()).toBe(800)
+  })
+
+  test('centers short rows on the midline and eases tall rows into symmetric centering', () => {
+    const { scroll, setRows } = setup()
+    /** Target row offset shared by every height below. */
+    const targetOffsetPx = 985.6
+    // Viewport is 600px: midline at 210px, minimum midline top at 60px, minimum top offset 20px.
+    for (const [targetHeightPx, expectedTopPx] of [[80, 170], [360, 60], [420, 60], [540, 30], [1200, 20]]) {
+      setRows(buildRows(0, targetHeightPx))
+      scroll.scrollToAndTrackRow('target', { type: 'midline' })
+      expect(scroll.getResolvedScrollTopPx()).toBeCloseTo(targetOffsetPx - expectedTopPx, 10)
+    }
   })
 
   test('clamps tracked placement to the available document height', () => {

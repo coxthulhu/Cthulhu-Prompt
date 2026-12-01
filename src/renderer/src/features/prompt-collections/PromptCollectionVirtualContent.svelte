@@ -64,6 +64,7 @@
     getPromptCollectionSectionContentWidthPx
   } from './promptCollectionSectionGutterMetrics'
   import { getCategoryEditorCollapsedRowHeightPx } from './categoryEditorSizing'
+  import { PROMPT_COLLECTION_MIDLINE_RATIO } from './promptCollectionScrollOffsets'
   import {
     createDroppableStateRegistry,
     type DragFinishResult,
@@ -176,7 +177,7 @@
     onScrollApiChange: (next: VirtualWindowScrollApi | null) => void
     onViewportMetricsChange: (next: VirtualWindowViewportMetrics | null) => void
     onScrollTopChange: (nextScrollTop: number) => void
-    onCenterRowChange: (row: ActivePromptScreenRow | null) => void
+    onMidlineRowChange: (row: ActivePromptScreenRow | null) => void
     /** Pixel offset below the viewport top used to resolve the breadcrumb category. */
     breadcrumbSampleOffsetPx: number
     /** Reports the category owning the row at the breadcrumb sample point. */
@@ -223,7 +224,7 @@
     onScrollApiChange,
     onViewportMetricsChange,
     onScrollTopChange,
-    onCenterRowChange,
+    onMidlineRowChange,
     breadcrumbSampleOffsetPx,
     onBreadcrumbCategoryChange,
     onUserScroll,
@@ -356,12 +357,12 @@
   const rowRegistry = defineVirtualWindowRowRegistry<PromptCollectionRow>({
     'collection-header': {
       estimateHeight: () => PROMPT_COLLECTION_HEADER_ROW_HEIGHT_PX,
-      centerRowEligible: true,
+      midlineRowEligible: true,
       snippet: collectionHeaderRow
     },
     'category-editor': {
       estimateHeight: () => getCategoryEditorCollapsedRowHeightPx(),
-      centerRowEligible: true,
+      midlineRowEligible: true,
       snippet: categoryEditorRow
     },
     placeholder: {
@@ -417,7 +418,7 @@
         ) + getAttachedNoteSectionHeight(attachment)
       },
       hydrationPriorityEligible: true,
-      centerRowEligible: true,
+      midlineRowEligible: true,
       overlayRow: {},
       dehydrateOnWidthResize: true,
       snippet: promptEditorRow
@@ -545,13 +546,13 @@
     return finalizedRows
   })
 
-  const handleCenterRowChange = (row: PromptCollectionRow | null) => {
+  const handleMidlineRowChange = (row: PromptCollectionRow | null) => {
     if (row?.kind === 'collection-header') {
-      onCenterRowChange({ kind: 'collection-header', contentOwnerId: screenCollectionId })
+      onMidlineRowChange({ kind: 'collection-header', contentOwnerId: screenCollectionId })
       return
     }
     if (row?.kind === 'prompt-editor') {
-      onCenterRowChange({
+      onMidlineRowChange({
         kind: 'prompt',
         contentOwnerId: row.contentOwnerId,
         promptId: row.promptId
@@ -559,13 +560,13 @@
       return
     }
     if (!isFinalMode && row?.kind === 'category-editor') {
-      onCenterRowChange({
+      onMidlineRowChange({
         kind: 'category-details',
         contentOwnerId: row.contentOwnerId
       })
       return
     }
-    onCenterRowChange(null)
+    onMidlineRowChange(null)
   }
 
   /** Reports the category at the breadcrumb sample point while retaining the final category in trailing space. */
@@ -699,8 +700,9 @@
   bind:scrollApi
   bind:viewportMetrics
   {onScrollTopChange}
-  onCenterRowChange={(row) => {
-    handleCenterRowChange(row)
+  midlineRatio={PROMPT_COLLECTION_MIDLINE_RATIO}
+  onMidlineRowChange={(row) => {
+    handleMidlineRowChange(row)
   }}
   sampleRowOffsetPx={breadcrumbSampleOffsetPx}
   onSampleRowChange={(row) => {

@@ -75,8 +75,10 @@ const CATEGORY_EDITOR = `[data-testid="category-editor-${CATEGORY_ID}"]`
 const CATEGORY_CONTENT_TOGGLE = `${CATEGORY_EDITOR} [data-testid="category-editor-content-toggle"]`
 // Matches the category-navigation bias requested from the virtual window.
 const PROMPT_COLLECTION_CATEGORY_VERTICAL_BIAS_PX = 80
-/** Preferred viewport-top offset for prompt and template navigation. */
-const PROMPT_COLLECTION_VERTICAL_BIAS_PX = 300
+/** Reading midline, as a fraction of the viewport height, shared by prompt navigation and scroll tracking. */
+const PROMPT_COLLECTION_MIDLINE_RATIO = 0.35
+/** Smallest viewport fraction that midline centering leaves above a row before easing into symmetric centering. */
+const PROMPT_COLLECTION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
 /** Minimum viewport-top offset retained when a complete editor is too tall for symmetric space. */
 const PROMPT_COLLECTION_MINIMUM_TOP_OFFSET_PX = 20
 
@@ -119,12 +121,12 @@ const scrollPromptTreeRowIntoView = async (
   throw new Error(`Missing prompt tree row: ${rowSelector}`)
 }
 
-/** Verifies tracked prompt navigation applies its bias, fit reduction, and document clamping. */
-const expectRowToReachPromptCollectionVerticalBias = async (
+/** Verifies tracked navigation applies midline centering, or the given fixed bias, with fit reduction and document clamping. */
+const expectRowToReachPromptCollectionPlacement = async (
   mainWindow: any,
   testHelpers: any,
   rowSelector: string,
-  verticalBiasPx = PROMPT_COLLECTION_VERTICAL_BIAS_PX
+  verticalBiasPx?: number
 ) => {
   await expect
     .poll(async () => {
@@ -150,21 +152,27 @@ const expectRowToReachPromptCollectionVerticalBias = async (
       ])
       if (!geometry) return Number.POSITIVE_INFINITY
 
-      /** Symmetric bias available after fitting the complete measured editor row. */
-      const availableSymmetricBiasPx =
-        (geometry.viewportHeightPx - geometry.rowHeightPx) / 2
-      /** Effective bias after applying the configured preference and minimum top offset. */
-      const effectiveBiasPx = Math.max(
+      /** Top offset that centers the complete measured editor row in the viewport. */
+      const symmetricTopPx = (geometry.viewportHeightPx - geometry.rowHeightPx) / 2
+      /** Requested top offset: the fixed bias, or midline centering held at its minimum top ratio. */
+      const preferredTopPx =
+        verticalBiasPx ??
+        Math.max(
+          geometry.viewportHeightPx * PROMPT_COLLECTION_MIDLINE_RATIO - geometry.rowHeightPx / 2,
+          geometry.viewportHeightPx * PROMPT_COLLECTION_MIDLINE_MINIMUM_TOP_RATIO
+        )
+      /** Effective top offset after the symmetric fit and the minimum top offset. */
+      const effectiveTopPx = Math.max(
         PROMPT_COLLECTION_MINIMUM_TOP_OFFSET_PX,
-        Math.min(verticalBiasPx, availableSymmetricBiasPx)
+        Math.min(preferredTopPx, symmetricTopPx)
       )
       /** Absolute row offset reconstructed from its current viewport geometry. */
       const rowOffsetPx = scrollTop + geometry.topOffsetPx
       /** Maximum virtual scroll position used by document-boundary clamping. */
       const maxScrollTopPx = Math.max(0, scrollHeight - geometry.viewportHeightPx)
-      /** Expected clamped scroll position for the configured vertical bias. */
+      /** Expected clamped scroll position for the effective top offset. */
       const expectedScrollTopPx = Math.min(
-        Math.max(0, rowOffsetPx - effectiveBiasPx),
+        Math.max(0, rowOffsetPx - effectiveTopPx),
         maxScrollTopPx
       )
       /** Expected viewport-relative row top after boundary clamping. */
@@ -180,7 +188,7 @@ const expectRowToReachPromptCollectionCategoryBias = async (
   testHelpers: any,
   rowSelector: string
 ) => {
-  await expectRowToReachPromptCollectionVerticalBias(
+  await expectRowToReachPromptCollectionPlacement(
     mainWindow,
     testHelpers,
     rowSelector,
@@ -188,7 +196,7 @@ const expectRowToReachPromptCollectionCategoryBias = async (
   )
 }
 
-const scrollPromptCollectionRowAwayFromViewportCenter = async (
+const scrollPromptCollectionRowAwayFromMidline = async (
   mainWindow: any,
   testHelpers: any,
   rowSelector: string
@@ -199,23 +207,27 @@ const scrollPromptCollectionRowAwayFromViewportCenter = async (
 
   for (const scrollTopPx of [0, maxScrollTop]) {
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, scrollTopPx)
-    const crossesCenter = await mainWindow.evaluate(
-      ({ hostSelector, targetSelector }) => {
+    const crossesMidline = await mainWindow.evaluate(
+      ({ hostSelector, targetSelector, midlineRatio }) => {
         const host = document.querySelector<HTMLElement>(hostSelector)
         const target = document.querySelector<HTMLElement>(targetSelector)
         if (!host || !target) return false
 
         const hostRect = host.getBoundingClientRect()
         const targetRect = target.getBoundingClientRect()
-        const centerLine = hostRect.top + hostRect.height / 2
-        return targetRect.top <= centerLine + 1 && targetRect.bottom >= centerLine - 1
+        const midline = hostRect.top + hostRect.height * midlineRatio
+        return targetRect.top <= midline + 1 && targetRect.bottom >= midline - 1
       },
-      { hostSelector: PROMPT_COLLECTION_HOST_SELECTOR, targetSelector: rowSelector }
+      {
+        hostSelector: PROMPT_COLLECTION_HOST_SELECTOR,
+        targetSelector: rowSelector,
+        midlineRatio: PROMPT_COLLECTION_MIDLINE_RATIO
+      }
     )
-    if (!crossesCenter) return
+    if (!crossesMidline) return
   }
 
-  throw new Error(`Could not scroll prompt-collection row away from viewport center: ${rowSelector}`)
+  throw new Error(`Could not scroll prompt-collection row away from the midline: ${rowSelector}`)
 }
 
 describe('Prompt collection prompt tree', () => {
@@ -441,7 +453,7 @@ describe('Prompt collection prompt tree', () => {
     expect(indentation!.categoryHasGutter).toBe(false)
     expect(indentation!.categoryPromptLabelLeft).toBeGreaterThan(indentation!.basePromptLabelLeft + 2)
 
-    await scrollPromptCollectionRowAwayFromViewportCenter(
+    await scrollPromptCollectionRowAwayFromMidline(
       mainWindow,
       testHelpers,
       '[data-testid="prompt-editor-category-prompt"]'
@@ -450,7 +462,7 @@ describe('Prompt collection prompt tree', () => {
     await expect(
       mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
     ).toHaveAttribute('data-row-state', 'active')
-    await expectRowToReachPromptCollectionVerticalBias(
+    await expectRowToReachPromptCollectionPlacement(
       mainWindow,
       testHelpers,
       '[data-testid="prompt-editor-category-prompt"]'
@@ -474,7 +486,7 @@ describe('Prompt collection prompt tree', () => {
       )
       .toBe('category-prompt')
     await testHelpers.navigateToPromptCollections('Main')
-    await expectRowToReachPromptCollectionVerticalBias(
+    await expectRowToReachPromptCollectionPlacement(
       mainWindow,
       testHelpers,
       '[data-testid="prompt-editor-category-prompt"]'
@@ -491,7 +503,7 @@ describe('Prompt collection prompt tree', () => {
     )
     await mainWindow.locator(CATEGORY_TOGGLE).click()
     await expect(mainWindow.locator(CATEGORY_TOGGLE)).toHaveAttribute('aria-expanded', 'false')
-    await scrollPromptCollectionRowAwayFromViewportCenter(mainWindow, testHelpers, CATEGORY_EDITOR)
+    await scrollPromptCollectionRowAwayFromMidline(mainWindow, testHelpers, CATEGORY_EDITOR)
     await mainWindow.locator(CATEGORY_TOGGLE).click({ button: 'right' })
     await expect(mainWindow.locator(CATEGORY_OPEN_MENU_ITEM)).toBeVisible()
     await mainWindow.locator(CATEGORY_OPEN_MENU_ITEM).click()
@@ -503,7 +515,7 @@ describe('Prompt collection prompt tree', () => {
     )
     await expect(mainWindow.locator(CATEGORY_TOGGLE)).toHaveAttribute('aria-expanded', 'true')
 
-    await scrollPromptCollectionRowAwayFromViewportCenter(mainWindow, testHelpers, CATEGORY_EDITOR)
+    await scrollPromptCollectionRowAwayFromMidline(mainWindow, testHelpers, CATEGORY_EDITOR)
     await mainWindow.locator(CATEGORY_TOGGLE).hover()
     await expect(
       mainWindow.locator('[data-testid^="prompt-tree-active-category-options-button-"]')
@@ -555,7 +567,7 @@ describe('Prompt collection prompt tree', () => {
       'Add Task to top of category Category'
     )
     await mainWindow.locator(CATEGORY_ADD_TO_TOP_BUTTON).click()
-    /** Newly biased editor identified by its generated untitled-prompt placeholder. */
+    /** Newly placed editor identified by its generated untitled-prompt placeholder. */
     const createdEditor = mainWindow
       .locator(PROMPT_EDITOR_PREFIX_SELECTOR)
       .filter({ has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Task"]`) })
@@ -568,7 +580,7 @@ describe('Prompt collection prompt tree', () => {
     await expect
       .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(createdPromptId)))
       .toBe(true)
-    await expectRowToReachPromptCollectionVerticalBias(
+    await expectRowToReachPromptCollectionPlacement(
       mainWindow,
       testHelpers,
       promptEditorSelector(createdPromptId)
@@ -736,7 +748,7 @@ describe('Prompt collection prompt tree', () => {
     ).toHaveCount(0)
   })
 
-  test('reduces prompt navigation bias to 20px after a tall editor hydrates', async ({
+  test('reduces prompt navigation top offset to 20px after a tall editor hydrates', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
@@ -772,7 +784,7 @@ describe('Prompt collection prompt tree', () => {
       }
     )
 
-    await expectRowToReachPromptCollectionVerticalBias(
+    await expectRowToReachPromptCollectionPlacement(
       mainWindow,
       testHelpers,
       promptEditorSelector(TARGET_PROMPT_ID)
@@ -811,7 +823,7 @@ describe('Prompt collection prompt tree', () => {
     await expect(promptTreeButton).toHaveAttribute('data-row-state', 'active')
   })
 
-  test('stops tracking a biased prompt after category hydration', async ({
+  test('stops tracking a navigated prompt after category hydration', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
@@ -826,9 +838,9 @@ describe('Prompt collection prompt tree', () => {
 
     const promptEditor = promptEditorSelector('category-prompt')
     const promptTreeRow = mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    await scrollPromptCollectionRowAwayFromViewportCenter(mainWindow, testHelpers, promptEditor)
+    await scrollPromptCollectionRowAwayFromMidline(mainWindow, testHelpers, promptEditor)
     await promptTreeRow.click()
-    await expectRowToReachPromptCollectionVerticalBias(
+    await expectRowToReachPromptCollectionPlacement(
       mainWindow,
       testHelpers,
       promptEditor
@@ -864,7 +876,79 @@ describe('Prompt collection prompt tree', () => {
     expect(Math.abs(afterEdit!.y - beforeEdit!.y)).toBeLessThanOrEqual(2)
   })
 
-  test('biases a completed prompt when clicking its prompt tree row', async ({ testSetup }) => {
+  test('keeps the tree highlight on the prompt crossing the navigation midline', async ({
+    testSetup
+  }) => {
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      workspace: { scenario: 'virtual' }
+    })
+    await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
+    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
+    await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
+
+    /** Short prompt far enough from both document boundaries to reach the midline. */
+    const targetPromptId = 'short-30'
+    /** Builds the tree row selector for one Short prompt. */
+    const treeRowSelector = (promptId: string): string =>
+      `[data-testid="prompt-tree-active-prompt-${promptId}"]`
+    /** Scroll distance of one mouse-wheel click. */
+    const wheelClickPx = 40
+    await scrollPromptTreeRowIntoView(mainWindow, testHelpers, treeRowSelector(targetPromptId))
+    await mainWindow.locator(treeRowSelector(targetPromptId)).click()
+    await expectRowToReachPromptCollectionPlacement(
+      mainWindow,
+      testHelpers,
+      promptEditorSelector(targetPromptId)
+    )
+
+    // One wheel click down and back up must leave the clicked prompt highlighted.
+    await testHelpers.scrollVirtualWindowBy(PROMPT_COLLECTION_HOST_SELECTOR, wheelClickPx)
+    await testHelpers.scrollVirtualWindowBy(PROMPT_COLLECTION_HOST_SELECTOR, -wheelClickPx)
+    await expect(mainWindow.locator(treeRowSelector(targetPromptId))).toHaveAttribute(
+      'data-row-state',
+      'active'
+    )
+
+    // Scrolling on must hand the highlight to whichever prompt the same midline enters next.
+    /** Prompts that held the highlight while crossing the midline. */
+    const highlightedPromptIds = new Set<string>()
+    for (let wheelClick = 0; wheelClick < 8; wheelClick += 1) {
+      await testHelpers.scrollVirtualWindowBy(PROMPT_COLLECTION_HOST_SELECTOR, wheelClickPx)
+      /** Prompt editor crossing the midline once the scroll has painted, or null between editors. */
+      const midlinePromptId = await mainWindow.evaluate(
+        async ({ hostSelector, editorSelector, midlineRatio }) => {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          /** Viewport bounds that locate the midline. */
+          const hostRect = document.querySelector<HTMLElement>(hostSelector)!.getBoundingClientRect()
+          /** Window-relative position of the navigation midline. */
+          const midlineY = hostRect.top + hostRect.height * midlineRatio
+          /** Mounted prompt editor whose bounds contain the midline. */
+          const editor = Array.from(document.querySelectorAll<HTMLElement>(editorSelector)).find(
+            (candidate) => {
+              /** Window-relative bounds of one mounted editor. */
+              const rect = candidate.getBoundingClientRect()
+              return rect.top <= midlineY && rect.bottom >= midlineY
+            }
+          )
+          return editor?.dataset.testid!.replace('prompt-editor-', '') ?? null
+        },
+        {
+          hostSelector: PROMPT_COLLECTION_HOST_SELECTOR,
+          editorSelector: PROMPT_EDITOR_PREFIX_SELECTOR,
+          midlineRatio: PROMPT_COLLECTION_MIDLINE_RATIO
+        }
+      )
+      if (!midlinePromptId) continue
+      highlightedPromptIds.add(midlinePromptId)
+      await expect(mainWindow.locator(treeRowSelector(midlinePromptId))).toHaveAttribute(
+        'data-row-state',
+        'active'
+      )
+    }
+    expect(highlightedPromptIds.size).toBeGreaterThan(1)
+  })
+
+  test('centers a completed prompt on the midline when clicking its prompt tree row', async ({ testSetup }) => {
     testSetup.setWorkspaceFixtures(buildCompletedTreeWorkspace())
     testSetup.selectWorkspaceFixture(COMPLETED_TREE_WORKSPACE_PATH)
 
@@ -899,7 +983,7 @@ describe('Prompt collection prompt tree', () => {
     await mainWindow.locator(targetTreeRow).click()
 
     await expect(mainWindow.locator(targetTreeRow)).toHaveAttribute('data-row-state', 'active')
-    await expectRowToReachPromptCollectionVerticalBias(
+    await expectRowToReachPromptCollectionPlacement(
       mainWindow,
       testHelpers,
       targetEditor

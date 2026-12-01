@@ -30,7 +30,9 @@
     rowRegistry: VirtualWindowRowTypeRegistry<TRow>
     overlayScrollbar?: boolean
     initialScrollTopPx?: number | null
-    onCenterRowChange?: (row: TRow | null, rowId: string | null) => void
+    /** Fraction of the viewport height, from its top, used to pick the midline row and to place midline reveals. */
+    midlineRatio?: number
+    onMidlineRowChange?: (row: TRow | null, rowId: string | null) => void
     /** Offset below the viewport top used to sample the current virtual row. */
     sampleRowOffsetPx?: number
     /** Notifies the consumer when the configured sample point enters another row. */
@@ -58,7 +60,8 @@
     rowRegistry,
     overlayScrollbar = false,
     initialScrollTopPx = null,
-    onCenterRowChange,
+    midlineRatio = 0.5,
+    onMidlineRowChange,
     sampleRowOffsetPx = 0,
     onSampleRowChange,
     onUserScroll,
@@ -124,6 +127,7 @@
     getRowStates,
     getTotalHeightPx,
     getViewportHeight,
+    getMidlineRatio: () => midlineRatio,
     getOnUserScroll: () => onUserScroll,
     getOnScrollTopChange: () => onScrollTopChange,
     windowBandPaddingPx: WINDOW_BAND_PADDING_PX,
@@ -139,14 +143,15 @@
     rowNeedsOverlay,
     shouldDehydrateRow,
     isRowHydrated,
-    getCenterRowId,
-    getCenterRowData
+    getMidlineRowId,
+    getMidlineRowData
   } = createVirtualWindowHydrationState({
     getRowStates,
     getVisibleRows,
     getViewportRows,
     getRowRegistry: () => rowRegistry,
     getViewportHeight,
+    getMidlineRatio: () => midlineRatio,
     getResolvedScrollTopPx,
     getResolvedScrollBottomPx,
     getWidthResizeActive,
@@ -196,9 +201,9 @@
   scrollApi = scrollApiInternal
 
   useVirtualWindowCallbacks({
-    getOnCenterRowChange: () => onCenterRowChange,
-    getCenterRowId,
-    getCenterRowData,
+    getOnMidlineRowChange: () => onMidlineRowChange,
+    getMidlineRowId,
+    getMidlineRowData,
     getOnSampleRowChange: () => onSampleRowChange,
     getSampleRowId: () => sampleRowId,
     getSampleRowData: () => sampleRowData,

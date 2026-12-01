@@ -29,7 +29,6 @@
   import {
     PROMPT_STATUS_ACCORDION_PERSISTENCE_ID
   } from '@renderer/data/UiState/autosave/WorkspaceUiStateAutosave.svelte.ts'
-  import { PROMPT_COLLECTION_VERTICAL_BIAS_PX } from '../prompt-collections/promptCollectionScrollOffsets'
   import {
     PROMPT_STATUS_FOLDER_REGISTRY,
     PromptStatusFolderId
@@ -262,10 +261,7 @@
       row: 'collection-header',
       source: 'tree-click',
       forceRequest: true,
-      contentReveal: {
-        scrollType: 'vertical-bias',
-        verticalBiasPx: PROMPT_COLLECTION_VERTICAL_BIAS_PX
-      }
+      contentReveal: { scrollType: 'midline' }
     })
   }
 

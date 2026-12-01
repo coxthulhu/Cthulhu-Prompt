@@ -57,7 +57,7 @@ const didRowsOnlyReorder = <TRow extends { kind: string }>(
 
 export const findNearestEligibleRow = <TRow extends { kind: string }>(
   rows: readonly VirtualRowState<TRow>[],
-  centerPx: number,
+  midlinePx: number,
   isEligible?: (row: TRow) => boolean
 ): VirtualRowState<TRow> | null => {
   if (rows.length === 0) return null
@@ -65,8 +65,8 @@ export const findNearestEligibleRow = <TRow extends { kind: string }>(
   const distanceToRowBounds = (row: VirtualRowState<TRow>): number => {
     const rowTop = row.offset
     const rowBottom = row.offset + row.height
-    if (centerPx < rowTop) return rowTop - centerPx
-    if (centerPx > rowBottom) return centerPx - rowBottom
+    if (midlinePx < rowTop) return rowTop - midlinePx
+    if (midlinePx > rowBottom) return midlinePx - rowBottom
     return 0
   }
 
@@ -75,7 +75,7 @@ export const findNearestEligibleRow = <TRow extends { kind: string }>(
 
   rows.forEach((row) => {
     if (isEligible && !isEligible(row.rowData)) return
-    // Prefer the row that actually spans the center line; otherwise use nearest edge distance.
+    // Prefer the row that actually spans the midline; otherwise use nearest edge distance.
     const distance = distanceToRowBounds(row)
     if (distance < bestDistance) {
       bestDistance = distance

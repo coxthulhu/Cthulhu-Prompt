@@ -60,7 +60,7 @@ export type PromptContentExpansionRequest = PromptNavigationTarget & {
 }
 
 // Defines non-biased placement modes for content navigation in the prompt-collection viewport.
-export type PromptContentRevealScrollType = 'center' | 'minimal'
+export type PromptContentRevealScrollType = 'midline' | 'minimal'
 
 /** Configurable placement requested for one prompt-collection content reveal. */
 export type PromptContentRevealPlacement =

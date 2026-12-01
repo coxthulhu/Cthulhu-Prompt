@@ -20,19 +20,21 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 const PROMPT_TREE_HOST_SELECTOR = '[data-testid="prompt-tree-active-virtual-window"]'
 /** Main prompt-collection virtual viewport used to verify restored reveal positions. */
 const PROMPT_COLLECTION_HOST_SELECTOR = '[data-testid="prompt-collection-virtual-window"]'
-/** Preferred viewport-top offset used when restoring a prompt selection. */
-const PROMPT_COLLECTION_VERTICAL_BIAS_PX = 300
+/** Reading midline, as a fraction of the viewport height, used when restoring a prompt selection. */
+const PROMPT_COLLECTION_MIDLINE_RATIO = 0.35
+/** Smallest viewport fraction that midline centering leaves above a restored row. */
+const PROMPT_COLLECTION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
 /** Retained viewport-top offset used when restoring a category selection. */
 const PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX = 80
 /** Minimum viewport-top offset used when a restored prompt row is too tall. */
 const PROMPT_COLLECTION_MINIMUM_TOP_OFFSET_PX = 20
 
-/** Verifies a restored row uses measured vertical-bias placement and boundary clamping. */
-const expectRestoredRowVerticalBias = async (
+/** Verifies a restored row uses measured midline centering, or the given fixed bias, with boundary clamping. */
+const expectRestoredRowPlacement = async (
   mainWindow: any,
   testHelpers: any,
   rowSelector: string,
-  verticalBiasPx: number
+  verticalBiasPx?: number
 ): Promise<void> => {
   await expect
     .poll(async () => {
@@ -57,21 +59,27 @@ const expectRestoredRowVerticalBias = async (
       ])
       if (!geometry) return Number.POSITIVE_INFINITY
 
-      /** Symmetric space available around the complete restored row. */
-      const availableSymmetricBiasPx =
-        (geometry.viewportHeightPx - geometry.rowHeightPx) / 2
-      /** Bias expected after fitting the row and enforcing the minimum top offset. */
-      const effectiveBiasPx = Math.max(
+      /** Top offset that centers the complete restored row in the viewport. */
+      const symmetricTopPx = (geometry.viewportHeightPx - geometry.rowHeightPx) / 2
+      /** Requested top offset: the fixed bias, or midline centering held at its minimum top ratio. */
+      const preferredTopPx =
+        verticalBiasPx ??
+        Math.max(
+          geometry.viewportHeightPx * PROMPT_COLLECTION_MIDLINE_RATIO - geometry.rowHeightPx / 2,
+          geometry.viewportHeightPx * PROMPT_COLLECTION_MIDLINE_MINIMUM_TOP_RATIO
+        )
+      /** Top offset expected after the symmetric fit and the minimum top offset. */
+      const effectiveTopPx = Math.max(
         PROMPT_COLLECTION_MINIMUM_TOP_OFFSET_PX,
-        Math.min(verticalBiasPx, availableSymmetricBiasPx)
+        Math.min(preferredTopPx, symmetricTopPx)
       )
       /** Stable row offset reconstructed from the current virtual scroll position. */
       const rowOffsetPx = scrollTopPx + geometry.topOffsetPx
       /** Maximum scroll position used to reproduce document-boundary clamping. */
       const maxScrollTopPx = Math.max(0, scrollHeightPx - geometry.viewportHeightPx)
-      /** Expected scroll position for this row and bias. */
+      /** Expected scroll position for this row and top offset. */
       const expectedScrollTopPx = Math.min(
-        Math.max(0, rowOffsetPx - effectiveBiasPx),
+        Math.max(0, rowOffsetPx - effectiveTopPx),
         maxScrollTopPx
       )
       /** Expected row inset after the scroll position is clamped. */
@@ -686,7 +694,7 @@ describe('User Persistence', () => {
     await expect(categoryRow).toHaveAttribute('data-row-state', 'active')
     /** Main category row restored at the retained category-navigation offset. */
     const categoryEditorSelector = `[data-testid="category-editor-${categoryId}"]`
-    await expectRestoredRowVerticalBias(
+    await expectRestoredRowPlacement(
       mainWindow,
       testHelpers,
       categoryEditorSelector,
@@ -728,11 +736,10 @@ describe('User Persistence', () => {
 
     await expect.poll(async () => getActivePromptTreeTitle(mainWindow)).toBe('Category Prompt')
     await expect(mainWindow.locator('[data-testid="prompt-editor-category-prompt"]')).toBeVisible()
-    await expectRestoredRowVerticalBias(
+    await expectRestoredRowPlacement(
       mainWindow,
       testHelpers,
-      '[data-testid="prompt-editor-category-prompt"]',
-      PROMPT_COLLECTION_VERTICAL_BIAS_PX
+      '[data-testid="prompt-editor-category-prompt"]'
     )
   })
 
