@@ -34,8 +34,8 @@ const BUNDLED_PROMPT_SOURCES: Array<{
   source: string
   templateKey?: BundledTemplateKey
 }> = [
-  { source: example1PromptSource },
-  { source: example2PromptSource, templateKey: 'feature' },
+  { source: example1PromptSource, templateKey: 'feature' },
+  { source: example2PromptSource },
   { source: example3PromptSource, templateKey: 'bugFix' }
 ]
 // Ordered bundled template sources used when initializing a workspace with examples.

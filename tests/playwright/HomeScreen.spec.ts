@@ -412,10 +412,10 @@ describe('Home Screen', () => {
       })
 
       const firstPrompt = await testHelpers.verifyPromptVisible(
-        'Example: Add Birthday Date to Settings Page'
+        'Example: Define Example Tasks in Files'
       )
       const secondPrompt = await testHelpers.verifyPromptVisible(
-        'Example: Define Example Tasks in Files'
+        'Example: Add Birthday Date to Settings Page'
       )
       const thirdPrompt = await testHelpers.verifyPromptVisible(
         'Example: Investigate Category Persistence Bug'
@@ -467,6 +467,11 @@ describe('Home Screen', () => {
       await expect(birthdayPromptTreeRow).toBeVisible()
       await expect(bundledFilesPromptTreeRow).toBeVisible()
       await expect(categoryPersistencePromptTreeRow).toBeVisible()
+      await expect(mainWindow.locator('[data-testid^="prompt-tree-active-prompt-"]')).toContainText([
+        'Example: Define Example Tasks in Files',
+        'Example: Add Birthday Date to Settings Page',
+        'Example: Investigate Category Persistence Bug'
+      ])
       await categoryToggles.nth(0).click()
       await expect(birthdayPromptTreeRow).toHaveCount(0)
       await expect(bundledFilesPromptTreeRow).toHaveCount(0)
