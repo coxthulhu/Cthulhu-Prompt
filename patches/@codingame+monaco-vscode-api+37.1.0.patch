@@ -13,3 +13,79 @@ diff --git a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/brow
      }
      render(ctx) {
          this._domNode.setWidth(this._editorWidth);
+diff --git a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.js b/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.js
+--- a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.js
++++ b/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.js
+@@ -40,6 +40,7 @@
+ import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.service.js';
+ import { extname, basename } from '../../../../base/common/resources.js';
+ import { hash } from '../../../../base/common/hash.js';
++import { Lazy } from '../../../../base/common/lazy.js';
+ import { WindowIdleValue, getWindow } from '../../../../base/browser/dom.js';
+ import { ModelDecorationOptions } from '../../../common/model/textModel.js';
+ import { EditSources } from '../../../common/textModelEditSource.js';
+@@ -138,7 +139,8 @@
+         this._toDispose.add(
+             this.model.onDidTrigger(() => ctxInsertMode.set(editor.getOption(EditorOption.suggest).insertMode))
+         );
+-        this.widget = this._toDispose.add(new WindowIdleValue(getWindow(editor.getDomNode()), () => {
++        // Editors that scroll past without requesting completions never need the suggestion popup.
++        this.widget = new Lazy(() => {
+             const widget = this._instantiationService.createInstance(SuggestWidget, this.editor);
+             this._toDispose.add(widget);
+             this._toDispose.add(
+@@ -187,7 +189,7 @@
+                 widget.forceRenderingAbove();
+             }
+             return widget;
+-        }));
++        });
+         this._overtypingCapturer = this._toDispose.add(new WindowIdleValue(getWindow(editor.getDomNode()), () => {
+             return this._toDispose.add(( new OvertypingCapturer(this.editor, this.model)));
+         }));
+@@ -251,7 +253,6 @@
+     dispose() {
+         this._alternatives.dispose();
+         this._toDispose.dispose();
+-        this.widget.dispose();
+         this.model.dispose();
+         this._lineSuffix.dispose();
+         this._onWillInsertSuggestItem.dispose();
+@@ -635,14 +636,14 @@
+         this.widget.value.resetPersistedSize();
+     }
+     forceRenderingAbove() {
+-        if (this.widget.isInitialized) {
++        if (this.widget.hasValue) {
+             this.widget.value.forceRenderingAbove();
+         } else {
+             this._wantsForceRenderingAbove = true;
+         }
+     }
+     stopForceRenderingAbove() {
+-        if (this.widget.isInitialized) {
++        if (this.widget.hasValue) {
+             this.widget.value.stopForceRenderingAbove();
+         } else {
+             this._wantsForceRenderingAbove = false;
+diff --git a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.d.ts b/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.d.ts
+--- a/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.d.ts
++++ b/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/editor/contrib/suggest/browser/suggestController.d.ts
+@@ -13,7 +13,7 @@
+ import { SuggestModel } from "./suggestModel.js";
+ import { ISelectedSuggestion, SuggestWidget } from "./suggestWidget.js";
+ import { ITelemetryService } from "../../../../platform/telemetry/common/telemetry.service.js";
+-import { WindowIdleValue } from "../../../../base/browser/dom.js";
++import { Lazy } from "../../../../base/common/lazy.js";
+ declare enum InsertFlags {
+     None = 0,
+     NoBeforeUndoStop = 1,
+@@ -32,7 +32,7 @@
+     static get(editor: ICodeEditor): SuggestController | null;
+     readonly editor: ICodeEditor;
+     readonly model: SuggestModel;
+-    readonly widget: WindowIdleValue<SuggestWidget>;
++    readonly widget: Lazy<SuggestWidget>;
+     private readonly _alternatives;
+     private readonly _lineSuffix;
+     private readonly _toDispose;
