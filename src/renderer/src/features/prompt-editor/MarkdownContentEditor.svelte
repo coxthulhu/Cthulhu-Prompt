@@ -5,7 +5,7 @@
   import AttachedNoteButton from './AttachedNoteButton.svelte'
   import AttachedNoteSection from './AttachedNoteSection.svelte'
   import { ATTACHED_NOTE_HEADER_HEIGHT_PX, getAttachedNoteSectionHeight, getNoteSizingWithPrompt, getPromptSizingWithNote, type AttachedNoteLayout } from './attachedNoteSizing'
-  import { createAttachedNote, deleteNote, setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
+  import { createAttachedNote, setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { compactGuid } from '@shared/utilities/compactGuid'
   import { registerKeyboardScope } from '@renderer/common/keyboardRouter'
@@ -285,26 +285,28 @@
     editorInstance?.hasWidgetFocus() === true ||
     noteEditorInstance?.hasWidgetFocus() === true
 
-  /** Adds and reveals a new note, deletes a blank note on hide, or toggles an existing note without moving focus. */
-  const toggleAttachedNote = (): void => {
+  /** Adds and reveals a new note, then focuses its editor once it mounts. */
+  const addAttachedNote = (): void => {
     onInteraction?.()
     void runIpcBestEffort(async () => {
-      if (attachment?.visible && attachment.note.noteText.trim().length === 0) {
-        await deleteNote(attachment.note.id)
-      } else if (attachment) {
-        await setAttachedNoteVisible(workspaceId!, attachment.note.id, !attachment.visible)
-      } else {
-        /** Set focus intent before optimistic creation can mount the visible editor. */
-        const noteId = compactGuid(window.crypto.randomUUID())
-        focusNewNoteId = noteId
-        try {
-          await createAttachedNote(getCollectionContentKind(contentKind), promptId, noteId)
-        } catch (error) {
-          if (focusNewNoteId === noteId) focusNewNoteId = null
-          throw error
-        }
+      /** Set focus intent before optimistic creation can mount the visible editor. */
+      const noteId = compactGuid(window.crypto.randomUUID())
+      focusNewNoteId = noteId
+      try {
+        await createAttachedNote(getCollectionContentKind(contentKind), promptId, noteId)
+      } catch (error) {
+        if (focusNewNoteId === noteId) focusNewNoteId = null
+        throw error
       }
     })
+  }
+
+  /** Expands or collapses the existing note from its header without moving focus. */
+  const toggleAttachedNote = (): void => {
+    if (!attachment) return
+    onInteraction?.()
+    const { note, visible } = attachment
+    void runIpcBestEffort(() => setAttachedNoteVisible(workspaceId!, note.id, !visible))
   }
 
   /** Tracks note focus independently and fulfills only the Add Note focus request. */
@@ -759,7 +761,7 @@
     compactLayout={compactTitleLayout}
   >
     {#snippet trailingActions()}
-      <AttachedNoteButton noteId={attachment?.note.id} noteText={attachment?.note.noteText} visible={attachment?.visible ?? false} ontoggle={toggleAttachedNote} />
+      <AttachedNoteButton noteId={attachment?.note.id} noteText={attachment?.note.noteText} onadd={addAttachedNote} />
       {#if onOpen}
         <IconButton
           icon={Maximize2}

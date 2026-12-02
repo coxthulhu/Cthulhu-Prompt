@@ -2,8 +2,7 @@
   import { getTabStateContext } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
   import { notesCollection } from '@renderer/data/Collections/NotesCollection'
   import { onMount, untrack } from 'svelte'
-  import { EyeOff, NotebookPen } from '@lucide/svelte'
-  import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
+  import RotatingChevron from '@renderer/common/cthulhu-ui/layout/RotatingChevron.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import { createNoteEditorModelUri, type monaco } from '@renderer/common/Monaco'
   import { noteEditorMeasuredHeight } from '@renderer/data/UiState/cache/NoteEditorUiCache.svelte.ts'
@@ -102,13 +101,13 @@
   data-hidden={!attachment.visible}
   data-testid="attached-note-header"
   aria-expanded={attachment.visible}
-  aria-label={attachment.visible ? 'Hide attached note' : 'Show attached note'}
+  aria-label={attachment.visible ? 'Collapse attached note' : 'Expand attached note'}
   onclick={ontoggle}
 >
   {#if attachment.visible}
     <PromptStatusIndicator isEdited={attachment.isEdited} testId="attached-note-indicator" class="attached-note-indicator" />
   {/if}
-  <IconCell icon={attachment.visible ? NotebookPen : EyeOff} variant="small" class="attached-note-icon" />
+  <RotatingChevron expanded={attachment.visible} size={18} iconSize={18} class="attached-note-chevron" />
   <span class="attached-note-copy">
     <span class="attached-note-title text-sm leading-5">Attached Note</span>
     <span class="attached-note-metadata text-xs" data-testid="attached-note-metadata"
@@ -171,15 +170,15 @@
     padding: 0 12px 0 21px;
     position: relative;
     text-align: left;
+    transition: background-color var(--ui-animation-duration-standard) ease;
     width: 100%;
+  }
+  .attached-note-header:is(:hover, :focus-visible) {
+    background: var(--ui-neutral-subtle-action-hover-fill);
   }
   /* The header spans the clipped editor card, so it draws the shared focus outline inside. */
   .attached-note-header:focus-visible {
     outline-offset: -2px;
-  }
-  .attached-note-header :global(.attached-note-icon) {
-    color: var(--ui-normal-text);
-    flex: 0 0 auto;
   }
   .attached-note-copy {
     display: flex;
@@ -192,22 +191,19 @@
     font-weight: var(--font-weight-semibold);
     white-space: nowrap;
   }
-  .attached-note-header[data-hidden='true'] :global(.attached-note-icon) {
-    color: var(--ui-muted-icon-glyph);
-  }
   .attached-note-header[data-hidden='true'] .attached-note-title {
     color: var(--ui-secondary-text);
     font-weight: var(--font-weight-normal);
   }
-  .attached-note-header[data-hidden='true']:hover .attached-note-title,
-  .attached-note-header[data-hidden='true']:focus-visible .attached-note-title {
-    color: var(--ui-hoverable-text);
+  .attached-note-header:is(:hover, :focus-visible) :global(.attached-note-chevron),
+  .attached-note-header:is(:hover, :focus-visible) .attached-note-title {
+    color: var(--ui-normal-text);
   }
-  .attached-note-header[data-hidden='true']:hover :global(.attached-note-icon),
-  .attached-note-header[data-hidden='true']:focus-visible :global(.attached-note-icon) {
-    color: var(--ui-hoverable-icon-glyph);
+  .attached-note-header:is(:hover, :focus-visible) .attached-note-metadata {
+    color: var(--ui-secondary-text);
   }
   .attached-note-metadata {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

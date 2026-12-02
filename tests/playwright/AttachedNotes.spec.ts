@@ -261,7 +261,7 @@ describe('Attached note editors', () => {
       const { mainWindow, testHelpers, openCollection } = await startNotes(testSetup, kind)
       /** Owner-scoped locators keep toolbar and header assertions unambiguous. */
       const owner = mainWindow.locator(OWNER)
-      await expect(owner.getByTestId('attached-note-options')).toBeDisabled()
+      await expect(owner.getByTestId('attached-note-button')).toHaveAttribute('aria-label', 'Add attached note')
       await expect(owner.getByTestId('attached-note-header')).toHaveCount(0)
       /** Every creation path reveals the note and persists that choice atomically. */
       const neighborId = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.createAttachedNote(kind, 'neighbor'), kind)
@@ -270,18 +270,15 @@ describe('Attached note editors', () => {
 
       await owner.getByTestId('attached-note-button').click()
       await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
-      /** A visible blank note offers deletion as the main action instead of the dropdown. */
+      /** Once a note exists, the toolbar button only deletes it; the header expands and collapses it. */
       await expect(owner.getByTestId('attached-note-button')).toHaveAttribute('aria-label', 'Delete attached note')
       await expect(owner.getByTestId('attached-note-button').locator('svg.lucide-notebook-x path').first()).toBeVisible()
-      await expect(owner.getByTestId('attached-note-options')).toBeDisabled()
       await expect(owner.getByTestId('attached-note-indicator')).toHaveAttribute('data-edited', 'false')
       /** Creation establishes the owner timestamp; text-only note edits must leave it alone. */
       const ownerBefore = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.getOwner(kind, 'owner'), kind)
       /** Real generated identity is stored separately from the owner file. */
       const noteId = ownerBefore!.attachedNoteId!
       await mainWindow.keyboard.insertText('Remember this note\nSecond line')
-      await expect(owner.getByTestId('attached-note-button')).toHaveAttribute('aria-label', 'Hide attached note')
-      await expect(owner.getByTestId('attached-note-options')).toBeEnabled()
       await expect(owner.getByTestId('attached-note-indicator')).toHaveAttribute('data-edited', 'true')
       await expect(owner.getByTestId('prompt-title-status-indicator')).toHaveAttribute('data-edited', 'false')
       await expect(mainWindow.getByTestId('prompt-tree-status-indicator').first()).toHaveAttribute('data-edited', 'false')
@@ -294,11 +291,6 @@ describe('Attached note editors', () => {
       await owner.getByTestId('attached-note-header').click()
       await waitForMonacoEditor(mainWindow, NOTE)
       await expect(owner.getByTestId('attached-note-header')).toBeFocused()
-      await owner.getByTestId('attached-note-button').click()
-      await expect(owner.getByTestId('attached-note-editor')).toHaveCount(0)
-      await owner.getByTestId('attached-note-button').click()
-      await waitForMonacoEditor(mainWindow, NOTE)
-      await expect(owner.getByTestId('attached-note-button')).toBeFocused()
       await expect(owner.getByTestId('attached-note-indicator')).toHaveAttribute('data-edited', 'true')
       await mainWindow.evaluate(() => window.playwrightTestControls!.waitForMutations())
       // Waiting for mutations alone does not submit the note's pending autosave debounce.
@@ -323,7 +315,7 @@ describe('Attached note editors', () => {
       await waitForMonacoEditor(mainWindow, NOTE)
       await expect(owner.getByTestId('attached-note-indicator')).toHaveAttribute('data-edited', 'false')
       expect((await readRecord(electronApp, 'note', noteId))?.noteText).toContain('Second line saved on close')
-      await owner.getByTestId('attached-note-button').click()
+      await owner.getByTestId('attached-note-header').click()
       await testHelpers.navigateToHomeScreen()
       await testHelpers.clearWorkspaceViaUI()
       testSetup.selectWorkspaceFixture(WORKSPACE)
@@ -331,26 +323,27 @@ describe('Attached note editors', () => {
       await openCollection()
       await expect(owner.getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'false')
 
-      await owner.getByTestId('attached-note-options').click()
-      await mainWindow.getByTestId('attached-note-delete').click()
+      // A collapsed note with text still confirms deletion from the toolbar button.
+      await owner.getByTestId('attached-note-button').click()
       await expect(mainWindow.getByTestId('attached-note-confirm-delete')).toBeVisible()
       await mainWindow.keyboard.press('Escape')
       await expect(owner.getByTestId('attached-note-header')).toBeVisible()
-      await owner.getByTestId('attached-note-options').click()
-      await mainWindow.getByTestId('attached-note-delete').click()
+      await owner.getByTestId('attached-note-button').click()
       await mainWindow.getByTestId('attached-note-confirm-delete').click()
       await expect(owner.getByTestId('attached-note-header')).toHaveCount(0)
       await mainWindow.evaluate(() => window.playwrightTestControls!.waitForMutations())
       expect(await readRecord(electronApp, 'note', noteId)).toBeNull()
       expect(await readWorkspaceState(electronApp, WORKSPACE_ID, 'attached-note', noteId)).toBeNull()
-      await expect(owner.getByTestId('attached-note-options')).toBeDisabled()
-      /** The blank note's main action deletes it without confirmation. */
+      await expect(owner.getByTestId('attached-note-button')).toHaveAttribute('aria-label', 'Add attached note')
+      // The header only collapses a blank note; the toolbar button deletes it without confirmation.
       await owner.getByTestId('attached-note-button').click()
       await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
+      await owner.getByTestId('attached-note-header').click()
+      await expect(owner.getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'false')
       await owner.getByTestId('attached-note-button').click()
       await expect(owner.getByTestId('attached-note-header')).toHaveCount(0)
       await expect(mainWindow.getByTestId('attached-note-confirm-delete')).toHaveCount(0)
-      await expect(owner.getByTestId('attached-note-options')).toBeDisabled()
+      await expect(owner.getByTestId('attached-note-button')).toHaveAttribute('aria-label', 'Add attached note')
       await mainWindow.evaluate(() => window.playwrightTestControls!.waitForMutations())
       expect(await readRecord(electronApp, 'note', noteId)).toBeNull()
     })

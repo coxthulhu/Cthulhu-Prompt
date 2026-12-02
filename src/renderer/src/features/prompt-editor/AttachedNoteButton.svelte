@@ -1,36 +1,26 @@
 <script lang="ts">
-  import { Eye, EyeOff, NotebookPen } from '@lucide/svelte'
+  import { NotebookPen } from '@lucide/svelte'
   import NotebookX from './NotebookX.svelte'
-  import SplitIconButton from '@renderer/common/cthulhu-ui/buttons/SplitIconButton.svelte'
+  import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import { deleteNote } from '@renderer/data/Mutations/NoteMutations'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
 
-  /** Shared note toolbar action for prompt and template editors. */
-  let { noteId, noteText = '', visible, ontoggle }: {
+  /** Shared note toolbar action for prompt and template editors; the note header expands and collapses the note. */
+  let { noteId, noteText = '', onadd }: {
     /** Existing attachment, absent until Add Note succeeds. */
     noteId?: string
-    /** Optimistic note text that selects the blank-note delete action. */
+    /** Optimistic note text that decides whether deletion needs confirmation. */
     noteText?: string
-    /** Current persisted visibility. */
-    visible: boolean
-    /** Adds or toggles the owning card's note, deleting a visible blank note instead of hiding it. */
-    ontoggle: () => void
+    /** Adds and reveals a new note on the owning card. */
+    onadd: () => void
   } = $props()
   /** Confirmation dialog state for nonblank note deletion. */
   let confirmDelete = $state(false)
   /** Whether the note has text worth confirming before deletion. */
   const hasText = $derived(noteText.trim().length > 0)
-  /** A visible blank note makes deletion the main action, matching the toggle's delete-on-hide. */
-  const isDeleteDefaultAction = $derived(noteId !== undefined && visible && !hasText)
-  /** Accessible label describes the main action. */
-  const label = $derived(
-    !noteId ? 'Add attached note' : isDeleteDefaultAction ? 'Delete attached note' : visible ? 'Hide attached note' : 'Show attached note'
-  )
-  /** Main icon matching the current main action. */
-  const mainIcon = $derived(!noteId ? NotebookPen : isDeleteDefaultAction ? NotebookX : visible ? Eye : EyeOff)
-  /** The dropdown offers only deletion; its trigger is disabled when the main action already deletes or no note exists. */
-  const moreOptions = [{ id: 'delete', label: 'Delete Note', detail: 'Permanently delete attached note', icon: NotebookX, testId: 'attached-note-delete' }]
+  /** Accessible label describes the button's only action. */
+  const label = $derived(noteId ? 'Delete attached note' : 'Add attached note')
 
   /** Removes the note and its persisted visibility through the existing atomic mutation. */
   const handleDelete = (): void => {
@@ -38,31 +28,25 @@
     void runIpcBestEffort(() => deleteNote(noteId!))
   }
 
-  /** Deletes blank notes immediately and confirms deletion for nonblank notes. */
-  const handleDeleteSelect = (): void => {
-    if (hasText) {
+  /** Adds a missing note, deletes a blank note immediately, and confirms deletion for nonblank notes. */
+  const handleClick = (): void => {
+    if (!noteId) {
+      onadd()
+    } else if (hasText) {
       confirmDelete = true
-      return
+    } else {
+      handleDelete()
     }
-
-    handleDelete()
   }
 </script>
 
-<!-- The main action stays available when the options trigger is disabled. -->
-<SplitIconButton
-  icon={mainIcon}
+<IconButton
+  icon={noteId ? NotebookX : NotebookPen}
   {label}
   title={label}
-  ariaPressed={noteId && !isDeleteDefaultAction ? visible : undefined}
-  {moreOptions}
-  moreOptionsDisabled={!noteId || isDeleteDefaultAction}
-  mainHoverVariant={isDeleteDefaultAction ? 'danger' : 'neutral'}
+  hoverVariant={noteId ? 'danger' : 'neutral'}
   testId="attached-note-button"
-  moreOptionsTestId="attached-note-options"
-  menuTestId="attached-note-menu"
-  onclick={ontoggle}
-  onselect={handleDeleteSelect}
+  onclick={handleClick}
 />
 
 <ConfirmationDialog
