@@ -107,6 +107,7 @@
         openInTab={openCollectionIds.includes(collection.id)}
         rowState={draggedId === collection.id ? 'dragging' : draggedId ? 'drag-idle' : 'idle'}
         selectionVariant="accent"
+        chevron="navigate-on-hover"
         buttonAction={draggableButtonAction}
         buttonActionParameter={getDraggableOptions(collection.id)}
         testId={`new-tab-collection-${collection.id}`}

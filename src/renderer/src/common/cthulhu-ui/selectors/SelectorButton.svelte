@@ -13,8 +13,10 @@
   /** 'large' rows, such as the Open Workspace list, use larger type, padding, and icon, and lay their details out as a
       stat line separated by spacing. */
   export type SelectorButtonSize = 'default' | 'large'
-  /** 'dropdown' marks a popup trigger and reports its expanded state; 'navigate' points to a destination. */
-  export type SelectorButtonChevron = 'none' | 'dropdown' | 'navigate'
+  /** 'dropdown' marks a popup trigger and reports its expanded state; 'navigate' points to a destination; and
+      'navigate-on-hover' shows the navigate chevron in place of the trailing details only while an idle row is hovered
+      or focused. */
+  export type SelectorButtonChevron = 'none' | 'dropdown' | 'navigate' | 'navigate-on-hover'
   export type SelectorButtonSelectionVariant = 'neutral' | 'accent'
   export type SelectorButtonRowState =
     | 'idle'
@@ -229,7 +231,7 @@
             <ChevronDown size={20} aria-hidden="true" />
           {/if}
         </span>
-      {:else if chevron === 'navigate'}
+      {:else if chevron === 'navigate' || chevron === 'navigate-on-hover'}
         <span class="cthulhuUiSelectorButtonNavigateChevron">
           <ChevronRight size={18} aria-hidden="true" />
         </span>
@@ -490,6 +492,29 @@
     .cthulhuUiSelectorButtonNavigateChevron {
     color: var(--ui-hoverable-icon-glyph);
     transform: translateX(2px);
+  }
+
+  /* The hover navigate chevron takes no room until an idle row is hovered or focused, when it replaces the trailing
+     details 8px from the text, as the open indicator sits. Dragging leaves every row non-idle, which hides it. */
+  .cthulhuUiSelectorButton[data-chevron='navigate-on-hover'] .cthulhuUiSelectorButtonNavigateChevron {
+    display: none;
+    margin-left: 8px;
+  }
+
+  .cthulhuUiSelectorButton[data-chevron='navigate-on-hover'][data-row-state='idle']:where(
+      :not(:disabled):hover,
+      :not(:disabled):focus-visible
+    )
+    .cthulhuUiSelectorButtonNavigateChevron {
+    display: flex;
+  }
+
+  .cthulhuUiSelectorButton[data-chevron='navigate-on-hover'][data-row-state='idle']:where(
+      :not(:disabled):hover,
+      :not(:disabled):focus-visible
+    )
+    .cthulhuUiSelectorButtonTrailingDetails {
+    display: none;
   }
 
   /* Tiles sit on a raised, bordered surface that brightens with its icon on hover and focus; these rules follow the

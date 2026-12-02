@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from 'playwright'
+import type { ElectronApplication, Locator, Page } from 'playwright'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
   createWorkspaceWithCollections,
@@ -172,6 +172,31 @@ const expectTileDropIndicator = async (page: Page, collectionId: string, side: '
   expect(Math.abs(indicatorBox.y + indicatorBox.height - (cellBox.y + cellBox.height - 2))).toBeLessThanOrEqual(1)
 }
 
+/** Navigate chevron a tile shows only while it is idle and hovered or focused. */
+const getTileChevron = (tile: Locator) => tile.locator('.cthulhuUiSelectorButtonNavigateChevron')
+
+/** Open tag on a tile whose collection another tab shows. */
+const getTileOpenTag = (tile: Locator) => tile.getByTitle('Open in another tab')
+
+/** Name and details column, which shrinks for the chevron. */
+const getTileTextStack = (tile: Locator) => tile.locator('.cthulhuUiSelectorButtonTextStack')
+
+/** Asserts a tile shows the Open Workspace dialog's right chevron, brightened and nudged 2px right as on hover, in its
+ *  22px box centered on the tile's height. */
+const expectTileChevron = async (page: Page, tile: Locator): Promise<void> => {
+  /** Chevron box holding the arrow glyph. */
+  const chevron = getTileChevron(tile)
+  await expect(chevron).toBeVisible()
+  await expect(chevron.locator('svg')).toContainClass('lucide-chevron-right')
+  await expect(chevron).toHaveCSS('color', await resolvePaletteColor(page.locator('body'), '--ui-hoverable-icon-glyph'))
+  await expect(chevron).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 2, 0)')
+  /** Tile and chevron geometry for the box size and vertical centering. */
+  const tileBox = (await tile.boundingBox())!
+  const chevronBox = (await chevron.boundingBox())!
+  expect(Math.abs(chevronBox.width - 22)).toBeLessThanOrEqual(1)
+  expect(Math.abs(chevronBox.y + chevronBox.height / 2 - (tileBox.y + tileBox.height / 2))).toBeLessThanOrEqual(1)
+}
+
 /** Moves an active drag below the last project section at the screen's left edge, outside the centered content column. */
 const moveActiveDragBelowProjects = async (page: Page): Promise<void> => {
   const screenBox = (await page.getByTestId('new-tab-screen').boundingBox())!
@@ -202,7 +227,7 @@ describe('New Tab Screen', () => {
     await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
     await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.endpointTests, tileText.releaseNotes, tileText.routines])
     await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.codeReview, tileText.featureWork, tileText.bugTriage, tileText.routines])
-    await expect(getTiles(mainWindow, defaultProjectId).locator('svg')).toContainClass([
+    await expect(getTiles(mainWindow, defaultProjectId).locator('.cthulhuUiIconCellIcon')).toContainClass([
       'lucide-layers', 'lucide-file-text', 'lucide-file-text', 'lucide-repeat'
     ])
 
@@ -605,6 +630,80 @@ describe('New Tab Screen', () => {
     await finishActiveDrag(mainWindow)
     await expect.poll(() => readCollectionOrder(electronApp, defaultProjectId)).toEqual(['bug-triage', 'code-review', routineId, 'feature-work'])
 
+  })
+
+  test('reveals a centered navigate chevron in place of the open tag on hovered or focused idle tiles', async ({ electronApp, testSetup }) => {
+    const mainWindow = await openNewTab(electronApp, testSetup)
+    /** Bug Triage, which no tab shows, ends the default project's first row. */
+    const bugTriageTile = mainWindow.getByTestId('new-tab-collection-bug-triage')
+    /** Feature Work sits beside Bug Triage in a cell of the same width. */
+    const featureWorkTile = mainWindow.getByTestId('new-tab-collection-feature-work')
+    /** Text beside no tile, where the pointer rests between hovers. */
+    const reorderHint = mainWindow.getByText('Drag to reorder projects and collections')
+
+    // Showing Feature Work in this tab, then opening another New Tab, marks only Feature Work's tile open.
+    await featureWorkTile.click()
+    await expect(mainWindow.getByTestId('prompt-collection-screen')).toBeVisible()
+    await mainWindow.getByTestId('new-tab-button').click()
+    await expect(getTileOpenTag(featureWorkTile)).toBeVisible()
+    await expect(getTileOpenTag(bugTriageTile)).toHaveCount(0)
+
+    // At rest no tile shows a chevron, and Bug Triage reserves no room for one: its name column reaches the tile's 1px
+    // border and 8px padding.
+    await reorderHint.hover()
+    await expect(getTileChevron(bugTriageTile)).toBeHidden()
+    await expect(getTileChevron(featureWorkTile)).toBeHidden()
+    /** Bug Triage's tile and resting name column. */
+    const tileBox = (await bugTriageTile.boundingBox())!
+    const restTextBox = (await getTileTextStack(bugTriageTile).boundingBox())!
+    expect(Math.abs(restTextBox.x + restTextBox.width - (tileBox.x + tileBox.width - 9))).toBeLessThanOrEqual(1)
+
+    // Hovering shows the chevron, whose 22px box and 8px gap narrow the name column by 30px.
+    await bugTriageTile.hover()
+    await expectTileChevron(mainWindow, bugTriageTile)
+    /** Name column width beside a shown chevron. */
+    const hoveredTextWidth = (await getTileTextStack(bugTriageTile).boundingBox())!.width
+    expect(Math.abs(hoveredTextWidth - (restTextBox.width - 30))).toBeLessThanOrEqual(1)
+
+    // Hovering the open tile replaces its open tag with the chevron, leaving its name column as wide as Bug Triage's.
+    await featureWorkTile.hover()
+    await expect(getTileChevron(bugTriageTile)).toBeHidden()
+    await expectTileChevron(mainWindow, featureWorkTile)
+    await expect(getTileOpenTag(featureWorkTile)).toBeHidden()
+    expect(Math.abs((await getTileTextStack(featureWorkTile).boundingBox())!.width - hoveredTextWidth)).toBeLessThanOrEqual(1)
+
+    // Keyboard focus does the same with the pointer away from the tiles, and moving focus restores the open tag.
+    await reorderHint.hover()
+    await expect(getTileOpenTag(featureWorkTile)).toBeVisible()
+    await bugTriageTile.focus()
+    await mainWindow.keyboard.press('Shift+Tab')
+    await expect(featureWorkTile).toBeFocused()
+    await expectTileChevron(mainWindow, featureWorkTile)
+    await expect(getTileOpenTag(featureWorkTile)).toBeHidden()
+    await mainWindow.keyboard.press('Tab')
+    await expect(bugTriageTile).toBeFocused()
+    await expectTileChevron(mainWindow, bugTriageTile)
+    await expect(getTileChevron(featureWorkTile)).toBeHidden()
+    await expect(getTileOpenTag(featureWorkTile)).toBeVisible()
+
+    // The grid captures a drag's pointer, which keeps hover off the tiles, so keyboard focus shows that dragging hides
+    // every chevron: on the open tile, which keeps its open tag, and on the dragged tile.
+    await beginPointerDrag(mainWindow, 'new-tab-collection-bug-triage')
+    await expect(bugTriageTile).toHaveAttribute('data-row-state', 'dragging')
+    await mainWindow.keyboard.press('Shift+Tab')
+    await expect(featureWorkTile).toBeFocused()
+    await expect(featureWorkTile).toHaveAttribute('data-row-state', 'drag-idle')
+    await expect(getTileChevron(featureWorkTile)).toBeHidden()
+    await expect(getTileOpenTag(featureWorkTile)).toBeVisible()
+    await mainWindow.keyboard.press('Tab')
+    await expect(bugTriageTile).toBeFocused()
+    await expect(getTileChevron(bugTriageTile)).toBeHidden()
+
+    // Dropping where the drag began, on the dragged tile's own blocked line, idles the focused tile and shows its
+    // chevron again.
+    await finishActiveDrag(mainWindow)
+    await expect(bugTriageTile).toHaveAttribute('data-row-state', 'idle')
+    await expectTileChevron(mainWindow, bugTriageTile)
   })
 
   test('snaps a dragged tile to the nearest line in the row nearest the pointer, up to 100px outside its grid', async ({ electronApp, testSetup }) => {

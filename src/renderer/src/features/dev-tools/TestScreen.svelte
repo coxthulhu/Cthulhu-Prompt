@@ -367,6 +367,7 @@
                     icon={CandidateIcon}
                     text="Daily Standup"
                     detailParts={['5 Routines', 'Today']}
+                    chevron="navigate-on-hover"
                   />
                 </div>
               {/each}
@@ -732,13 +733,14 @@
               </div>
 
               <div class="component-sample">
-                {@render componentLabel('SelectorButton: tile, and tile with openInTab')}
+                {@render componentLabel('SelectorButton: tile and open tile with hover navigate chevron')}
                 <div class="component-sample-grid">
                   <SelectorButton
                     variant="tile"
                     icon={FileText}
                     text="Bug Triage"
                     detailParts={['14 Tasks', 'Today']}
+                    chevron="navigate-on-hover"
                     testId="test-screen-tile-selector"
                   />
                   <SelectorButton
@@ -747,6 +749,7 @@
                     text="Code Review"
                     detailParts={['6 Templates', 'Yesterday']}
                     openInTab
+                    chevron="navigate-on-hover"
                     testId="test-screen-open-tile-selector"
                   />
                 </div>
