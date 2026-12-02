@@ -54,12 +54,9 @@
     sidebarModeData.openManageCategoriesDialog()
   }
 
-  /** Opens category management to one row and optionally selects its complete name. */
-  const openManageCategoryDialog = (
-    categoryId: string,
-    focusName: boolean
-  ): void => {
-    sidebarModeData.openManageCategoriesDialog({ categoryId, focusName })
+  /** Opens category management to one row. */
+  const openManageCategoryDialog = (categoryId: string): void => {
+    sidebarModeData.openManageCategoriesDialog({ categoryId })
   }
 
   /** Persists one category-group reorder from the collection screen. */

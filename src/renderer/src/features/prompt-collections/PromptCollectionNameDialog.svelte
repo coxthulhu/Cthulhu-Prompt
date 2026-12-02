@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from 'svelte'
   import type { Snippet } from 'svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
@@ -67,7 +66,6 @@
   let submissionError = $state<string | null>(null)
   let hasInteractedWithInput = $state(false)
   let isSubmitting = $state(false)
-  let inputElement = $state<HTMLInputElement | null>(null)
 
   export const openDialog = (nextDisplayName = initialDisplayName) => {
     if (!isWorkspaceReady) return
@@ -143,17 +141,6 @@
 
     resetDialog()
   }
-
-  // Side effect: focus and select the collection name once the dialog has mounted.
-  $effect(() => {
-    if (!isDialogOpen) return
-
-    void (async () => {
-      await tick()
-      inputElement?.focus()
-      inputElement?.select()
-    })()
-  })
 </script>
 
 <Dialog
@@ -181,7 +168,6 @@
       </TitleSubtitleStack>
       <FloatingValidationMessage message={errorMessage} textTestId={errorTestId}>
         <TextInput
-          bind:ref={inputElement}
           id={inputTestId}
           class="w-full"
           data-testid={inputTestId}
@@ -194,11 +180,6 @@
           oninput={() => {
             hasInteractedWithInput = true
             submissionError = null
-          }}
-          onkeydown={(event) => {
-            if (event.key === 'Enter' && isValid) {
-              handleSubmit()
-            }
           }}
         />
       </FloatingValidationMessage>

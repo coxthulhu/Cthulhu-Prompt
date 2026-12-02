@@ -107,12 +107,6 @@
             hasInteractedWithName = true
             submissionError = null
           }}
-          onkeydown={(event) => {
-            if (mode === 'rename' && event.key === 'Enter' && !event.isComposing) {
-              event.preventDefault()
-              void saveWorkspaceName()
-            }
-          }}
         />
       </FloatingValidationMessage>
     </div>

@@ -172,7 +172,7 @@
     ) => void | Promise<void>
     onMoveCategory: (categoryId: string, previousCategoryId: string | null) => void
     onRenamePromptCollection: (promptCollectionId: string) => void
-    onManageCategory: (categoryId: string, focusName: boolean) => void
+    onManageCategory: (categoryId: string) => void
     onScreenModeChange: (screenMode: PromptCollectionScreenMode) => void
     onScrollApiChange: (next: VirtualWindowScrollApi | null) => void
     onViewportMetricsChange: (next: VirtualWindowViewportMetrics | null) => void
@@ -743,7 +743,7 @@
         showSidebar
         dragOptions={!isFinalMode ? getCategoryDragOptions(category) : undefined}
         onContentSectionToggle={() => onContentSectionToggle(category.id)}
-        onManageCategory={(focusName) => onManageCategory(category.id, focusName)}
+        onManageCategory={() => onManageCategory(category.id)}
       />
     </PromptCollectionSectionRow>
   {/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { X, type LucideIcon } from '@lucide/svelte'
-  import type { Snippet } from 'svelte'
+  import { tick, type Snippet } from 'svelte'
   import Button, { type ButtonVariant } from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import Popup from '@renderer/common/cthulhu-ui/dialogs/Popup.svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
@@ -78,6 +78,46 @@
 
     onsubmit?.()
   }
+
+  /** Body whose enabled, tabbable controls are the dialog's fields. */
+  let bodyElement = $state<HTMLDivElement>()
+  /** Footer whose last enabled action takes focus when the dialog has no fields. */
+  let footerElement = $state<HTMLDivElement>()
+
+  /** Enabled body controls that Tab can reach, in document order. */
+  const getFields = (): HTMLElement[] =>
+    [...(bodyElement?.querySelectorAll<HTMLElement>('input, textarea, select, button, [tabindex]') ?? [])]
+      .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled'))
+
+  /** Whether a field accepts typed text. */
+  const isTextField = (element: HTMLElement): element is HTMLInputElement | HTMLTextAreaElement =>
+    element.matches('input[type="text"], textarea')
+
+  /** Focuses the first text field with its text selected, else the first field, else the primary or closing action. */
+  const focusInitialControl = (): void => {
+    /** Fields present once the opened dialog has rendered. */
+    const fields = getFields()
+    /** Footer order ends with the confirmation action, so the last enabled button is it or Close/Cancel. */
+    const target = fields.find(isTextField) ?? fields[0] ??
+      [...footerElement!.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1)
+    target?.focus()
+    if (target && isTextField(target)) target.select()
+  }
+
+  /** Confirms the dialog when Enter is pressed in its only field and that field is a text field. */
+  const handleBodyKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' || event.isComposing) return
+    /** Buttons and options count as fields, so a text field with any of them never confirms on Enter. */
+    const fields = getFields()
+    if (fields.length !== 1 || event.target !== fields[0] || !isTextField(fields[0])) return
+    event.preventDefault()
+    submitDialog()
+  }
+
+  // Side effect: move focus into every opening of the dialog after its native modal has shown.
+  $effect(() => {
+    if (open) void tick().then(focusInitialControl)
+  })
 </script>
 
 <!-- Dialog layout delegates all overlay and dismissal behavior to Popup. -->
@@ -117,7 +157,13 @@
     {/if}
 
     {#if body}
-      <div class="cthulhuUiDialogBody" data-scrollable={scrollBody}>
+      <!-- svelte-ignore a11y_no_static_element_interactions (Enter in the dialog's only text field confirms it.) -->
+      <div
+        bind:this={bodyElement}
+        class="cthulhuUiDialogBody"
+        data-scrollable={scrollBody}
+        onkeydown={handleBodyKeydown}
+      >
         {@render body()}
       </div>
     {/if}
@@ -126,7 +172,7 @@
       <Separator class="cthulhuUiDialogSeparator" data-hidden={showSeparators === 'hidden'} />
     {/if}
 
-    <div class="cthulhuUiDialogFooter">
+    <div bind:this={footerElement} class="cthulhuUiDialogFooter">
       {#if showCancelButton}
         <Button
           text={cancelText}

@@ -27,7 +27,7 @@
     showSidebar?: boolean
     dragOptions?: DraggableOptions<CategoryDragPayload, CategoryDropPayload>
     onContentSectionToggle: () => void
-    onManageCategory: (focusName: boolean) => void
+    onManageCategory: () => void
   }
 
   /** Reactive category-row inputs supplied by the virtualized prompt-collection screen. */
@@ -56,9 +56,9 @@
   const cardHeightPx = $derived(Math.max(0, virtualRowHeightPx))
 
   /** Opens category management from a row action without activating the title bar. */
-  const handleManageClick = (event: MouseEvent, focusName: boolean): void => {
+  const handleManageClick = (event: MouseEvent): void => {
     event.stopPropagation()
-    onManageCategory(focusName)
+    onManageCategory()
   }
 
   /** Stops row-action presses from activating the category title bar. */
@@ -126,7 +126,7 @@
                 baseVariant="muted"
                 hoverVariant="glyph"
                 testId="category-editor-title-edit"
-                onclick={(event) => handleManageClick(event, true)}
+                onclick={handleManageClick}
                 onmousedown={handleActionMouseDown}
               />
             {/if}
@@ -146,7 +146,7 @@
             title="Manage category"
             hoverVariant="accent"
             testId="category-editor-manage-button"
-            onclick={(event) => handleManageClick(event, false)}
+            onclick={handleManageClick}
             onmousedown={handleActionMouseDown}
           />
         </IconButtonBar>

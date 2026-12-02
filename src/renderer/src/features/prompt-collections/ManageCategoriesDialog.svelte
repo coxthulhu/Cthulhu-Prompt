@@ -10,7 +10,6 @@
   /** Options supported by category-specific management entry points. */
   export type ManageCategoriesDialogOpenOptions = {
     categoryId?: string
-    focusName?: boolean
   }
 </script>
 
@@ -76,7 +75,7 @@
   let drafts = $state<CategoryDraft[]>([])
   /** Currently selected category draft. */
   let selectedId = $state<string | null>(null)
-  /** Name input of the selected draft, focused by rename and creation entry points. */
+  /** Name input of the selected draft, focused when a new draft is added. */
   let nameInput = $state<HTMLInputElement | null>(null)
   /** Prevents duplicate saves while category persistence is pending. */
   let isSubmitting = $state(false)
@@ -204,7 +203,6 @@
       ? options.categoryId
       : (drafts[0]?.id ?? null)
     isDialogOpen = true
-    if (options.focusName) void focusName()
   }
 
   /** Clears every unsaved category draft when the dialog closes. */
