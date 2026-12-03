@@ -4,11 +4,12 @@ import { createAttachedNoteUiStateKey, deleteAttachedNoteUiState } from '@shared
 import {
   getMarkdownContentIds,
   placeMarkdownContentInCategoryOrder,
-  planCategoryOrderedEntryMove
+  planCollectionEntryMove
 } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, type PromptLocation } from '@shared/domain/prompt/Prompt'
-import { isPromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { isPromptTemplateStatus, PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { removeCategoryOrderEntry } from '@shared/domain/prompt-collection/PromptCollection'
+import { removeEntry } from '@shared/domain/OrderContainer'
 import { resolveAvailablePromptFallbackTitle, resolvePromptTitleUpdate } from '@shared/domain/prompt/promptFallbackTitle'
 import { parseIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { DEFAULT_NOTE_FALLBACK_TITLE, findNoteOwner, getStandaloneNoteIds, type StandaloneNote } from './Note'
@@ -188,8 +189,8 @@ export const planDetachNote: DomainPlanner<NoteCommand> = (state, command) => {
     ...(attachment ? [{ entityType: attachment.entityType, id: attachment.owner.id }] : []),
     ...(collection ? [{ entityType: 'promptCollection' as const, id: collection.id }] : [])]
   if (note?.kind !== 'attached' || !attachment || !collection) return { status: 'conflict', reason: 'Note detachment conflict', targets }
-  /** Existing owner status; templates loaded from disk normalize Active explicitly. */
-  const status = attachment.owner.status!
+  /** Templates written without an explicit status belong to Active. */
+  const status = attachment.owner.status ?? PromptTemplateStatus.Active
   if (isFinalPromptStatus(status)) return { status: 'conflict', reason: 'Cannot detach a finalized owner note', targets }
   /** Ordered folder in which the owner currently appears. */
   const folder = getPromptStatusFolderDefinition(status)
@@ -225,7 +226,7 @@ export const planDeleteNote: DomainPlanner<NoteCommand> = (state, command) => {
     : [{ type: 'update', entityType: 'promptCollection', id: collection.id, recipe: (draft) => {
         for (const layout of Object.values(draft.statusFolders)) {
           if (layout.ordering === 'category') layout.categoryOrder = removeCategoryOrderEntry(layout.categoryOrder, { kind: 'note', id: note.id })
-          else layout.noteIds = layout.noteIds.filter((id) => id !== note.id)
+          else layout.entries = removeEntry(layout.entries, 'note', note.id)
         }
       } }]
   changes.push({ type: 'delete', entityType: 'note', id: note.id })
@@ -255,7 +256,7 @@ export const planSetNoteLocation: DomainPlanner<SetNoteLocationCommand> = (state
   const targetFolder = getPromptStatusFolderDefinition(location.status)
   try {
     /** Shared prompt and note ordering skips collection writes when the note does not move. */
-    const changes: DomainChange[] = planCategoryOrderedEntryMove({
+    const changes: DomainChange[] = planCollectionEntryMove({
       source,
       sourceStatusFolderId: sourceFolder.id,
       destination,
@@ -263,8 +264,7 @@ export const planSetNoteLocation: DomainPlanner<SetNoteLocationCommand> = (state
       entry: { kind: 'note', id: note.id },
       content: note,
       categoryId: location.categoryId,
-      previousEntryId: location.previousEntryId,
-      finalizedIdsKey: 'noteIds'
+      previousEntryId: location.previousEntryId
     })
     changes.push({ type: 'update', entityType: 'note', id: note.id, recipe: (draft) => {
       if (draft.kind !== 'standalone') return

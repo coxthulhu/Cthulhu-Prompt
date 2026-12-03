@@ -142,7 +142,7 @@ describe('category ordering and drag placement', () => {
             ]
           }
         },
-        promptIds: { [PromptStatusFolderId.Completed]: ['completed-prompt'] }
+        finalizedEntries: { [PromptStatusFolderId.Completed]: [{ kind: 'prompt', id: 'completed-prompt' }] }
       })
     }
 
@@ -201,8 +201,8 @@ describe('category ordering and drag placement', () => {
         categoryOrders: {
           [PromptStatusFolderId.Active]: { categories: [{ categoryId: null, entries: [] }] }
         },
-        promptIds: {
-          [PromptStatusFolderId.Completed]: ['completed-first', 'completed-second']
+        finalizedEntries: {
+          [PromptStatusFolderId.Completed]: [{ kind: 'prompt', id: 'completed-first' }, { kind: 'prompt', id: 'completed-second' }]
         }
       })
     }

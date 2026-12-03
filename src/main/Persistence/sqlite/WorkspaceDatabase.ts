@@ -1,4 +1,4 @@
-import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import { getCollectionContentKind, type PromptCollection, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { getPromptStatusFolderContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { PROMPT_STATUS_FOLDERS } from '@shared/domain/prompt/Prompt'
 import { resolveAvailablePromptFallbackTitle, type PromptFallbackTitleCandidate } from '@shared/domain/prompt/promptFallbackTitle'
@@ -124,7 +124,7 @@ export const publishWorkspace = (source: WorkspaceContents): string => {
     const db = new Database(temporary)
     try {
       db.transaction(() => {
-        db.exec(`PRAGMA user_version = 3;
+        db.exec(`PRAGMA user_version = 4;
           CREATE TABLE workspace (id TEXT PRIMARY KEY, name TEXT NOT NULL);
           CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
           CREATE TABLE project_collections (collection_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id));
@@ -167,10 +167,14 @@ export const attachWorkspace = (path: string): { id: string; name: string } => {
   activeDatabasePath = path
   /** The workspace schema version belongs to the portable file. */
   const version = db.pragma('content.user_version', { simple: true })
-  if (version !== 2 && version !== 3) throw new Error('Unsupported workspace database version')
+  if (version !== 2 && version !== 3 && version !== 4) throw new Error('Unsupported workspace database version')
   /** Stable identity for the workspace's private collection ordering. */
   const identity = db.prepare('SELECT id, name FROM content.workspace').get() as { id: string; name: string }
-  if (version === 2) upgradeTaskNames(db)
+  if (version < 4) SqliteDataAccess.runTransaction(() => {
+    upgradeFinalizedEntries(db)
+    if (version === 2) upgradeTaskNames(db)
+    db.pragma('content.user_version = 4')
+  })
   return identity
 }
 
@@ -274,7 +278,37 @@ const availableStarterSuffix = (db: Database.Database, projectId: string, folder
   return suffix === 1 ? '' : ` ${suffix}`
 }
 
-/** Renames the old task defaults once, before the workspace records reach the renderer. */
+/** Version 2 and 3 files kept notes and prompt-like entries in separate final-folder lists. */
+type LegacyFinalFolder = { promptIds: string[]; noteIds: string[] }
+
+/** Seeds the tie order with existing tasks, routines, or templates followed by existing notes. */
+const upgradeFinalizedEntries = (db: Database.Database): void => {
+  /** Only the two final folders of each collection need a replacement. */
+  const collections = db.prepare(`SELECT id, json_extract(data, '$.kind') AS kind,
+    json_extract(data, '$.statusFolders.completed') AS completed, json_extract(data, '$.statusFolders.archived') AS archived
+    FROM content.records WHERE kind = 'promptCollection'`).all() as {
+    id: string; kind: PromptCollectionKind; completed: string; archived: string
+  }[]
+  /** Keep category layouts and all unrelated collection metadata intact. */
+  const save = db.prepare(`UPDATE content.records SET data = json_set(data,
+    '$.statusFolders.completed', json(?), '$.statusFolders.archived', json(?)) WHERE kind = 'promptCollection' AND id = ?`)
+  for (const collection of collections) {
+    /** Routines use the same record kind as tasks. */
+    const kind = getCollectionContentKind(collection.kind)
+    /** Encode each old list in its original order, retaining every member. */
+    const convert = (value: string): string => {
+      /** Legacy folder read from this workspace's portable database. */
+      const folder: LegacyFinalFolder = JSON.parse(value)
+      return JSON.stringify({ ordering: 'finalizedAt', entries: [
+        ...folder.promptIds.map((id) => ({ kind, id })),
+        ...folder.noteIds.map((id) => ({ kind: 'note', id }))
+      ] })
+    }
+    save.run(convert(collection.completed), convert(collection.archived), collection.id)
+  }
+}
+
+/** Renames the old task defaults once, after folder conversion in the same transaction. */
 const upgradeTaskNames = (db: Database.Database): void => {
   SqliteDataAccess.runTransaction(() => {
     /** Only task collections own tasks, even though routines use the same record kind. */
@@ -315,7 +349,6 @@ const upgradeTaskNames = (db: Database.Database): void => {
         }
       }
     }
-    db.pragma('content.user_version = 3')
   })
 }
 

@@ -1,11 +1,13 @@
 import type { Draft } from 'immer'
 import type { DomainChange } from '@shared/domain/DomainChanges'
+import { removeEntry } from '@shared/domain/OrderContainer'
 import {
   getCollectionContentKind,
+  getStatusFolderEntries,
   insertCategoryOrderEntry,
   removeCategoryOrderEntry,
   type CategoryOrder,
-  type CategoryOrderEntryRef,
+  type CollectionContentEntry,
   type PromptCollection,
   type PromptCollectionContentKind
 } from '@shared/domain/prompt-collection/PromptCollection'
@@ -24,7 +26,7 @@ export type MarkdownContentPersisted = {
 export const placeMarkdownContentInCategoryOrder = <TContent extends { category?: string }>(
   categoryOrder: CategoryOrder,
   content: TContent,
-  entry: CategoryOrderEntryRef,
+  entry: CollectionContentEntry,
   categoryId: string | null,
   previousEntryId: string | null
 ): { categoryOrder: CategoryOrder; content: TContent } => {
@@ -47,8 +49,8 @@ export const placeMarkdownContentInCategoryOrder = <TContent extends { category?
   }
 }
 
-/** Plans collection-layout updates for moving one ordered entry, or none for a no-op move. */
-export const planCategoryOrderedEntryMove = ({
+/** Moves a typed entry between manual or final layouts, skipping unchanged placements. */
+export const planCollectionEntryMove = ({
   source,
   sourceStatusFolderId,
   destination,
@@ -56,20 +58,17 @@ export const planCategoryOrderedEntryMove = ({
   entry,
   content,
   categoryId,
-  previousEntryId,
-  finalizedIdsKey
+  previousEntryId
 }: {
   source: PromptCollection
   sourceStatusFolderId: PromptStatusFolderId
   destination: PromptCollection
   destinationStatusFolderId: PromptStatusFolderId
-  entry: CategoryOrderEntryRef
+  entry: CollectionContentEntry
   /** Content whose category metadata follows a manual placement. */
   content: { category?: string }
   categoryId: string | null
   previousEntryId: string | null
-  /** Automatically ordered final layouts keep prompts and notes in separate ID lists. */
-  finalizedIdsKey: 'promptIds' | 'noteIds'
 }): DomainChange[] => {
   /** Destination layout used for exact placement validation. */
   const destinationLayout = destination.statusFolders[destinationStatusFolderId]
@@ -108,13 +107,13 @@ export const planCategoryOrderedEntryMove = ({
         /** Source layout losing the old ordered or finalized reference. */
         const layout = draft.statusFolders[sourceStatusFolderId]
         if (layout.ordering === 'category') layout.categoryOrder = removeCategoryOrderEntry(layout.categoryOrder, entry)
-        else layout[finalizedIdsKey] = layout[finalizedIdsKey].filter((candidateId) => candidateId !== entry.id)
+        else layout.entries = removeEntry(layout.entries, entry.kind, entry.id)
       }
       if (id === destination.id) {
         /** Destination layout receiving the validated placement exactly once. */
         const layout = draft.statusFolders[destinationStatusFolderId]
         if (layout.ordering === 'category') layout.categoryOrder = placement!.categoryOrder
-        else layout[finalizedIdsKey] = [entry.id, ...layout[finalizedIdsKey].filter((candidateId) => candidateId !== entry.id)]
+        else layout.entries = [entry, ...removeEntry(layout.entries, entry.kind, entry.id)]
       }
     }
   }))
@@ -157,15 +156,8 @@ export const getCategoryContentIds = (
 export const getPromptStatusFolderContentIds = (
   promptCollection: PromptCollection,
   statusFolderId: PromptStatusFolderId
-): string[] => {
-  /** Layout selected from the collection's status-folder data. */
-  const layout = promptCollection.statusFolders[statusFolderId]
-  return layout.ordering === 'category'
-    ? layout.categoryOrder.categories.flatMap((category) =>
-        category.entries.flatMap((entry) => (entry.kind === getCollectionContentKind(promptCollection.kind) ? [entry.id] : []))
-      )
-    : [...layout.promptIds]
-}
+): string[] => getStatusFolderEntries(promptCollection.statusFolders[statusFolderId])
+  .flatMap((entry) => entry.kind === getCollectionContentKind(promptCollection.kind) ? [entry.id] : [])
 
 /** Returns every content ID owned by one prompt or template collection. */
 export const getMarkdownContentIds = (
@@ -174,10 +166,5 @@ export const getMarkdownContentIds = (
 ): string[] => {
   if (getCollectionContentKind(promptCollection.kind) !== kind) return []
   return Object.values(promptCollection.statusFolders).flatMap((layout) =>
-    layout.ordering === 'category'
-      ? layout.categoryOrder.categories.flatMap((category) =>
-          category.entries.flatMap((entry) => (entry.kind === kind ? [entry.id] : []))
-        )
-      : layout.promptIds
-  )
+    getStatusFolderEntries(layout).flatMap((entry) => entry.kind === kind ? [entry.id] : []))
 }

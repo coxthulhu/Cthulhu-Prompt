@@ -1,6 +1,6 @@
 import type { DomainState } from '@shared/domain/DomainChanges'
 import type { PromptContentStatus } from '@shared/domain/prompt/Prompt'
-import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import { getStatusFolderEntries, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 
 /** Independently persisted text shared by both note forms. */
@@ -43,10 +43,7 @@ export const DEFAULT_NOTE_FALLBACK_TITLE = 'New Note'
 /** Returns standalone identities across ordered and finalized folders. */
 export const getStandaloneNoteIds = (collection: PromptCollection): string[] =>
   Object.values(collection.statusFolders).flatMap((layout) =>
-    layout.ordering === 'category'
-      ? layout.categoryOrder.categories.flatMap((group) =>
-          group.entries.flatMap((entry) => entry.kind === 'note' ? [entry.id] : []))
-      : layout.noteIds
+    getStatusFolderEntries(layout).flatMap((entry) => entry.kind === 'note' ? [entry.id] : [])
   )
 
 /** Returns standalone notes and attachments belonging to one collection. */

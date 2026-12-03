@@ -40,7 +40,7 @@ describe('isPromptCollectionEmpty', () => {
       isPromptCollectionEmpty(
         createCollection({
           statusFolders: createPromptStatusFolderLayouts({
-            promptIds: { [PromptStatusFolderId.Completed]: ['completed'] }
+            finalizedEntries: { [PromptStatusFolderId.Completed]: [{ kind: 'prompt', id: 'completed' }] }
           })
         })
       )

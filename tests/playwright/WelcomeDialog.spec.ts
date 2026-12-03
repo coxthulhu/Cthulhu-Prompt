@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
+import { seedLegacyWorkspaceVersion } from '../helpers/WorkspaceDatabaseHelpers'
 import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
 import {
   readUserPersistence,
@@ -176,7 +177,7 @@ describe('Welcome Dialog', () => {
     /** The existing managed database still uses the previous task naming defaults. */
     const { name, path } = await testSetup.prepareWorkspaceFixture()
     await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(path)} AS fixture`)
-    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 2')
+    await seedLegacyWorkspaceVersion(electronApp, 2)
     await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
     /** Welcome can still be read with no workspace open. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ firstLaunch: true })

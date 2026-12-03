@@ -16,6 +16,8 @@ import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFrame
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 import { planPromptUpdate, planPromptTemplateUpdate } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
+import { getFinalizedEntries } from '@shared/domain/prompt-collection/PromptCollection'
+import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 
 /**
  * Exercises production renderer commands before notes have visible controls.
@@ -38,6 +40,15 @@ export const playwrightNoteControls = {
   getNote: (id: string) => notesCollection.get(id),
   /** Reads collection ordering without introducing a note UI. */
   getCollection: (id: string) => promptCollectionsCollection.get(id),
+  /** Reads mixed final ordering through the shared selector before note rows are available. */
+  getFinalizedEntries: (collectionId: string, folder: PromptStatusFolderId) =>
+    getFinalizedEntries(promptCollectionsCollection.get(collectionId)!, folder, ({ kind, id }) => {
+      if (kind === 'prompt') return promptsCollection.get(id)
+      if (kind === 'template') return promptTemplatesCollection.get(id)
+      /** Only standalone notes have status metadata. */
+      const note = notesCollection.get(id)
+      return note?.kind === 'standalone' ? note : undefined
+    }),
   /** Reads owner metadata to assert timestamp and relationship isolation. */
   getOwner: (kind: 'prompt' | 'template', id: string) =>
     (kind === 'prompt' ? promptsCollection : promptTemplatesCollection).get(id),

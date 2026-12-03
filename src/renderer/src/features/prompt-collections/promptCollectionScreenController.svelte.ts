@@ -285,12 +285,7 @@ export const createPromptCollectionScreenController = ({
   /** Finalized prompts in the selected group, ordered by finalization time. */
   const selectedFinalizedPrompts = $derived.by(() => {
     if (!screenCollection || !isFinalMode) return []
-    return collectFinalizedPrompts({
-      collection: screenCollection,
-      statusFolderId: screenMode,
-      statusByPromptId: Object.fromEntries((isTemplateCollection ? promptTemplateQuery.data : promptQuery.data).map((prompt) => [prompt.id, prompt.status])),
-      finalizedAtByPromptId: Object.fromEntries((isTemplateCollection ? promptTemplateQuery.data : promptQuery.data).map((prompt) => [prompt.id, prompt.finalizedAt]))
-    })
+    return collectFinalizedPrompts(screenCollection, screenMode, isTemplateCollection ? templateById : promptById)
   })
   /** Newest-first prompt IDs for the currently selected final status. */
   const orderedFinalizedPromptIds = $derived(

@@ -1,6 +1,6 @@
-import { readOrder, readRecord, rows } from '../helpers/WorkspaceDatabaseHelpers'
+import { readOrder, readRecord, rows, seedLegacyWorkspaceVersion } from '../helpers/WorkspaceDatabaseHelpers'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { PromptStatus } from '@shared/domain/prompt/Prompt'
+import { PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
@@ -93,6 +93,71 @@ const invoke = (page: Page, channel: string, command: object, expectations: obje
 
 describe('Notes persistence and commands', () => {
   for (const kind of ['prompt', 'template'] as const) {
+    test(`${kind} final ordering mixes notes with content and migrates old ties on open`, async ({ testSetup, electronApp }) => {
+      /** Two owners and a standalone note already exist in the source collection. */
+      const { mainWindow, testHelpers } = await startNotes(testSetup, kind)
+      /** Exercise both final layouts across the two collection kinds. */
+      const folder = kind === 'prompt' ? PromptStatusFolderId.Completed : PromptStatusFolderId.Archived
+      /** Full location accepted by the normal note and content commands. */
+      const location = {
+        promptCollectionId: `${kind}-source`, categoryId: null, previousEntryId: null,
+        status: kind === 'prompt' ? PromptStatus.Completed : PromptTemplateStatus.Archived
+      }
+      /** The older note moves into this collection last while retaining its finalization time. */
+      const olderLocation = { ...location, promptCollectionId: `${kind}-target` }
+      await mainWindow.clock.setFixedTime(new Date('2026-10-01T12:00:00Z'))
+      await mainWindow.evaluate(({ source, target }) =>
+        window.playwrightTestControls!.notes.setNoteLocation(source, 'blocker', target),
+      { source: location.promptCollectionId, target: olderLocation })
+      await mainWindow.clock.setFixedTime(new Date('2026-10-02T12:00:00Z'))
+      /** Equal timestamps make the insertion order observable across record kinds. */
+      const id = await mainWindow.evaluate(async ({ kind, location, olderLocation }) => {
+        /** Production commands use the renderer clock for deterministic finalization ties. */
+        const notes = window.playwrightTestControls!.notes
+        /** This note can only become standalone through its owner. */
+        const id = await notes.createAttachedNote(kind, `${kind}-owner`)
+        await notes.detachNote(id)
+        await notes.setOwnerLocation(location.promptCollectionId, `${kind}-neighbor`, location)
+        await notes.setNoteLocation(location.promptCollectionId, id, location)
+        await notes.setOwnerLocation(location.promptCollectionId, `${kind}-owner`, location)
+        await notes.setNoteLocation(olderLocation.promptCollectionId, 'blocker', location)
+        return id
+      }, { kind, location, olderLocation })
+      /** Reader uses the reconciled entity records, including after workspace hydration. */
+      const ordered = () => mainWindow.evaluate(({ collectionId, folder }) =>
+        window.playwrightTestControls!.notes.getFinalizedEntries(collectionId, folder),
+      { collectionId: location.promptCollectionId, folder })
+      /** Fresh ties interleave freely; timestamp sorting moves the older arrival to the end. */
+      const owner = { kind, id: `${kind}-owner` }
+      /** This second owner entered the final status before the split note. */
+      const neighbor = { kind, id: `${kind}-neighbor` }
+      /** Stable identity of the split note in the mixed list. */
+      const note = { kind: 'note', id }
+      /** Older final entry transferred from the other collection. */
+      const older = { kind: 'note', id: 'blocker' }
+      expect((await readRecord(electronApp, 'promptCollection', olderLocation.promptCollectionId))!.statusFolders[folder].entries)
+        .toEqual([])
+      expect((await readRecord(electronApp, 'promptCollection', location.promptCollectionId))!.statusFolders[folder])
+        .toEqual({ ordering: 'finalizedAt', entries: [older, owner, note, neighbor] })
+      expect(await ordered()).toEqual([owner, note, neighbor, older])
+      await testHelpers.clearWorkspaceViaUI()
+      testSetup.selectWorkspaceFixture(WORKSPACE)
+      await testHelpers.setupWorkspaceViaUI()
+      expect(await ordered()).toEqual([owner, note, neighbor, older])
+
+      await testHelpers.clearWorkspaceViaUI()
+      testSetup.selectWorkspaceFixture(WORKSPACE)
+      /** Version 3 saved the same records but lost their cross-kind tie positions. */
+      const { path } = await testSetup.prepareWorkspaceFixture(WORKSPACE)
+      await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(path)} AS fixture`)
+      await seedLegacyWorkspaceVersion(electronApp, 3)
+      await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+      await testHelpers.setupWorkspaceViaUI()
+      expect((await readRecord(electronApp, 'promptCollection', location.promptCollectionId))!.statusFolders[folder])
+        .toEqual({ ordering: 'finalizedAt', entries: [owner, neighbor, older, note] })
+      expect(await ordered()).toEqual([owner, neighbor, note, older])
+    })
+
     test(`${kind} attachment visibility is user-specific, isolated, and restored for finalized owners`, async ({ testSetup, electronApp }) => {
       /** Existing notes fixture exercises real files, SQLite, and renderer mutations. */
       const { mainWindow, testHelpers } = await startNotes(testSetup, kind)
@@ -264,12 +329,14 @@ describe('Notes persistence and commands', () => {
         await mainWindow.evaluate((status) => window.playwrightTestControls!.notes.setOwnerLocation('prompt-target', 'prompt-owner', {
           promptCollectionId: 'prompt-target', categoryId: null, previousEntryId: null, status
         }), PromptStatus.Completed)
-        expect(await invoke(mainWindow, 'detach-note', { noteId: attachedId, modifiedAt: '2026-10-18T12:00:00Z' })).toMatchObject({ success: false, conflict: true })
+        await expect(mainWindow.evaluate((id) => window.playwrightTestControls!.notes.detachNote(id), attachedId))
+          .rejects.toThrow('Cannot detach a finalized owner note')
       }
       await mainWindow.evaluate(({ kind, status }) => window.playwrightTestControls!.notes.setOwnerLocation(`${kind}-target`, `${kind}-owner`, {
         promptCollectionId: `${kind}-target`, categoryId: null, previousEntryId: null, status
       }), { kind, status: PromptStatus.Archived })
-      expect(await invoke(mainWindow, 'detach-note', { noteId: attachedId, modifiedAt: '2026-10-18T12:00:00Z' })).toMatchObject({ success: false, conflict: true })
+      await expect(mainWindow.evaluate((id) => window.playwrightTestControls!.notes.detachNote(id), attachedId))
+        .rejects.toThrow('Cannot detach a finalized owner note')
       await mainWindow.evaluate(async (id) => {
         await window.playwrightTestControls!.notes.updateNote(id, 'Edited while finalized')
         await window.playwrightTestControls!.notes.deleteNote(id)
@@ -278,13 +345,15 @@ describe('Notes persistence and commands', () => {
       const finalId = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.createAttachedNote(kind, `${kind}-owner`), kind)
       expect(await readRecord(electronApp, 'note', finalId)).toMatchObject({ kind: 'attached' })
       /** Cross-library movement is rejected even when the destination status is otherwise valid. */
-      const move = { noteId, sourcePromptCollectionId: `${kind}-source`, modifiedAt: '2026-10-18T12:00:00Z', location: {
-        promptCollectionId: `${kind === 'prompt' ? 'template' : 'prompt'}-target`, categoryId: null, previousEntryId: null, status
-      } }
-      expect(await invoke(mainWindow, 'set-note-location', move)).toMatchObject({ success: false, conflict: true })
-      if (kind === 'template') expect(await invoke(mainWindow, 'set-note-location', {
-        ...move, location: { ...move.location, promptCollectionId: 'template-target', status: PromptStatus.Todo }
-      })).toMatchObject({ success: false, conflict: true })
+      const move = { noteId, source: `${kind}-source`, destination: `${kind === 'prompt' ? 'template' : 'prompt'}-target`, status: PromptStatus.Archived }
+      /** The renderer runs the shared business rules before submitting revision expectations. */
+      const moveNote = (request: typeof move) => mainWindow.evaluate(({ noteId, source, destination, status }) =>
+        window.playwrightTestControls!.notes.setNoteLocation(source, noteId, {
+          promptCollectionId: destination, categoryId: null, previousEntryId: null, status
+        }), request)
+      await expect(moveNote(move)).rejects.toThrow('Note location ownership conflict')
+      if (kind === 'template') await expect(moveNote({ ...move, destination: 'template-target', status: PromptStatus.Todo }))
+        .rejects.toThrow('Note location ownership conflict')
       await mainWindow.evaluate(({ kind, noteId, status }) => window.playwrightTestControls!.notes.setNoteLocation(`${kind}-source`, noteId, {
         promptCollectionId: `${kind}-target`, categoryId: null, previousEntryId: null, status
       }), { kind, noteId, status: PromptStatus.Archived })

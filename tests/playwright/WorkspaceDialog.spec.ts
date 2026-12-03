@@ -2,7 +2,7 @@ import { basename, join } from 'node:path'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
-import { readRecord, rows } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord, rows, seedLegacyWorkspaceVersion } from '../helpers/WorkspaceDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { readUserPersistence, readWorkspaceState, runSqlQuery, runSqlStatement, seedUserPersistence, seedWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
@@ -36,7 +36,7 @@ describe('Managed workspace databases', () => {
     /** Attach only while seeding or inspecting the on-disk test database. */
     const attach = `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`
     await runSqlStatement(electronApp, attach)
-    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 2')
+    await seedLegacyWorkspaceVersion(electronApp, 2)
     await runSqlStatement(electronApp, `CREATE TRIGGER fixture.reject_rename BEFORE UPDATE ON records
       WHEN OLD.kind = 'prompt' BEGIN SELECT RAISE(ABORT, 'test rename failure'); END`)
     await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
@@ -61,7 +61,7 @@ describe('Managed workspace databases', () => {
     expect(await readRecord(electronApp, 'prompt', 'taken')).toMatchObject({ fallbackTitle: 'New Task' })
     expect(await readRecord(electronApp, 'prompt', 'named')).toMatchObject({ title: 'New Prompt' })
     expect(await readRecord(electronApp, 'prompt', 'archived')).toMatchObject({ fallbackTitle: 'New Task 4' })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 3 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 4 }])
     // A later user rename must survive another open after the upgrade has committed.
     await waitForRendererPersistence(mainWindow)
     await runSqlStatement(electronApp, `UPDATE content.records SET data = json_set(data, '$.displayName', 'My Prompts', '$.folderName', 'MyPrompts')

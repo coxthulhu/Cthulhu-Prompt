@@ -889,8 +889,8 @@ describe('shared domain mutation planners', () => {
     /** Prompt projection after completion fields are applied. */
     const completedPrompt = produce(prompt, getUpdateRecipe<'prompt'>(plan[1]!))
     expect(
-      completedCollection.statusFolders[PromptStatusFolderId.Completed].promptIds
-    ).toEqual([prompt.id])
+      completedCollection.statusFolders[PromptStatusFolderId.Completed].entries
+    ).toEqual([{ kind: 'prompt', id: prompt.id }])
     expect(
       completedCollection.statusFolders[PromptStatusFolderId.Active].categoryOrder
         .categories[0]?.entries
@@ -905,7 +905,7 @@ describe('shared domain mutation planners', () => {
   it('resets finalization time when moving between final statuses', () => {
     /** Prompt root whose Completed layout currently owns the prompt. */
     const collection = createCollection('root', 'prompt', null)
-    collection.statusFolders[PromptStatusFolderId.Completed].promptIds = ['prompt']
+    collection.statusFolders[PromptStatusFolderId.Completed].entries = [{ kind: 'prompt', id: 'prompt' }]
     /** Completed prompt carrying the timestamp that Archived must replace. */
     const prompt = {
       id: 'prompt',
@@ -933,9 +933,9 @@ describe('shared domain mutation planners', () => {
     const archivedCollection = produce(collection, getUpdateRecipe<'promptCollection'>(plan[0]!))
     /** Prompt projection after Archived replaces its finalization timestamp. */
     const archivedPrompt = produce(prompt, getUpdateRecipe<'prompt'>(plan[1]!))
-    expect(archivedCollection.statusFolders[PromptStatusFolderId.Completed].promptIds).toEqual([])
-    expect(archivedCollection.statusFolders[PromptStatusFolderId.Archived].promptIds).toEqual([
-      prompt.id
+    expect(archivedCollection.statusFolders[PromptStatusFolderId.Completed].entries).toEqual([])
+    expect(archivedCollection.statusFolders[PromptStatusFolderId.Archived].entries).toEqual([
+      { kind: 'prompt', id: prompt.id }
     ])
     expect(archivedPrompt).toMatchObject({
       status: PromptStatus.Archived,
@@ -1069,14 +1069,14 @@ describe('shared domain mutation planners', () => {
     const projectedDestination = produce(destination, getUpdateRecipe<'promptCollection'>(plan[1]!))
     expect(getMarkdownContentCategoryOrder(projectedSource).categories[0]?.entries).toEqual([])
     expect(
-      projectedDestination.statusFolders[PromptStatusFolderId.Completed].promptIds
-    ).toEqual([prompt.id])
+      projectedDestination.statusFolders[PromptStatusFolderId.Completed].entries
+    ).toEqual([{ kind: 'prompt', id: prompt.id }])
   })
 
   it('clears stale category metadata when restoring a prompt to Uncategorized', () => {
     /** Root whose completed prompt retains its former category metadata. */
     const collection = createCollection('root', 'prompt', 'category')
-    collection.statusFolders[PromptStatusFolderId.Completed].promptIds = ['prompt']
+    collection.statusFolders[PromptStatusFolderId.Completed].entries = [{ kind: 'prompt', id: 'prompt' }]
     /** Completed prompt being restored to the Uncategorized group. */
     const prompt = {
       id: 'prompt',

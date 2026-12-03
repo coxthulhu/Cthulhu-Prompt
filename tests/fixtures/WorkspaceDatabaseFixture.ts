@@ -56,7 +56,7 @@ function addCollection(
       if ('kind' in record && record.kind === 'attached') continue
       const kind = 'promptText' in record ? 'prompt' : 'templateText' in record ? 'template' : 'note'
       if (layout.ordering === 'finalizedAt') {
-        (kind === 'note' ? layout.noteIds : layout.promptIds).push(record.id)
+        layout.entries.push({ kind, id: record.id })
       } else if (!listed.has(record.id)) {
         layout.categoryOrder.categories[0].entries.push({ id: record.id, kind })
       }

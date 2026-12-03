@@ -15,7 +15,7 @@ const createCollection = (
   folderName: id,
   displayName: id,
   statusFolders: createPromptStatusFolderLayouts({
-    promptIds: { [PromptStatusFolderId.Completed]: finalizedPromptIds }
+    finalizedEntries: { [PromptStatusFolderId.Completed]: finalizedPromptIds.map((id) => ({ kind: 'prompt', id })) }
   }),
   settings: {
     collectionDescription: ''
@@ -27,18 +27,10 @@ describe('collectFinalizedPrompts', () => {
     const root = createCollection('root', ['older', 'active', 'newer'])
 
     expect(
-      collectFinalizedPrompts({
-        collection: root,
-        statusFolderId: PromptStatusFolderId.Completed,
-        statusByPromptId: {
-          older: PromptStatus.Completed,
-          active: PromptStatus.Todo,
-          newer: PromptStatus.Completed
-        },
-        finalizedAtByPromptId: {
-          older: '2026-07-09T10:00:00.000Z',
-          newer: '2026-07-09T11:00:00.000Z'
-        }
+      collectFinalizedPrompts(root, PromptStatusFolderId.Completed, {
+        older: { status: PromptStatus.Completed, finalizedAt: '2026-07-09T10:00:00.000Z' },
+        active: { status: PromptStatus.Todo },
+        newer: { status: PromptStatus.Completed, finalizedAt: '2026-07-09T11:00:00.000Z' }
       })
     ).toEqual([
       { contentOwnerId: 'root', promptId: 'newer' },
@@ -53,17 +45,9 @@ describe('collectFinalizedPrompts', () => {
     const finalizedAt = '2026-07-09T11:00:00.000Z'
 
     expect(
-      collectFinalizedPrompts({
-        collection: root,
-        statusFolderId: PromptStatusFolderId.Completed,
-        statusByPromptId: {
-          'newest-priority': PromptStatus.Completed,
-          'older-priority': PromptStatus.Completed
-        },
-        finalizedAtByPromptId: {
-          'newest-priority': finalizedAt,
-          'older-priority': finalizedAt
-        }
+      collectFinalizedPrompts(root, PromptStatusFolderId.Completed, {
+        'newest-priority': { status: PromptStatus.Completed, finalizedAt },
+        'older-priority': { status: PromptStatus.Completed, finalizedAt }
       })
     ).toEqual([
       { contentOwnerId: 'root', promptId: 'newest-priority' },

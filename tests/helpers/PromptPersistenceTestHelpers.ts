@@ -42,7 +42,7 @@ export async function containsPrompt(
   /** A moved or deleted prompt must disappear from its old section. */
   const member = section?.ordering === 'category'
     ? section.categoryOrder.categories.some((group) => group.entries.some((entry) => entry.kind === 'prompt' && entry.id === promptId))
-    : section?.promptIds.includes(promptId)
+    : section?.entries.some((entry) => entry.kind === 'prompt' && entry.id === promptId)
   /** An untitled prompt uses its persisted fallback title. */
   const prompt = await readRecord(app, 'prompt', promptId)
   return Boolean(member && prompt && getPromptDisplayTitle(prompt) === title)

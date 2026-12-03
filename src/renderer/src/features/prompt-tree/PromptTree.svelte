@@ -218,16 +218,7 @@
       return []
     }
 
-    return collectFinalizedPrompts({
-      collection: screenCollection,
-      statusFolderId: screenMode,
-      statusByPromptId: Object.fromEntries(
-        Object.values(screenCollection.kind === 'template' ? templateById : promptById).map((prompt) => [prompt.id, prompt.status])
-      ),
-      finalizedAtByPromptId: Object.fromEntries(
-        Object.values(screenCollection.kind === 'template' ? templateById : promptById).map((prompt) => [prompt.id, prompt.finalizedAt ?? null])
-      )
-    })
+    return collectFinalizedPrompts(screenCollection, screenMode, screenCollection.kind === 'template' ? templateById : promptById)
   })
   /** Loaded active prompt count used to replace an empty status tree with its navigation link. */
   const selectedOrderedPromptCount = $derived.by(() => {

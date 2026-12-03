@@ -4,6 +4,7 @@ import { findCollection, findRecord, readOrder, readRecord, rows } from '../help
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { beginPromptTreeRowDrag, finishActiveDrag, moveActiveDragToTarget } from '../helpers/PromptDragDropHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
+import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 
 /** Real editor and SQLite coverage for repeatable prompts. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -76,7 +77,7 @@ describe('Routine collections', () => {
     await expect.poll(() => readRecord(electronApp, 'prompt', routine.id)).toBeNull()
   })
 
-  test('accepts routine-to-routine moves and rejects moves to task and template libraries', async ({ testSetup, electronApp }) => {
+  test('moves routines and split notes between routine collections and rejects other collection kinds', async ({ testSetup, electronApp }) => {
     /** Exercise the main move command with the same current revisions a renderer sends. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
     await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
@@ -90,9 +91,42 @@ describe('Routine collections', () => {
     const routine = (await findRecord(electronApp, 'prompt', 'title', 'Update the Changelog'))!
     const source = (await findCollection(electronApp, 'MyRoutines', 'routine'))!
     const workspaceId = String((await rows(electronApp, 'SELECT id FROM content.workspace'))[0].id)
+    /** A routine attachment inherits Active and takes the next position when split. */
+    const noteId = await mainWindow.evaluate(async ({ workspaceId, collectionId, routineId }) => {
+      /** Load the full owner before editing its attachment. */
+      const notes = window.playwrightTestControls!.notes
+      await notes.loadCollection(workspaceId, collectionId)
+      /** Keep the stable attachment ID through the split and later status changes. */
+      const id = await notes.createAttachedNote('prompt', routineId)
+      await notes.detachNote(id)
+      return id
+    }, { workspaceId, collectionId: source.id, routineId: routine.id })
+    expect((await readOrder(electronApp, source.id)).categories[0].entries).toEqual([
+      { kind: 'prompt', id: routine.id }, { kind: 'note', id: noteId }
+    ])
+    expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ kind: 'standalone', status: 'Active' })
     for (const [folder, kind] of [['MyTasks', 'prompt'], ['MyTemplates', 'template'], ['OtherRoutines', 'routine']] as const) {
       /** Only the final destination shares the routine workflow. */
       const destination = (await findCollection(electronApp, folder, kind))!
+      /** Archived is valid in all three destination kinds, isolating the same-kind rule. */
+      const archiveNote = mainWindow.evaluate(({ sourceId, destinationId, noteId, status }) =>
+        window.playwrightTestControls!.notes.setNoteLocation(sourceId, noteId, {
+          promptCollectionId: destinationId, categoryId: null, previousEntryId: null, status
+        }), { sourceId: source.id, destinationId: destination.id, noteId, status: PromptTemplateStatus.Archived })
+      if (kind !== 'routine') {
+        await expect(archiveNote).rejects.toThrow('Note location ownership conflict')
+      } else {
+        await archiveNote
+        expect((await readRecord(electronApp, 'promptCollection', destination.id))!.statusFolders.archived.entries)
+          .toEqual([{ kind: 'note', id: noteId }])
+        expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Archived', finalizedAt: expect.any(String) })
+        await mainWindow.evaluate(({ id, noteId, status }) => window.playwrightTestControls!.notes.setNoteLocation(id, noteId, {
+          promptCollectionId: id, categoryId: null, previousEntryId: null, status
+        }), { id: destination.id, noteId, status: PromptTemplateStatus.Active })
+        expect((await readOrder(electronApp, destination.id)).categories[0].entries).toEqual([{ kind: 'note', id: noteId }])
+        expect((await readRecord(electronApp, 'promptCollection', destination.id))!.statusFolders.archived.entries).toEqual([])
+        expect(await readRecord(electronApp, 'note', noteId)).not.toHaveProperty('finalizedAt')
+      }
       const result = await mainWindow.evaluate(async ({ workspaceId, from, to, id }) => {
         /** Send each call through the normal validated Electron channel. */
         const invoke = (channel: string, payload: object) => window.electron.ipcRenderer.invoke(channel, {

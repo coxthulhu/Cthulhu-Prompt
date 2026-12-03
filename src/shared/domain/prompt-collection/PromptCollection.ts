@@ -1,12 +1,13 @@
-import type { PromptPersisted } from '@shared/domain/prompt/Prompt'
+import type { PromptContentStatus, PromptPersisted } from '@shared/domain/prompt/Prompt'
 import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
-import type { PromptEntryRef, PromptTemplateEntryRef, NoteEntryRef } from '@shared/domain/OrderContainer'
+import { removeEntry, type PromptEntryRef, type PromptTemplateEntryRef, type NoteEntryRef } from '@shared/domain/OrderContainer'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
 import {
   PROMPT_STATUS_FOLDERS,
   PROMPT_STATUS_FOLDER_REGISTRY,
-  PromptStatusFolderId
+  PromptStatusFolderId,
+  getPromptStatusFolderDefinition
 } from '@shared/domain/prompt/Prompt'
 
 /** The collection owns the workflow, independently of the stored editor record. */
@@ -25,13 +26,13 @@ export const getCollectionContentKind = (kind: PromptCollectionKind): PromptColl
 /** Singular noun used for content actions and collection summaries. */
 export const collectionItemLabel = { prompt: 'Task', template: 'Template', routine: 'Routine' } as const
 
-/** Ordered prompt or template reference stored inside one category group. */
-export type CategoryOrderEntryRef = PromptEntryRef | PromptTemplateEntryRef | NoteEntryRef
+/** A collection member, identified by its record kind and ID in every status. */
+export type CollectionContentEntry = PromptEntryRef | PromptTemplateEntryRef | NoteEntryRef
 
 /** One category and its ordered active content references. */
 export type CategoryOrderGroup = {
   categoryId: string | null
-  entries: CategoryOrderEntryRef[]
+  entries: CollectionContentEntry[]
 }
 
 /** Ordered categories and their entries within a collection status. */
@@ -45,27 +46,24 @@ export type OrderedPromptStatusFolderLayout = {
   categoryOrder: CategoryOrder
 }
 
-/** Automatically ordered prompt status-folder layout backed by discovered prompt IDs. */
-export type UnorderedPromptStatusFolderLayout = {
+/** The saved order breaks ties between entries with equal finalization times. */
+export type FinalizedStatusFolderLayout = {
   ordering: 'finalizedAt'
-  promptIds: string[]
-  /** Standalone note identities sorted by their finalization times. */
-  noteIds: string[]
+  entries: CollectionContentEntry[]
 }
 
 /** prompt-collection layouts keyed by stable status-folder identity. */
 export type PromptStatusFolderLayouts = {
   [Id in PromptStatusFolderId]: (typeof PROMPT_STATUS_FOLDER_REGISTRY)[Id]['ordering'] extends 'category'
     ? OrderedPromptStatusFolderLayout
-    : UnorderedPromptStatusFolderLayout
+    : FinalizedStatusFolderLayout
 }
 
 /** Optional initial data supplied when constructing registry-backed status-folder layouts. */
 export type PromptStatusFolderLayoutInitialData = {
   categoryOrders?: Partial<Record<PromptStatusFolderId, CategoryOrder>>
-  promptIds?: Partial<Record<PromptStatusFolderId, string[]>>
-  /** Discovered standalone notes in finalized folders. */
-  noteIds?: Partial<Record<PromptStatusFolderId, string[]>>
+  /** Final folder membership in tie-breaking order. */
+  finalizedEntries?: Partial<Record<PromptStatusFolderId, CollectionContentEntry[]>>
 }
 
 /** Creates category ordering for a collection with Uncategorized first. */
@@ -76,8 +74,7 @@ export const createCollectionCategoryOrder = (): CategoryOrder => ({
 /** Creates prompt status-folder layouts from the code-defined registry. */
 export const createPromptStatusFolderLayouts = ({
   categoryOrders = {},
-  promptIds = {},
-  noteIds = {}
+  finalizedEntries = {}
 }: PromptStatusFolderLayoutInitialData = {}): PromptStatusFolderLayouts =>
   Object.fromEntries(
     PROMPT_STATUS_FOLDERS.map((statusFolder) => [
@@ -93,11 +90,31 @@ export const createPromptStatusFolderLayouts = ({
           }
         : {
             ordering: 'finalizedAt',
-            promptIds: promptIds[statusFolder.id] ?? [],
-            noteIds: noteIds[statusFolder.id] ?? []
+            entries: finalizedEntries[statusFolder.id] ?? []
           }
     ])
   ) as PromptStatusFolderLayouts
+
+/** Reads all members of a folder in their stored order across entry kinds. */
+export const getStatusFolderEntries = (layout: OrderedPromptStatusFolderLayout | FinalizedStatusFolderLayout): readonly CollectionContentEntry[] =>
+  layout.ordering === 'category' ? layout.categoryOrder.categories.flatMap((group) => group.entries) : layout.entries
+
+/** Reads matching final entries newest first. Stable sorting preserves the saved order on ties. */
+export const getFinalizedEntries = (
+  collection: PromptCollection,
+  folderId: PromptStatusFolderId,
+  lookup: (entry: CollectionContentEntry) => { status?: PromptContentStatus; finalizedAt?: string | null } | undefined
+): CollectionContentEntry[] => {
+  /** Only final folders participate in timestamp ordering. */
+  const layout = collection.statusFolders[folderId]
+  if (layout.ordering !== 'finalizedAt') return []
+  return layout.entries.flatMap((entry) => {
+    /** The entry kind selects its own authoritative metadata. */
+    const record = lookup(entry)
+    if (!record?.status || getPromptStatusFolderDefinition(record.status).id !== folderId) return []
+    return [{ entry, time: record.finalizedAt ? Date.parse(record.finalizedAt) : -Infinity }]
+  }).sort((left, right) => right.time - left.time).map(({ entry }) => entry)
+}
 
 /** Returns the ordered category IDs owned by one collection. */
 export const getCategoryOrderCategoryIds = (categoryOrder: CategoryOrder): string[] =>
@@ -108,20 +125,18 @@ export const getCategoryOrderCategoryIds = (categoryOrder: CategoryOrder): strin
 /** Removes one content reference from every category group. */
 export const removeCategoryOrderEntry = (
   categoryOrder: CategoryOrder,
-  entry: CategoryOrderEntryRef
+  entry: CollectionContentEntry
 ): CategoryOrder => ({
   categories: categoryOrder.categories.map((category) => ({
     ...category,
-    entries: category.entries.filter(
-      (candidate) => candidate.kind !== entry.kind || candidate.id !== entry.id
-    )
+    entries: removeEntry(category.entries, entry.kind, entry.id)
   }))
 })
 
 /** Finds the category group currently containing one content reference. */
 export const findCategoryOrderEntryCategoryId = (
   categoryOrder: CategoryOrder,
-  entry: CategoryOrderEntryRef
+  entry: CollectionContentEntry
 ): string | null | undefined =>
   categoryOrder.categories.find((category) =>
     category.entries.some(
@@ -132,7 +147,7 @@ export const findCategoryOrderEntryCategoryId = (
 /** Appends one content reference to its requested category or Uncategorized. */
 export const appendCategoryOrderEntry = (
   categoryOrder: CategoryOrder,
-  entry: CategoryOrderEntryRef,
+  entry: CollectionContentEntry,
   categoryId: string | undefined
 ): CategoryOrder => {
   /** Category ID accepted only when its group currently exists. */
@@ -156,7 +171,7 @@ export const appendCategoryOrderEntry = (
 /** Inserts one content reference at a specific position in a category group. */
 export const insertCategoryOrderEntry = (
   categoryOrder: CategoryOrder,
-  entry: CategoryOrderEntryRef,
+  entry: CollectionContentEntry,
   categoryId: string | null,
   previousEntryId: string | null
 ): CategoryOrder => {

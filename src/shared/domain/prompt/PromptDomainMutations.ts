@@ -1,7 +1,7 @@
 import { isPromptTemplateStatus, PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import type { DomainChange, DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
 import { parseIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
-import { getPromptStatusFolderContentIds, planCategoryOrderedEntryMove } from '@shared/domain/markdown-content/MarkdownContent'
+import { getPromptStatusFolderContentIds, planCollectionEntryMove } from '@shared/domain/markdown-content/MarkdownContent'
 import { promptTemplateEntryRef, promptEntryRef } from '@shared/domain/OrderContainer'
 import { getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, PromptStatus, type PromptLocation } from '@shared/domain/prompt/Prompt'
 import { collectionItemLabel, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
@@ -106,7 +106,7 @@ export const planSetPromptLocationDomainMutation: DomainPlanner<SetPromptLocatio
 
   try {
     /** Collection layout updates, empty when the content already sits at this location. */
-    const changes: DomainChange[] = planCategoryOrderedEntryMove({
+    const changes: DomainChange[] = planCollectionEntryMove({
       source,
       sourceStatusFolderId: sourceStatus.id,
       destination,
@@ -114,8 +114,7 @@ export const planSetPromptLocationDomainMutation: DomainPlanner<SetPromptLocatio
       entry,
       content: prompt,
       categoryId: location.categoryId,
-      previousEntryId: location.previousEntryId,
-      finalizedIdsKey: 'promptIds'
+      previousEntryId: location.previousEntryId
     })
     changes.push({
       type: 'update',

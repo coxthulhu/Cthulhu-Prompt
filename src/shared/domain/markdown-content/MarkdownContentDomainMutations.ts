@@ -16,7 +16,7 @@ import {
   placeMarkdownContentInCategoryOrder
 } from '@shared/domain/markdown-content/MarkdownContent'
 import { parseIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
-import { promptEntryRef, promptTemplateEntryRef } from '@shared/domain/OrderContainer'
+import { promptEntryRef, promptTemplateEntryRef, removeEntry } from '@shared/domain/OrderContainer'
 import {
   getContentStatusFolderEntryStatus,
   getPromptStatusFolderDefinition,
@@ -30,7 +30,7 @@ import {
 import {
   collectionItemLabel,
   removeCategoryOrderEntry,
-  type CategoryOrderEntryRef,
+  type CollectionContentEntry,
   type PromptCollectionContentKind
 } from '@shared/domain/prompt-collection/PromptCollection'
 import {
@@ -450,7 +450,7 @@ const createConflict = (reason: string, targets: DomainTarget[]): DomainMutation
 const createContentEntryRef = (
   kind: PromptCollectionContentKind,
   contentId: string
-): CategoryOrderEntryRef =>
+): CollectionContentEntry =>
   kind === 'prompt' ? promptEntryRef(contentId) : promptTemplateEntryRef(contentId)
 
 /** Summary-compatible markdown fields required by the shared movement planner. */
@@ -537,7 +537,7 @@ const createDeletePlanner = (
           if (layout.ordering === 'category') {
             layout.categoryOrder = removeCategoryOrderEntry(layout.categoryOrder, entry)
           } else {
-            layout.promptIds = layout.promptIds.filter((id) => id !== command.contentId)
+            layout.entries = removeEntry(layout.entries, entry.kind, entry.id)
           }
         }
       }

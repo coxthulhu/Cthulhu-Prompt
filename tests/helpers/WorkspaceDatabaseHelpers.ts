@@ -1,8 +1,8 @@
 import type { ElectronApplication } from 'playwright'
 import type { DomainEntityMap } from '@shared/domain/DomainChanges'
 import type { Project } from '@shared/domain/workspace/Project'
-import type { PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
-import { runSqlQuery, toSqlText } from './UserPersistenceHelpers'
+import type { PromptCollection, PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
+import { runSqlQuery, runSqlStatement, toSqlText } from './UserPersistenceHelpers'
 
 /** Workspace entities that can be inspected independently of the renderer cache. */
 type Kind = 'prompt' | 'promptTemplate' | 'promptCollection' | 'note' | 'category'
@@ -13,6 +13,27 @@ export const rows = async (app: ElectronApplication, sql: string) => {
   const result = await runSqlQuery(app, sql)
   if (!result.success) throw new Error(result.error)
   return result.rows!
+}
+
+/** Writes the actual pre-v4 collection format to an attached fixture before testing migration. */
+export const seedLegacyWorkspaceVersion = async (app: ElectronApplication, version: 2 | 3): Promise<void> => {
+  for (const row of await rows(app, "SELECT data FROM fixture.records WHERE kind = 'promptCollection'")) {
+    /** The fixture builder produces current-format collection records. */
+    const collection: PromptCollection = JSON.parse(String(row.data))
+    for (const folder of ['completed', 'archived'] as const) {
+      /** Legacy files retained order within each of these two lists. */
+      const { entries } = collection.statusFolders[folder]
+      /** Simulate the old writer independently of the production migration. */
+      const legacy = {
+        ordering: 'finalizedAt',
+        promptIds: entries.filter((entry) => entry.kind !== 'note').map((entry) => entry.id),
+        noteIds: entries.filter((entry) => entry.kind === 'note').map((entry) => entry.id)
+      }
+      await runSqlStatement(app, `UPDATE fixture.records SET data = json_set(data, '$.statusFolders.${folder}', json(${toSqlText(JSON.stringify(legacy))}))
+        WHERE kind = 'promptCollection' AND id = ${toSqlText(collection.id)}`)
+    }
+  }
+  await runSqlStatement(app, `PRAGMA fixture.user_version = ${version}`)
 }
 
 /** Reads one serialized domain record by a known SQL predicate. */

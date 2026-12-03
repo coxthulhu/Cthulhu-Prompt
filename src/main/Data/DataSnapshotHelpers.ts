@@ -1,6 +1,6 @@
 import type { Note } from '@shared/domain/note/Note'
 import type { PromptPersisted } from '@shared/domain/prompt/Prompt'
-import type { CategoryOrder, PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+import type { CategoryOrder, CollectionContentEntry, PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
@@ -19,13 +19,6 @@ export type PromptTemplateCommittedEntry = CommittedEntry<
 /** Category and revision loaded from the workspace database. */
 export type CategoryCommittedEntry = CommittedEntry<Category, Record<string, never>>
 
-const filterLoadedEntityIds = <TData, TPersistenceFields>(
-  entityIds: string[],
-  getEntry: (entityId: string) => CommittedEntry<TData, TPersistenceFields> | null
-): string[] => {
-  return entityIds.filter((entityId) => getEntry(entityId) !== null)
-}
-
 const getLoadedEntries = <TData, TPersistenceFields>(
   entityIds: string[],
   getEntry: (entityId: string) => CommittedEntry<TData, TPersistenceFields> | null
@@ -37,11 +30,9 @@ const getLoadedEntries = <TData, TPersistenceFields>(
     })
 }
 
-export const filterLoadedPromptIds = (promptIds: string[]): string[] => {
-  return filterLoadedEntityIds(promptIds, (promptId) =>
-    data.prompt.committedStore.getEntry(promptId)
-  )
-}
+/** Keeps references backed by a committed record of the corresponding kind. */
+const isLoadedEntry = (entry: CollectionContentEntry): boolean =>
+  data[entry.kind === 'template' ? 'promptTemplate' : entry.kind].committedStore.getEntry(entry.id) !== null
 
 /** Filters category groups and entries to entities loaded in authoritative stores. */
 const filterLoadedCategoryOrder = (categoryOrder: CategoryOrder): CategoryOrder => ({
@@ -55,13 +46,7 @@ const filterLoadedCategoryOrder = (categoryOrder: CategoryOrder): CategoryOrder 
     return [
       {
         ...category,
-        entries: category.entries.filter((entry) =>
-          entry.kind === 'note'
-            ? data.note.committedStore.getEntry(entry.id) !== null
-            : entry.kind === 'prompt'
-            ? data.prompt.committedStore.getEntry(entry.id) !== null
-            : data.promptTemplate.committedStore.getEntry(entry.id) !== null
-        )
+        entries: category.entries.filter(isLoadedEntry)
       }
     ]
   })
@@ -125,10 +110,7 @@ export const buildPromptCollectionSnapshot = (
               }
             : {
                 ...layout,
-                noteIds: layout.noteIds.filter((id) => data.note.committedStore.getEntry(id)),
-                promptIds: promptCollection.kind === 'template'
-                  ? layout.promptIds.filter((id) => data.promptTemplate.committedStore.getEntry(id))
-                  : filterLoadedPromptIds(layout.promptIds)
+                entries: layout.entries.filter(isLoadedEntry)
               }
         ])
       ) as typeof promptCollection.statusFolders

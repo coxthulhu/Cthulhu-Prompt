@@ -208,8 +208,8 @@ describe('prompt mutations', () => {
       source.statusFolders[PromptStatusFolderId.Active].categoryOrder.categories[0]
         ?.entries
     ).toEqual([])
-    expect(destination.statusFolders[PromptStatusFolderId.Completed].promptIds).toEqual([
-      PROMPT_ID
+    expect(destination.statusFolders[PromptStatusFolderId.Completed].entries).toEqual([
+      { kind: 'prompt', id: PROMPT_ID }
     ])
     expect(promptClientState).toEqual({ id: PROMPT_ID, isEdited: true })
 
