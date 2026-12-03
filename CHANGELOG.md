@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.42
+
+### New Features
+
+- **Standalone Notes** - You can now create standalone notes to help organize your thoughts alongside your prompts. Use the Separate Note button in an attached note's header to turn it into its own note with a title and body. Standalone notes appear after the prompt they came from and as italic entries in the prompt tree, open in the single-prompt screen, and can be moved, completed, archived, restored, and deleted like your other prompts.
+
+### Feature Updates
+
+- The attached note header's chevron expands and collapses the note, and the toolbar note button only adds or deletes it, replacing the show/hide button and its menu.
+- Deleting a collection or project requires typing confirm in a dialog that names it and warns that this cannot be undone, in place of the acknowledgement checkbox.
+- Dialogs focus their first field when they open, selecting its text, or their confirm or Close button when they have no fields. Enter confirms a dialog whose only field is a text field.
+- Prompts opened from the prompt tree center on a line 35% down the collection that scales with the window height, and the tree highlight follows the prompt crossing that line while scrolling.
+- Collections scroll faster and load their editors faster.
+- New Tab collection tiles show a navigate chevron on hover or focus in place of trailing details such as the Open tag.
+
+### Bug Fixes & Technical Changes
+
+- Workspaces are upgraded to file version 4, which keeps completed and archived notes in one list with the tasks, routines, and templates finalized beside them. Earlier versions of the app can't open upgraded workspaces.
+- The Windows Installer download in release notes is labeled Recommended.
+
 ## 0.0.41
 
 ### New Features
