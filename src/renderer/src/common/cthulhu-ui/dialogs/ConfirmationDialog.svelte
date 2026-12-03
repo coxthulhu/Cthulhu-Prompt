@@ -1,19 +1,22 @@
 <script lang="ts">
   import { Trash2, type LucideIcon } from '@lucide/svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
-  import SelectionIndicator from '@renderer/common/cthulhu-ui/forms/SelectionIndicator.svelte'
+  import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
+  import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
+  import WarningBox from '@renderer/common/cthulhu-ui/layout/WarningBox.svelte'
 
-  /** Shared confirmation with an optional required acknowledgement. */
+  /** Shared confirmation with an optional typed confirmation word. */
   type Props = {
     open?: boolean
     title: string
+    subtitle?: string
     description: string
     confirmText: string
     variant?: 'destructive' | 'informational'
     icon?: LucideIcon
     closeOnOutsideClick?: boolean
-    /** Shows the red acknowledgement section and gates confirmation when supplied. */
-    confirmationText?: string
+    /** Action completing "Type confirm to …"; when supplied, warns that it cannot be undone and gates confirmation. */
+    typedConfirmationAction?: string
     confirmTestId?: string
     oncancel?: () => void
     onconfirm?: () => void
@@ -23,38 +26,48 @@
   let {
     open = $bindable(false),
     title,
+    subtitle,
     description,
     confirmText,
     variant = 'destructive',
     icon = Trash2,
     closeOnOutsideClick = true,
-    confirmationText,
+    typedConfirmationAction,
     confirmTestId,
     oncancel,
     onconfirm
   }: Props = $props()
 
-  /** Whether the user has acknowledged this opening of the dialog. */
-  let acknowledged = $state(false)
+  /** Word the user must type to enable a gated confirmation. */
+  const TYPED_CONFIRMATION_WORD = 'confirm'
 
-  // Side effect: require a fresh acknowledgement after the dialog closes.
+  /** Text typed into the confirmation field during this opening of the dialog. */
+  let typedConfirmation = $state('')
+  /** Whether the typed text matches the confirmation word, ignoring case and surrounding spaces. */
+  const isTypedConfirmationMatched = $derived(
+    typedConfirmation.trim().toLowerCase() === TYPED_CONFIRMATION_WORD
+  )
+
+  // Side effect: require the word to be typed again after the dialog closes.
   $effect(() => {
-    if (!open) acknowledged = false
+    if (!open) typedConfirmation = ''
   })
 </script>
 
-<!-- Shared confirmation appearance and optional destructive-action acknowledgement. -->
+<!-- Shared confirmation appearance and optional typed confirmation for irreversible actions. -->
 <Dialog
   bind:open
   class="w-full max-w-[520px]"
   {icon}
   {title}
+  {subtitle}
   submitText={confirmText}
   submitIcon={icon}
-  submitDisabled={!!confirmationText && !acknowledged}
+  submitDisabled={!!typedConfirmationAction && !isTypedConfirmationMatched}
+  submitOnEnter={false}
   submitVariant={variant === 'destructive' ? 'danger' : 'accent'}
   submitTestId={confirmTestId}
-  showSeparators={confirmationText || variant === 'informational' ? 'hidden' : false}
+  showSeparators={typedConfirmationAction || variant === 'informational' ? 'hidden' : false}
   {closeOnOutsideClick}
   scrollBody
   {oncancel}
@@ -62,26 +75,25 @@
 >
   <div
     class="cthulhuUiConfirmationDialogContent"
-    data-compact={variant === 'destructive' && !confirmationText}
+    data-compact={variant === 'destructive' && !typedConfirmationAction}
   >
-    <p class="cthulhuUiConfirmationDialogMessage text-base">{description}</p>
-    {#if confirmationText}
-      <label class="cthulhuUiConfirmationDialogAcknowledgement text-base">
-        <span class="cthulhuUiConfirmationDialogCheckbox">
-          <input
-            class="cthulhuUiConfirmationDialogCheckboxInput"
-            type="checkbox"
-            bind:checked={acknowledged}
-          />
-          <SelectionIndicator
-            control="checkbox"
-            checked={acknowledged}
-            variant="danger"
-            class="cthulhuUiConfirmationDialogCheckboxMark"
-          />
+    {#if typedConfirmationAction}
+      <WarningBox title="This cannot be undone" {description} />
+      <label class="cthulhuUiConfirmationDialogTypedField">
+        <span class="cthulhuUiConfirmationDialogTypedPrompt text-sm leading-5">
+          Type
+          <ValuePill variant="code" text={TYPED_CONFIRMATION_WORD} />
+          to {typedConfirmationAction}.
         </span>
-        <span>{confirmationText}</span>
+        <TextInput
+          bind:value={typedConfirmation}
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={TYPED_CONFIRMATION_WORD}
+        />
       </label>
+    {:else}
+      <p class="cthulhuUiConfirmationDialogMessage text-base">{description}</p>
     {/if}
   </div>
 </Dialog>
@@ -103,41 +115,13 @@
     min-width: 0;
   }
 
-  .cthulhuUiConfirmationDialogAcknowledgement {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 8px 16px;
-    border: 1px solid var(--ui-danger-muted-border);
-    border-radius: 8px;
-    background: var(--ui-danger-normal-surface);
-    color: var(--ui-normal-text);
+  .cthulhuUiConfirmationDialogTypedField {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
   }
 
-  .cthulhuUiConfirmationDialogCheckbox {
-    position: relative;
-    flex: 0 0 17px;
-    height: 17px;
-    margin-top: 2px;
-  }
-
-  .cthulhuUiConfirmationDialogCheckboxInput {
-    position: absolute;
-    inset: 0;
-    width: 17px;
-    height: 17px;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  /* The native input above the mark receives pointer input. */
-  :global(.cthulhuUiConfirmationDialogCheckboxMark) {
-    pointer-events: none;
-  }
-
-  /* The transparent native input hides its own outline, so the visible mark draws the shared focus outline. */
-  .cthulhuUiConfirmationDialogCheckboxInput:focus-visible + :global(.cthulhuUiConfirmationDialogCheckboxMark) {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
+  .cthulhuUiConfirmationDialogTypedPrompt {
+    color: var(--ui-secondary-text);
   }
 </style>

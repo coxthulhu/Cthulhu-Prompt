@@ -214,8 +214,9 @@
 <ConfirmationDialog
   open={deletePromptCollectionTarget !== null}
   title="Delete Collection"
+  subtitle={deletePromptCollectionTarget?.displayName}
   description={`This collection and everything inside it will be permanently deleted, including ${deletePromptCollectionTarget?.kind === 'prompt' ? 'completed and archived tasks' : 'archived items'}.`}
-  confirmationText="Yes, I want to delete this collection and all of its contents."
+  typedConfirmationAction="delete this collection"
   confirmText="Delete collection"
   confirmTestId="prompt-collection-confirm-delete-button"
   oncancel={() => {

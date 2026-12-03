@@ -26,6 +26,8 @@
     showSeparators?: boolean | 'hidden'
     closeOnOutsideClick?: boolean
     submitDisabled?: boolean
+    /** Lets Enter in the dialog's only text field confirm; false makes the user reach the primary action. */
+    submitOnEnter?: boolean
     cancelDisabled?: boolean
     submitTestId?: string
     cancelTestId?: string
@@ -57,6 +59,7 @@
     showSeparators = true,
     closeOnOutsideClick = false,
     submitDisabled = false,
+    submitOnEnter = true,
     cancelDisabled = false,
     submitTestId,
     cancelTestId,
@@ -106,7 +109,7 @@
 
   /** Confirms the dialog when Enter is pressed in its only field and that field is a text field. */
   const handleBodyKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.isComposing) return
+    if (!submitOnEnter || event.key !== 'Enter' || event.isComposing) return
     /** Buttons and options count as fields, so a text field with any of them never confirms on Enter. */
     const fields = getFields()
     if (fields.length !== 1 || event.target !== fields[0] || !isTextField(fields[0])) return

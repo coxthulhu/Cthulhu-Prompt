@@ -87,27 +87,33 @@ describe('Dialog focus', () => {
     await expect(errorDialog.getByRole('button', { name: 'Close', exact: true }).last()).toBeFocused()
   })
 
-  test('focuses the acknowledgement checkbox without confirming on Enter', async ({ testSetup }) => {
+  test('focuses the typed confirmation field and confirms only from the Delete button', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()
     await mainWindow.getByTestId('delete-selected-prompt-collection-menu-item').click()
-    /** Destructive confirmation gated by its acknowledgement checkbox. */
+    /** Destructive confirmation gated by typing the confirmation word. */
     const confirmation = mainWindow.getByRole('dialog', { name: 'Delete Collection' })
-    /** Acknowledgement that is the dialog's only field. */
-    const checkbox = confirmation.getByRole('checkbox')
-    await expect(checkbox).toBeFocused()
+    /** Typed confirmation field that is the dialog's only field. */
+    const typedField = confirmation.getByRole('textbox', { name: 'Type confirm to delete this collection.' })
+    /** Delete action enabled once the word matches. */
+    const confirmDelete = confirmation.getByTestId('prompt-collection-confirm-delete-button')
+    await expect(typedField).toBeFocused()
 
-    // Checking the acknowledgement enables Delete, but Enter in the checkbox still leaves the dialog open.
-    await mainWindow.keyboard.press('Space')
-    await expect(checkbox).toBeChecked()
-    await expect(confirmation.getByTestId('prompt-collection-confirm-delete-button')).toBeEnabled()
+    // Typing the word enables Delete, but Enter in the field still leaves the dialog open.
+    await mainWindow.keyboard.type('confirm')
+    await expect(confirmDelete).toBeEnabled()
     await mainWindow.keyboard.press('Enter')
     await expect(confirmation).toBeVisible()
-    await expect(checkbox).toBeFocused()
-    await mainWindow.keyboard.press('Escape')
+    await expect(typedField).toBeFocused()
+
+    // Tabbing past Cancel reaches Delete, where Enter confirms the deletion.
+    await mainWindow.keyboard.press('Tab')
+    await mainWindow.keyboard.press('Tab')
+    await expect(confirmDelete).toBeFocused()
+    await mainWindow.keyboard.press('Enter')
     await expect(confirmation).toHaveCount(0)
-    await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Development Tools')
+    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
   })
 
   test('focuses and selects the selected project name when Manage Projects opens to an existing project', async ({ testSetup }) => {

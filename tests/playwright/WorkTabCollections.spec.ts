@@ -192,7 +192,7 @@ describe('Work Tab Collections', () => {
     const deleteSidebarCollection = async (): Promise<void> => {
       await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()
       await mainWindow.getByTestId('delete-selected-prompt-collection-menu-item').click()
-      await confirmation.getByRole('checkbox').check()
+      await confirmation.getByRole('textbox').fill('confirm')
       await confirmation.getByTestId('prompt-collection-confirm-delete-button').click()
       await expect(confirmation).toHaveCount(0)
     }

@@ -285,8 +285,9 @@
 <ConfirmationDialog
   open={pendingDeleteDraft !== null}
   title="Delete Project"
+  subtitle={pendingDeleteDraft?.name.trim()}
   description="This project and everything in its collections will be permanently deleted when you save your changes."
-  confirmationText="Yes, I want to delete this project and all of its contents."
+  typedConfirmationAction="delete this project"
   confirmText="Delete project"
   confirmTestId="manage-projects-confirm-delete-button"
   oncancel={() => {

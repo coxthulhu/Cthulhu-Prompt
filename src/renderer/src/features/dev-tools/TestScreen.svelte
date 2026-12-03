@@ -254,6 +254,8 @@
   let togglePressed = $state(true)
   let ErrorDialogOpen = $state(false)
   let ConfirmationDialogOpen = $state(false)
+  /** Visibility of the confirmation sample that requires typing the confirmation word. */
+  let typedConfirmationDialogOpen = $state(false)
   /** Gallery popup visibility remains controllable while user dismissal is disabled. */
   let popupOpen = $state(false)
   /** Live toggle demonstrates interaction blocking without replacing popup content. */
@@ -1030,6 +1032,16 @@
                   }}
                 />
               </div>
+              <div class="component-sample">
+                {@render componentLabel('ConfirmationDialog: typed confirmation')}
+                <Button
+                  icon={Trash2}
+                  text="Open typed ConfirmationDialog"
+                  onclick={() => {
+                    typedConfirmationDialogOpen = true
+                  }}
+                />
+              </div>
             </div>
           </div>
         </CardSurface>
@@ -1200,6 +1212,18 @@
   confirmText="Delete"
   onconfirm={() => {
     ConfirmationDialogOpen = false
+  }}
+/>
+
+<ConfirmationDialog
+  bind:open={typedConfirmationDialogOpen}
+  title="Delete Collection"
+  subtitle="Product Work"
+  description="This collection and everything inside it will be permanently deleted, including completed and archived tasks."
+  typedConfirmationAction="delete this collection"
+  confirmText="Delete collection"
+  onconfirm={() => {
+    typedConfirmationDialogOpen = false
   }}
 />
 

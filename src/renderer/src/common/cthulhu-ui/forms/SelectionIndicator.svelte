@@ -6,12 +6,10 @@
     control: 'checkbox' | 'radio' | 'copy'
     /** Whether the owning picker row is the current selection. */
     checked: boolean
-    /** Checked color treatment; danger marks destructive acknowledgements. */
-    variant?: 'accent' | 'danger'
     class?: string
   }
 
-  let { control, checked, variant = 'accent', class: className }: Props = $props()
+  let { control, checked, class: className }: Props = $props()
 </script>
 
 <!-- Decorative state mark; the owning row button carries the accessible pressed state. -->
@@ -19,7 +17,6 @@
   class={mergeClasses('cthulhuUiSelectionIndicator', className)}
   data-control={control}
   data-checked={checked ? 'true' : 'false'}
-  data-variant={variant}
   aria-hidden="true"
 >
   {#if control === 'checkbox'}
@@ -56,11 +53,6 @@
     background: var(--ui-accent-action-hover-fill);
     border-color: var(--ui-accent-normal-border);
     color: var(--ui-normal-text);
-  }
-
-  .cthulhuUiSelectionIndicator[data-control='checkbox'][data-checked='true'][data-variant='danger'] {
-    background: var(--ui-danger-selection-fill);
-    border-color: var(--ui-danger-selection-border);
   }
 
   .cthulhuUiSelectionIndicator[data-control='radio'] {

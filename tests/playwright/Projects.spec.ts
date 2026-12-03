@@ -24,13 +24,13 @@ const fillProject = async (page: Page, name: string, abbreviation: string): Prom
   await projectDialog(page).getByTestId('manage-project-abbreviation-input').fill(abbreviation)
 }
 
-/** Stages deletion of one saved project through the required acknowledgement. */
+/** Stages deletion of one saved project through the required typed confirmation. */
 const deleteProject = async (page: Page, projectId: string): Promise<void> => {
   await projectDialog(page).getByTestId(`manage-project-selector-${projectId}`).click()
   await projectDialog(page).getByTestId('manage-projects-delete-button').click()
   /** Destructive confirmation shown above Manage Projects. */
   const confirmation = page.getByRole('dialog', { name: 'Delete Project' })
-  await confirmation.getByRole('checkbox').check()
+  await confirmation.getByRole('textbox').fill('confirm')
   await confirmation.getByTestId('manage-projects-confirm-delete-button').click()
   await expect(confirmation).toHaveCount(0)
 }
@@ -179,13 +179,14 @@ describe('Persisted projects', () => {
     // A subsequent editor command must use the relocated persistence path.
     await mainWindow.evaluate(() => window.playwrightTestControls!.notes.renameOwner('prompt', 'task', 'After Rename'))
     expect(await projectPrompt(electronApp, 'RenamedProject', 'After Rename').then(Boolean)).toBe(true)
-    // Deleting a saved project requires the acknowledgement and waits for Save.
+    // Deleting a saved project requires the typed confirmation and waits for Save.
     await openProjectSettings(mainWindow, projectId)
     await dialog.getByTestId('manage-projects-delete-button').click()
     /** Destructive confirmation shown above Manage Projects. */
     const confirmation = mainWindow.getByRole('dialog', { name: 'Delete Project' })
+    await expect(confirmation.getByTestId('dialog-subtitle')).toHaveText('Renamed Project')
     await expect(confirmation.getByTestId('manage-projects-confirm-delete-button')).toBeDisabled()
-    await confirmation.getByRole('checkbox').check()
+    await confirmation.getByRole('textbox', { name: 'Type confirm to delete this project.' }).fill('confirm')
     await confirmation.getByTestId('manage-projects-confirm-delete-button').click()
     await expect(confirmation).toHaveCount(0)
     await expect(dialog.locator(projectSelectorItems)).toHaveCount(0)

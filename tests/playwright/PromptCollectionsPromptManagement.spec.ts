@@ -2601,7 +2601,7 @@ describe('Prompt collection prompt management', () => {
     const dialog = mainWindow.locator('[role="dialog"][aria-label="Delete Task"]')
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('text=Delete Task')).toBeVisible()
-    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await expect(dialog.getByRole('textbox')).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled()
 
     await dialog.locator('button:has-text("Delete")').click()

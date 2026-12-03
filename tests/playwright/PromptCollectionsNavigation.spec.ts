@@ -210,9 +210,9 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       '[role="dialog"][aria-label="Delete Collection"]'
     )
     await expect(deleteTemplateCollectionDialog).toBeVisible()
-    await expect(deleteTemplateCollectionDialog.getByRole('checkbox')).not.toBeChecked()
+    await expect(deleteTemplateCollectionDialog.getByRole('textbox')).toHaveValue('')
     await expect(deleteTemplateCollectionDialog.getByRole('button', { name: 'Delete collection' })).toBeDisabled()
-    await deleteTemplateCollectionDialog.getByRole('checkbox').check()
+    await deleteTemplateCollectionDialog.getByRole('textbox').fill('confirm')
     await expect(deleteTemplateCollectionDialog.getByRole('button', { name: 'Delete collection' })).toBeEnabled()
     await deleteTemplateCollectionDialog.getByRole('button', { name: 'Cancel' }).click()
 
@@ -616,20 +616,19 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(deleteDialog).toContainText(
       'This collection and everything inside it will be permanently deleted, including completed and archived tasks.'
     )
-    /** Acknowledgement must gate deletion and reset after dismissing the dialog. */
-    const acknowledgement = deleteDialog.getByRole('checkbox', {
-      name: 'Yes, I want to delete this collection and all of its contents.'
-    })
-    /** Destructive action remains unavailable until explicitly acknowledged. */
+    await expect(deleteDialog).toContainText('This cannot be undone')
+    await expect(deleteDialog.getByTestId('dialog-subtitle')).toHaveText('Development Tools')
+    /** Typed confirmation must gate deletion and reset after dismissing the dialog. */
+    const typedField = deleteDialog.getByRole('textbox', { name: 'Type confirm to delete this collection.' })
+    /** Destructive action remains unavailable until the confirmation word is typed. */
     const confirmDelete = deleteDialog.getByRole('button', { name: 'Delete collection' })
-    await expect(acknowledgement).not.toBeChecked()
+    await expect(typedField).toHaveValue('')
     await expect(confirmDelete).toBeDisabled()
-    await acknowledgement.focus()
-    await mainWindow.keyboard.press('Space')
+    await typedField.fill('confir')
+    await expect(confirmDelete).toBeDisabled()
+    // The word matches regardless of case and surrounding spaces.
+    await typedField.fill(' Confirm ')
     await expect(confirmDelete).toBeEnabled()
-    await acknowledgement.uncheck()
-    await expect(confirmDelete).toBeDisabled()
-    await acknowledgement.check()
     await expect
       .poll(async () =>
         Math.abs((await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)) - scrollTopBefore)
@@ -639,7 +638,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(deleteDialog).toBeHidden()
     await mainWindow.locator(SELECTED_PROMPT_COLLECTION_ACTIONS_BUTTON).click()
     await mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM).click()
-    await expect(acknowledgement).not.toBeChecked()
+    await expect(typedField).toHaveValue('')
     await expect(confirmDelete).toBeDisabled()
     await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
   })
