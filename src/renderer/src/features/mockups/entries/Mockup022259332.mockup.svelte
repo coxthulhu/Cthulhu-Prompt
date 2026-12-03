@@ -38,7 +38,6 @@
     Search,
     Settings,
     Trash2,
-    TriangleAlert,
     Zap,
     X,
     type LucideIcon,
@@ -47,10 +46,13 @@
   import * as monaco from 'monaco-editor'
   import { estimateTokenCount } from 'tokenx'
   import ResizeSash from '@renderer/common/cthulhu-ui/layout/ResizeSash.svelte'
+  import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
+  import WarningBox from '@renderer/common/cthulhu-ui/layout/WarningBox.svelte'
 
   // Standalone snapshot of a work tab's collection screen beside its Tab Collection Sidebar: all fixtures,
   // controls, and mutations live here. Only third-party Svelte/icons/Monaco/token counting, the host's
-  // palette/theme, and the shared ResizeSash are reused. Editor sizing uses application defaults.
+  // palette/theme, and the shared ResizeSash, ValuePill, and WarningBox are reused. Editor sizing uses
+  // application defaults.
   // Snapshot: project breadcrumb, sidebar status accordion and prompt tree with scroll-follow selection,
   // attached notes, arrow-key field navigation, shared wheel scrolling, and drag/drop between both panes.
   // No workspace, IPC, settings, or domain mutations are used; Show All and Open in editor are inert.
@@ -3238,32 +3240,16 @@
       </header>
       <div class="base-confirmation-content">
         {#if confirmation.typedConfirmation !== undefined}
-          <div role="note"
-            style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--ui-danger-muted-border); border-radius: 8px; background: var(--ui-danger-normal-surface);">
-            <span style="display: flex; flex: 0 0 auto; margin-top: 1px; color: var(--ui-danger-icon-glyph);">
-              <TriangleAlert size={18} aria-hidden="true" />
-            </span>
-            <div style="display: grid; gap: 2px; min-width: 0;">
-              <strong class="text-sm leading-5" style="color: var(--ui-normal-text); font-weight: var(--font-weight-semibold);">This cannot be undone</strong>
-              <p class="text-sm leading-5" style="margin: 0; color: var(--ui-secondary-text);">{confirmation.description}</p>
-            </div>
-          </div>
+          <WarningBox title="This cannot be undone" description={confirmation.description} />
           <label style="display: grid; gap: 8px; min-width: 0;">
             <span class="text-sm leading-5" style="color: var(--ui-secondary-text);">
               Type
-              <span style="padding: 1px 6px; border: 1px solid var(--ui-neutral-normal-border); border-radius: 4px; background: var(--ui-neutral-normal-surface); color: var(--ui-normal-text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: var(--font-weight-semibold);">{TYPED_CONFIRMATION_WORD}</span>
+              <ValuePill variant="code" text={TYPED_CONFIRMATION_WORD} />
               to delete this collection.
             </span>
-            <span style="position: relative; display: block; min-width: 0;">
-              <input class="base-name-input text-sm" style="padding-right: 40px;" type="text" autocomplete="off"
-                spellcheck="false" placeholder={TYPED_CONFIRMATION_WORD} bind:this={typedConfirmationInput}
-                bind:value={confirmation.typedConfirmation} />
-              {#if isTypedConfirmationMatched}
-                <span style="position: absolute; top: 50%; right: 14px; display: flex; transform: translateY(-50%); color: var(--ui-success-normal-text); pointer-events: none;">
-                  <Check size={16} aria-hidden="true" />
-                </span>
-              {/if}
-            </span>
+            <input class="base-name-input text-sm" type="text" autocomplete="off"
+              spellcheck="false" placeholder={TYPED_CONFIRMATION_WORD} bind:this={typedConfirmationInput}
+              bind:value={confirmation.typedConfirmation} />
           </label>
         {:else}
           <p class="text-base">{confirmation.description}</p>

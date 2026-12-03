@@ -81,6 +81,7 @@
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
+  import WarningBox from '@renderer/common/cthulhu-ui/layout/WarningBox.svelte'
 
   /** Stable identity for the Test Screen accordion demo. */
   const TEST_ACCORDION_PERSISTENCE_ID = 'test-screen-prompt-status'
@@ -593,7 +594,7 @@
           <div class="component-section-content">
             {@render componentTitle(
               'Card and rows',
-              'Card, display row, setting row, value pill, and count display composition.'
+              'Card, display row, setting row, value pill and inline code value pill, and count display composition.'
             )}
 
             <Card label="Card: Workspace details">
@@ -631,6 +632,12 @@
                 {/snippet}
               </ControlRow>
             </Card>
+
+            <p class="text-sm leading-5">
+              ValuePill code: Type
+              <ValuePill variant="code" text="confirm" />
+              to continue.
+            </p>
           </div>
         </CardSurface>
       </div>
@@ -920,7 +927,7 @@
           <div class="component-section-content">
             {@render componentTitle(
               'Message Rows',
-              'Warnings and validation errors.'
+              'Warnings, validation errors, and the irreversible-action warning box.'
             )}
 
             <div class="stack">
@@ -931,6 +938,13 @@
               <div class="component-sample">
                 {@render componentLabel('MessageRow: danger')}
                 <MessageRow text="Collection name is required." variant="danger" />
+              </div>
+              <div class="component-sample">
+                {@render componentLabel('WarningBox')}
+                <WarningBox
+                  title="This cannot be undone"
+                  description="This collection and everything inside it will be permanently deleted, including completed and archived prompts."
+                />
               </div>
             </div>
           </div>

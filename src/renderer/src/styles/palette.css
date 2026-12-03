@@ -90,6 +90,8 @@
 
   /* Danger */
   --ui-danger-normal-surface: oklch(0.396 0.133 25.723 / 22%);
+  /* Stronger danger tint for irreversible-action warnings, between the normal surface and the action fill. */
+  --ui-danger-emphasis-surface: oklch(0.396 0.133 25.723 / 40%);
   --ui-danger-normal-ring: oklch(0.696 0.196 32.321 / 40%);
   --ui-danger-muted-border: oklch(0.704 0.191 22.216 / 18%);
   --ui-danger-muted-hover-border: oklch(0.704 0.191 22.216 / 19.1%);
