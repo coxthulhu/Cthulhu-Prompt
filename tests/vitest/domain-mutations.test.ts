@@ -1233,9 +1233,10 @@ describe('shared category-ordered entry moves', () => {
     status: PromptStatus.Todo
   }
 
-  it('excludes notes from category content IDs', () => {
+  it('includes standalone notes in category entry IDs', () => {
     expect(getCategoryContentIds(createNoteCollection(), PromptStatusFolderId.Active, 'category')).toEqual([
-      'prompt'
+      'prompt',
+      'note'
     ])
   })
 

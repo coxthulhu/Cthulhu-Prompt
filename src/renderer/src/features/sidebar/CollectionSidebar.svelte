@@ -112,6 +112,8 @@
   const categoryQuery = liveCollections.categories
   const promptQuery = liveCollections.prompts
   const promptTemplateQuery = liveCollections.promptTemplates
+  /** Standalone notes count toward their status groups. */
+  const noteQuery = liveCollections.notes
 
   const selectedWorkspace = $derived.by(() => {
     const selectedWorkspaceId = workspaceSelection.selectedWorkspaceId
@@ -178,8 +180,11 @@
   const collectionKind = $derived(screenCollection?.kind ?? 'prompt')
   /** Selects template records only for template libraries. */
   const isTemplateCollection = $derived(collectionKind === 'template')
-  /** Exact group counts shown in the accordion headers. */
-  const selectedPromptStatusCounts = $derived(getPromptStatusGroupCounts(screenCollection, isTemplateCollection ? promptTemplateQuery.data.map((template) => ({ ...template, status: template.status ?? PromptTemplateStatus.Active })) : promptQuery.data))
+  /** Exact group counts shown in the accordion headers, including standalone notes. */
+  const selectedPromptStatusCounts = $derived(getPromptStatusGroupCounts(screenCollection, [
+    ...(isTemplateCollection ? promptTemplateQuery.data.map((template) => ({ ...template, status: template.status ?? PromptTemplateStatus.Active })) : promptQuery.data),
+    ...noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [note] : [])
+  ]))
   /** Category workflows are always present; finalized groups follow their toggles. */
   const visibleStatusGroups = $derived(
     sidebarPromptStatusGroups.filter((group) =>

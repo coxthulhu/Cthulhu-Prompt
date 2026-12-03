@@ -28,6 +28,8 @@
     status?: PromptContentStatus
     // Whether this prompt has been edited during the current renderer session.
     isEdited?: boolean
+    /** Standalone notes show italic labels. */
+    isNote?: boolean
     isActive: boolean
     isDragging: boolean
     isPromptDragActive: boolean
@@ -53,6 +55,7 @@
     promptTitle,
     status,
     isEdited = false,
+    isNote = false,
     isActive,
     isDragging,
     isPromptDragActive,
@@ -131,7 +134,7 @@
         class="prompt-tree-selection-control"
       />
     {/if}
-    <span class="sidebarPromptTreeSettingsLabel prompt-tree-prompt-label min-w-0 truncate text-sm">{promptTitle}</span>
+    <span class="sidebarPromptTreeSettingsLabel prompt-tree-prompt-label min-w-0 truncate text-sm" class:italic={isNote}>{promptTitle}</span>
     {#if count !== undefined}
       <span class="prompt-tree-row-count text-xs leading-4 tabular-nums">{count}</span>
     {/if}

@@ -142,7 +142,7 @@ export const getOrderedMarkdownContentIds = (
     category.entries.flatMap((entry) => (entry.kind === kind ? [entry.id] : []))
   )
 
-/** Returns one category group's ordered prompt or template IDs; notes are not content rows. */
+/** Returns one category group's ordered entry IDs, including standalone notes rendered beside content. */
 export const getCategoryContentIds = (
   promptCollection: PromptCollection,
   statusFolderId: PromptStatusFolderId,
@@ -150,7 +150,7 @@ export const getCategoryContentIds = (
 ): string[] =>
   getMarkdownContentCategoryOrder(promptCollection, statusFolderId).categories
     .find((group) => group.categoryId === categoryId)
-    ?.entries.flatMap((entry) => (entry.kind === getCollectionContentKind(promptCollection.kind) ? [entry.id] : [])) ?? []
+    ?.entries.map((entry) => entry.id) ?? []
 
 /** Returns prompt IDs owned by one exact status folder regardless of ordering behavior. */
 export const getPromptStatusFolderContentIds = (

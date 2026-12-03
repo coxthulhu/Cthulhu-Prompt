@@ -1,10 +1,13 @@
 import { NO_TEMPLATE_LABEL, TEMPLATE_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
 import type { PromptFull, PromptTemplateReference } from '@shared/domain/prompt/Prompt'
 import type { PromptTemplateFull } from '@shared/domain/prompt-template/PromptTemplate'
+import type { StandaloneNote } from '@shared/domain/note/Note'
 
-/** Editor view model for one full prompt or template, shared by the collection and single-prompt screens. */
+/** Editor view model for one full prompt, template, or standalone note, shared by the collection and single-prompt screens. */
 export type MarkdownContentDraftRecord = {
   id: string
+  /** Marks a standalone note, whose text is its note body. */
+  isNote?: boolean
   /** Attached note identity projected alongside the owner's editor data. */
   attachedNoteId?: string
   title: string
@@ -56,6 +59,17 @@ export const buildPromptDraftRecord = (
     isEdited
   }
 }
+
+/** Projects a standalone note with its session edit marker. */
+export const buildNoteDraftRecord = (note: StandaloneNote, isEdited: boolean): MarkdownContentDraftRecord => ({
+  id: note.id,
+  isNote: true,
+  title: note.title,
+  fallbackTitle: note.fallbackTitle,
+  modifiedAt: note.modifiedAt,
+  text: note.noteText,
+  isEdited
+})
 
 /** Projects a full template with its session edit marker. */
 export const buildTemplateDraftRecord = (

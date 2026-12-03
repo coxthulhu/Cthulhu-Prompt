@@ -47,6 +47,8 @@
     status?: import('@shared/domain/prompt/Prompt').PromptContentStatus
     isEdited?: boolean
     compactLayout?: boolean
+    /** Standalone notes use italic titles, note metadata, and no Copy button. */
+    isNote?: boolean
   }
 </script>
 
@@ -105,7 +107,8 @@
     finalizedAt = null,
     status = PromptStatus.Todo,
     isEdited = false,
-    compactLayout = false
+    compactLayout = false,
+    isNote = false
   }: PromptEditorTitleRowProps = $props()
 
   /** Shared Monaco search implementation keeps title decoration ranges consistent with counts. */
@@ -348,7 +351,7 @@
     <div class="prompt-editor-title-copy grid min-w-0 gap-1">
       {#if onTitleChange}
         <div class="prompt-editor-title-field">
-          <div class="prompt-editor-title-highlights text-sm leading-5" aria-hidden="true">
+          <div class="prompt-editor-title-highlights text-sm leading-5" class:italic={isNote} aria-hidden="true">
             <div
               class="prompt-editor-title-mirror"
               bind:this={titleMirror}
@@ -379,6 +382,7 @@
             onselect={handleSelectionChange}
             onscroll={syncTitleScroll}
             class="prompt-editor-title-input text-sm leading-5"
+            class:italic={isNote}
           />
         </div>
       {:else}
@@ -386,6 +390,15 @@
       {/if}
 
       <EditorMetadataRow class="prompt-editor-metadata-row">
+        {#if isNote}
+          <span class="prompt-editor-metadata-note italic" data-testid="prompt-note-label">Note</span>
+          <SeparatorDot />
+          {#if finalizedAt}
+            <span data-testid="prompt-finalized-time" title={finalizedFullLabel}>{finalizedLabel}</span>
+          {:else if modifiedAt}
+            <span data-testid="prompt-modified-time" title={modifiedFullLabel}>{modifiedUpdatedLabel}</span>
+          {/if}
+        {:else}
         {#if metadataTemplateLabel}
           <span
             class="prompt-editor-metadata-template"
@@ -414,6 +427,7 @@
             {finalizedLabel}
           </span>
         {/if}
+        {/if}
       </EditorMetadataRow>
     </div>
   </div>
@@ -426,6 +440,7 @@
         {onTemplateSelect}
         {onTemplateSelectAndCopy}
         templateSelectionState={metadataTemplateState}
+        canCopy={!isNote}
         {copyLabel}
         {copyTitle}
         onCopySuccess={handleCopySuccess}
@@ -617,6 +632,10 @@
   /* Find-selected title text exposes the yellow mirror instead of the native selection tint. */
   .prompt-editor-title-field:has(.prompt-editor-title-match[data-current='true']) .prompt-editor-title-input::selection {
     background-color: var(--ui-ghost-surface);
+  }
+
+  .prompt-editor-metadata-note {
+    color: var(--ui-normal-text);
   }
 
   .prompt-editor-metadata-template {

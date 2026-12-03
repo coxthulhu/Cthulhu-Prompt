@@ -4,7 +4,7 @@
   import { getPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
   import { emptyItemsLabel } from '@renderer/common/emptyStateText'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
-  import { Loader } from '@lucide/svelte'
+  import { Loader, Notebook, type LucideIcon } from '@lucide/svelte'
   import {
     createDroppableStateRegistry,
     type DroppableAllowedEdges,
@@ -42,7 +42,8 @@
     setCategoryTreeExpandedStateWithAutosave,
     setPromptCollectionSelectedEntryIdWithAutosave
   } from '@renderer/data/UiState/TabViewState'
-  import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+  import type { CollectionContentEntry, PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
+  import type { StandaloneNote } from '@shared/domain/note/Note'
   import { getPromptStatusFolderDefinition, PROMPT_STATUS_FOLDER_REGISTRY, type Prompt } from '@shared/domain/prompt/Prompt'
   import { getMarkdownContentCategoryOrder } from '@shared/domain/markdown-content/MarkdownContent'
   import {
@@ -133,6 +134,12 @@
   const promptTemplateQuery = liveCollections.promptTemplates
   /** Live category metadata used by the selected collection's tree projection. */
   const categoryQuery = liveCollections.categories
+  const noteQuery = liveCollections.notes
+  const noteClientStateQuery = liveCollections.noteClientStates
+  /** Standalone notes indexed by ID; they appear as italic entries beside prompts and templates. */
+  const standaloneNoteById = $derived.by<Record<string, StandaloneNote>>(() =>
+    Object.fromEntries(noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [[note.id, note]] : []))
+  )
 
   const promptTreeTitleById = $derived.by(() => {
     const titlesById: Record<string, string> = {}
@@ -147,13 +154,16 @@
     for (const template of promptTemplateQuery.data) {
       titlesById[template.id] = getPromptTitleText(template)
     }
+    for (const note of Object.values(standaloneNoteById)) {
+      titlesById[note.id] = getPromptTitleText(note)
+    }
 
     return titlesById
   })
-  // Maps prompt IDs to the session-latched edited state displayed by prompt-tree accents.
+  // Maps prompt and note IDs to the session-latched edited state displayed by prompt-tree accents.
   const promptEditedById = $derived.by(() =>
     Object.fromEntries(
-      promptClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
+      [...promptClientStateQuery.data, ...noteClientStateQuery.data].map((clientState) => [clientState.id, clientState.isEdited])
     )
   )
   const promptById = $derived.by(() => {
@@ -218,22 +228,21 @@
       return []
     }
 
-    return collectFinalizedPrompts(screenCollection, screenMode, screenCollection.kind === 'template' ? templateById : promptById)
+    return collectFinalizedPrompts(screenCollection, screenMode, { ...(screenCollection.kind === 'template' ? templateById : promptById), ...standaloneNoteById })
   })
+  /** Whether a loaded entry belongs to this category-ordered tree; templates have only Active. */
+  const isEntryInTree = (entry: CollectionContentEntry): boolean => {
+    if (entry.kind === 'template') return Boolean(templateById[entry.id])
+    /** Prompts and notes carry the exact status that places them in this workflow. */
+    const record = entry.kind === 'note' ? standaloneNoteById[entry.id] : promptById[entry.id]
+    return record !== undefined && getPromptStatusFolderDefinition(record.status).id === screenMode
+  }
   /** Loaded active prompt count used to replace an empty status tree with its navigation link. */
   const selectedOrderedPromptCount = $derived.by(() => {
     if (!screenCollection || isFinalMode) return 0
 
     return getMarkdownContentCategoryOrder(screenCollection, screenMode).categories.reduce(
-      (count, group) =>
-        count +
-        group.entries.filter(
-          (entry) =>
-            entry.kind === 'template'
-              ? Boolean(templateById[entry.id])
-              : Boolean(promptById[entry.id]) &&
-                getPromptStatusFolderDefinition(promptById[entry.id]!.status).id === screenMode
-        ).length,
+      (count, group) => count + group.entries.filter(isEntryInTree).length,
       0
     )
   })
@@ -413,7 +422,9 @@
     collectionId: string,
     promptId: string,
     title: string,
-    contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
+    contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind,
+    /** Overrides the ghost's content-kind icon, as standalone notes do. */
+    ghostIcon?: LucideIcon
   ): DraggableOptions<PromptHandleDragPayload, PromptHandleDropPayload> => ({
     dragType: PROMPT_HANDLE_DRAG_TYPE,
     payload: {
@@ -421,7 +432,7 @@
       location: getPromptLocation(collectionId, promptId),
       contentKind
     },
-    createGhost: () => createPromptDragGhost(title, contentKind),
+    createGhost: () => createPromptDragGhost(title, contentKind, ghostIcon),
     onDragStart: promptDragController.handleDragStart,
     onDragFinish: promptDragController.handleDragFinish
   })
@@ -687,12 +698,7 @@
         /** Loaded active entries projected in CategoryOrder group order. */
         const groups = getMarkdownContentCategoryOrder(screenCollection, screenMode).categories
         /** Uncategorized content shown without a category header. */
-        const uncategorizedEntries = groups[0]?.entries.filter((entry) =>
-          entry.kind === 'template'
-            ? Boolean(templateById[entry.id])
-            : Boolean(promptById[entry.id]) &&
-              getPromptStatusFolderDefinition(promptById[entry.id]!.status).id === screenMode
-        ) ?? []
+        const uncategorizedEntries = groups[0]?.entries.filter(isEntryInTree) ?? []
         for (const [entryIndex, entry] of uncategorizedEntries.entries()) {
           items.push({
             id: contentPromptRowId(screenCollection.id, entry.id),
@@ -712,12 +718,7 @@
           const category = categoryById[group.categoryId]
           if (!category) continue
           /** Loaded active content retained for this category row. */
-          const categoryEntries = group.entries.filter((entry) =>
-            entry.kind === 'template'
-              ? Boolean(templateById[entry.id])
-              : Boolean(promptById[entry.id]) &&
-                getPromptStatusFolderDefinition(promptById[entry.id]!.status).id === screenMode
-          )
+          const categoryEntries = group.entries.filter(isEntryInTree)
           const isExpanded = getPromptTreeCategoryExpandedState(category.id)
           /** Whether this category header is the first rendered active tree row. */
           const isFirstTreeRow = items.length === 0
@@ -928,9 +929,10 @@
     promptIdToPromptNavigationRow(props.row.promptId)
   )}
   {@const isDragging = isPromptRowDragging(props.row.collection.id, props.row.promptId)}
-  {@const promptContent = props.row.collection.kind === 'template'
+  {@const note = standaloneNoteById[props.row.promptId]}
+  {@const promptContent = note ?? (props.row.collection.kind === 'template'
     ? templateById[props.row.promptId]!
-    : promptById[props.row.promptId]!}
+    : promptById[props.row.promptId]!)}
   {@const promptTitle =
     promptTreeTitleById[props.row.promptId] ?? getPromptTitleText(promptContent)}
 
@@ -941,8 +943,9 @@
       collectionId={props.row.categoryId ?? props.row.collection.id}
       promptId={props.row.promptId}
       {promptTitle}
-      status={promptById[props.row.promptId]?.status}
+      status={props.row.collection.kind === 'template' ? undefined : (note ?? promptById[props.row.promptId])?.status}
       isEdited={promptEditedById[props.row.promptId] ?? false}
+      isNote={note !== undefined}
       {isActive}
       {isDragging}
       {isPromptDragActive}
@@ -965,7 +968,8 @@
         props.row.collection.id,
         props.row.promptId,
         promptTitle,
-        props.row.collection.kind
+        props.row.collection.kind,
+        note ? Notebook : undefined
       )}
       onPromptSelect={handlePromptTreePromptSelect}
     />

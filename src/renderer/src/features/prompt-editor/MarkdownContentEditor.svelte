@@ -1,11 +1,12 @@
 <script lang="ts">
   import { collectionItemLabel, getCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
-  import { Repeat } from '@lucide/svelte'
+  import { Notebook, Repeat } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'
   import AttachedNoteButton from './AttachedNoteButton.svelte'
   import AttachedNoteSection from './AttachedNoteSection.svelte'
   import { ATTACHED_NOTE_HEADER_HEIGHT_PX, getAttachedNoteSectionHeight, getNoteSizingWithPrompt, getPromptSizingWithNote, type AttachedNoteLayout } from './attachedNoteSizing'
-  import { createAttachedNote, setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
+  import { createAttachedNote, detachNote, setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
+  import { notesCollection } from '@renderer/data/Collections/NotesCollection'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { compactGuid } from '@shared/utilities/compactGuid'
   import { registerKeyboardScope } from '@renderer/common/keyboardRouter'
@@ -18,7 +19,7 @@
   import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
   import { setSinglePromptNoteFractionWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
   import { createPromptEditorModelUri, monaco } from '@renderer/common/Monaco'
-  import { PROMPT_STATUS_FOLDER_REGISTRY, PromptStatus, type PromptContentStatus } from '@shared/domain/prompt/Prompt'
+  import { isFinalPromptStatus, PROMPT_STATUS_FOLDER_REGISTRY, PromptStatus, type PromptContentStatus } from '@shared/domain/prompt/Prompt'
   import type { TextMeasurement } from '@renderer/data/UiState/cache/measuredHeightCache'
   import type { PromptHandleDropPayload } from '@renderer/features/prompt-drag-drop/promptHandleDrag'
   import { promptEntryDragState } from '@renderer/features/prompt-drag-drop/promptEntryDragState.svelte.ts'
@@ -80,6 +81,7 @@
     workspaceId,
     promptDraftRecord,
     contentKind = 'prompt',
+    isNote = false,
     metadataTemplateLabel = 'Template',
     metadataTemplateState = 'not-selected',
     modelUri = createPromptEditorModelUri(promptId),
@@ -115,7 +117,8 @@
     onStatusChange,
     onMoveUp,
     onMoveDown,
-    onPromptTreeDrop
+    onPromptTreeDrop,
+    onSeparateNote
   }: {
     /** Card renders a virtual-row card; screen fills the single-prompt editor with resizable editors. */
     layout?: 'card' | 'screen'
@@ -139,6 +142,8 @@
       isEdited: boolean
     }
     contentKind?: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
+    /** Renders a standalone note in its collection instead of the collection's prompt or template. */
+    isNote?: boolean
     metadataTemplateLabel?: string | null
     metadataTemplateState?: 'not-selected' | 'no-template' | 'selected'
     modelUri?: monaco.Uri
@@ -181,10 +186,14 @@
     onMoveUp: () => Promise<boolean>
     onMoveDown: () => Promise<boolean>
     onPromptTreeDrop: (dropPayload: PromptHandleDropPayload | null) => void | Promise<void>
+    /** Reveals a note separated from this editor's attachment; omitted where separation is unavailable. */
+    onSeparateNote?: (noteId: string) => void
   } = $props()
 
-  /** Names editor actions for the current task, template, or routine. */
-  const itemLabel = $derived(collectionItemLabel[contentKind])
+  /** Names editor actions for the current task, template, routine, or note. */
+  const itemLabel = $derived(isNote ? 'Note' : collectionItemLabel[contentKind])
+  /** Only templates themselves show the template parameter bar. */
+  const showsTemplateParameters = $derived(contentKind === 'template' && !isNote)
   const systemSettings = getSystemSettingsContext()
   const promptNavigation = getPromptNavigationContext()
   /** Shared typography and line budget before the prompt and its note divide it. */
@@ -214,7 +223,7 @@
   )
   // Derive the template-only parameter bar height for rendering and virtual-row sizing.
   const subtitleBarHeightPx = $derived(
-    contentKind === 'template' ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+    showsTemplateParameters ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   )
   /** Editor locations remain bound to the screen that mounted this editor. */
   const editorViewStates = getTabStateContext()?.editorViewStates
@@ -307,6 +316,16 @@
     onInteraction?.()
     const { note, visible } = attachment
     void runIpcBestEffort(() => setAttachedNoteVisible(workspaceId!, note.id, !visible))
+  }
+
+  /** Converts the attachment into a standalone note after this owner, then reveals the new note. */
+  const separateAttachedNote = (): void => {
+    /** Identity retained by the standalone note. */
+    const noteId = attachment!.note.id
+    /** The optimistic detach applies synchronously, so the note exists before navigation. */
+    const detachment = detachNote(noteId)
+    onSeparateNote!(noteId)
+    void runIpcBestEffort(() => detachment)
   }
 
   /** Tracks note focus independently and fulfills only the Add Note focus request. */
@@ -716,6 +735,7 @@
     {contentKind}
     contentLabel={itemLabel.toLowerCase()}
     title={promptTreeTitle}
+    ghostIcon={isNote ? Notebook : undefined}
     {isDragEnabled}
     {onPromptTreeDrop}
   />
@@ -724,7 +744,8 @@
 <!-- Title, metadata, status accent, and toolbar shared by both layouts. -->
 {#snippet titleArea()}
   <PromptEditorTitleArea
-    icon={contentKind === 'routine' ? Repeat : undefined}
+    icon={isNote ? Notebook : contentKind === 'routine' ? Repeat : undefined}
+    {isNote}
     {findRequest}
     title={promptData.draft.title}
     draftText={promptData.draft.text}
@@ -761,7 +782,9 @@
     compactLayout={compactTitleLayout}
   >
     {#snippet trailingActions()}
-      <AttachedNoteButton noteId={attachment?.note.id} noteText={attachment?.note.noteText} onadd={addAttachedNote} />
+      {#if !isNote}
+        <AttachedNoteButton noteId={attachment?.note.id} noteText={attachment?.note.noteText} onadd={addAttachedNote} />
+      {/if}
       {#if onOpen}
         <IconButton
           icon={Maximize2}
@@ -786,7 +809,7 @@
 
 <!-- Template-only parameter bar shared by both layouts. -->
 {#snippet subtitleBar()}
-  {#if contentKind === 'template'}
+  {#if showsTemplateParameters}
     <EditorSubtitleBar
       icon={Layers}
       title="Template Parameters"
@@ -846,7 +869,7 @@
         findRowHandlers.requestImmediateHydration = request
       }}
       onViewStateCapture={(viewStateJson) => {
-        if (!workspaceId || (!promptsCollection.has(promptId) && !promptTemplatesCollection.has(promptId))) return
+        if (!workspaceId || (!promptsCollection.has(promptId) && !promptTemplatesCollection.has(promptId) && !notesCollection.has(promptId))) return
         if (editorViewStates && viewStateJson) editorViewStates[promptId] = viewStateJson
       }}
       onHydrationChange={handleHydrationChange}
@@ -895,6 +918,7 @@
         overflowPadding={layout === 'screen' ? SCREEN_NOTE_OVERFLOW_PADDING : `${OVERFLOW_TOP_PADDING_PX + monacoHeightPx + PROMPT_EDITOR_BODY_PADDING_BOTTOM_PX + PROMPT_EDITOR_SEPARATOR_HEIGHT_PX * 2 + ATTACHED_NOTE_HEADER_HEIGHT_PX + PROMPT_EDITOR_BODY_PADDING_TOP_PX}px ${OVERFLOW_RIGHT_PADDING_PX}px ${OVERFLOW_BOTTOM_PADDING_PX}px ${OVERFLOW_LEFT_PADDING_PX}px`}
         {scrollToWithinWindowBand}
         ontoggle={toggleAttachedNote}
+        onseparate={onSeparateNote && !isFinalPromptStatus(status) ? separateAttachedNote : undefined}
         {onInteraction}
         onEditorLifecycle={handleNoteEditorLifecycle}
         {hasEditingFocus}

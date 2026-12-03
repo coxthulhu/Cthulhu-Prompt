@@ -45,7 +45,8 @@
     status = PromptStatus.Todo,
     isEdited = false,
     titleAreaHeightPx,
-    compactLayout = false
+    compactLayout = false,
+    isNote = false
   }: Props = $props()
 </script>
 
@@ -88,6 +89,7 @@
     {status}
     {isEdited}
     {compactLayout}
+    {isNote}
   >
     {#snippet trailingActions()}
       {@render renderTrailingActions?.()}

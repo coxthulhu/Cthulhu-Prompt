@@ -9,6 +9,8 @@
     /** Attached-note and open-editor actions supplied by the owning editor. */
     trailingActions?: Snippet
     draftText: string
+    /** Standalone notes omit the Copy button. */
+    canCopy?: boolean
     copyText?: string
     onTemplateSelect?: () => void
     onTemplateSelectAndCopy?: () => void
@@ -24,6 +26,7 @@
   let {
     trailingActions,
     draftText,
+    canCopy = true,
     copyText,
     onTemplateSelect,
     onTemplateSelectAndCopy,
@@ -37,7 +40,7 @@
 </script>
 
 <IconButtonBar>
-  {#if !onTemplateSelectAndCopy || templateSelectionState !== 'not-selected'}
+  {#if canCopy && (!onTemplateSelectAndCopy || templateSelectionState !== 'not-selected')}
     <CopyButton
       text={copyText ?? draftText}
       label={copyLabel}

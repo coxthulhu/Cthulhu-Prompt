@@ -3,7 +3,7 @@
   import { getPromptNavigationContext } from '@renderer/app/PromptNavigationContext.svelte.ts'
   import type { Action } from 'svelte/action'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
-  import { GripVertical } from '@lucide/svelte'
+  import { GripVertical, type LucideIcon } from '@lucide/svelte'
   import {
     draggable,
     type DragFinishResult,
@@ -23,6 +23,7 @@
     contentKind = 'prompt',
     contentLabel = 'task',
     title,
+    ghostIcon,
     isDragEnabled = true,
     onPromptTreeDrop
   }: {
@@ -31,6 +32,8 @@
     contentKind?: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
     contentLabel?: string
     title: string
+    /** Overrides the drag ghost's content-kind icon, as standalone notes do. */
+    ghostIcon?: LucideIcon
     isDragEnabled?: boolean
     onPromptTreeDrop: (dropPayload: PromptHandleDropPayload | null) => void | Promise<void>
   } = $props()
@@ -70,7 +73,7 @@
       location: getPromptLocation(promptCollectionId, promptId),
       contentKind
     },
-    createGhost: () => createPromptDragGhost(title, contentKind),
+    createGhost: () => createPromptDragGhost(title, contentKind, ghostIcon),
     onDragStart: handleDragStart,
     onDragFinish: handleDragFinish
   })

@@ -4,7 +4,7 @@ import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
 import { loadAttachedNoteUiStates } from '../Queries/AttachedNoteUiStateQuery'
 import { WorkspaceStateDataAccess } from '../Persistence/sqlite/WorkspaceStateDataAccess'
 import { createAttachedNoteUiStateKey } from '@shared/domain/ui-state/AttachedNoteUiState'
-import { getCollectionNoteIds } from '@shared/domain/note/Note'
+import { getCollectionNoteIds, getStandaloneNoteIds } from '@shared/domain/note/Note'
 import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
@@ -137,7 +137,7 @@ const buildWorkspaceLoadPayloadFromData = async (workspaceId: string, requestedP
       if (!loadedPromptCollectionIds.includes(id)) removeCollectionFromTabSession(session, id)
     }
     for (const { data: collection } of promptCollections) {
-      pruneCollectionTabViews(session, collection.id, getPromptCollectionCategoryIds(collection), getMarkdownContentIds(collection), notes.map((note) => note.id))
+      pruneCollectionTabViews(session, collection.id, getPromptCollectionCategoryIds(collection), [...getMarkdownContentIds(collection), ...getStandaloneNoteIds(collection)], notes.map((note) => note.id))
     }
     writeTabSession(session)
   }

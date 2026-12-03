@@ -5,16 +5,20 @@ import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
+import { notesCollection } from '@renderer/data/Collections/NotesCollection'
+import { setNoteLocation } from '@renderer/data/Mutations/NoteMutations'
+import type { StandaloneNote } from '@shared/domain/note/Note'
 import { markPromptClientStateEdited } from '@renderer/data/Collections/PromptClientStateCollection'
 import { markPromptTemplateClientStateEdited } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 
-/** Reads a complete current location from canonical content and its collection ordering. */
+/** Reads a complete current location from canonical content or a standalone note and its collection ordering. */
 export const getPromptLocation = (promptCollectionId: string, promptId: string): PromptLocation => {
   /** Loaded collection identifies the prompt or template collection. */
   const collection = promptCollectionsCollection.get(promptCollectionId)!
-  /** Canonical content includes the exact status, including In Progress within Active. */
-  const prompt = (collection.kind === 'template' ? promptTemplatesCollection : promptsCollection).get(promptId)!
+  /** Canonical entry includes the exact status, including In Progress within Active. */
+  const prompt = (collection.kind === 'template' ? promptTemplatesCollection : promptsCollection).get(promptId) ??
+    notesCollection.get(promptId) as StandaloneNote
   /** Physical layout owning this prompt's ordering. */
   const layout = collection.statusFolders[getPromptStatusFolderDefinition(prompt.status ?? (collection.kind === 'template' ? PromptTemplateStatus.Active : PromptStatus.Todo)).id]
   /** Current category order is authoritative for manually ordered locations. */
@@ -52,8 +56,9 @@ export const getPromptStatusLocation = (promptCollectionId: string, promptId: st
   }
 }
 
-/** Sets a prompt or template location through the single shared atomic IPC mutation. */
+/** Sets a prompt, template, or standalone note location through its shared atomic IPC mutation. */
 export const setPromptLocation = async (sourcePromptCollectionId: string, promptId: string, location: PromptLocation): Promise<void> => {
+  if (notesCollection.has(promptId)) return setNoteLocation(sourcePromptCollectionId, promptId, location)
   /** Source collection identifies the content kind used by both planners. */
   const source = promptCollectionsCollection.get(sourcePromptCollectionId)!
   /** Current location determines whether a template move should mark its editor as edited. */

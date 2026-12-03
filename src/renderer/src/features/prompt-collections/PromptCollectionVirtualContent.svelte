@@ -23,6 +23,7 @@
   } from '@shared/domain/prompt/Prompt'
   import PromptEditor from '../prompt-editor/PromptEditor.svelte'
   import PromptTemplateEditor from '../prompt-editor/PromptTemplateEditor.svelte'
+  import NoteEditor from '../prompt-editor/NoteEditor.svelte'
   import PromptCopyWorkflow from '../prompt-editor/PromptCopyWorkflow.svelte'
   import {
     clampMonacoHeightPx,
@@ -155,6 +156,8 @@
     initialScrollTopPx: number
     scrollToWithinWindowBandForRows: ScrollToWithinWindowBand
     onAddPrompt: (target: PromptCollectionDividerTarget) => void
+    /** Reveals and focuses a note separated from the attachment of an editor owned by contentOwnerId. */
+    onSeparateNote: (contentOwnerId: string, noteId: string) => void
     /** Holds sidebar selection after an editor edit or control activation. */
     onPromptInteraction: (target: PromptCollectionPromptTarget) => void
     onManageCategories: () => void
@@ -207,6 +210,7 @@
     initialScrollTopPx,
     scrollToWithinWindowBandForRows,
     onAddPrompt,
+    onSeparateNote,
     onPromptInteraction,
     onManageCategories,
     onDeletePrompt,
@@ -260,8 +264,8 @@
           getMonacoHeightFromRowPx(
             measuredRowHeightPx,
             getPromptEditorTitleAreaWidthPx(cardWidthPx, true),
-            compactLayoutMaxWidthPx,
-            isTemplateCollection ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+            getCompactLayoutMaxWidthPx(promptId),
+            getSubtitleBarHeightPx(promptId)
           ),
           sizing
         )
@@ -316,9 +320,12 @@
     finalizedAt: null
   }
   const isTemplateCollection = $derived(contentKind === 'template')
-  const compactLayoutMaxWidthPx = $derived(
-    isTemplateCollection ? PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX : undefined
-  )
+  /** Compact title-layout breakpoint for one entry; notes use the template breakpoint. */
+  const getCompactLayoutMaxWidthPx = (promptId: string): number | undefined =>
+    isTemplateCollection || promptDraftById[promptId]!.isNote ? PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX : undefined
+  /** Template parameter bar height for one entry; prompts and notes have none. */
+  const getSubtitleBarHeightPx = (promptId: string): number =>
+    isTemplateCollection && !promptDraftById[promptId]!.isNote ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   const ContentEditorRow = $derived(
     isTemplateCollection ? PromptTemplateEditor : PromptEditor
   )
@@ -396,8 +403,8 @@
           getPromptEditorTitleAreaWidthPx(cardWidthPx, true),
           heightPx,
           getPromptSizingWithNote(promptEditorSizingConfig, systemSettings.attachedNoteReservedLines, attachment),
-          compactLayoutMaxWidthPx,
-          isTemplateCollection ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+          getCompactLayoutMaxWidthPx(row.promptId),
+          getSubtitleBarHeightPx(row.promptId)
         ) + getAttachedNoteSectionHeight(attachment)
       },
       lookupMeasuredHeight: (row, widthPx, devicePixelRatio) => {
@@ -413,8 +420,8 @@
             getPromptSizingWithNote(promptEditorSizingConfig, systemSettings.attachedNoteReservedLines, attachment)
           ),
           getPromptEditorTitleAreaWidthPx(cardWidthPx, true),
-          compactLayoutMaxWidthPx,
-          isTemplateCollection ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+          getCompactLayoutMaxWidthPx(row.promptId),
+          getSubtitleBarHeightPx(row.promptId)
         ) + getAttachedNoteSectionHeight(attachment)
       },
       hydrationPriorityEligible: true,
@@ -891,8 +898,11 @@
     categoryId: row.categoryId,
     promptId: row.promptId
   }}
+  <!-- Standalone notes share the row and omit copying and template selection. -->
+  {@const isNoteRow = promptDraftById[row.promptId]!.isNote === true}
+  {@const RowEditor = isNoteRow ? NoteEditor : ContentEditorRow}
   <PromptCollectionSectionRow {rowHeightPx} indentLevel={row.indentLevel}>
-    <ContentEditorRow
+    <RowEditor
       {contentKind}
       {workspaceId}
       {screenCollectionId}
@@ -935,14 +945,14 @@
       onRestore={contentKind !== 'prompt' && promptMetadata.status === PromptTemplateStatus.Archived
         ? () => onSetPromptStatus(row.promptId, PromptTemplateStatus.Active)
         : undefined}
-      onTemplateSelect={isTemplateCollection
+      onTemplateSelect={isTemplateCollection || isNoteRow
         ? undefined
         : () => copyWorkflow?.openTemplateSelection(row.promptId, 'select')}
-      onTemplateSelectAndCopy={isTemplateCollection
+      onTemplateSelectAndCopy={isTemplateCollection || isNoteRow
         ? undefined
         : () => copyWorkflow?.openTemplateSelection(row.promptId, 'select-and-copy')}
-      onCopySuccess={isTemplateCollection ? undefined : () => copyWorkflow?.handlePromptCopySuccess(row.promptId)}
-      onBeforeCopy={isTemplateCollection ? undefined : () => copyWorkflow!.confirmPromptCopy(row.promptId)}
+      onCopySuccess={isTemplateCollection || isNoteRow ? undefined : () => copyWorkflow?.handlePromptCopySuccess(row.promptId)}
+      onBeforeCopy={isTemplateCollection || isNoteRow ? undefined : () => copyWorkflow!.confirmPromptCopy(row.promptId)}
       onStatusChange={contentKind !== 'prompt' ? undefined : (status) => {
         onSetPromptStatus(row.promptId, status)
       }}
@@ -952,6 +962,7 @@
       onPromptTreeDrop={(dropPayload) => {
         return onPromptTreeDrop(promptTarget, dropPayload)
       }}
+      onSeparateNote={(noteId) => onSeparateNote(row.contentOwnerId, noteId)}
     />
   </PromptCollectionSectionRow>
 {/snippet}

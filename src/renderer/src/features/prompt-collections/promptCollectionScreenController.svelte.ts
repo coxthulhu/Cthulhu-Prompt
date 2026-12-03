@@ -2,10 +2,12 @@ import { getTabStateContext } from '@renderer/features/sidebar/sidebarModes.svel
 import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { getPromptLocation, setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
 import {
+  buildNoteDraftRecord,
   buildPromptDraftRecord,
   buildTemplateDraftRecord,
   type MarkdownContentDraftRecord
 } from '@renderer/features/prompt-editor/markdownContentDraftRecord'
+import type { StandaloneNote } from '@shared/domain/note/Note'
 import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
 import { untrack } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
@@ -22,13 +24,11 @@ import {
   type PromptContentStatus
 } from '@shared/domain/prompt/Prompt'
 import {
-  isPromptTemplateFull,
-  type PromptTemplate
+  isPromptTemplateFull
 } from '@shared/domain/prompt-template/PromptTemplate'
 import {
   getCategoryOrderCategoryIds,
   type PromptCollection,
-  getCollectionContentKind,
   type PromptCollectionKind
 } from '@shared/domain/prompt-collection/PromptCollection'
 import { getWorkspaceSelectionContext } from '@renderer/app/WorkspaceSelectionContext'
@@ -174,6 +174,8 @@ export const createPromptCollectionScreenController = ({
   const promptTemplateClientStateQuery = liveCollections.promptTemplateClientStates
   const promptCollectionClientStateQuery = liveCollections.promptCollectionClientStates
   const categoryQuery = liveCollections.categories
+  const noteQuery = liveCollections.notes
+  const noteClientStateQuery = liveCollections.noteClientStates
 
   const screenCollection = $derived.by(() => {
     for (const candidate of promptCollectionQuery.data) {
@@ -200,6 +202,14 @@ export const createPromptCollectionScreenController = ({
       promptTemplateClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
     )
   )
+  /** Standalone notes indexed by ID; they render as entries beside prompts and templates. */
+  const standaloneNoteById = $derived.by<Record<string, StandaloneNote>>(() =>
+    Object.fromEntries(noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [[note.id, note]] : []))
+  )
+  /** Session-latched note edit markers indexed by note ID. */
+  const noteEditedById = $derived.by<Record<string, boolean>>(() =>
+    Object.fromEntries(noteClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited]))
+  )
   /** Canonical prompt-template titles used to label prompt template selections. */
   const templateTitleById = $derived.by(() =>
     Object.fromEntries(
@@ -217,25 +227,31 @@ export const createPromptCollectionScreenController = ({
       )
     )
   )
-  /** Full canonical content projected with its renderer-session edit marker for editor rows. */
+  /** Full canonical content and standalone notes projected with their renderer-session edit markers for editor rows. */
   const contentDraftById = $derived.by<Record<string, MarkdownContentDraftRecord>>(() => {
+    /** Notes are always loaded in full, independently of owner hydration. */
+    const noteDrafts = Object.values(standaloneNoteById).map((note) =>
+      [note.id, buildNoteDraftRecord(note, noteEditedById[note.id] ?? false)] as const
+    )
     if (!isTemplateCollection) {
-      return Object.fromEntries(
-        promptQuery.data.flatMap((prompt) =>
+      return Object.fromEntries([
+        ...promptQuery.data.flatMap((prompt) =>
           isPromptFull(prompt)
             ? [[prompt.id, buildPromptDraftRecord(prompt, templateTitleById, promptEditedById[prompt.id] ?? false)] as const]
             : []
-        )
-      )
+        ),
+        ...noteDrafts
+      ])
     }
 
-    return Object.fromEntries(
-      promptTemplateQuery.data.flatMap((template) =>
+    return Object.fromEntries([
+      ...promptTemplateQuery.data.flatMap((template) =>
         isPromptTemplateFull(template)
           ? [[template.id, buildTemplateDraftRecord(template, promptTemplateEditedById[template.id] ?? false)] as const]
           : []
-      )
-    )
+      ),
+      ...noteDrafts
+    ])
   })
   const promptById = $derived.by(() => {
     const promptsById: Record<string, Prompt> = {}
@@ -280,12 +296,15 @@ export const createPromptCollectionScreenController = ({
         })
       : []
   )
-  /** Counts for every registered workflow shown in the collection filter. */
-  const statusGroupCounts = $derived(getPromptStatusGroupCounts(screenCollection, isTemplateCollection ? promptTemplateQuery.data.map((template) => ({ ...template, status: template.status ?? PromptTemplateStatus.Active })) : promptQuery.data))
-  /** Finalized prompts in the selected group, ordered by finalization time. */
+  /** Counts for every registered workflow shown in the collection filter, including standalone notes. */
+  const statusGroupCounts = $derived(getPromptStatusGroupCounts(screenCollection, [
+    ...(isTemplateCollection ? promptTemplateQuery.data.map((template) => ({ ...template, status: template.status ?? PromptTemplateStatus.Active })) : promptQuery.data),
+    ...Object.values(standaloneNoteById)
+  ]))
+  /** Finalized prompts and notes in the selected group, ordered by finalization time. */
   const selectedFinalizedPrompts = $derived.by(() => {
     if (!screenCollection || !isFinalMode) return []
-    return collectFinalizedPrompts(screenCollection, screenMode, isTemplateCollection ? templateById : promptById)
+    return collectFinalizedPrompts(screenCollection, screenMode, { ...(isTemplateCollection ? templateById : promptById), ...standaloneNoteById })
   })
   /** Newest-first prompt IDs for the currently selected final status. */
   const orderedFinalizedPromptIds = $derived(
@@ -369,6 +388,17 @@ export const createPromptCollectionScreenController = ({
       lookupPersistedContentSectionExpandedState(screenCollectionId)
   )
 
+  /** Loaded entries, including standalone notes, eligible for the selected category-ordered workflow. */
+  const orderedScreenEntryIds = $derived([
+    ...(isTemplateCollection
+      ? promptTemplateQuery.data.map((template) => template.id)
+      : promptQuery.data.flatMap((prompt) =>
+          getPromptStatusFolderDefinition(prompt.status).id === screenMode ? [prompt.id] : []
+        )),
+    ...Object.values(standaloneNoteById).flatMap((note) =>
+      getPromptStatusFolderDefinition(note.status).id === screenMode ? [note.id] : []
+    )
+  ])
   const orderedPromptCollectionScreenRows = $derived.by((): PromptCollectionScreenRow[] => {
     if (!screenCollection || isFinalMode) return []
 
@@ -376,11 +406,7 @@ export const createPromptCollectionScreenController = ({
       collection: screenCollection,
       statusFolderId: screenMode,
       categories,
-      promptIds: isTemplateCollection
-        ? promptTemplateQuery.data.map((template) => template.id)
-        : promptQuery.data.flatMap((prompt) =>
-            getPromptStatusFolderDefinition(prompt.status).id === screenMode ? [prompt.id] : []
-          ),
+      promptIds: orderedScreenEntryIds,
       isCategoryExpanded: (categoryId) => contentSectionExpandedByOwnerId[categoryId] ?? true
     })
   })
@@ -396,11 +422,7 @@ export const createPromptCollectionScreenController = ({
       collection: screenCollection,
       statusFolderId: screenMode,
       categories,
-      promptIds: isTemplateCollection
-        ? promptTemplateQuery.data.map((template) => template.id)
-        : promptQuery.data.flatMap((prompt) =>
-            getPromptStatusFolderDefinition(prompt.status).id === screenMode ? [prompt.id] : []
-          ),
+      promptIds: orderedScreenEntryIds,
       isCategoryExpanded: () => true
     }).flatMap((row) => (row.kind === 'prompt-editor' ? [row.promptId] : []))
   })
@@ -428,46 +450,20 @@ export const createPromptCollectionScreenController = ({
         }
       }
     }
+    for (const note of Object.values(standaloneNoteById)) {
+      metadataById[note.id] = { status: note.status, finalizedAt: note.finalizedAt ?? null }
+    }
 
     return metadataById
   })
 
-  const visiblePromptIds = $derived.by(() => {
-    if (errorMessage) {
-      return []
-    }
-
-    const loadedIds: string[] = []
-    for (const promptId of screenPromptIds) {
-      if (!contentDraftById[promptId]) {
-        continue
-      }
-
-      const content = isTemplateCollection ? templateById[promptId] : promptById[promptId]
-      if (
-        content &&
-        (isTemplateCollection
-          ? isPromptTemplateFull(content as PromptTemplate)
-          : isPromptFull(content as Prompt))
-      ) {
-        loadedIds.push(promptId)
-      }
-    }
-
-    return loadedIds
-  })
+  /** Screen entries with loaded drafts; drafts exist only for fully loaded content and standalone notes. */
+  const visiblePromptIds = $derived(
+    errorMessage ? [] : screenPromptIds.filter((promptId) => contentDraftById[promptId])
+  )
 
   const navigablePromptIds = $derived(
-    allOrderedScreenPromptIds.filter((promptId) => {
-      const content = isTemplateCollection ? templateById[promptId] : promptById[promptId]
-      return Boolean(
-        contentDraftById[promptId] &&
-          content &&
-          (isTemplateCollection
-            ? isPromptTemplateFull(content as PromptTemplate)
-            : isPromptFull(content as Prompt))
-      )
-    })
+    allOrderedScreenPromptIds.filter((promptId) => contentDraftById[promptId])
   )
 
   const isVirtualContentReady = $derived.by(() => {
@@ -475,16 +471,7 @@ export const createPromptCollectionScreenController = ({
     if (isLoading) return false
     if (!screenCollection) return false
     if (!screenCollectionClientState?.hasLoadedInitialData) return false
-    return renderedPromptIds.every((promptId) => {
-      const content = isTemplateCollection ? templateById[promptId] : promptById[promptId]
-      return Boolean(
-        contentDraftById[promptId] &&
-          content &&
-          (isTemplateCollection
-            ? isPromptTemplateFull(content as PromptTemplate)
-            : isPromptFull(content as Prompt))
-      )
-    })
+    return renderedPromptIds.every((promptId) => contentDraftById[promptId])
   })
 
   const findItems = $derived.by((): PromptCollectionFindItem[] => {
@@ -1112,8 +1099,6 @@ export const createPromptCollectionScreenController = ({
         statusSection: screenMode
       })
       for (const entry of group.entries) {
-        // Notes are not rendered as content rows, so they are never move-button positions.
-        if (entry.kind !== getCollectionContentKind(screenCollection.kind)) continue
         targets.push({
           collectionId: screenCollection.id,
           categoryId: group.categoryId,
@@ -1460,6 +1445,8 @@ export const createPromptCollectionScreenController = ({
     handleBreadcrumbCategoryChange,
     handleFindMatchReveal,
     handleAddPrompt,
+    /** Selects, reveals, and focuses a note separated from an attachment, like a new prompt. */
+    handleSeparateNote: selectCreatedPrompt,
     handlePromptInteraction,
     handleDeletePrompt,
     handleSetPromptStatus,

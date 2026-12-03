@@ -16,6 +16,7 @@
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { getPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
   import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
+  import { getStandaloneNoteIds, type StandaloneNote } from '@shared/domain/note/Note'
   import {
     getPromptStatusFolderDefinition,
     isPromptFull,
@@ -28,8 +29,10 @@
   import type { CollectionSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
   import PromptEditor from '../prompt-editor/PromptEditor.svelte'
   import PromptTemplateEditor from '../prompt-editor/PromptTemplateEditor.svelte'
+  import NoteEditor from '../prompt-editor/NoteEditor.svelte'
   import PromptCopyWorkflow from '../prompt-editor/PromptCopyWorkflow.svelte'
   import {
+    buildNoteDraftRecord,
     buildPromptDraftRecord,
     buildTemplateDraftRecord
   } from '../prompt-editor/markdownContentDraftRecord'
@@ -92,8 +95,13 @@
   const contentKind = $derived(collection?.kind ?? 'prompt')
   /** Template libraries read the template entity and editor model. */
   const isTemplateCollection = $derived(contentKind === 'template')
-  /** Full prompt or template, or null while unloaded or after deletion. */
+  /** Standalone note open in this screen, absent for prompts and templates. */
+  const note = $derived(
+    noteQuery.data.find((candidate): candidate is StandaloneNote => candidate.id === promptId && candidate.kind === 'standalone')
+  )
+  /** Full prompt, template, or standalone note, or null while unloaded or after deletion. */
   const content = $derived.by(() => {
+    if (note) return note
     if (isTemplateCollection) {
       const template = templateQuery.data.find((candidate) => candidate.id === promptId)
       return template && isPromptTemplateFull(template) ? template : null
@@ -103,7 +111,7 @@
   })
   /** Whether the content still belongs to this collection. */
   const isInCollection = $derived(
-    collection !== null && getMarkdownContentIds(collection).includes(promptId)
+    collection !== null && (note ? getStandaloneNoteIds(collection) : getMarkdownContentIds(collection)).includes(promptId)
   )
   /** Content can be shown only while it is loaded and still in this collection. */
   const isOpenable = $derived(isLoaded && content !== null && isInCollection)
@@ -131,6 +139,9 @@
   /** Editor view model for the open content. */
   const draft = $derived.by(() => {
     if (!content) return null
+    if ('noteText' in content) {
+      return buildNoteDraftRecord(content, noteClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false)
+    }
     if ('templateText' in content) {
       return buildTemplateDraftRecord(
         content,
@@ -157,7 +168,7 @@
       editorHeightPx: 0
     }
   })
-  const ContentEditor = $derived(isTemplateCollection ? PromptTemplateEditor : PromptEditor)
+  const ContentEditor = $derived(note ? NoteEditor : isTemplateCollection ? PromptTemplateEditor : PromptEditor)
   const promptDragController = createPromptTreePromptDragController({
     getPromptCollections: () => collectionQuery.data
   })
@@ -174,6 +185,19 @@
         ? { scrollType: 'midline' }
         : { scrollType: 'vertical-bias', verticalBiasPx: PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX }
     })
+  }
+
+  /** Opens a note separated from this screen's attachment and asks its editor to take focus like a new prompt. */
+  const openSeparatedNote = (noteId: string): void => {
+    promptNavigation.select({
+      screenCollectionId: collectionId,
+      contentOwnerId: categoryId ?? collectionId,
+      row: promptIdToPromptNavigationRow(noteId),
+      source: 'editor-interaction',
+      forceRequest: true,
+      focusPromptId: noteId
+    })
+    sidebarModeData.openPrompt(noteId)
   }
 
   /** Runs a find measurement once the editor is ready; Monaco reveals the match within its own viewport. */
@@ -218,7 +242,9 @@
         row: promptIdToPromptNavigationRow(promptId),
         source: 'editor-interaction',
         forceRequest: true,
-        treeExpansion: 'owner'
+        treeExpansion: 'owner',
+        // A note separated in the previous screen keeps the focus request made before this screen mounted.
+        focusPromptId: promptNavigation.promptFocusRequests.pending?.payload.promptId === promptId ? promptId : undefined
       })
     })
   })
@@ -268,7 +294,7 @@
             onclick: () => navigateToCollectionRow(categoryId ?? collectionId, promptIdToPromptNavigationRow(promptId))
           }
         })}
-        findLabel={`Find in ${collectionItemLabel[contentKind]} (Control + F)`}
+        findLabel={`Find in ${note ? 'Note' : collectionItemLabel[contentKind]} (Control + F)`}
         onFind={findControls.toggleFindDialog}
       >
         {#snippet pathActions()}
@@ -322,14 +348,14 @@
                 promptId,
                 isTemplateCollection ? PromptTemplateStatus.Archived : PromptStatus.Archived
               )}
-            onTemplateSelect={isTemplateCollection
+            onTemplateSelect={isTemplateCollection || note
               ? undefined
               : () => copyWorkflow?.openTemplateSelection(promptId, 'select')}
-            onTemplateSelectAndCopy={isTemplateCollection
+            onTemplateSelectAndCopy={isTemplateCollection || note
               ? undefined
               : () => copyWorkflow?.openTemplateSelection(promptId, 'select-and-copy')}
-            onCopySuccess={isTemplateCollection ? undefined : () => copyWorkflow?.handlePromptCopySuccess(promptId)}
-            onBeforeCopy={isTemplateCollection ? undefined : () => copyWorkflow!.confirmPromptCopy(promptId)}
+            onCopySuccess={isTemplateCollection || note ? undefined : () => copyWorkflow?.handlePromptCopySuccess(promptId)}
+            onBeforeCopy={isTemplateCollection || note ? undefined : () => copyWorkflow!.confirmPromptCopy(promptId)}
             onStatusChange={contentKind !== 'prompt'
               ? undefined
               : (nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
@@ -344,6 +370,7 @@
                 },
                 dropPayload
               })}
+            onSeparateNote={openSeparatedNote}
           />
         {/if}
       </div>

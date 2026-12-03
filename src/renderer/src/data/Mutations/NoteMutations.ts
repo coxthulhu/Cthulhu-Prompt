@@ -9,7 +9,13 @@ import {
   planCreateAttachedNote, planUpdateNote, planDeleteNote, planDetachNote, planSetNoteLocation,
   type UpdateNoteCommand
 } from '@shared/domain/note/NoteDomainMutations'
-import { runImmediateRendererDomainMutation, mutatePacedRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
+import {
+  runImmediateRendererDomainMutation, mutatePacedRendererDomainMutation, type ImmediateRendererDomainMutationOptions
+} from '@renderer/data/IpcFramework/RendererDomainMutation'
+
+/** Optimistic collection helpers supplied to renderer-only mutation callbacks. */
+type RendererMutationCollections =
+  Parameters<NonNullable<ImmediateRendererDomainMutationOptions<unknown>['renderer']['mutate']>>[0]['collections']
 
 /** Sets one attachment's user-specific visibility without editing its Markdown. */
 export const setAttachedNoteVisible = async (workspaceId: string, noteId: string, visible: boolean): Promise<void> => {
@@ -41,20 +47,21 @@ export const updateNote = async (noteId: string, noteText: string, title?: strin
   })
 }
 
+/** Latches the note's session edit marker inside an optimistic transaction. */
+const markNoteEdited = (collections: RendererMutationCollections, noteId: string): void => {
+  if (noteClientStateCollection.has(noteId)) {
+    collections.noteClientState.update(noteId, (state) => { state.isEdited = true })
+  } else {
+    collections.noteClientState.insert({ id: noteId, isEdited: true })
+  }
+}
+
 /** Debounces replacement note edits through the existing globally ordered autosave queue. */
 export const mutatePacedNoteUpdate = (edit: Omit<UpdateNoteCommand, 'modifiedAt'>, debounceMs: number): void => {
   mutatePacedRendererDomainMutation({
     mutation: { command: { ...edit, modifiedAt: getCurrentIsoSecondTimestamp() }, plan: planUpdateNote },
     ipc: { channel: 'update-note' },
-    renderer: {
-      mutate: ({ collections }) => {
-        if (noteClientStateCollection.has(edit.noteId)) {
-          collections.noteClientState.update(edit.noteId, (state) => { state.isEdited = true })
-        } else {
-          collections.noteClientState.insert({ id: edit.noteId, isEdited: true })
-        }
-      }
-    },
+    renderer: { mutate: ({ collections }) => markNoteEdited(collections, edit.noteId) },
     pacing: { target: { entityType: 'note', id: edit.noteId }, debounceMs }
   })
 }
@@ -81,10 +88,10 @@ export const detachNote = async (noteId: string): Promise<void> => {
   })
 }
 
-/** Changes a standalone note's collection, category, status, or predecessor. */
+/** Changes a standalone note's collection, category, status, or predecessor, marking it edited like a moved task. */
 export const setNoteLocation = async (sourcePromptCollectionId: string, noteId: string, location: PromptLocation): Promise<void> => {
   await runImmediateRendererDomainMutation({
     mutation: { command: { sourcePromptCollectionId, noteId, location, modifiedAt: getCurrentIsoSecondTimestamp() }, plan: planSetNoteLocation },
-    ipc: { channel: 'set-note-location' }, renderer: {}
+    ipc: { channel: 'set-note-location' }, renderer: { mutate: ({ collections }) => markNoteEdited(collections, noteId) }
   })
 }

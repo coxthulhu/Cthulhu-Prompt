@@ -76,6 +76,7 @@
   } from '@shared/domain/user-persistence/UserPersistence'
   import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
   import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
+  import { getStandaloneNoteIds, type StandaloneNote } from '@shared/domain/note/Note'
   import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
   import { compactGuid } from '@shared/utilities/compactGuid'
   import AppUpdatesPopup from '@renderer/features/updates/AppUpdatesPopup.svelte'
@@ -187,9 +188,10 @@
     /** Collection the tab shows, absent on its New Tab screen. */
     const collection = selectedWorkspacePromptCollections.find((candidate) => candidate.id === tab.mode.collectionId)
     if (!collection) return toNewTab(tab.id)
-    /** Prompt or template open in the tab's single-prompt editor, if any. */
+    /** Prompt, template, or standalone note open in the tab's single-prompt editor, if any. */
     const openPrompt = tab.mode.openPromptId
-      ? [...promptQuery.data, ...promptTemplateQuery.data].find((content) => content.id === tab.mode.openPromptId)
+      ? [...promptQuery.data, ...promptTemplateQuery.data, ...noteQuery.data.filter((note): note is StandaloneNote => note.kind === 'standalone')]
+          .find((content) => content.id === tab.mode.openPromptId)
       : undefined
     return {
       id: tab.id,
@@ -523,8 +525,8 @@
     for (const collection of selectedWorkspacePromptCollections) {
       /** Ownership is available in collection summaries even when no editor has been loaded. */
       const categoryIds = getPromptCollectionCategoryIds(collection)
-      /** Current content IDs repair single-prompt tabs and retained row selections after deletion. */
-      const contentIds = getMarkdownContentIds(collection)
+      /** Current content and standalone note IDs repair single-prompt tabs and retained row selections after deletion. */
+      const contentIds = [...getMarkdownContentIds(collection), ...getStandaloneNoteIds(collection)]
       /** Notes are loaded with the workspace before its tab session is restored. */
       const noteIds = noteQuery.data.map((note) => note.id)
       untrack(() => pruneCollectionTabViews({ tabs: workTabs.map((tab) => tab.mode.record), lastClosedCollections }, collection.id, categoryIds, contentIds, noteIds))

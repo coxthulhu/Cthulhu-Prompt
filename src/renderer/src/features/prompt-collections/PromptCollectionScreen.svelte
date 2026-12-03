@@ -173,6 +173,7 @@
             initialScrollTopPx={controller.initialPromptCollectionScrollTopPx}
             scrollToWithinWindowBandForRows={controller.scrollToWithinWindowBandWithManualClear}
             onAddPrompt={controller.handleAddPrompt}
+            onSeparateNote={controller.handleSeparateNote}
             onPromptInteraction={controller.handlePromptInteraction}
             onManageCategories={openManageCategoriesDialog}
             onDeletePrompt={controller.handleDeletePrompt}
