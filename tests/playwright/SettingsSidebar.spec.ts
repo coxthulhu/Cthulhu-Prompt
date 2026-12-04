@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { readUserPersistence } from '../helpers/UserPersistenceHelpers'
 
@@ -46,6 +47,22 @@ describe('Settings Sidebar', () => {
 
     await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('System Settings')
     await expect(mainWindow.getByTestId('sidebar-prompt-collection-selector-trigger')).toHaveCount(0)
+
+    // The header matches the collection sidebar's: the title bar's gear leads the title in normal text, with no Show All
+    // button, above a full-width separator.
+    const sidebarBox = (await mainWindow.getByTestId('app-sidebar').boundingBox())!
+    const titleIconBox = (await mainWindow.getByTestId('sidebar-title-icon').boundingBox())!
+    const titleBox = (await mainWindow.getByTestId('sidebar-title').boundingBox())!
+    const separatorBox = (await mainWindow.getByTestId('sidebar-header-separator').boundingBox())!
+    await expect(mainWindow.getByTestId('sidebar-title-icon')).toContainClass('lucide-settings')
+    expect(Math.abs(titleBox.x - (titleIconBox.x + titleIconBox.width) - 8)).toBeLessThanOrEqual(1)
+    await expect(mainWindow.getByTestId('sidebar-title'))
+      .toHaveCSS('color', await resolvePaletteColor(mainWindow.locator('body'), '--ui-normal-text'))
+    await expect(mainWindow.getByTestId('sidebar-show-all-button')).toHaveCount(0)
+    expect(separatorBox.x).toBe(sidebarBox.x)
+    expect(separatorBox.width).toBe(sidebarBox.width)
+    expect(Math.abs(separatorBox.y - sidebarBox.y - 36)).toBeLessThanOrEqual(1)
+
     const tree = mainWindow.getByTestId('settings-tree')
     await expect(tree.locator('[aria-expanded]')).toHaveText(['Editor & Layout', 'About'])
     await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
@@ -63,6 +80,66 @@ describe('Settings Sidebar', () => {
     ])
     await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
     await expect(tree.locator('[data-row-state="active"]')).toHaveCount(0)
+  })
+
+  test('collapses and expands every section and returns to the top from the button bar', async ({
+    electronApp,
+    testSetup
+  }) => {
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      workspace: { scenario: 'minimal' }
+    })
+    await testHelpers.navigateToSettingsScreen()
+
+    // The bar holds Go to Top and then the section expansion toggle, the collection sidebar's first two buttons.
+    const goToTopButton = mainWindow.getByTestId('settings-sidebar-go-to-top-button')
+    const toggleAllButton = mainWindow.getByTestId('settings-sidebar-toggle-all-sections-button')
+    expect(
+      await mainWindow
+        .getByTestId('sidebar-button-bar')
+        .locator('.cthulhuUiIconButton')
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-testid')))
+    ).toEqual(['settings-sidebar-go-to-top-button', 'settings-sidebar-toggle-all-sections-button'])
+    await expect(goToTopButton.locator('svg')).toContainClass('lucide-arrow-up-to-line')
+    // A full-width separator closes the bar, as the first accordion header's top border does in the collection sidebar.
+    const sidebarBox = (await mainWindow.getByTestId('app-sidebar').boundingBox())!
+    const buttonBarBox = (await mainWindow.getByTestId('sidebar-button-bar').boundingBox())!
+    const barSeparatorBox = (await mainWindow.getByTestId('settings-sidebar-button-bar-separator').boundingBox())!
+    expect(barSeparatorBox.x).toBe(sidebarBox.x)
+    expect(barSeparatorBox.width).toBe(sidebarBox.width)
+    expect(barSeparatorBox.height).toBe(1)
+    expect(Math.abs(barSeparatorBox.y - (buttonBarBox.y + buttonBarBox.height))).toBeLessThanOrEqual(1)
+
+    // With any section expanded the toggle collapses them all, then expands them all.
+    const tree = mainWindow.getByTestId('settings-tree')
+    const aboutToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
+    await aboutToggle.click()
+    await expect(toggleAllButton).toHaveAttribute('aria-label', 'Collapse All Sections')
+    await expect(toggleAllButton.locator('svg')).toContainClass('lucide-chevrons-down-up')
+    await toggleAllButton.click()
+    await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(0)
+    await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveCount(0)
+    await expect(toggleAllButton).toHaveAttribute('aria-label', 'Expand All Sections')
+    await expect(toggleAllButton.locator('svg')).toContainClass('lucide-chevrons-up-down')
+    await expect
+      .poll(async () => (await readUserPersistence(electronApp)).settingsCollapsedSectionIds)
+      .toEqual(['editor-layout', 'about'])
+    await toggleAllButton.click()
+    await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
+    await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveCount(10)
+    await expect(toggleAllButton).toHaveAttribute('aria-label', 'Collapse All Sections')
+    await expect
+      .poll(async () => (await readUserPersistence(electronApp)).settingsCollapsedSectionIds)
+      .toEqual([])
+
+    // Go to Top scrolls the settings screen back to the top and clears the tree highlight.
+    const row = mainWindow.getByTestId('settings-tree-row-current-version')
+    await row.click()
+    await expect(row).toHaveAttribute('aria-current', 'true')
+    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBeGreaterThan(0)
+    await goToTopButton.click()
+    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBe(0)
+    await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
   })
 
   test('centers a clicked setting and keeps it highlighted until the user scrolls', async ({
@@ -126,6 +203,10 @@ describe('Settings Sidebar', () => {
     const aboutRow = mainWindow.getByTestId('settings-tree-row-current-version')
     await aboutToggle.click()
     await expect(aboutRow).toHaveCount(0)
+    // The collapse saves while the settings screen stays open.
+    await expect
+      .poll(async () => (await readUserPersistence(electronApp)).settingsCollapsedSectionIds)
+      .toEqual(['about'])
     await waitForScrollHandling(mainWindow)
     await mainWindow.locator(SETTINGS_SCREEN_SELECTOR).evaluate((element) => {
       element.scrollTop = 200

@@ -22,7 +22,7 @@
 }
 
 /* Inset the content while the header separator and accordion borders span the sidebar. */
-.appSidebar :is(.sidebarHeader, .cthulhuSidebarPromptSectionHeader, .sidebarPromptTree) {
+.appSidebar :is(.sidebarHeader, .sidebarButtonBar, .sidebarPromptTree) {
   margin-left: var(--sidebar-left-inset);
 }
 

@@ -325,7 +325,7 @@ describe('Prompt collection prompt tree', () => {
     expect(collectionRootIconBox?.height).toBe(20)
     expect(
       await mainWindow
-        .locator('.cthulhuSidebarPromptSectionActions .cthulhuUiIconButton')
+        .locator('.sidebarButtonBarActions .cthulhuUiIconButton')
         .evaluateAll((buttons) =>
           buttons.every((button) => {
             const buttonBox = button.getBoundingClientRect()
@@ -341,26 +341,26 @@ describe('Prompt collection prompt tree', () => {
     ).toBe(true)
     expect(
       await mainWindow
-        .locator('.cthulhuSidebarPromptSectionActions .cthulhuUiIconButton')
+        .locator('.sidebarButtonBarActions .cthulhuUiIconButton')
         .evaluateAll((buttons) =>
           buttons.every((button) => button.getAttribute('data-borderless') === 'true')
         )
     ).toBe(true)
     expect(
       await mainWindow
-        .locator('.cthulhuSidebarPromptSectionActions .cthulhuUiIconButton')
+        .locator('.sidebarButtonBarActions .cthulhuUiIconButton')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-testid')))
     ).toEqual([
       'sidebar-collection-overview-button',
+      'toggle-all-categories-button',
       'toggle-completed-prompts-button',
       'toggle-archived-prompts-button',
-      'toggle-all-categories-button',
       'selected-prompt-collection-actions-button'
     ])
     const promptSectionAlignment = await mainWindow
-      .locator('.cthulhuSidebarPromptSectionHeader')
+      .locator('.sidebarButtonBar')
       .evaluate((header) => {
-        const actions = header.querySelector<HTMLElement>('.cthulhuSidebarPromptSectionActions')
+        const actions = header.querySelector<HTMLElement>('.sidebarButtonBarActions')
         if (!actions) return null
         const headerBox = header.getBoundingClientRect()
         const actionsBox = actions.getBoundingClientRect()

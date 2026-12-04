@@ -315,7 +315,8 @@
     if (!request || !scrollContainerElement || !isScrollRestored) return
 
     sidebarModeData.scrollRequests.consume(request, ({ rowId }) => {
-      scrollToTreeRow(scrollContainerElement, rowId)
+      if (rowId === null) applyScrollTop(scrollContainerElement, 0)
+      else scrollToTreeRow(scrollContainerElement, rowId)
     })
   })
 </script>

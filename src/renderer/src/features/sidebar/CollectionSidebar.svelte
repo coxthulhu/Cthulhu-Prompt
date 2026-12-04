@@ -39,9 +39,7 @@
     type DropdownPopupItem
   } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupSimple.svelte'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
-  import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import { createConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
-  import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import Accordion from '@renderer/features/sidebar/accordion/Accordion.svelte'
   import AccordionSection from '@renderer/features/sidebar/accordion/AccordionSection.svelte'
   import { promptEntryDragState } from '@renderer/features/prompt-drag-drop/promptEntryDragState.svelte.ts'
@@ -57,6 +55,8 @@
   import RenamePromptCollectionDialog from '../prompt-collections/RenamePromptCollectionDialog.svelte'
   import PromptTree from '@renderer/features/prompt-tree/PromptTree.svelte'
   import SidebarHeader from './SidebarHeader.svelte'
+  import SidebarButtonBar from './SidebarButtonBar.svelte'
+  import SidebarButtonBarButton from './SidebarButtonBarButton.svelte'
   import type { CollectionSidebarModeData } from './sidebarModes.svelte.ts'
 
   type ManageCategoriesDialogHandle = {
@@ -345,79 +345,61 @@
 </script>
 
 <div class="collectionSidebar flex min-h-0 flex-1 flex-col">
-  <div class="shrink-0">
-    <SidebarHeader {title} icon={collectionIcons[collectionKind]} screenHeader>
-      <Button text="Show All" appearance="outline" borderless icon={LayoutGrid}
-        class="sidebarCollectionShowAll" onclick={onShowAll} testId="sidebar-show-all-button" />
-    </SidebarHeader>
-  </div>
-  <Separator data-testid="sidebar-header-separator" />
+  <SidebarHeader {title} icon={collectionIcons[collectionKind]}>
+    <Button text="Show All" appearance="outline" borderless icon={LayoutGrid}
+      class="sidebarCollectionShowAll" onclick={onShowAll} testId="sidebar-show-all-button" />
+  </SidebarHeader>
 
-  <div class="cthulhuSidebarPromptSectionHeader">
+  <SidebarButtonBar>
     {#if isWorkspaceReady}
-      <div class="cthulhuSidebarPromptSectionActions">
-        <IconButton
-          icon={ArrowUpToLine}
-          label="Go to Top"
-          title="Go to Top"
-          borderless
-          baseVariant="dim"
-          disabled={!screenCollection}
-          testId="sidebar-collection-overview-button"
-          onclick={selectCollectionOverview}
-        />
-        {#if screenCollection}
-          {#each promptStatusGroups.filter((group) => group.ordering === 'finalizedAt' && (collectionKind === 'prompt' || group.id === 'archived')) as group (group.id)}
-            <IconButton
-              icon={group.toggleIcon}
-              label={`Show ${group.label} ${collectionItemLabel[collectionKind]}s`}
-              title={`Show ${group.label} ${collectionItemLabel[collectionKind]}s`}
-              borderless
-              baseVariant="dim"
-              disabled={!screenCollection}
-              active={shownFinalStatusGroups[group.id] ?? false}
-              testId={`toggle-${group.id}-prompts-button`}
-              onclick={() => toggleFinalStatusGroup(group.id)}
-            />
-          {/each}
-        {/if}
-        <IconButton
-          icon={categoryExpansionActionIcon}
-          label={categoryExpansionActionLabel}
-          title={categoryExpansionActionLabel}
-          borderless
-          baseVariant="dim"
-          disabled={!canToggleCategories}
-          testId="toggle-all-categories-button"
-          onclick={handleCategoryExpansionAction}
-        />
-        <DropdownPopupSimple
-          label="Selected Collection Actions"
-          items={selectedPromptCollectionActionsItems}
-          testId="selected-prompt-collection-actions-menu"
-          onselect={handleSelectedPromptCollectionActionsSelect}
-        >
-          {#snippet trigger(dropdown)}
-            <IconButton
-              icon={MoreHorizontal}
-              label="Selected Collection Actions"
-              title="Selected Collection Actions"
-              borderless
-              baseVariant="dim"
-              disabled={!screenCollection}
-              active={dropdown.open}
-              ariaHaspopup={dropdown.ariaHaspopup}
-              ariaExpanded={dropdown.ariaExpanded}
-              buttonAction={dropdown.triggerAction}
-              onclick={dropdown.toggle}
-              testId="selected-prompt-collection-actions-button"
-            />
-          {/snippet}
-        </DropdownPopupSimple>
-
-      </div>
+      <SidebarButtonBarButton
+        icon={ArrowUpToLine}
+        label="Go to Top"
+        disabled={!screenCollection}
+        testId="sidebar-collection-overview-button"
+        onclick={selectCollectionOverview}
+      />
+      <SidebarButtonBarButton
+        icon={categoryExpansionActionIcon}
+        label={categoryExpansionActionLabel}
+        disabled={!canToggleCategories}
+        testId="toggle-all-categories-button"
+        onclick={handleCategoryExpansionAction}
+      />
+      {#if screenCollection}
+        {#each promptStatusGroups.filter((group) => group.ordering === 'finalizedAt' && (collectionKind === 'prompt' || group.id === 'archived')) as group (group.id)}
+          <SidebarButtonBarButton
+            icon={group.toggleIcon}
+            label={`Show ${group.label} ${collectionItemLabel[collectionKind]}s`}
+            disabled={!screenCollection}
+            active={shownFinalStatusGroups[group.id] ?? false}
+            testId={`toggle-${group.id}-prompts-button`}
+            onclick={() => toggleFinalStatusGroup(group.id)}
+          />
+        {/each}
+      {/if}
+      <DropdownPopupSimple
+        label="Selected Collection Actions"
+        items={selectedPromptCollectionActionsItems}
+        testId="selected-prompt-collection-actions-menu"
+        onselect={handleSelectedPromptCollectionActionsSelect}
+      >
+        {#snippet trigger(dropdown)}
+          <SidebarButtonBarButton
+            icon={MoreHorizontal}
+            label="Selected Collection Actions"
+            disabled={!screenCollection}
+            active={dropdown.open}
+            ariaHaspopup={dropdown.ariaHaspopup}
+            ariaExpanded={dropdown.ariaExpanded}
+            buttonAction={dropdown.triggerAction}
+            onclick={dropdown.toggle}
+            testId="selected-prompt-collection-actions-button"
+          />
+        {/snippet}
+      </DropdownPopupSimple>
     {/if}
-  </div>
+  </SidebarButtonBar>
 
   <div class="flex min-h-0 flex-1 flex-col overflow-visible">
     {#if !screenCollection}
@@ -493,21 +475,6 @@
   .collectionSidebar :global(.sidebarCollectionShowAll) {
     height: 32px;
     padding: 0 8px;
-  }
-
-  .cthulhuSidebarPromptSectionHeader {
-    display: flex;
-    min-height: 40px;
-    align-items: center;
-    justify-content: center;
-    padding: 4px 8px;
-  }
-
-  .cthulhuSidebarPromptSectionActions {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 2px;
   }
 
   /* Allow tree-edge drop indicators to overlap adjacent status headers slightly. */

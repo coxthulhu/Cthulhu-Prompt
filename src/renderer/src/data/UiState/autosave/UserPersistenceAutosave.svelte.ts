@@ -39,7 +39,8 @@ export const setSettingsCollapsedSectionIdsWithAutosave = (sectionIds: string[])
   /** Latest optimistic preferences, including other pending autosave edits. */
   const userPersistence = userPersistenceCollection.get(USER_PERSISTENCE_ID)!
   mutatePacedUserPersistenceAutosaveUpdate({
-    userPersistence: { ...userPersistence, settingsCollapsedSectionIds: sectionIds },
+    // Callers pass reactive state, and IPC cannot clone a $state proxy, so the command keeps a plain copy.
+    userPersistence: { ...userPersistence, settingsCollapsedSectionIds: [...sectionIds] },
     debounceMs: AUTOSAVE_MS
   })
 }

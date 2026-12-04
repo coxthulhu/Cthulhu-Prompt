@@ -10,6 +10,7 @@ import { createCollectionViewState, createWorkspaceTab, type WorkspaceTab } from
 import { createPromptNavigationContextValue } from '@renderer/app/PromptNavigationContext.svelte.ts'
 import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
 import type { ManageCategoriesDialogOpenOptions } from '@renderer/features/prompt-collections/ManageCategoriesDialog.svelte'
+import { settingsTreeSections } from '@renderer/features/settings/settingsTreeSections'
 
 /** Sidebar modes available beside fixed screens and workspace tabs. */
 export enum SidebarModeId {
@@ -147,8 +148,12 @@ export class SettingsSidebarModeData {
   selectedRowId = $state<string | null>(null)
   /** Collapsed sections, seeded from the machine-scoped persistence that this mode autosaves. */
   collapsedSectionIds = $state([...userPersistenceCollection.get(USER_PERSISTENCE_ID)!.settingsCollapsedSectionIds])
-  /** Settings screen scroll requests for one tree entry. */
-  readonly scrollRequests = createConsumableRequestCoordinator<{ rowId: string }>()
+  /** Settings screen scroll requests for one tree entry, or for the screen's top when the row is null. */
+  readonly scrollRequests = createConsumableRequestCoordinator<{ rowId: string | null }>()
+  /** Whether every section is collapsed, which turns the button bar's toggle into Expand All. */
+  readonly areAllSectionsCollapsed = $derived(
+    settingsTreeSections.every((section) => this.collapsedSectionIds.includes(section.id))
+  )
 
   /** Expands or collapses one section and autosaves the collapsed section list. */
   setSectionExpanded = (sectionId: string, isExpanded: boolean): void => {
@@ -156,6 +161,18 @@ export class SettingsSidebarModeData {
       ? this.collapsedSectionIds.filter((id) => id !== sectionId)
       : [...this.collapsedSectionIds, sectionId]
     setSettingsCollapsedSectionIdsWithAutosave(this.collapsedSectionIds)
+  }
+
+  /** Expands or collapses every section and autosaves the collapsed section list. */
+  setAllSectionsExpanded = (isExpanded: boolean): void => {
+    this.collapsedSectionIds = isExpanded ? [] : settingsTreeSections.map((section) => section.id)
+    setSettingsCollapsedSectionIdsWithAutosave(this.collapsedSectionIds)
+  }
+
+  /** Clears the tree highlight and scrolls the settings screen to its top. */
+  goToTop = (): void => {
+    this.selectedRowId = null
+    this.scrollRequests.request({ rowId: null })
   }
 
   /** Highlights a tree entry and scrolls the settings screen to it. */
