@@ -350,10 +350,10 @@
               )}
             onTemplateSelect={isTemplateCollection || note
               ? undefined
-              : () => copyWorkflow?.openTemplateSelection(promptId, 'select')}
-            onTemplateSelectAndCopy={isTemplateCollection || note
+              : () => copyWorkflow?.openTemplateSelection(promptId, 'set-template')}
+            onCopyWithTemplate={isTemplateCollection || note
               ? undefined
-              : () => copyWorkflow?.openTemplateSelection(promptId, 'select-and-copy')}
+              : () => copyWorkflow!.openTemplateSelection(promptId, 'copy-with-template')}
             onCopySuccess={isTemplateCollection || note ? undefined : () => copyWorkflow?.handlePromptCopySuccess(promptId)}
             onBeforeCopy={isTemplateCollection || note ? undefined : () => copyWorkflow!.confirmPromptCopy(promptId)}
             onStatusChange={contentKind !== 'prompt'

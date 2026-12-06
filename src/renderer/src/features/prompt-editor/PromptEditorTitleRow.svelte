@@ -25,7 +25,7 @@
     /** Restores an archived template to the top of Active. */
     onRestore?: () => void
     onTemplateSelect?: () => void
-    onTemplateSelectAndCopy?: () => void
+    onCopyWithTemplate?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
     /** Confirms prompt workflow changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
@@ -88,7 +88,7 @@
     onArchive,
     onRestore,
     onTemplateSelect,
-    onTemplateSelectAndCopy,
+    onCopyWithTemplate,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
@@ -433,23 +433,25 @@
   </div>
 
   <div class="prompt-editor-title-actions" use:trackToolbarInteraction>
+    <!-- Standalone notes have no copy actions, so only their trailing actions remain. -->
     <div class="prompt-editor-title-button-bar">
-      <PromptEditorButtonBar
-        {draftText}
-        {copyText}
-        {onTemplateSelect}
-        {onTemplateSelectAndCopy}
-        templateSelectionState={metadataTemplateState}
-        canCopy={!isNote}
-        {copyLabel}
-        {copyTitle}
-        onCopySuccess={handleCopySuccess}
-        {onBeforeCopy}
-      >
-        {#snippet trailingActions()}
-          {@render renderTrailingActions?.()}
-        {/snippet}
-      </PromptEditorButtonBar>
+      {#if !isNote}
+        <PromptEditorButtonBar
+          {draftText}
+          {copyText}
+          {onTemplateSelect}
+          {onCopyWithTemplate}
+          templateSelectionState={metadataTemplateState}
+          {copyLabel}
+          {copyTitle}
+          onCopySuccess={handleCopySuccess}
+          {onBeforeCopy}
+        />
+        <Separator orientation="vertical" class="prompt-editor-title-actions-separator" />
+      {/if}
+      <IconButtonBar>
+        {@render renderTrailingActions?.()}
+      </IconButtonBar>
     </div>
 
     {#if onStatusChange && isPromptStatus(status)}
@@ -563,9 +565,12 @@
     padding-left: 16px;
   }
 
+  /* Stretches to the row height so its separator spans the same height as the section separators. */
   .prompt-editor-title-button-bar {
     align-items: center;
+    align-self: stretch;
     display: flex;
+    gap: 12px;
     min-width: 0;
   }
 

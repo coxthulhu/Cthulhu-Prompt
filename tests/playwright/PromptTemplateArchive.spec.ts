@@ -102,7 +102,7 @@ describe('Template archive', () => {
     const editor = mainWindow.locator(promptEditorSelector('archive-task'))
     await editor.getByTestId('prompt-template-button').click()
     /** Full selector must neither expose the archived template nor imply No template. */
-    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template', exact: true })
+    const dialog = mainWindow.getByRole('dialog', { name: 'Set Template', exact: true })
     await expect(dialog.getByTestId(`prompt-tree-template-prompt-${TEMPLATE_ID}`)).toHaveCount(0)
     await expect(dialog.getByTestId('prompt-template-option-none')).toHaveAttribute('aria-pressed', 'false')
     await expect(dialog.locator('.sidebarPromptTreeSettingsButton[data-row-state="active"]')).toHaveCount(0)
@@ -127,9 +127,9 @@ describe('Template archive', () => {
     await dialog.getByTestId('prompt-template-confirm-button').click()
     await editor.getByTestId('prompt-copy-button').click()
     await expect.poll(() => mainWindow.evaluate(() => navigator.clipboard.readText())).toBe('Body')
-    await mainWindow.locator(promptEditorSelector('archive-quick-task')).getByTestId('prompt-template-and-copy-button').click()
+    await mainWindow.locator(promptEditorSelector('archive-quick-task')).getByTestId('prompt-copy-with-template-button').click()
     /** Quick selection shares the Active-only library restriction. */
-    const quickDialog = mainWindow.getByRole('dialog', { name: 'Quick Template Selection' })
+    const quickDialog = mainWindow.getByRole('dialog', { name: 'Copy with Template' })
     await expect(quickDialog.getByTestId(`prompt-tree-template-prompt-${TEMPLATE_ID}`)).toHaveCount(0)
     await quickDialog.getByTestId('prompt-tree-template-prompt-archive-predecessor').click()
     await expect.poll(() => mainWindow.evaluate(() => navigator.clipboard.readText())).toBe('Other Quick body')

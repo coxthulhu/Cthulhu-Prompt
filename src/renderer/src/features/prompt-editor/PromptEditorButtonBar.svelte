@@ -1,20 +1,17 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
   import CopyButton from '@renderer/common/cthulhu-ui/buttons/CopyButton.svelte'
   import IconButtonBar from '@renderer/common/cthulhu-ui/buttons/IconButtonBar.svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
-  import { Layers, Zap } from '@lucide/svelte'
+  import CopyLayersIcon from '@renderer/common/icons/CopyLayersIcon.svelte'
+  import { Copy, CopyMinus, Layers } from '@lucide/svelte'
 
   type Props = {
-    /** Attached-note and open-editor actions supplied by the owning editor. */
-    trailingActions?: Snippet
     draftText: string
-    /** Standalone notes omit the Copy button. */
-    canCopy?: boolean
     copyText?: string
     onTemplateSelect?: () => void
-    onTemplateSelectAndCopy?: () => void
-    // The prompt's template decision controls whether Copy or quick selection is available.
+    /** Opens the template picker that copies as soon as a template is chosen; resolves whether it copied. */
+    onCopyWithTemplate?: () => Promise<boolean>
+    // The prompt's template decision controls whether Copy first copies without a template.
     templateSelectionState?: 'not-selected' | 'no-template' | 'selected'
     copyLabel?: string
     copyTitle?: string
@@ -24,40 +21,41 @@
   }
 
   let {
-    trailingActions,
     draftText,
-    canCopy = true,
     copyText,
     onTemplateSelect,
-    onTemplateSelectAndCopy,
-    // Template editors omit quick selection and retain Copy with this default state.
+    onCopyWithTemplate,
+    // Template editors omit Copy with Template and keep the standard Copy with this default state.
     templateSelectionState = 'not-selected',
     copyLabel = 'Copy Task',
     copyTitle = 'Copy Task',
     onCopySuccess,
     onBeforeCopy
   }: Props = $props()
+
+  /** Undecided prompts copy without a template, which records No template and turns this into the standard Copy. */
+  const isCopyWithoutTemplate = $derived(onCopyWithTemplate !== undefined && templateSelectionState === 'not-selected')
 </script>
 
 <IconButtonBar>
-  {#if canCopy && (!onTemplateSelectAndCopy || templateSelectionState !== 'not-selected')}
+  <CopyButton
+    text={copyText ?? draftText}
+    icon={isCopyWithoutTemplate ? CopyMinus : Copy}
+    label={isCopyWithoutTemplate ? 'Copy without Template' : copyLabel}
+    title={isCopyWithoutTemplate ? 'Copy without Template' : copyTitle}
+    hoverVariant="accent"
+    testId="prompt-copy-button"
+    onCopied={onCopySuccess}
+    {onBeforeCopy}
+  />
+  {#if onCopyWithTemplate}
+    <!-- Shows the same copied state as Copy once its dialog finishes copying. -->
     <CopyButton
-      text={copyText ?? draftText}
-      label={copyLabel}
-      title={copyTitle}
-      hoverVariant="accent"
-      testId="prompt-copy-button"
-      onCopied={onCopySuccess}
-      {onBeforeCopy}
-    />
-  {/if}
-  {#if onTemplateSelectAndCopy && templateSelectionState === 'not-selected'}
-    <IconButton
-      icon={Zap}
-      label="Select Template and Copy"
-      title="Select Template and Copy"
-      testId="prompt-template-and-copy-button"
-      onclick={onTemplateSelectAndCopy}
+      copy={onCopyWithTemplate}
+      icon={CopyLayersIcon}
+      label="Copy with Template"
+      title="Copy with Template"
+      testId="prompt-copy-with-template-button"
     />
   {/if}
   {#if onTemplateSelect}
@@ -69,5 +67,4 @@
       onclick={onTemplateSelect}
     />
   {/if}
-  {@render trailingActions?.()}
 </IconButtonBar>

@@ -9,7 +9,7 @@
     type PromptContentStatus,
     type PromptTemplateReference
   } from '@shared/domain/prompt/Prompt'
-  import PromptTemplateSelectionDialog from './PromptTemplateSelectionDialog.svelte'
+  import PromptTemplateSelectionDialog, { type TemplateDialogMode } from './PromptTemplateSelectionDialog.svelte'
   import { applyPromptTemplates } from './promptTemplatingEngine'
   import type { MarkdownContentDraftRecord } from './markdownContentDraftRecord'
 
@@ -38,7 +38,9 @@
   let isTemplateSelectionDialogOpen = $state(false)
   /** Prompt whose templates the open selection dialog edits. */
   let templateSelectionPromptId = $state<string | null>(null)
-  let templateSelectionMode = $state<'select' | 'select-and-copy'>('select')
+  let templateSelectionMode = $state<TemplateDialogMode>('set-template')
+  /** Settles the open dialog's pending copy so Copy with Template can show its copied state. */
+  let resolveTemplateCopy: ((copied: boolean) => void) | null = null
   /** Suspends either copy action until the user accepts its status change. */
   let pendingCopyConfirmation = $state<{
     status: PromptContentStatus
@@ -74,14 +76,24 @@
     })
   }
 
-  /** Opens template selection for one prompt, optionally copying after the selection. */
-  export const openTemplateSelection = (promptId: string, mode: 'select' | 'select-and-copy'): void => {
+  /** Opens Set Template or Copy with Template for one prompt; resolves whether the dialog copied it. */
+  export const openTemplateSelection = (promptId: string, mode: TemplateDialogMode): Promise<boolean> => {
     templateSelectionPromptId = promptId
     templateSelectionMode = mode
     isTemplateSelectionDialogOpen = true
+    return new Promise((resolve) => {
+      resolveTemplateCopy = resolve
+    })
   }
 
-  /** Records that a copied prompt deliberately uses no template. */
+  // Side effect: a dialog that closes without starting a copy settles its pending copy as not copied.
+  $effect(() => {
+    if (isTemplateSelectionDialogOpen) return
+    resolveTemplateCopy?.(false)
+    resolveTemplateCopy = null
+  })
+
+  /** Copy without Template records No template, which turns the button into the standard Copy. */
   export const handlePromptCopySuccess = (promptId: string): void => {
     if (promptDraftById[promptId]!.templates === undefined) {
       setPromptTemplates(promptId, null)
@@ -99,7 +111,13 @@
     if (!templateSelectionPromptId) return
     /** Retains the selected prompt while confirmation is open. */
     const promptId = templateSelectionPromptId
-    if (!(await confirmPromptCopy(promptId))) return
+    /** Claimed before the dialog closes, so closing does not settle this copy as not copied. */
+    const resolveCopied = resolveTemplateCopy
+    resolveTemplateCopy = null
+    if (!(await confirmPromptCopy(promptId))) {
+      resolveCopied?.(false)
+      return
+    }
     const promptDraft = promptDraftById[promptId]!
     await window.navigator.clipboard.writeText(
       applyPromptTemplates(promptDraft.text, getCopyTemplateTexts(templates))
@@ -109,6 +127,7 @@
     const status = getStatus(promptId)
     const nextStatus = contentKind === 'prompt' && isPromptStatus(status) ? PROMPT_STATUS_BEHAVIORS[status].copyStatus : undefined
     if (nextStatus) onSetPromptStatus(promptId, nextStatus)
+    resolveCopied?.(true)
   }
 </script>
 
@@ -124,7 +143,7 @@
   onselectandcopy={handleTemplateSelectAndCopy}
 />
 
-<!-- Informational confirmation is shared by direct copy and quick template selection. -->
+<!-- Informational confirmation is shared by Copy and both template dialogs' copy actions. -->
 <ConfirmationDialog
   open={pendingCopyConfirmation !== null}
   variant="informational"

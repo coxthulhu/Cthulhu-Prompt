@@ -25,7 +25,7 @@
     onArchive,
     onRestore,
     onTemplateSelect,
-    onTemplateSelectAndCopy,
+    onCopyWithTemplate,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
@@ -69,7 +69,7 @@
     {onArchive}
     {onRestore}
     {onTemplateSelect}
-    {onTemplateSelectAndCopy}
+    {onCopyWithTemplate}
     {onCopySuccess}
     {onBeforeCopy}
     {onStatusChange}

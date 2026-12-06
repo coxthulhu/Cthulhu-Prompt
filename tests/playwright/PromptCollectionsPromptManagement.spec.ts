@@ -1171,13 +1171,13 @@ describe('Prompt collection prompt management', () => {
     const promptText = 'Copy line 1\nCopy line 2\nCopy line 3'
     await replacePromptText(mainWindow, newPromptId!, promptText)
 
-    const copyButton = mainWindow.locator(
-      `${promptEditorSelector(newPromptId!)} [data-testid="prompt-template-and-copy-button"]`
+    const copyWithTemplateButton = mainWindow.locator(
+      `${promptEditorSelector(newPromptId!)} [data-testid="prompt-copy-with-template-button"]`
     )
-    await copyButton.scrollIntoViewIfNeeded()
-    await copyButton.click()
+    await copyWithTemplateButton.scrollIntoViewIfNeeded()
+    await copyWithTemplateButton.click()
     await mainWindow
-      .getByRole('dialog', { name: 'Quick Template Selection' })
+      .getByRole('dialog', { name: 'Copy with Template' })
       .locator('[data-testid="prompt-template-option-none"]')
       .click()
 

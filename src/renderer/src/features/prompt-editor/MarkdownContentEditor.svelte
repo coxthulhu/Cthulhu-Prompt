@@ -100,7 +100,7 @@
     onTextChange,
     onInteraction,
     onTemplateSelect,
-    onTemplateSelectAndCopy,
+    onCopyWithTemplate,
     onCopySuccess,
     onBeforeCopy,
     screenMode = PromptCollectionScreenMode.Active,
@@ -165,7 +165,7 @@
     /** Selects this editor after a content change or explicit control activation. */
     onInteraction?: () => void
     onTemplateSelect?: () => void
-    onTemplateSelectAndCopy?: () => void
+    onCopyWithTemplate?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
     /** Confirms prompt workflow changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
@@ -765,7 +765,7 @@
     {onArchive}
     {onRestore}
     {onTemplateSelect}
-    {onTemplateSelectAndCopy}
+    {onCopyWithTemplate}
     {onCopySuccess}
     {onBeforeCopy}
     {onStatusChange}

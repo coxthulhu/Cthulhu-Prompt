@@ -1,6 +1,6 @@
 <script lang="ts">
   import { NotebookPen } from '@lucide/svelte'
-  import NotebookX from './NotebookX.svelte'
+  import NotebookXIcon from '@renderer/common/icons/NotebookXIcon.svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import { deleteNote } from '@renderer/data/Mutations/NoteMutations'
@@ -41,7 +41,7 @@
 </script>
 
 <IconButton
-  icon={noteId ? NotebookX : NotebookPen}
+  icon={noteId ? NotebookXIcon : NotebookPen}
   {label}
   title={label}
   hoverVariant={noteId ? 'danger' : 'neutral'}

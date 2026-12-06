@@ -144,6 +144,13 @@ describe('Prompt collection card geometry', () => {
       const separatorRects = Array.from(
         row.querySelectorAll<HTMLElement>('.prompt-editor-title-actions-separator')
       ).map((separator) => separator.getBoundingClientRect())
+      /** The first separator divides the copy buttons from the attached-note button. */
+      const setTemplateRect = row
+        .querySelector<HTMLElement>('[data-testid="prompt-template-button"]')!
+        .getBoundingClientRect()
+      const noteRect = row
+        .querySelector<HTMLElement>('[data-testid="attached-note-button"]')!
+        .getBoundingClientRect()
 
       return {
         separatorCount: separatorRects.length,
@@ -151,17 +158,22 @@ describe('Prompt collection card geometry', () => {
           row.querySelectorAll<HTMLElement>('.prompt-editor-title-actions-separator')
         ).every((separator) => getComputedStyle(separator).display !== 'none'),
         actionsBeforeStatus: buttonBarRect.right < statusRect.left,
+        copySeparatorBetweenTemplateAndNote:
+          separatorRects[0].left >= setTemplateRect.right && separatorRects[0].right <= noteRect.left,
+        copySeparatorHeightDeltaPx: Math.abs(separatorRects[0].height - separatorRects[1].height),
         leadingSeparatorBetweenSections:
-          separatorRects[0].left >= buttonBarRect.right &&
-          separatorRects[0].right <= statusRect.left,
+          separatorRects[1].left >= buttonBarRect.right &&
+          separatorRects[1].right <= statusRect.left,
         statusBeforeDelete: statusRect.right < deleteRect.left,
         trailingSeparatorBetweenSections:
-          separatorRects[1].left >= statusRect.right && separatorRects[1].right <= deleteRect.left
+          separatorRects[2].left >= statusRect.right && separatorRects[2].right <= deleteRect.left
       }
     })
-    expect(defaultActionLayout.separatorCount).toBe(2)
+    expect(defaultActionLayout.separatorCount).toBe(3)
     expect(defaultActionLayout.separatorsVisible).toBe(true)
     expect(defaultActionLayout.actionsBeforeStatus).toBe(true)
+    expect(defaultActionLayout.copySeparatorBetweenTemplateAndNote).toBe(true)
+    expect(defaultActionLayout.copySeparatorHeightDeltaPx).toBeLessThanOrEqual(1)
     expect(defaultActionLayout.leadingSeparatorBetweenSections).toBe(true)
     expect(defaultActionLayout.statusBeforeDelete).toBe(true)
     expect(defaultActionLayout.trailingSeparatorBetweenSections).toBe(true)
@@ -210,7 +222,7 @@ describe('Prompt collection card geometry', () => {
     expect(Math.abs(layout.deleteRightInsetPx - 12)).toBeLessThanOrEqual(FILL_TOLERANCE_PX)
     expect(layout.horizontalSeparatorWidthPx).toBe(1)
     expect(layout.horizontalSeparatorColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(layout.verticalSeparatorDisplays).toEqual(['none', 'none'])
+    expect(layout.verticalSeparatorDisplays).toEqual(['none', 'none', 'none'])
 
     await expect
       .poll(async () => {

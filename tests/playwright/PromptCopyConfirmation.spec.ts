@@ -54,7 +54,7 @@ describe('Prompt copy confirmation', () => {
       await expect(editor.getByTestId('prompt-copy-button')).toBeVisible()
       await editor.getByTestId('prompt-template-button').click()
       /** Set Template saves only the template decision, without invoking copy confirmation. */
-      const templateDialog = mainWindow.getByRole('dialog', { name: 'Select Template', exact: true })
+      const templateDialog = mainWindow.getByRole('dialog', { name: 'Set Template', exact: true })
       await templateDialog.getByTestId('prompt-tree-template-prompt-wrapper').click()
       await templateDialog.getByTestId('prompt-template-confirm-button').click()
       await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'direct')))
@@ -109,16 +109,16 @@ describe('Prompt copy confirmation', () => {
           await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
           /** Original bytes include the unset template decision and original workflow. */
           const original = await readRecord(electronApp, 'prompt', choice.id)
-          /** Undecided editor exposes quick copy and Set Template just like an Active prompt. */
+          /** Undecided editor exposes Copy without Template, Copy with Template, and Set Template just like an Active prompt. */
           const editor = mainWindow.locator(promptEditorSelector(choice.id))
           await expect(editor.getByTestId('prompt-template-button')).toBeVisible()
-          await expect(editor.getByTestId('prompt-copy-button')).toHaveCount(0)
+          await expect(editor.getByTestId('prompt-copy-button')).toHaveAttribute('aria-label', 'Copy without Template')
           await editor.getByTestId(selectionMode === 'quick'
-            ? 'prompt-template-and-copy-button'
+            ? 'prompt-copy-with-template-button'
             : 'prompt-template-button').click()
           /** Picker appears before any copy confirmation. */
           const picker = mainWindow.getByRole('dialog', {
-            name: selectionMode === 'quick' ? 'Quick Template Selection' : 'Select Template', exact: true
+            name: selectionMode === 'quick' ? 'Copy with Template' : 'Set Template', exact: true
           })
           /** Confirmation must appear only after the chosen row is activated. */
           const confirmation = mainWindow.getByRole('dialog', { name: 'Copy Task', exact: true })
@@ -133,12 +133,16 @@ describe('Prompt copy confirmation', () => {
           if (choice.templates) await mainWindow.keyboard.press('Escape')
           else await confirmation.getByRole('button', { name: 'Close', exact: true }).click()
           await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
+          // An immediate read catches a cancelled copy that wrongly shows the 1.5 s copied state.
+          if (selectionMode === 'quick') {
+            expect(await editor.getByTestId('prompt-copy-with-template-button').getAttribute('aria-label')).toBe('Copy with Template')
+          }
           await expect(editor.locator('.prompt-editor-metadata-template')).toHaveText('Not selected')
           await expect(editor.getByTestId('prompt-status-pill')).toHaveText(status)
           expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
           expect(await readRecord(electronApp, 'prompt', choice.id)).toEqual(original)
           await editor.getByTestId(selectionMode === 'quick'
-            ? 'prompt-template-and-copy-button'
+            ? 'prompt-copy-with-template-button'
             : 'prompt-template-button').click()
           if (selectionMode === 'quick') await picker.getByTestId(choice.option).click()
           else await picker.getByTestId(choice.option).dblclick()

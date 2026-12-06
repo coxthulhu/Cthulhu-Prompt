@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { ArrowRight, BookOpen, Check, FileText, Home, Layers, Zap } from '@lucide/svelte'
+  import { ArrowRight, BookOpen, Check, FileText, Home, Layers } from '@lucide/svelte'
+  import CopyLayersIcon from '@renderer/common/icons/CopyLayersIcon.svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import NumberedStepRow from '@renderer/common/cthulhu-ui/layout/NumberedStepRow.svelte'
   import { markWelcomeShown } from '@renderer/data/Mutations/UserPersistenceMutations'
@@ -78,9 +79,9 @@
     </NumberedStepRow>
     <NumberedStepRow
       number={4}
-      icon={Zap}
+      icon={CopyLayersIcon}
       title="Pick a template. Copy and go."
-      description="Use the quick template button in the task editor to assign a template, or choose no template, and copy the combined text. Paste into your AI tool and send it off!"
+      description="In the task editor, click Copy with Template to choose a template and copy the combined text, or Copy without Template to copy the task as written. Paste into your AI tool and send it off!"
     >
       {#snippet tip()}
         <Check size={16} class="welcomeCheck shrink-0" aria-hidden="true" />

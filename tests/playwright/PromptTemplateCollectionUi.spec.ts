@@ -632,28 +632,39 @@ describe('Prompt template collection UI', () => {
       const buttonBarRect = row
         .querySelector<HTMLElement>('.prompt-editor-title-button-bar')!
         .getBoundingClientRect()
-      const separator = row.querySelector<HTMLElement>(
-        '.prompt-editor-title-actions-separator'
-      )!
-      const separatorRect = separator.getBoundingClientRect()
+      /** Copy-group separator inside the button bar, followed by the delete-section separator. */
+      const separators = Array.from(
+        row.querySelectorAll<HTMLElement>('.prompt-editor-title-actions-separator')
+      )
+      const [copySeparatorRect, sectionSeparatorRect] = separators.map((separator) =>
+        separator.getBoundingClientRect()
+      )
+      const copyRect = row.querySelector<HTMLElement>('[data-testid="prompt-copy-button"]')!.getBoundingClientRect()
+      const noteRect = row.querySelector<HTMLElement>('[data-testid="attached-note-button"]')!.getBoundingClientRect()
       const deleteRect = row
         .querySelector<HTMLElement>('.prompt-editor-title-delete-section')!
         .getBoundingClientRect()
       return {
         deleteRightInsetPx: Math.round(rowRect.right - deleteRect.right),
-        separatorCount: row.querySelectorAll('.prompt-editor-title-actions-separator').length,
-        separatorVisible: getComputedStyle(separator).display !== 'none',
+        separatorCount: separators.length,
+        separatorsVisible: separators.every((separator) => getComputedStyle(separator).display !== 'none'),
+        copySeparatorBetweenCopyAndNote:
+          copySeparatorRect.left >= copyRect.right && copySeparatorRect.right <= noteRect.left,
+        copySeparatorHeightDeltaPx: Math.abs(copySeparatorRect.height - sectionSeparatorRect.height),
         separatorBetweenSections:
-          separatorRect.left >= buttonBarRect.right && separatorRect.right <= deleteRect.left
+          sectionSeparatorRect.left >= buttonBarRect.right && sectionSeparatorRect.right <= deleteRect.left
       }
     })
     expect(defaultActionLayout.deleteRightInsetPx).toBe(12)
-    expect(defaultActionLayout.separatorCount).toBe(1)
-    expect(defaultActionLayout.separatorVisible).toBe(true)
+    expect(defaultActionLayout.separatorCount).toBe(2)
+    expect(defaultActionLayout.separatorsVisible).toBe(true)
+    expect(defaultActionLayout.copySeparatorBetweenCopyAndNote).toBe(true)
+    expect(defaultActionLayout.copySeparatorHeightDeltaPx).toBeLessThanOrEqual(1)
     expect(defaultActionLayout.separatorBetweenSections).toBe(true)
     await setTitleRowWidth(477)
     await expect(titleRow).toHaveAttribute('data-layout', 'compact')
-    await expect(titleRow.locator('.prompt-editor-title-actions-separator')).toBeHidden()
+    await expect(titleRow.locator('.prompt-editor-title-actions-separator').first()).toBeHidden()
+    await expect(titleRow.locator('.prompt-editor-title-actions-separator').last()).toBeHidden()
   })
 
   test('finds template text and restores its persisted Monaco scroll state', async ({

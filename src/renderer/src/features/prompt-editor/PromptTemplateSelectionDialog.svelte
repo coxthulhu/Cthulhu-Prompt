@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** Set Template stages a choice for confirmation; Copy with Template sets and copies the clicked choice. */
+  export type TemplateDialogMode = 'set-template' | 'copy-with-template'
+</script>
+
 <script lang="ts">
   import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
   import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
@@ -7,6 +12,7 @@
   import { Ban, Check, Copy, FolderOpen, Layers } from '@lucide/svelte'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
+  import CopyLayersIcon from '@renderer/common/icons/CopyLayersIcon.svelte'
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import SelectionIndicator from '@renderer/common/cthulhu-ui/forms/SelectionIndicator.svelte'
@@ -24,9 +30,6 @@
   } from '@renderer/common/virtual-window/virtualWindowTypes'
   import { hasPromptTextToken } from './promptTemplatingEngine'
   import { getMarkdownContentCategoryOrder } from '@shared/domain/markdown-content/MarkdownContent'
-
-  // Dialog behavior selected by the prompt editor action that opened it.
-  type TemplateDialogMode = 'select' | 'select-and-copy'
 
   // Virtual rows used to render complete collection cards and their category entries.
   type TemplateDialogRow =
@@ -100,7 +103,7 @@
     workspaceId,
     itemLabel,
     selectedTemplates,
-    mode = 'select',
+    mode = 'set-template',
     onselect,
     onselectandcopy
   }: Props = $props()
@@ -184,20 +187,18 @@
         : []
     })
   )
-  // Dialog icon follows the selected full or quick behavior.
-  const dialogIcon = $derived(mode === 'select-and-copy' ? Copy : Layers)
+  // Dialog icon matches the editor button that opened it.
+  const dialogIcon = $derived(mode === 'copy-with-template' ? CopyLayersIcon : Layers)
   // Title used for display and the accessible dialog name.
-  const dialogTitle = $derived(
-    mode === 'select-and-copy' ? 'Quick Template Selection' : 'Select Template'
-  )
+  const dialogTitle = $derived(mode === 'copy-with-template' ? 'Copy with Template' : 'Set Template')
   // Subtitle explains whether selection is staged or immediate.
   const dialogSubtitle = $derived(
-    mode === 'select-and-copy'
-      ? `Click a template to apply it and copy this ${itemLabel} immediately.`
-      : `Choose one template, or use the ${itemLabel} exactly as written. Double-click an option to select it and copy the ${itemLabel}.`
+    mode === 'copy-with-template'
+      ? `Click a template to set it and copy this ${itemLabel}.`
+      : `Choose one template, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
   )
-  // Shared row control switches from single-choice markers to copy glyphs in quick mode.
-  const selectionControl = $derived(mode === 'select-and-copy' ? 'copy' : 'radio')
+  // Shared row control switches from single-choice markers to copy glyphs in Copy with Template.
+  const selectionControl = $derived(mode === 'copy-with-template' ? 'copy' : 'radio')
 
   // Keeps only the first occurrence of each currently available template ID.
   const normalizeTemplateIds = (templateIds: Iterable<string>): string[] => {
@@ -213,9 +214,9 @@
 
   // Staged selection projected against the templates currently available in the library.
   const normalizedStagedTemplateIds = $derived(normalizeTemplateIds(stagedTemplateIds))
-  // The no-template row is the active choice only while selecting with nothing staged.
+  // The no-template row is the active choice only while setting a template with nothing staged.
   const isNoTemplateActive = $derived(
-    mode === 'select' &&
+    mode === 'set-template' &&
       normalizedStagedTemplateIds.length === 0 &&
       (!hasArchivedSelection || selectionChanged)
   )
@@ -226,7 +227,7 @@
       collapsedCategoryIds.clear()
       selectionChanged = false
       stagedTemplateIds =
-        mode === 'select' && !hasArchivedSelection
+        mode === 'set-template' && !hasArchivedSelection
           ? normalizeTemplateIds((selectedTemplates ?? []).map((template) => template.id)).slice(
               0,
               1
@@ -262,9 +263,9 @@
     open = false
   }
 
-  // Applies a quick selection immediately or replaces the staged single selection.
+  // Copies with the clicked template immediately or replaces the staged single selection.
   const handleTemplateSelect = (templateId: string): void => {
-    if (mode === 'select-and-copy') {
+    if (mode === 'copy-with-template') {
       handleSelectAndCopy(templateId)
       return
     }
@@ -273,9 +274,9 @@
     stagedTemplateIds = [templateId]
   }
 
-  // Selects the explicit no-template option, immediately only in quick mode.
+  // Selects the explicit no-template option, copying immediately only in Copy with Template.
   const handleNoTemplateSelect = (): void => {
-    if (mode === 'select-and-copy') {
+    if (mode === 'copy-with-template') {
       handleSelectAndCopy(null)
       return
     }
@@ -409,17 +410,17 @@
   icon={dialogIcon}
   title={dialogTitle}
   subtitle={dialogSubtitle}
-  submitText="Select Template"
+  submitText="Set Template"
   submitIcon={Check}
   submitTestId="prompt-template-confirm-button"
-  showSubmitButton={mode === 'select'}
+  showSubmitButton={mode === 'set-template'}
   onsubmit={handleConfirm}
 >
   {#snippet secondaryActions()}
-    {#if mode === 'select'}
+    {#if mode === 'set-template'}
       <Button
         icon={Copy}
-        text="Select Template and Copy"
+        text="Set Template and Copy"
         testId="prompt-template-confirm-and-copy-button"
         onclick={handleConfirmAndCopy}
       />
@@ -432,10 +433,10 @@
         type="button"
         class="prompt-template-no-template-option"
         data-row-state={isNoTemplateActive ? 'active' : 'idle'}
-        aria-pressed={mode === 'select' ? isNoTemplateActive : undefined}
+        aria-pressed={mode === 'set-template' ? isNoTemplateActive : undefined}
         data-testid="prompt-template-option-none"
         onclick={handleNoTemplateSelect}
-        ondblclick={mode === 'select' ? () => handleSelectAndCopy(null) : undefined}
+        ondblclick={mode === 'set-template' ? () => handleSelectAndCopy(null) : undefined}
       >
         <IconCell icon={Ban} variant="standard" class="prompt-template-no-template-icon" />
         <span class="prompt-template-no-template-copy">
@@ -517,14 +518,14 @@
       collectionId={row.collectionId}
       promptId={row.templateId}
       promptTitle={templateTitleById[row.templateId]!}
-      isActive={mode === 'select' && normalizedStagedTemplateIds.includes(row.templateId)}
+      isActive={mode === 'set-template' && normalizedStagedTemplateIds.includes(row.templateId)}
       isDragging={false}
       isPromptDragActive={false}
       indentCount={row.indentCount}
       isLastRow={row.isLastRow}
       {selectionControl}
       onPromptSelect={(_collectionId, templateId) => handleTemplateSelect(templateId)}
-      onPromptDoubleClick={mode === 'select'
+      onPromptDoubleClick={mode === 'set-template'
         ? (_collectionId, templateId) => handleSelectAndCopy(templateId)
         : undefined}
     />
@@ -549,9 +550,9 @@
     padding-top: 14px;
   }
 
-  /* Quick-mode options apply and copy immediately, so the dialog keeps the pointer there; select-mode options use the
-     arrow because choosing the selected option again does nothing. */
-  .prompt-template-selection-body[data-mode='select-and-copy']
+  /* Copy with Template options set and copy immediately, so the dialog keeps the pointer there; Set Template options use
+     the arrow because choosing the selected option again does nothing. */
+  .prompt-template-selection-body[data-mode='copy-with-template']
     :is(
       .prompt-template-no-template-option,
       :global(.sidebarPromptTreeSettingsButton),

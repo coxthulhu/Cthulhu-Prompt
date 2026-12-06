@@ -50,6 +50,10 @@ describe('Welcome Dialog', () => {
     await expect(steps.nth(1)).toContainText('Optional')
     await expect(steps.nth(1)).toContainText('My Templates tab')
     await expect(steps.nth(2)).toContainText('My Tasks tab')
+    // The copy step names and shows the task editor's copy buttons.
+    await expect(steps.nth(3)).toContainText('click Copy with Template to choose a template')
+    await expect(steps.nth(3)).toContainText('or Copy without Template to copy the task as written')
+    await expect(steps.nth(3).locator('svg').first()).toContainClass('lucide-copy-layers')
     await expect.poll(async () => (await readUserPersistence(electronApp)).hasShownWelcome).toBe(1)
     await expect(welcome).toBeVisible()
     /** Real profile path verifies the default went into the managed workspace folder. */

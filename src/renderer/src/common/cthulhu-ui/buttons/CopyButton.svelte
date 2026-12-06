@@ -1,9 +1,14 @@
 <script lang="ts">
-  import { ClipboardCheck, Copy } from '@lucide/svelte'
+  import { ClipboardCheck, Copy, type LucideIcon } from '@lucide/svelte'
   import IconButton, { type IconButtonHoverVariant } from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
 
   type Props = {
-    text: string
+    /** Text the built-in copy writes; omitted when `copy` performs the copy. */
+    text?: string
+    /** Replaces the built-in copy, such as one finished in a dialog; resolves whether anything was copied. */
+    copy?: () => Promise<boolean>
+    /** Glyph shown until a copy succeeds, and again once the copied state resets. */
+    icon?: LucideIcon
     /** Disables the underlying icon action without touching clipboard state. */
     disabled?: boolean
     label?: string
@@ -22,6 +27,8 @@
 
   let {
     text,
+    copy,
+    icon = Copy,
     disabled = false,
     label = 'Copy',
     copiedLabel = 'Copied',
@@ -48,9 +55,15 @@
     resetTimeoutId = null
   }
 
+  /** Writes the text after any confirmation and reports whether it was copied. */
+  const copyText = async (): Promise<boolean> => {
+    if (onBeforeCopy && !(await onBeforeCopy())) return false
+    await window.navigator.clipboard.writeText(text!)
+    return true
+  }
+
   const handleClick = async () => {
-    if (onBeforeCopy && !(await onBeforeCopy())) return
-    await window.navigator.clipboard.writeText(text)
+    if (!(await (copy ?? copyText)())) return
     isCopied = true
 
     clearResetTimeout()
@@ -73,7 +86,7 @@
 
 <IconButton
   {disabled}
-  icon={isCopied ? ClipboardCheck : Copy}
+  icon={isCopied ? ClipboardCheck : icon}
   label={isCopied ? copiedLabel : label}
   title={isCopied ? copiedTitle : title}
   {hoverVariant}

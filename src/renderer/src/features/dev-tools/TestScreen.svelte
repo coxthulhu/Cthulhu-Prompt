@@ -3,7 +3,6 @@
   import {
     AlertCircle,
     Archive,
-    BookMarked,
     Check,
     CircleCheckBig,
     ClipboardList,
@@ -15,22 +14,18 @@
     Folder,
     Folders,
     HardDrive,
-    IterationCw,
     Layers,
-    ListRestart,
     ListTodo,
     Loader,
     MoreHorizontal,
     Pencil,
     Pin,
     Plus,
-    Repeat,
     Search,
     Settings,
     Sparkles,
     Trash2,
-    X,
-    type LucideIcon
+    X
   } from '@lucide/svelte'
   import Accordion from '@renderer/features/sidebar/accordion/Accordion.svelte'
   import AccordionSection from '@renderer/features/sidebar/accordion/AccordionSection.svelte'
@@ -113,34 +108,6 @@
   ]
   /** Include every supported size so the gallery also covers rectangular title actions. */
   const IconButtonSizes: IconButtonSize[] = ['default', 'large', 'compact', 'compact-large-icon', 'tiny', 'sidebar-rail']
-  const categoryIconSizes = [14, 18, 24, 32] as const
-  /** Lucide alternatives for a repeatable-prompt collection kind, compared at several sizes. */
-  const iconCandidates: {
-    name: string
-    description: string
-    icon: LucideIcon
-  }[] = [
-    {
-      name: 'Repeat',
-      description: 'A rectangular loop that reads as "run this again"; distinct from the round refresh glyphs.',
-      icon: Repeat
-    },
-    {
-      name: 'ListRestart',
-      description: 'A list with a restart arrow; close to the ListTodo glyph on the Active status folder.',
-      icon: ListRestart
-    },
-    {
-      name: 'IterationCw',
-      description: 'A clockwise arrow circling back; abstract and less recognizable at small sizes.',
-      icon: IterationCw
-    },
-    {
-      name: 'BookMarked',
-      description: 'A bookmarked book; leans toward saved favorites more than repetition.',
-      icon: BookMarked
-    }
-  ]
   const collectionDropdownItems: DropdownPopupItem[] = [
     { id: 'open', label: 'Open', icon: Folder, variant: 'accent' },
     { id: 'pin', label: 'Pin to sidebar', icon: Pin },
@@ -326,51 +293,6 @@
     </header>
 
     <section class="component-grid">
-      <div class="component-section icon-candidates-section" data-testid="icon-candidates">
-        <CardSurface>
-          <div class="component-section-content">
-            {@render componentTitle(
-              'Icon Candidates',
-              'Lucide icon alternatives for a repeatable-prompt collection kind, compared at several sizes, as an icon button, and on a New Tab collection tile.'
-            )}
-
-            <div class="category-icon-grid">
-              {#each iconCandidates as candidate (candidate.name)}
-                {@const CandidateIcon = candidate.icon}
-                <div class="category-icon-candidate">
-                  <div class="category-icon-heading text-sm">
-                    <CandidateIcon size={20} aria-hidden="true" />
-                    <span>{candidate.name}</span>
-                  </div>
-                  <p class="text-sm">{candidate.description}</p>
-                  <div class="category-icon-sizes">
-                    {#each categoryIconSizes as size (size)}
-                      <div class="category-icon-size-sample text-xs">
-                        <span class="category-icon-preview">
-                          <CandidateIcon {size} aria-hidden="true" />
-                        </span>
-                        <span>{size}px</span>
-                      </div>
-                    {/each}
-                  </div>
-                  <div class="variant-controls">
-                    <IconButton icon={CandidateIcon} label={candidate.name} title={candidate.name} />
-                  </div>
-                  <!-- Same configuration as a New Tab collection tile. -->
-                  <SelectorButton
-                    variant="tile"
-                    icon={CandidateIcon}
-                    text="Daily Standup"
-                    detailParts={['5 Routines', 'Today']}
-                    chevron="navigate-on-hover"
-                  />
-                </div>
-              {/each}
-            </div>
-          </div>
-        </CardSurface>
-      </div>
-
       <div class="component-section">
         <CardSurface>
           <div class="component-section-content">
@@ -1314,10 +1236,6 @@
     min-width: 0;
   }
 
-  .icon-candidates-section {
-    grid-column: 1 / -1;
-  }
-
   .accordion-demo-shell {
     border: 1px solid var(--ui-neutral-muted-border);
     height: 560px;
@@ -1336,57 +1254,6 @@
     border-bottom: 1px solid var(--ui-neutral-muted-border);
     color: var(--ui-hoverable-text);
     padding: 8px 16px 8px 58px;
-  }
-
-  .category-icon-grid {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-
-  .category-icon-candidate {
-    border: 1px solid var(--ui-neutral-muted-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    display: grid;
-    gap: 10px;
-    min-width: 0;
-    padding: 12px;
-  }
-
-  .category-icon-heading {
-    align-items: center;
-    color: var(--ui-normal-text);
-    display: flex;
-    font-weight: var(--font-weight-semibold);
-    gap: 8px;
-  }
-
-  .category-icon-candidate p {
-    color: var(--ui-muted-text);
-  }
-
-  .category-icon-sizes {
-    align-items: end;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .category-icon-size-sample {
-    align-items: center;
-    color: var(--ui-muted-text);
-    display: grid;
-    gap: 4px;
-    justify-items: center;
-  }
-
-  .category-icon-preview {
-    align-items: center;
-    color: var(--ui-hoverable-icon-glyph);
-    display: flex;
-    height: 36px;
-    justify-content: center;
-    width: 36px;
   }
 
   .test-screen-title-block,

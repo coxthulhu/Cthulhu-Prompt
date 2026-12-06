@@ -212,29 +212,29 @@ describe('Prompt template selection', () => {
       await promptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Select Template and Copy', 'Set Template', 'Add attached note', 'Open in editor'])
+    ).toEqual(['Copy without Template', 'Copy with Template', 'Set Template', 'Add attached note', 'Open in editor'])
     expect(
       await stalePromptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Copy Task', 'Set Template', 'Add attached note', 'Open in editor'])
+    ).toEqual(['Copy Task', 'Copy with Template', 'Set Template', 'Add attached note', 'Open in editor'])
     expect(
       await noTemplatePromptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Copy Task', 'Set Template', 'Add attached note', 'Open in editor'])
+    ).toEqual(['Copy Task', 'Copy with Template', 'Set Template', 'Add attached note', 'Open in editor'])
     expect(
       await multiTemplatePromptEditor
         .locator('.prompt-editor-title-button-bar button')
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-    ).toEqual(['Copy Task', 'Set Template', 'Add attached note', 'Open in editor'])
+    ).toEqual(['Copy Task', 'Copy with Template', 'Set Template', 'Add attached note', 'Open in editor'])
 
     await promptEditor.locator('[data-testid="prompt-template-button"]').click()
-    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template' })
+    const dialog = mainWindow.getByRole('dialog', { name: 'Set Template' })
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
     await expect(dialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-      'Choose one template, or use the task exactly as written. Double-click an option to select it and copy the task.'
+      'Choose one template, or use the task exactly as written. Double-click an option to set it and copy the task.'
     )
     expect(Math.abs((await dialog.locator('.cthulhuUiPopupSurface').boundingBox())!.width - 580)).toBeLessThanOrEqual(2)
     const firstBaseCollectionHeader = dialog.locator('.prompt-template-base-collection-header').first()
@@ -389,10 +389,10 @@ describe('Prompt template selection', () => {
       'Category Template'
     )
     await expectTemplateIndicator(promptEditor, 'selected', '--ui-normal-text')
-    await expect(promptEditor.locator('[data-testid="prompt-copy-button"]')).toBeVisible()
+    await expect(promptEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy Task')
     await expect(
-      promptEditor.locator('[data-testid="prompt-template-and-copy-button"]')
-    ).toHaveCount(0)
+      promptEditor.locator('[data-testid="prompt-copy-with-template-button"]')
+    ).toBeVisible()
     await expect
       .poll(() => readRecord(electronApp, 'prompt', 'select-template-prompt'))
       .toMatchObject({ templates: [{ id: 'template-category' }] })
@@ -509,7 +509,7 @@ describe('Prompt template selection', () => {
     const templateEditor = mainWindow.locator(promptEditorSelector('template-first'))
     await expect(templateEditor.locator('[data-testid="prompt-template-button"]')).toHaveCount(0)
     await expect(
-      templateEditor.locator('[data-testid="prompt-template-and-copy-button"]')
+      templateEditor.locator('[data-testid="prompt-copy-with-template-button"]')
     ).toHaveCount(0)
     await expect(templateEditor.locator('.prompt-editor-metadata-template')).toHaveCount(0)
   })
@@ -546,9 +546,9 @@ describe('Prompt template selection', () => {
     await expect(promptEditor.locator('.prompt-editor-metadata-template')).toHaveText(
       'Not selected'
     )
-    await expect(promptEditor.locator('[data-testid="prompt-copy-button"]')).toHaveCount(0)
+    await expect(promptEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy without Template')
     await expect(
-      promptEditor.locator('[data-testid="prompt-template-and-copy-button"]')
+      promptEditor.locator('[data-testid="prompt-copy-with-template-button"]')
     ).toBeVisible()
     expect(await readRecord(electronApp, 'prompt', 'select-template-prompt')).not.toHaveProperty('templates')
 
@@ -579,8 +579,8 @@ describe('Prompt template selection', () => {
       'No template'
     )
     await expect(
-      noTemplatePromptEditor.locator('[data-testid="prompt-template-and-copy-button"]')
-    ).toHaveCount(0)
+      noTemplatePromptEditor.locator('[data-testid="prompt-copy-with-template-button"]')
+    ).toBeVisible()
     await expect
       .poll(() => readRecord(electronApp, 'prompt', 'no-template-prompt'))
       .toMatchObject({ templates: null })
@@ -588,12 +588,12 @@ describe('Prompt template selection', () => {
     await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(initialPromptOrder)
     await expect.poll(() => readPromptOrderIds(electronApp)).toEqual(initialPromptOrder)
 
-    await promptEditor.locator('[data-testid="prompt-template-and-copy-button"]').click()
-    const quickDialog = mainWindow.getByRole('dialog', { name: 'Quick Template Selection' })
+    await promptEditor.locator('[data-testid="prompt-copy-with-template-button"]').click()
+    const quickDialog = mainWindow.getByRole('dialog', { name: 'Copy with Template' })
     await expect(quickDialog).toBeVisible()
     await expect(quickDialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
     await expect(quickDialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-      'Click a template to apply it and copy this task immediately.'
+      'Click a template to set it and copy this task.'
     )
     await expect(
       quickDialog.locator('[data-testid="prompt-template-confirm-and-copy-button"]')
@@ -621,10 +621,16 @@ describe('Prompt template selection', () => {
       )
     ).toBeVisible()
     await quickDialog.locator('[data-testid="prompt-tree-template-prompt-template-first"]').click()
+    // Copy with Template shows Copy's copied state once its dialog copies, then restores its own glyph.
+    const copyWithTemplateButton = promptEditor.getByTestId('prompt-copy-with-template-button')
+    await expect(copyWithTemplateButton).toHaveAttribute('aria-label', 'Copied')
+    await expect(copyWithTemplateButton.locator('svg')).toContainClass('lucide-clipboard-check')
     await expect(quickDialog).toBeHidden()
     await expect
       .poll(() => readClipboardText(mainWindow))
       .toBe('First root Choose a template..')
+    await expect(copyWithTemplateButton).toHaveAttribute('aria-label', 'Copy with Template')
+    await expect(copyWithTemplateButton.locator('svg')).toContainClass('lucide-copy-layers')
     await expect(promptEditor.locator('.prompt-editor-metadata-template')).toHaveText(
       'First Root Template'
     )
@@ -634,10 +640,43 @@ describe('Prompt template selection', () => {
     await expect.poll(() => readRecord(electronApp, 'prompt', 'select-template-prompt')).toMatchObject({ status: 'InProgress' })
     await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(initialPromptOrder)
     await expect.poll(() => readPromptOrderIds(electronApp)).toEqual(initialPromptOrder)
-    await expect(promptEditor.locator('[data-testid="prompt-copy-button"]')).toBeVisible()
+    await expect(promptEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy Task')
     await expect(
-      promptEditor.locator('[data-testid="prompt-template-and-copy-button"]')
-    ).toHaveCount(0)
+      promptEditor.locator('[data-testid="prompt-copy-with-template-button"]')
+    ).toBeVisible()
+  })
+
+  // Copying an undecided prompt records No template, so its Copy without Template button becomes the standard Copy.
+  test('copies without a template and turns into the standard Copy button', async ({
+    electronApp,
+    testSetup
+  }) => {
+    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      workspace: { scenario: 'none' }
+    })
+    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    await testHelpers.navigateToPromptCollections('Prompts')
+    await stubClipboard(mainWindow)
+    /** Undecided prompt whose first copy makes the template decision. */
+    const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))
+    const copyButton = promptEditor.getByTestId('prompt-copy-button')
+    const copyWithTemplateButton = promptEditor.getByTestId('prompt-copy-with-template-button')
+
+    await expect(copyButton).toHaveAttribute('aria-label', 'Copy without Template')
+    await expect(copyButton.locator('svg')).toContainClass('lucide-copy-minus')
+    await expect(copyWithTemplateButton.locator('svg')).toContainClass('lucide-copy-layers')
+    await copyButton.click()
+    await expect.poll(() => readClipboardText(mainWindow)).toBe('Choose a template.')
+    await expect
+      .poll(() => readRecord(electronApp, 'prompt', 'select-template-prompt'))
+      .toMatchObject({ templates: null, status: 'InProgress' })
+    await expect(promptEditor.locator('.prompt-editor-metadata-template')).toHaveText('No template')
+    // The copied feedback resets to the standard Copy glyph, and Copy with Template stays available.
+    await expect(copyButton).toHaveAttribute('aria-label', 'Copy Task')
+    await expect(copyButton.locator('svg')).toContainClass('lucide-copy')
+    await expect(copyWithTemplateButton).toBeVisible()
   })
 
   // The footer copy action applies the staged choice exactly like double-clicking it.
@@ -655,7 +694,7 @@ describe('Prompt template selection', () => {
     await testHelpers.navigateToPromptCollections('Prompts')
     await stubClipboard(mainWindow)
     const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))
-    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template', exact: true })
+    const dialog = mainWindow.getByRole('dialog', { name: 'Set Template', exact: true })
 
     // Categorized and explicit no-template choices must each copy their own output.
     for (const choice of [
@@ -666,8 +705,8 @@ describe('Prompt template selection', () => {
       await promptEditor.getByTestId('prompt-template-button').click()
       await expect(dialog.locator('.cthulhuUiDialogFooter button')).toHaveText([
         'Cancel',
-        'Select Template and Copy',
-        'Select Template'
+        'Set Template and Copy',
+        'Set Template'
       ])
       await dialog.getByTestId(choice.option).click()
       await expect(dialog).toBeVisible()
@@ -697,7 +736,7 @@ describe('Prompt template selection', () => {
     /** Existing selection is deliberately different from the double-clicked choice. */
     const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))
     /** Normal selector retains single-click staging before the double-click shortcut. */
-    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template', exact: true })
+    const dialog = mainWindow.getByRole('dialog', { name: 'Set Template', exact: true })
 
     // Root, categorized, and explicit no-template rows must all copy their own choice.
     for (const choice of [
@@ -774,7 +813,7 @@ describe('Prompt template selection', () => {
 
     const promptEditor = mainWindow.locator(promptEditorSelector('virtual-selection-prompt'))
     await promptEditor.locator('[data-testid="prompt-template-button"]').click()
-    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template' })
+    const dialog = mainWindow.getByRole('dialog', { name: 'Set Template' })
     const virtualWindowSelector = '[data-testid="prompt-template-selection-tree"]'
     const spacerSelector = '[data-testid="prompt-template-selection-tree-spacer"]'
     const headerSelector =
@@ -906,7 +945,7 @@ describe('Prompt template selection', () => {
 
     const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))
     await promptEditor.locator('[data-testid="prompt-template-button"]').click()
-    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template' })
+    const dialog = mainWindow.getByRole('dialog', { name: 'Set Template' })
     await dialog.locator('[data-testid="prompt-tree-template-prompt-template-first"]').click()
     await dialog.locator('[data-testid="prompt-template-confirm-button"]').click()
 
