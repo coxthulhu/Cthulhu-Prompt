@@ -5,6 +5,7 @@
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import { SvelteSet } from 'svelte/reactivity'
   import { Ban, Check, Copy, FolderOpen, Layers } from '@lucide/svelte'
+  import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
@@ -294,6 +295,16 @@
     open = false
   }
 
+  /** Copies with the staged choice, or the unchanged hidden archived selection, and closes the full dialog. */
+  const handleConfirmAndCopy = (): void => {
+    if (hasArchivedSelection && !selectionChanged) {
+      void onselectandcopy(selectedTemplates ?? null)
+      open = false
+      return
+    }
+    handleSelectAndCopy(normalizedStagedTemplateIds[0] ?? null)
+  }
+
   // Complete virtual row stream including card headers, bordered gutters, and footer caps.
   const virtualItems = $derived.by((): VirtualWindowItem<TemplateDialogRow>[] => {
     const items: VirtualWindowItem<TemplateDialogRow>[] = []
@@ -398,12 +409,22 @@
   icon={dialogIcon}
   title={dialogTitle}
   subtitle={dialogSubtitle}
-  submitText="Confirm Selection"
+  submitText="Select Template"
   submitIcon={Check}
   submitTestId="prompt-template-confirm-button"
   showSubmitButton={mode === 'select'}
   onsubmit={handleConfirm}
 >
+  {#snippet secondaryActions()}
+    {#if mode === 'select'}
+      <Button
+        icon={Copy}
+        text="Select Template and Copy"
+        testId="prompt-template-confirm-and-copy-button"
+        onclick={handleConfirmAndCopy}
+      />
+    {/if}
+  {/snippet}
   <!-- Picker rows suppress native text highlighting during double-click selection. -->
   <div class="prompt-template-selection-body select-none" data-mode={mode}>
     <div class="prompt-template-no-template-panel">

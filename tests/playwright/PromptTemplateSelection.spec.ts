@@ -596,6 +596,9 @@ describe('Prompt template selection', () => {
       'Click a template to apply it and copy this task immediately.'
     )
     await expect(
+      quickDialog.locator('[data-testid="prompt-template-confirm-and-copy-button"]')
+    ).toHaveCount(0)
+    await expect(
       quickDialog.locator('[data-testid="prompt-template-option-none"]')
     ).not.toHaveAttribute('aria-pressed', 'true')
     await expect(
@@ -635,6 +638,46 @@ describe('Prompt template selection', () => {
     await expect(
       promptEditor.locator('[data-testid="prompt-template-and-copy-button"]')
     ).toHaveCount(0)
+  })
+
+  // The footer copy action applies the staged choice exactly like double-clicking it.
+  test('selects the staged template and copies from the footer action', async ({
+    electronApp,
+    testSetup
+  }) => {
+    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
+    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    /** Editor and selector share the persisted prompt used for every choice. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      workspace: { scenario: 'none' }
+    })
+    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    await testHelpers.navigateToPromptCollections('Prompts')
+    await stubClipboard(mainWindow)
+    const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))
+    const dialog = mainWindow.getByRole('dialog', { name: 'Select Template', exact: true })
+
+    // Categorized and explicit no-template choices must each copy their own output.
+    for (const choice of [
+      { option: 'prompt-tree-template-prompt-template-category', output: 'Category Choose a template..', templates: [{ id: 'template-category' }] },
+      { option: 'prompt-template-option-none', output: 'Choose a template.', templates: null }
+    ]) {
+      await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
+      await promptEditor.getByTestId('prompt-template-button').click()
+      await expect(dialog.locator('.cthulhuUiDialogFooter button')).toHaveText([
+        'Cancel',
+        'Select Template and Copy',
+        'Select Template'
+      ])
+      await dialog.getByTestId(choice.option).click()
+      await expect(dialog).toBeVisible()
+      expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
+      await dialog.getByTestId('prompt-template-confirm-and-copy-button').click()
+      await expect(dialog).toBeHidden()
+      await expect.poll(() => readClipboardText(mainWindow)).toBe(choice.output)
+      await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'select-template-prompt')))
+        .toMatchObject({ templates: choice.templates, status: 'InProgress' })
+    }
   })
 
   // Real double-clicks verify copying and text selection before the selector unmounts.

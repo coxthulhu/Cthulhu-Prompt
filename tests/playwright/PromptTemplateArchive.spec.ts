@@ -110,6 +110,13 @@ describe('Template archive', () => {
     await editor.getByTestId('prompt-copy-button').click()
     await expect.poll(() => mainWindow.evaluate(() => navigator.clipboard.readText())).toBe('Wrapped Body')
     expect(await readRecord(electronApp, 'prompt', 'archive-task')).toMatchObject({ templates: [{ id: TEMPLATE_ID }] })
+    // Copying from the selector without a new choice keeps and applies the hidden archived template.
+    await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
+    await editor.getByTestId('prompt-template-button').click()
+    await dialog.getByTestId('prompt-template-confirm-and-copy-button').click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(() => mainWindow.evaluate(() => navigator.clipboard.readText())).toBe('Wrapped Body')
+    expect(await readRecord(electronApp, 'prompt', 'archive-task')).toMatchObject({ templates: [{ id: TEMPLATE_ID }] })
     await editor.getByTestId('prompt-template-button').click()
     await dialog.getByTestId('prompt-tree-template-prompt-archive-predecessor').click()
     await dialog.getByTestId('prompt-template-confirm-button').click()
