@@ -65,8 +65,9 @@ export interface TestSetup {
 }
 
 // Shared Electron arguments keep every Playwright suite on the same supported virtual display.
+// The test runner builds into out-test so a running `npm run dev`, which rebuilds into out/, cannot replace it.
 const DEFAULT_ELECTRON_LAUNCH_ARGS = [
-  './out/main/index.js',
+  './out-test/main/index.js',
   '--no-sandbox',
   '--disable-dev-shm-usage',
   '--disable-extensions',

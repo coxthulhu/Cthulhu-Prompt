@@ -9,6 +9,7 @@ export default [
       'dist/**',
       'build/**',
       'out/**',
+      'out-test/**',
       'temp/**',
       'reporters/**',
       '.vscode/**',

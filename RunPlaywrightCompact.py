@@ -52,7 +52,8 @@ def main(args: Sequence[str]) -> int:
 
     all_output: list[str] = []
 
-    build_exit_code, build_output = run_command(['npm.cmd', 'run', 'build'], base_env)
+    # Tests launch their own build folder so a running `npm run dev`, which rebuilds into out/, cannot replace it.
+    build_exit_code, build_output = run_command(['npm.cmd', 'run', 'build', '--', '--outDir', 'out-test'], base_env)
     all_output.append(build_output)
 
     if build_exit_code != 0:

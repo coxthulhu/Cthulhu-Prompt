@@ -26,7 +26,8 @@ def main(args: Sequence[str]) -> int:
     env = os.environ.copy()
     env['VITE_LOG_LEVEL'] = 'warn'
 
-    build_exit_code, build_output = run_command(['npm.cmd', 'run', 'build'], env)
+    # Tests launch their own build folder so a running `npm run dev`, which rebuilds into out/, cannot replace it.
+    build_exit_code, build_output = run_command(['npm.cmd', 'run', 'build', '--', '--outDir', 'out-test'], env)
     if build_exit_code != 0:
         sys.stdout.write(build_output)
         return build_exit_code

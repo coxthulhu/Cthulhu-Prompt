@@ -53,7 +53,7 @@ export type RunResult = {
 }
 
 /** Real-display launch: no headless or GPU-disabling flags, and occluded windows keep rendering. */
-export const PERFORMANCE_ELECTRON_ARGS = ['./out/main/index.js', '--disable-features=CalculateNativeWinOcclusion']
+export const PERFORMANCE_ELECTRON_ARGS = ['./out-test/main/index.js', '--disable-features=CalculateNativeWinOcclusion']
 
 /** Results folder created by RunPlaywrightPerformance.py for this invocation. */
 const outputDir = process.env.PERF_OUTPUT_DIR!
