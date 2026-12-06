@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.43
+
+### Feature Updates
+
+- Tasks and routines show a Copy with Template button in place of the lightning bolt, and a Copy without Template button until a template is chosen.
+- The Set Template dialog adds a Set Template and Copy button.
+- The settings sidebar uses the collection sidebar's header and adds Go to Top and Collapse All Sections buttons.
+- The collection sidebar's Collapse All Categories button moves next to Go to Top.
+- Loading spinners appear after half a second, and loading overlays close without fading out.
+- Project abbreviations are removed.
+
+### Bug Fixes & Technical Changes
+
+- Collapsed settings sections stay collapsed after restarting the app.
+- Playwright tests build into a separate out-test folder.
+
 ## 0.0.42
 
 ### New Features
