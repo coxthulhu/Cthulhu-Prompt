@@ -147,7 +147,7 @@ describe('shared domain mutation planners', () => {
       const collection = createCollection('root', ownerKind, 'category', owner.id)
       const workspace = {
         id: 'workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace',
-        projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+        projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: 'root' }] }]
       }
       const state = createDomainState({
@@ -189,7 +189,7 @@ describe('shared domain mutation planners', () => {
       workspacePath: 'C:\\Workspace',
       workspaceName: 'Workspace',
       /** Existing fixtures start without user favorites. */
-      projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+      projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
     /** Shared rename plan applied in renderer and main process. */
@@ -218,7 +218,7 @@ describe('shared domain mutation planners', () => {
       workspace: [{
         id: 'workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace',
         projects: [{
-          id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+          id: 'project', name: 'Default Project', folderName: 'DefaultProject',
           collectionEntries: collections.map(({ id }) => ({ kind: 'collection', id }))
         }]
       }]
@@ -241,7 +241,7 @@ describe('shared domain mutation planners', () => {
       workspacePath: 'C:\\Workspace',
       workspaceName: 'Workspace',
       /** Existing fixtures start without user favorites. */
-      projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+      projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: sibling.id }] }]
     }
     /** Root creation plan shared by renderer and main. */
@@ -275,7 +275,7 @@ describe('shared domain mutation planners', () => {
     const populatedWorkspace = {
       ...workspace,
       /** Existing fixtures start without user favorites. */
-      projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+      projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [
         { kind: 'collection' as const, id: sibling.id },
         { kind: 'collection' as const, id: 'created' }
@@ -358,7 +358,7 @@ describe('shared domain mutation planners', () => {
       workspacePath: 'C:\\Workspace',
       workspaceName: 'Workspace',
       /** Existing fixtures start without user favorites. */
-      projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+      projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
     /** Planner state containing summary-compatible prompt and template projections. */
@@ -427,7 +427,7 @@ describe('shared domain mutation planners', () => {
       workspacePath: 'C:\\Workspace',
       workspaceName: 'Workspace',
       /** Existing fixtures start without user favorites. */
-      projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+      projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
     /** Existing category records split between retention and staged deletion. */
@@ -546,7 +546,7 @@ describe('shared domain mutation planners', () => {
     const collection = createCollection('root', 'prompt', 'category')
     /** Owning workspace graph used by the domain planner. */
     const workspace = { id: 'workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace', projects: [{
-      id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+      id: 'project', name: 'Default Project', folderName: 'DefaultProject',
       collectionEntries: [{ kind: 'collection' as const, id: collection.id }]
     }] }
     /** Active category details must become the collection header. */

@@ -39,7 +39,7 @@ describe('prompt template renderer loading', () => {
           workspacePath: 'C:\\Templates',
           workspaceName: 'Templates',
           /** Existing fixtures start without user favorites. */
-          projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+          projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: 'renderer-template-collection' }] }]
         }
       },

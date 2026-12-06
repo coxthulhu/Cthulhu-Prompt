@@ -107,7 +107,7 @@ describe('category mutations', () => {
         workspacePath: 'C:\\Workspace',
         workspaceName: 'Workspace',
         /** Existing fixtures start without user favorites. */
-        projects: [{ id: 'project', name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+        projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: ROOT_COLLECTION_ID }] }]
       }
     })

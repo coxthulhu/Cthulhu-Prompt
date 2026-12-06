@@ -19,10 +19,10 @@ const isProjectInfo = (value: unknown): value is ProjectInfo => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   /** Untrusted metadata includes only the documented shared fields. */
   const record = value as Record<string, unknown>
-  return typeof record.id === 'string' && typeof record.name === 'string' && typeof record.abbreviation === 'string' &&
+  return typeof record.id === 'string' && typeof record.name === 'string' &&
     (record.shortDescription === undefined || typeof record.shortDescription === 'string') &&
     (record.description === undefined || typeof record.description === 'string') &&
-    Object.keys(record).every((key) => ['id', 'name', 'abbreviation', 'shortDescription', 'description'].includes(key))
+    Object.keys(record).every((key) => ['id', 'name', 'shortDescription', 'description'].includes(key))
 }
 
 /** Rejects malformed or additional fields throughout the complete project command. */

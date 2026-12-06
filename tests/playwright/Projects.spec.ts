@@ -18,11 +18,8 @@ const projectSelectorItems = '[data-testid^="manage-project-selector-"]'
 /** Manage Projects dialog shared by the sidebar gear and the activity bar's + button. */
 const projectDialog = (page: Page) => page.getByRole('dialog', { name: 'Manage Projects' })
 
-/** Replaces the selected draft's required name and abbreviation. */
-const fillProject = async (page: Page, name: string, abbreviation: string): Promise<void> => {
-  await projectDialog(page).getByTestId('manage-project-name-input').fill(name)
-  await projectDialog(page).getByTestId('manage-project-abbreviation-input').fill(abbreviation)
-}
+/** Name input for the selected project draft. */
+const projectNameInput = (page: Page) => projectDialog(page).getByTestId('manage-project-name-input')
 
 /** Stages deletion of one saved project through the required typed confirmation. */
 const deleteProject = async (page: Page, projectId: string): Promise<void> => {
@@ -91,13 +88,13 @@ const batchWorkspaceFiles = (path: string) => ({
     prompts: [{ id: 'second-task', title: 'Keep Me', promptText: 'Second project content.' }]
   }])).filter(([file]) => file.startsWith(`${path}/DefaultProject/`))
     .map(([file, bytes]) => [file.replace('/DefaultProject/', '/Second/'), bytes])),
-  [`${path}/Second/ProjectInfo.json`]: JSON.stringify({ id: 'second', name: 'Second', abbreviation: 'S2' }),
+  [`${path}/Second/ProjectInfo.json`]: JSON.stringify({ id: 'second', name: 'Second' }),
   ...Object.fromEntries(Object.entries(createWorkspaceWithCollections(path, [{
     folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'removed-tasks',
     prompts: [{ id: 'removed-task', title: 'Removed Content', promptText: 'Restore this deleted content.' }]
   }])).filter(([file]) => file.startsWith(`${path}/DefaultProject/`))
     .map(([file, bytes]) => [file.replace('/DefaultProject/', '/Removed/'), bytes])),
-  [`${path}/Removed/ProjectInfo.json`]: JSON.stringify({ id: 'removed', name: 'Removed', abbreviation: 'RM' }),
+  [`${path}/Removed/ProjectInfo.json`]: JSON.stringify({ id: 'removed', name: 'Removed' }),
   [`${path}/Removed/Templates`]: null
 })
 
@@ -115,7 +112,7 @@ describe('Persisted projects', () => {
     await testHelpers.navigateToPromptCollections('Templates')
     await mainWindow.getByTestId('new-tab-button').click()
     await openNewProject(mainWindow)
-    await fillProject(mainWindow, 'Second Project', 's2')
+    await projectNameInput(mainWindow).fill('Second Project')
     await projectDialog(mainWindow).getByTestId('manage-project-short-description-input').fill(' Short ')
     await focusMonacoEditor(mainWindow, '[data-testid="manage-project-full-description-input"]')
     await mainWindow.keyboard.insertText('Full')
@@ -123,7 +120,7 @@ describe('Persisted projects', () => {
     await expect(projectDialog(mainWindow)).toHaveCount(0)
     /** Created metadata identifies the correct project-specific create control. */
     const info = (await findProject(electronApp, 'SecondProject'))!
-    expect(info).toMatchObject({ id: expect.stringMatching(/^[a-f0-9]{32}$/i), name: 'Second Project', abbreviation: 'S2', shortDescription: 'Short', description: 'Full' })
+    expect(info).toEqual({ id: expect.stringMatching(/^[a-f0-9]{32}$/i), name: 'Second Project', folderName: 'SecondProject', shortDescription: 'Short', description: 'Full' })
     await mainWindow.getByTestId(`new-tab-new-collection-${info.id}`).click()
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('Tasks')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
@@ -165,15 +162,14 @@ describe('Persisted projects', () => {
     /** Manage Projects dialog opened by the sidebar gear. */
     const dialog = projectDialog(mainWindow)
     await expect(dialog.getByTestId(`manage-project-selector-${projectId}`)).toHaveAttribute('aria-pressed', 'true')
-    await fillProject(mainWindow, 'Renamed Project', 'rp')
-    await expect(dialog.getByTestId('manage-project-abbreviation-input')).toHaveValue('RP')
+    await projectNameInput(mainWindow).fill('Renamed Project')
     await focusMonacoEditor(mainWindow, '[data-testid="manage-project-full-description-input"]')
     await mainWindow.keyboard.insertText('New description')
     await dialog.getByTestId('manage-projects-save-button').click()
     await expect(dialog).toHaveCount(0)
     await expect(projectNames(mainWindow)).toHaveText('Renamed Project')
     await expect(projectNames(mainWindow)).toHaveText('Renamed Project')
-    expect((await findProject(electronApp, 'RenamedProject'))!).toMatchObject({ id: projectId, name: 'Renamed Project', abbreviation: 'RP', description: 'New description' })
+    expect((await findProject(electronApp, 'RenamedProject'))!).toMatchObject({ id: projectId, name: 'Renamed Project', description: 'New description' })
     expect(await projectPrompt(electronApp, 'RenamedProject', 'Keep Me')).toEqual(original)
     expect(await findProject(electronApp, 'DefaultProject').then(Boolean)).toBe(false)
     // A subsequent editor command must use the relocated persistence path.
@@ -207,7 +203,7 @@ describe('Persisted projects', () => {
     expect(await findProject(electronApp, 'DefaultProject').then(Boolean)).toBe(false)
   })
 
-  test('validates project fields in the dialog and retries a draft after a failed SQLite write', async ({ testSetup, electronApp }) => {
+  test('validates the project name in the dialog and retries a draft after a failed SQLite write', async ({ testSetup, electronApp }) => {
     /** The original project remains selectable after each rejected operation. */
     const path = '/ws/project-validation'
     /** Minimal fixture starts with a persisted but empty default project. */
@@ -216,32 +212,22 @@ describe('Persisted projects', () => {
     /** Manage Projects dialog holding one new draft. */
     const dialog = projectDialog(mainWindow)
     /** Required name field validated against collection naming rules and sibling projects. */
-    const name = dialog.getByTestId('manage-project-name-input')
-    /** Required abbreviation field uppercased while typing. */
-    const abbreviation = dialog.getByTestId('manage-project-abbreviation-input')
+    const name = projectNameInput(mainWindow)
     /** Batched save disabled while any draft is invalid. */
     const save = dialog.getByTestId('manage-projects-save-button')
     await expect(save).toBeDisabled()
-    for (const [field, value, error] of [
-      ['name', 'default project', 'A project with this name already exists'],
-      ['name', 'Bad/Name', 'Project name contains illegal characters: < > : " / \\ | ? *'],
-      ['name', '   ', 'Project name cannot be empty'],
-      ['abbreviation', 'de', 'A project with this abbreviation already exists'],
-      ['abbreviation', 'A', 'Project abbreviation must contain exactly two letters or digits'],
-      ['abbreviation', 'XY', null],
-      ['abbreviation', 'A!', 'Project abbreviation must contain exactly two letters or digits']
+    for (const [value, error] of [
+      ['default project', 'A project with this name already exists'],
+      ['Bad/Name', 'Project name contains illegal characters: < > : " / \\ | ? *'],
+      ['   ', 'Project name cannot be empty']
     ] as const) {
-      await (field === 'name' ? name : abbreviation).fill(value)
-      if (error) await expect(dialog.getByTestId(`manage-project-${field}-error`)).toHaveText(error)
-      else await expect(dialog.getByTestId(`manage-project-${field}-error`)).toHaveCount(0)
+      await name.fill(value)
+      await expect(dialog.getByTestId('manage-project-name-error')).toHaveText(error)
       await expect(save).toBeDisabled()
     }
-    await abbreviation.fill('')
-    await abbreviation.pressSequentially('rtx')
-    await expect(abbreviation).toHaveValue('RT')
-    await expect(dialog.getByTestId('manage-project-abbreviation-error')).toHaveCount(0)
     await name.fill('Retry Project')
     await expect(dialog.getByTestId('manage-project-name-error')).toHaveCount(0)
+    await expect(save).toBeEnabled()
     await runSqlStatement(electronApp, `CREATE TRIGGER reject_project_create BEFORE INSERT ON workspace_state WHEN NEW.state_type = 'project-order' BEGIN SELECT RAISE(ABORT, 'Project create failure'); END`)
     // Main failure exercises the production optimistic rollback and staged filesystem cleanup.
     await save.click()
@@ -272,10 +258,10 @@ describe('Persisted projects', () => {
       file.replace(`${path}/DefaultProject/Templates/Templates`, `${path}/Zeta/Templates/Templates`), bytes
     ]))
     filesystem[`${path}/Zeta/Prompts`] = null
-    filesystem[`${path}/Zeta/ProjectInfo.json`] = JSON.stringify({ id: zetaId, name: 'Zeta', abbreviation: 'ZE' })
+    filesystem[`${path}/Zeta/ProjectInfo.json`] = JSON.stringify({ id: zetaId, name: 'Zeta' })
     filesystem[`${path}/Alpha/Prompts`] = null
     filesystem[`${path}/Alpha/Templates`] = null
-    filesystem[`${path}/Alpha/ProjectInfo.json`] = JSON.stringify({ id: alphaId, name: 'Alpha', abbreviation: 'AL' })
+    filesystem[`${path}/Alpha/ProjectInfo.json`] = JSON.stringify({ id: alphaId, name: 'Alpha' })
     await seedWorkspaceState(electronApp, createDeterministicId(path), 'project-order', null, { ids: ['missing', defaultId, defaultId] })
     testSetup.setWorkspaceFixtures(filesystem)
     testSetup.selectWorkspaceFixture(path)
@@ -292,7 +278,7 @@ describe('Persisted projects', () => {
     await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'task'))?.templates).toEqual([{ id: 'wrapper' }])
     // New projects append without disturbing existing or discovered positions.
     await openNewProject(mainWindow)
-    await fillProject(mainWindow, 'Fresh Project', 'FP')
+    await projectNameInput(mainWindow).fill('Fresh Project')
     await projectDialog(mainWindow).getByTestId('manage-projects-save-button').click()
     await expect(projectDialog(mainWindow)).toHaveCount(0)
     await expect(projectNames(mainWindow)).toHaveText(['Default Project', 'Alpha', 'Zeta', 'Fresh Project'])
@@ -348,15 +334,15 @@ describe('Persisted projects', () => {
     /** Manage Projects dialog opened to the selected project. */
     const dialog = projectDialog(mainWindow)
     await expect(dialog.getByTestId(`manage-project-selector-${defaultId}`)).toHaveAttribute('aria-pressed', 'true')
-    await fillProject(mainWindow, 'Second', 'S2')
+    await projectNameInput(mainWindow).fill('Second')
     await expect(dialog.getByTestId('manage-project-name-error')).toHaveText('A project with this name already exists')
     await expect(dialog.getByTestId('manage-projects-save-button')).toBeDisabled()
     await dialog.getByTestId('manage-project-selector-second').click()
-    await fillProject(mainWindow, 'Default Project', 'DE')
+    await projectNameInput(mainWindow).fill('Default Project')
     await deleteProject(mainWindow, 'removed')
-    for (const [name, abbreviation] of [['Removed', 'RM'], ['Extra', 'EX']]) {
+    for (const name of ['Removed', 'Extra']) {
       await dialog.getByTestId('manage-projects-new-button').click()
-      await fillProject(mainWindow, name, abbreviation)
+      await projectNameInput(mainWindow).fill(name)
     }
     // New drafts are discarded without a confirmation.
     await dialog.getByTestId('manage-projects-new-button').click()
@@ -391,7 +377,7 @@ describe('Persisted projects', () => {
     await openProjectSettings(mainWindow, 'second')
     await deleteProject(mainWindow, defaultId)
     await dialog.getByTestId('manage-project-selector-second').click()
-    await fillProject(mainWindow, 'Second', 'S2')
+    await projectNameInput(mainWindow).fill('Second')
     await dialog.getByTestId('manage-projects-save-button').click()
     await expect(dialog).toHaveCount(0)
     await expect(projectNames(mainWindow).filter({ hasText: /Second/ })).toBeVisible()
@@ -471,7 +457,7 @@ describe('Persisted projects', () => {
     /** Original workspace supplies real owned identities for otherwise malformed commands. */
     const before = await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getWorkspace()!)
     /** Exact public fields accepted for an existing project. */
-    const project = { id: before.projects[0].id, name: 'Default Project', abbreviation: 'DE' }
+    const project = { id: before.projects[0].id, name: 'Default Project' }
     for (const command of [
       { workspaceId: before.id, projects: [], extra: true },
       { workspaceId: before.id, projects: [{ project }] },
@@ -487,10 +473,8 @@ describe('Persisted projects', () => {
     }
     // Invalid metadata and duplicate retained IDs must fail in the planner before any optimistic project change.
     for (const [projects, expected] of [
-      [[project, { id: 'invalid-project', name: 'default project', abbreviation: 'XY' }], 'A project with this name already exists'],
-      [[project, { id: 'invalid-project', name: 'Another', abbreviation: 'de' }], 'A project with this abbreviation already exists'],
-      [[project, { id: 'invalid-project', name: 'Another', abbreviation: 'ABC' }], 'Project abbreviation must contain exactly two letters or digits'],
-      [[project, { id: 'invalid-project', name: 'Bad/Name', abbreviation: 'XY' }], 'Project name contains illegal characters'],
+      [[project, { id: 'invalid-project', name: 'default project' }], 'A project with this name already exists'],
+      [[project, { id: 'invalid-project', name: 'Bad/Name' }], 'Project name contains illegal characters'],
       [[project, project], 'Duplicate project identity']
     ] as const) {
       /** Wrapper validation uses the same deterministic planner as main. */
@@ -532,12 +516,12 @@ describe('Persisted projects', () => {
     await openProjectSettings(mainWindow, createDeterministicId(`${path}:DefaultProject`))
     /** Manage Projects dialog that keeps its drafts across the failed save. */
     const dialog = projectDialog(mainWindow)
-    await fillProject(mainWindow, 'Second', 'S2')
+    await projectNameInput(mainWindow).fill('Second')
     await dialog.getByTestId('manage-project-selector-second').click()
-    await fillProject(mainWindow, 'Default Project', 'DE')
+    await projectNameInput(mainWindow).fill('Default Project')
     await deleteProject(mainWindow, 'removed')
     await dialog.getByTestId('manage-projects-new-button').click()
-    await fillProject(mainWindow, 'Removed', 'RM')
+    await projectNameInput(mainWindow).fill('Removed')
     /** Stable identity allocated for the replacement draft. */
     const replacementId = (await dialog.locator(projectSelectorItems).last().getAttribute('data-testid'))!.replace('manage-project-selector-', '')
     await runSqlStatement(electronApp, "CREATE TRIGGER content.reject_project BEFORE INSERT ON projects BEGIN SELECT RAISE(ABORT, 'Injected project write failure'); END")

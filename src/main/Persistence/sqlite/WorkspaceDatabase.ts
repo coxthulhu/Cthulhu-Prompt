@@ -34,6 +34,8 @@ export interface WorkspaceContents {
 /** Kinds stored independently from the project membership and identity tables. */
 export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptTemplate', 'note']
 
+const workspaceDatabaseVersion = 5
+
 /** Initial records for a new workspace. */
 export const emptyContents = (id: string, name: string): WorkspaceContents => ({
   id, name, projects: [], promptCollection: [], category: [], prompt: [], promptTemplate: [], note: []
@@ -124,7 +126,7 @@ export const publishWorkspace = (source: WorkspaceContents): string => {
     const db = new Database(temporary)
     try {
       db.transaction(() => {
-        db.exec(`PRAGMA user_version = 4;
+        db.exec(`PRAGMA user_version = ${workspaceDatabaseVersion};
           CREATE TABLE workspace (id TEXT PRIMARY KEY, name TEXT NOT NULL);
           CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
           CREATE TABLE project_collections (collection_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id));
@@ -167,13 +169,14 @@ export const attachWorkspace = (path: string): { id: string; name: string } => {
   activeDatabasePath = path
   /** The workspace schema version belongs to the portable file. */
   const version = db.pragma('content.user_version', { simple: true })
-  if (version !== 2 && version !== 3 && version !== 4) throw new Error('Unsupported workspace database version')
+  if (version !== 2 && version !== 3 && version !== 4 && version !== workspaceDatabaseVersion) throw new Error('Unsupported workspace database version')
   /** Stable identity for the workspace's private collection ordering. */
   const identity = db.prepare('SELECT id, name FROM content.workspace').get() as { id: string; name: string }
-  if (version < 4) SqliteDataAccess.runTransaction(() => {
-    upgradeFinalizedEntries(db)
+  if (version < workspaceDatabaseVersion) SqliteDataAccess.runTransaction(() => {
+    if (version < 4) upgradeFinalizedEntries(db)
     if (version === 2) upgradeTaskNames(db)
-    db.pragma('content.user_version = 4')
+    db.exec("UPDATE content.projects SET data = json_remove(data, '$.abbreviation') WHERE json_type(data, '$.abbreviation') IS NOT NULL")
+    db.pragma(`content.user_version = ${workspaceDatabaseVersion}`)
   })
   return identity
 }

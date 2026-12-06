@@ -296,7 +296,7 @@ function createBasicWorkspace(
 
   const structure: Record<string, string | null> = {
     [`${workspacePath}/DefaultProject/ProjectInfo.json`]: JSON.stringify({
-      id: createDeterministicId(`${workspacePath}:DefaultProject`), name: 'Default Project', abbreviation: 'DE'
+      id: createDeterministicId(`${workspacePath}:DefaultProject`), name: 'Default Project'
     }),
     [`${workspacePath}/DefaultProject/Prompts`]: null,
     [`${workspacePath}/DefaultProject/Templates`]: null,

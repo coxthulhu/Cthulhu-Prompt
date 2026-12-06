@@ -57,7 +57,7 @@ const workspaceFiles = {
       { id: 'notes-2', title: 'Summary', templateText: 'Summary [[PROMPT_TEXT]]' }
     ]
   }]), 'HarborApi'),
-  [`${workspacePath}/HarborApi/ProjectInfo.json`]: JSON.stringify({ id: harborProjectId, name: 'Harbor API', abbreviation: 'HA' })
+  [`${workspacePath}/HarborApi/ProjectInfo.json`]: JSON.stringify({ id: harborProjectId, name: 'Harbor API' })
 }
 
 /** Tile text for each fixture collection: name, then its count. */
@@ -120,7 +120,7 @@ const lanternCollections = [
 /** Lantern Mobile's files holding the given task collections. */
 const createLanternFiles = (collections: typeof lanternCollections): Record<string, string | null> => ({
   ...moveToProject(createWorkspaceWithCollections(workspacePath, collections), 'LanternMobile'),
-  [`${workspacePath}/LanternMobile/ProjectInfo.json`]: JSON.stringify({ id: lanternProjectId, name: 'Lantern Mobile', abbreviation: 'LM' })
+  [`${workspacePath}/LanternMobile/ProjectInfo.json`]: JSON.stringify({ id: lanternProjectId, name: 'Lantern Mobile' })
 })
 
 /** Starts a real pointer drag on a project title or collection tile. */
@@ -362,7 +362,6 @@ describe('New Tab Screen', () => {
     await expect(dialog.locator('[data-testid^="manage-project-selector-"]'))
       .toHaveText([/Harbor API/, /Default Project/, /New Project/])
     await dialog.getByTestId('manage-project-name-input').fill('Lantern Mobile')
-    await dialog.getByTestId('manage-project-abbreviation-input').fill('LM')
     await dialog.getByTestId('manage-projects-save-button').click()
     await expect(dialog).toHaveCount(0)
 

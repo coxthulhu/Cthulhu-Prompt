@@ -14,7 +14,6 @@
     value: string
     errorMessage?: string | null
     errorTestId?: string
-    maxlength?: number
     disabled: boolean
     ref?: HTMLInputElement | null
     oninput?: () => void
@@ -29,7 +28,6 @@
     value = $bindable(),
     errorMessage = null,
     errorTestId,
-    maxlength,
     disabled,
     ref = $bindable(null),
     oninput
@@ -57,7 +55,6 @@
       aria-label={title}
       aria-invalid={errorMessage ? 'true' : undefined}
       aria-describedby={`${id}-help`}
-      {maxlength}
       {disabled}
       {oninput}
     />

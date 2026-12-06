@@ -8,8 +8,6 @@ export type ProjectInfo = {
   id: string
   /** Required workspace-unique display name. */
   name: string
-  /** Required workspace-unique pair of uppercase letters or digits. */
-  abbreviation: string
   /** Optional summary shown by future project management views. */
   shortDescription?: string
   /** Optional complete project description. */
@@ -26,8 +24,6 @@ export type Project = ProjectInfo & {
 
 /** Default project's initial display name; it has no special identity after creation. */
 export const DEFAULT_PROJECT_NAME = 'Default Project'
-/** Initial abbreviation, available for reuse after this project is deleted or edited. */
-export const DEFAULT_PROJECT_ABBREVIATION = 'DE'
 
 /** Flattens collection references for workspace-wide content and template operations. */
 export const getWorkspaceCollectionEntries = (workspace: Workspace): CollectionEntryRef[] =>
@@ -37,39 +33,29 @@ export const getWorkspaceCollectionEntries = (workspace: Workspace): CollectionE
 export const findCollectionProject = (workspace: Workspace, collectionId: string): Project | undefined =>
   workspace.projects.find((project) => project.collectionEntries.some((entry) => entry.id === collectionId))
 
-/** User-facing validation messages for the two required project fields. */
-export type ProjectInfoErrors = { name: string | null; abbreviation: string | null }
-
-/** Validates names against the existing collection directory rules and abbreviations against sibling projects. */
-export const getProjectInfoErrors = (info: ProjectInfo, siblings: readonly ProjectInfo[]): ProjectInfoErrors => {
+/** Validates the project name against directory naming rules and sibling projects. */
+export const getProjectNameError = (info: ProjectInfo, siblings: readonly ProjectInfo[]): string | null => {
   /** Shared naming policy strips whitespace from the directory name and ignores casing for conflicts. */
   const prepared = preparePromptCollectionName(info.name)
-  /** Canonical abbreviation used for both storage and uniqueness checks. */
-  const abbreviation = info.abbreviation.trim().toUpperCase()
-  return {
-    name: !prepared.validation.isValid
-      ? prepared.validation.errorMessage!.replaceAll('Collection', 'Project').replaceAll('collection', 'project')
-      : siblings.some((project) => project.id !== info.id &&
-        preparePromptCollectionName(project.name).folderName.toLowerCase() === prepared.folderName.toLowerCase())
-        ? 'A project with this name already exists' : null,
-    abbreviation: !/^[A-Z0-9]{2}$/.test(abbreviation)
-      ? 'Project abbreviation must contain exactly two letters or digits'
-      : siblings.some((project) => project.id !== info.id && project.abbreviation.trim().toUpperCase() === abbreviation)
-        ? 'A project with this abbreviation already exists' : null
+  if (!prepared.validation.isValid) {
+    return prepared.validation.errorMessage!.replaceAll('Collection', 'Project').replaceAll('collection', 'project')
   }
+  return siblings.some((project) => project.id !== info.id &&
+    preparePromptCollectionName(project.name).folderName.toLowerCase() === prepared.folderName.toLowerCase())
+    ? 'A project with this name already exists' : null
 }
 
-/** Rejects invalid or conflicting metadata and normalizes the name and abbreviation. */
+/** Rejects invalid or conflicting names and normalizes the display name. */
 export const prepareProjectInfo = (info: ProjectInfo, siblings: readonly ProjectInfo[]): ProjectInfo => {
   /** First failing rule, reported with the same message the management dialog shows. */
-  const errors = getProjectInfoErrors(info, siblings)
-  if (errors.name ?? errors.abbreviation) throw new Error(errors.name ?? errors.abbreviation!)
-  return { ...info, name: preparePromptCollectionName(info.name).displayName, abbreviation: info.abbreviation.trim().toUpperCase() }
+  const error = getProjectNameError(info, siblings)
+  if (error) throw new Error(error)
+  return { ...info, name: preparePromptCollectionName(info.name).displayName }
 }
 
 /** Extracts shared metadata without leaking private collection ordering into workspace files. */
 export const getProjectInfo = (project: ProjectInfo): ProjectInfo => ({
-  id: project.id, name: project.name, abbreviation: project.abbreviation,
+  id: project.id, name: project.name,
   ...(project.shortDescription !== undefined ? { shortDescription: project.shortDescription } : {}),
   ...(project.description !== undefined ? { description: project.description } : {})
 })

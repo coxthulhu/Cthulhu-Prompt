@@ -2,7 +2,7 @@ import { basename, join } from 'node:path'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
-import { readRecord, rows, seedLegacyWorkspaceVersion } from '../helpers/WorkspaceDatabaseHelpers'
+import { findProject, readRecord, rows, seedLegacyWorkspaceVersion } from '../helpers/WorkspaceDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { readUserPersistence, readWorkspaceState, runSqlQuery, runSqlStatement, seedUserPersistence, seedWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
@@ -61,13 +61,34 @@ describe('Managed workspace databases', () => {
     expect(await readRecord(electronApp, 'prompt', 'taken')).toMatchObject({ fallbackTitle: 'New Task' })
     expect(await readRecord(electronApp, 'prompt', 'named')).toMatchObject({ title: 'New Prompt' })
     expect(await readRecord(electronApp, 'prompt', 'archived')).toMatchObject({ fallbackTitle: 'New Task 4' })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 4 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 5 }])
     // A later user rename must survive another open after the upgrade has committed.
     await waitForRendererPersistence(mainWindow)
     await runSqlStatement(electronApp, `UPDATE content.records SET data = json_set(data, '$.displayName', 'My Prompts', '$.folderName', 'MyPrompts')
       WHERE kind = 'promptCollection' AND id = 'tasks'`)
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+  })
+
+  test('removes stored project abbreviations when a version 4 workspace opens', async ({ testSetup, electronApp }) => {
+    const path = '/ws/project-metadata'
+    testSetup.setWorkspaceFixtures(fixture(path, 'Project Metadata', 'workspace'))
+    testSetup.selectWorkspaceFixture(path)
+    const { path: databasePath } = await testSetup.prepareWorkspaceFixture()
+    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
+    await runSqlStatement(electronApp, `UPDATE fixture.projects SET data = json_set(data,
+      '$.abbreviation', 'DE', '$.shortDescription', 'Summary', '$.description', 'Full description')`)
+    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 4')
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+
+    const { testHelpers } = await testSetup.setupAndStart()
+    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.navigateToPromptCollections('Tasks')
+    expect(await findProject(electronApp, 'DefaultProject')).toEqual({
+      id: expect.any(String), name: 'Default Project', folderName: 'DefaultProject',
+      shortDescription: 'Summary', description: 'Full description'
+    })
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 5 }])
   })
 
   test('renames the default workspace file and restores its content and tabs at the new path', async ({ testSetup, electronApp }) => {
@@ -183,7 +204,7 @@ describe('Managed workspace databases', () => {
           status: PromptStatus.Archived, finalizedAt: '2025-09-05T12:00:00Z'
         }]
       }], { settings: { workspaceId: name, workspaceName: name } })
-      if (name === 'A Z') files[root + '/Ideas/ProjectInfo.json'] = JSON.stringify({ id: 'ideas', name: 'Ideas', abbreviation: 'ID' })
+      if (name === 'A Z') files[root + '/Ideas/ProjectInfo.json'] = JSON.stringify({ id: 'ideas', name: 'Ideas' })
       testSetup.setWorkspaceFixtures(files)
       /** Seed visit history independently of file creation and modification times. */
       const entry = await testSetup.prepareWorkspaceFixture(root)

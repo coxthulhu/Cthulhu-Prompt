@@ -62,7 +62,7 @@ export const createWorkspace = (workspaceName: string, examples: boolean, firstL
   /** Each library receives its own example content. */
   const [prompts, routines, templates] = collections
   source.promptCollection = collections
-  source.projects.push({ id: newId(), name: 'Default Project', abbreviation: 'DE', folderName: 'DefaultProject',
+  source.projects.push({ id: newId(), name: 'Default Project', folderName: 'DefaultProject',
     collectionEntries: collections.map((collection) => collectionEntryRef(collection.id)) })
   if (examples) {
     /** The bundled routine can be copied immediately without picking a template. */

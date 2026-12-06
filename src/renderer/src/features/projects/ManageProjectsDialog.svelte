@@ -2,7 +2,7 @@
   import { tick } from 'svelte'
   import { Folder, Settings } from '@lucide/svelte'
   import { STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
-  import { getProjectInfoErrors, type ProjectInfo } from '@shared/domain/workspace/Project'
+  import { getProjectNameError, type ProjectInfo } from '@shared/domain/workspace/Project'
   import type { Workspace } from '@shared/domain/workspace/Workspace'
   import { compactGuid } from '@shared/utilities/compactGuid'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
@@ -17,12 +17,10 @@
   type ProjectDraft = {
     id: string
     name: string
-    abbreviation: string
     shortDescription: string
     description: string
-    /** Validation for each required field appears only after the user edits it. */
+    /** Name validation appears after the user edits it. */
     nameInteracted: boolean
-    abbreviationInteracted: boolean
   }
 
   /** Workspace whose projects are managed; null while no workspace is open. */
@@ -53,19 +51,18 @@
   const toProjectInfo = (draft: ProjectDraft): ProjectInfo => ({
     id: draft.id,
     name: draft.name.trim(),
-    abbreviation: draft.abbreviation.trim().toUpperCase(),
     ...(draft.shortDescription.trim() ? { shortDescription: draft.shortDescription.trim() } : {}),
     ...(draft.description.trim() ? { description: draft.description } : {})
   })
 
   /** Normalized retained projects in submission order. */
   const projectInfos = $derived(drafts.map(toProjectInfo))
-  /** Name and abbreviation errors for every draft against the complete retained list. */
-  const draftErrors = $derived(projectInfos.map((info) => getProjectInfoErrors(info, projectInfos)))
+  /** Validate every project name against the complete retained list. */
+  const nameErrors = $derived(projectInfos.map((info) => getProjectNameError(info, projectInfos)))
   /** Currently selected retained draft. */
   const selectedDraft = $derived(drafts.find((draft) => draft.id === selectedId) ?? null)
-  /** Validation errors belonging to the selected draft. */
-  const selectedErrors = $derived(draftErrors[drafts.findIndex((draft) => draft.id === selectedId)])
+  /** Name validation message for the selected draft. */
+  const selectedNameError = $derived(nameErrors[drafts.findIndex((draft) => draft.id === selectedId)])
   /** Existing project shown in the delete confirmation. */
   const pendingDeleteDraft = $derived(drafts.find((draft) => draft.id === pendingDeleteId) ?? null)
   /** Selector items showing each project's collection count, or the starter count for new drafts. */
@@ -85,24 +82,21 @@
   /** Whether retained drafts differ from the opening snapshot, ignoring blank new drafts. */
   const hasChanges = $derived(
     JSON.stringify(
-      projectInfos.filter((info) => info.name || info.abbreviation || info.shortDescription || info.description)
+      projectInfos.filter((info) => info.name || info.shortDescription || info.description)
     ) !== originalProjectsJson
   )
   /** Submission availability after workspace, change, and draft validation. */
   const canSubmit = $derived(
-    workspace !== null && !isSubmitting && hasChanges &&
-      draftErrors.every((errors) => !errors.name && !errors.abbreviation)
+    workspace !== null && !isSubmitting && hasChanges && !nameErrors.some(Boolean)
   )
 
   /** Creates an untouched draft from saved or blank project metadata. */
   const createDraft = (project: ProjectInfo): ProjectDraft => ({
     id: project.id,
     name: project.name,
-    abbreviation: project.abbreviation,
     shortDescription: project.shortDescription ?? '',
     description: project.description ?? '',
-    nameInteracted: false,
-    abbreviationInteracted: false
+    nameInteracted: false
   })
 
   /** Focuses the selected draft's name once its editor has rendered. */
@@ -115,7 +109,7 @@
   const addDraft = (): string => {
     /** Stable client-generated project ID used by optimistic and main projections. */
     const id = compactGuid(globalThis.crypto.randomUUID())
-    drafts.push(createDraft({ id, name: '', abbreviation: '' }))
+    drafts.push(createDraft({ id, name: '' }))
     selectedId = id
     submissionError = null
     void focusName()
@@ -242,26 +236,11 @@
           required
           bind:value={selectedDraft.name}
           bind:ref={nameInput}
-          errorMessage={selectedDraft.nameInteracted && !isSubmitting ? selectedErrors.name : null}
+          errorMessage={selectedDraft.nameInteracted && !isSubmitting ? selectedNameError : null}
           errorTestId="manage-project-name-error"
           disabled={isSubmitting}
           oninput={() => {
             selectedDraft.nameInteracted = true
-          }}
-        />
-        <ManagementTextField
-          id="manage-project-abbreviation-input"
-          title="Abbreviation"
-          help="Required. Two letters or digits, unique within this workspace."
-          required
-          maxlength={2}
-          bind:value={selectedDraft.abbreviation}
-          errorMessage={selectedDraft.abbreviationInteracted && !isSubmitting ? selectedErrors.abbreviation : null}
-          errorTestId="manage-project-abbreviation-error"
-          disabled={isSubmitting}
-          oninput={() => {
-            selectedDraft.abbreviation = selectedDraft.abbreviation.toUpperCase()
-            selectedDraft.abbreviationInteracted = true
           }}
         />
         <ManagementTextField
