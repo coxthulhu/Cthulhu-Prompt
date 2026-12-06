@@ -1,17 +1,12 @@
 <script lang="ts">
   import { Loader } from '@lucide/svelte'
-  import { uiAnimationDurationMs } from '@renderer/common/uiAnimationDurations'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
 
   let {
-    fadeMs = uiAnimationDurationMs.standard,
-    isFading = false,
     message = 'Loading...',
     testId,
     fullscreen = false
   } = $props<{
-    fadeMs?: number
-    isFading?: boolean
     message?: string
     testId?: string
     fullscreen?: boolean
@@ -22,12 +17,7 @@
 
 <div
   data-testid={testId}
-  data-fading={isFading ? 'true' : undefined}
-  class={mergeClasses(
-    'cthulhuUiLoadingOverlay flex items-center justify-center transition-opacity',
-    positionClass
-  )}
-  style={`transition-duration: ${fadeMs}ms;`}
+  class={mergeClasses('cthulhuUiLoadingOverlay flex items-center justify-center', positionClass)}
 >
   <div class="cthulhuUiLoadingOverlayContent flex flex-col items-center gap-3">
     <Loader class="cthulhuUiLoadingOverlayIcon size-6 animate-spin" />
@@ -41,13 +31,21 @@
     background-color: var(--background);
   }
 
-  .cthulhuUiLoadingOverlay[data-fading='true'] {
-    opacity: 0;
-    pointer-events: none;
-  }
-
+  /* The blank backdrop covers the screen at once; the spinner and message wait out quick loads, then fade in. */
   .cthulhuUiLoadingOverlayContent {
     color: var(--ui-secondary-text);
+    animation: cthulhuUiLoadingOverlayContentFadeIn 500ms ease-in 500ms both;
+  }
+
+  /* Fades the delayed spinner and message in from transparent. */
+  @keyframes cthulhuUiLoadingOverlayContentFadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
   }
 
   .cthulhuUiLoadingOverlayIcon {

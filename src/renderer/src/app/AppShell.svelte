@@ -8,8 +8,6 @@
   import ResizableSidebar from '@renderer/features/sidebar/ResizableSidebar.svelte'
   import AppSidebar from '@renderer/features/sidebar/AppSidebar.svelte'
   import WindowsTitleBar from '@renderer/features/window/WindowsTitleBar.svelte'
-  import { createLoadingOverlayState } from '@renderer/common/cthulhu-ui/loading/loadingOverlayState.svelte.ts'
-  import { uiAnimationDurationMs } from '@renderer/common/uiAnimationDurations'
   import AppOverlays from './AppOverlays.svelte'
   import { getRuntimeConfig, isDevOrPlaywrightEnvironment } from './runtimeConfig'
   import TestScreen from '../features/dev-tools/TestScreen.svelte'
@@ -271,19 +269,15 @@
   const isWorkspaceReady = $derived(Boolean(selectedWorkspace))
   let workspaceActionCount = $state(0)
   const isWorkspaceLoading = $derived(workspaceActionCount > 0)
-  const STARTUP_LOADING_OVERLAY_FADE_MS = uiAnimationDurationMs.standard
   type StartupRestorePhase = 'pending' | 'restoring' | 'ready'
   let startupRestorePhase = $state<StartupRestorePhase>('pending')
-  const startupRestoreOverlay = createLoadingOverlayState({
-    fadeMs: STARTUP_LOADING_OVERLAY_FADE_MS,
-    startsVisible: true,
-    isLoading: () => startupRestorePhase !== 'ready'
-  })
+  /** Startup workspace restoration, covered by the full-screen loading overlay until it finishes. */
+  const isStartupRestoring = $derived(startupRestorePhase !== 'ready')
   /** Native pickers and Welcome follow-up actions defer unsolicited update notifications. */
   let homeWorkflowBusy = $state(false)
   /** Shell-owned updater survives screen changes and shares close-time save preparation. */
   const updater = createAppUpdates(
-    () => !startupRestoreOverlay.isVisible() && !showWelcomeDialog && !homeWorkflowBusy && !isWorkspaceLoading,
+    () => !isStartupRestoring && !showWelcomeDialog && !homeWorkflowBusy && !isWorkspaceLoading,
     async () => {
       captureTabState()
       saveTabSession()
@@ -789,10 +783,7 @@
     onopen={openWelcomeTab} />
 {/if}
 
-<AppOverlays
-  {startupRestoreOverlay}
-  startupLoadingOverlayFadeMs={STARTUP_LOADING_OVERLAY_FADE_MS}
-/>
+<AppOverlays {isStartupRestoring} />
 
 {#if updater.updates.snapshot}
   <AppUpdatesPopup bind:open={updater.updates.open} state={updater.updates.snapshot} trigger={updatesButton}

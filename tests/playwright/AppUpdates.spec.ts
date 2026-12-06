@@ -227,7 +227,7 @@ describe('App updates', () => {
     await expect(mainWindow.getByTestId('update-available-dot')).toBeVisible()
   })
 
-  test('waits until the returning-user startup overlay finishes fading', async ({ electronApp, testSetup }) => {
+  test('waits until the returning-user startup overlay is removed', async ({ electronApp, testSetup }) => {
     /** A returning user has no Welcome dialog to mask overlay gating. */
     const workspacePath = '/ws/update-overlay'
     testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, []))
@@ -237,7 +237,6 @@ describe('App updates', () => {
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     await testSetup.pauseIpcChannel('load-workspace-by-path')
     await testSetup.completeStartup()
-    /** Observe every DOM transition instead of relying on sampling a short fade. */
     const mainWindow = await electronApp.firstWindow()
     await mainWindow.waitForSelector('[data-testid="nav-button-home"]', { state: 'visible' })
     await expect(mainWindow.getByTestId('startup-loading-overlay')).toBeVisible()
@@ -245,6 +244,7 @@ describe('App updates', () => {
     await controlUpdater(electronApp, { type: 'complete-download' })
     await expect.poll(() => mainWindow.evaluate(() => window.appUpdates.getState().then((state) => state.status))).toBe('ready')
     await expect(mainWindow.getByTestId('app-updates-popup')).toHaveCount(0)
+    // Observe every DOM change instead of sampling, so even a brief overlap is caught.
     await mainWindow.evaluate(() => {
       /** Any overlap is retained even if it disappears before the final assertion. */
       ;(window as any).updateOverlayOverlap = false

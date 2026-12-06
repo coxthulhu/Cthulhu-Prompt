@@ -200,13 +200,8 @@
         {/if}
       </div>
 
-      {#if controller.loadingOverlay.isVisible()}
-        <LoadingOverlay
-          testId="prompt-collection-loading-overlay"
-          fadeMs={controller.loadingOverlayFadeMs}
-          isFading={controller.loadingOverlay.isFading()}
-          message="Loading collection..."
-        />
+      {#if controller.isLoadingOverlayVisible}
+        <LoadingOverlay testId="prompt-collection-loading-overlay" message="Loading collection..." />
       {/if}
     </main>
   {/snippet}

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
-  import { uiAnimationDurationMs } from '@renderer/common/uiAnimationDurations'
   import {
     AlertCircle,
     Archive,
@@ -67,7 +66,6 @@
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
-  import { createLoadingOverlayState } from '@renderer/common/cthulhu-ui/loading/loadingOverlayState.svelte.ts'
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import SelectorButton from '@renderer/common/cthulhu-ui/selectors/SelectorButton.svelte'
   import OptionCardSelector, {
@@ -236,7 +234,6 @@
   ]
   const errorDialogText = 'Invalid workspace path\nC:\\Source\\PromptApps\\MissingWorkspace'
   const TEST_LOADING_OVERLAY_VISIBLE_MS = 5000
-  const TEST_LOADING_OVERLAY_FADE_MS = uiAnimationDurationMs.standard
 
   let fontSizeStepperValue = $state('14')
   let minLinesStepperValue = $state('8')
@@ -273,11 +270,6 @@
   // Gallery controls update the shared progress bar's value and percentage together.
   let progressBarValue = $state(64)
   let testLoadingOverlayTimeoutId: number | null = null
-
-  const testLoadingOverlay = createLoadingOverlayState({
-    fadeMs: TEST_LOADING_OVERLAY_FADE_MS,
-    isLoading: () => testLoadingOverlayActive
-  })
 
   const clearTestLoadingOverlayTimeout = (): void => {
     if (testLoadingOverlayTimeoutId !== null) {
@@ -1188,13 +1180,8 @@
     </section>
   </div>
 
-  {#if testLoadingOverlay.isVisible()}
-    <LoadingOverlay
-      testId="test-screen-loading-overlay"
-      fadeMs={TEST_LOADING_OVERLAY_FADE_MS}
-      isFading={testLoadingOverlay.isFading()}
-      message="LoadingOverlay"
-    />
+  {#if testLoadingOverlayActive}
+    <LoadingOverlay testId="test-screen-loading-overlay" message="LoadingOverlay" />
   {/if}
 </div>
 

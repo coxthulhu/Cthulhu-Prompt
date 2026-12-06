@@ -2,27 +2,16 @@
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import DragGhostOverlay from '@renderer/common/drag-drop/DragGhostOverlay.svelte'
 
-  type OverlayState = {
-    isVisible: () => boolean
-    isFading: () => boolean
-  }
-
   type Props = {
-    startupRestoreOverlay: OverlayState
-    startupLoadingOverlayFadeMs: number
+    /** Shows the full-screen workspace loading overlay while startup restoration runs. */
+    isStartupRestoring: boolean
   }
 
-  const { startupRestoreOverlay, startupLoadingOverlayFadeMs }: Props = $props()
+  const { isStartupRestoring }: Props = $props()
 </script>
 
 <DragGhostOverlay />
 
-{#if startupRestoreOverlay.isVisible()}
-  <LoadingOverlay
-    testId="startup-loading-overlay"
-    fadeMs={startupLoadingOverlayFadeMs}
-    isFading={startupRestoreOverlay.isFading()}
-    message="Loading workspace..."
-    fullscreen
-  />
+{#if isStartupRestoring}
+  <LoadingOverlay testId="startup-loading-overlay" message="Loading workspace..." fullscreen />
 {/if}

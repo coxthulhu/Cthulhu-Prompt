@@ -8,9 +8,11 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 
 const LOADING_CHANNEL = 'load-prompt-collection-initial'
 const OVERLAY_SELECTOR = '[data-testid="prompt-collection-loading-overlay"]'
+/** Spinner and message wrapper that fades in after the blank backdrop. */
+const OVERLAY_CONTENT_SELECTOR = `${OVERLAY_SELECTOR} .cthulhuUiLoadingOverlayContent`
 
 describe('Prompt collection loading overlay', () => {
-  test('shows during initial load, hides without fading, then stays hidden for cached revisit', async ({
+  test('shows blank during initial load, fades in its spinner, hides once loaded, then stays hidden for cached revisit', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
@@ -21,6 +23,25 @@ describe('Prompt collection loading overlay', () => {
 
     await testHelpers.pauseIpcChannel(LOADING_CHANNEL)
     try {
+      /** Resolves with the spinner content's opacity and fade-in delay at the moment the overlay is inserted. */
+      const overlayInsertion = await mainWindow.evaluateHandle(
+        (contentSelector) => ({
+          contentStart: new Promise<{ opacity: string; delayMs: number | undefined }>((resolve) => {
+            const observer = new MutationObserver(() => {
+              const contentElement = document.querySelector(contentSelector)
+              if (contentElement === null) return
+              observer.disconnect()
+              resolve({
+                opacity: getComputedStyle(contentElement).opacity,
+                delayMs: contentElement.getAnimations()[0]?.effect?.getTiming().delay
+              })
+            })
+            observer.observe(document.body, { subtree: true, childList: true })
+          })
+        }),
+        OVERLAY_CONTENT_SELECTOR
+      )
+
       await testHelpers.navigateToPromptCollections('Development')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'attached'
@@ -28,36 +49,17 @@ describe('Prompt collection loading overlay', () => {
       await mainWindow.waitForSelector(OVERLAY_SELECTOR, { state: 'visible' })
 
       const overlay = mainWindow.locator(OVERLAY_SELECTOR)
+      expect(await overlayInsertion.evaluate(({ contentStart }) => contentStart)).toEqual({
+        opacity: '0',
+        delayMs: 500
+      })
+      await expect(mainWindow.locator(OVERLAY_CONTENT_SELECTOR)).toHaveCSS('opacity', '1')
       await expect(overlay.locator('text=Loading collection...')).toBeVisible()
       await expect(overlay.locator('.animate-spin')).toBeVisible()
 
-      /** Resolves once the overlay leaves the DOM, reporting whether it entered its fading state first. */
-      const overlayRemoval = await mainWindow.evaluateHandle(
-        (selector) => ({
-          sawFading: new Promise<boolean>((resolve) => {
-            let sawFading = false
-            const observer = new MutationObserver(() => {
-              const overlayElement = document.querySelector<HTMLElement>(selector)
-              if (overlayElement?.dataset.fading === 'true') sawFading = true
-              if (overlayElement === null) {
-                observer.disconnect()
-                resolve(sawFading)
-              }
-            })
-            observer.observe(document.body, {
-              subtree: true,
-              childList: true,
-              attributes: true,
-              attributeFilter: ['data-fading']
-            })
-          })
-        }),
-        OVERLAY_SELECTOR
-      )
-
       await testHelpers.resumeIpcChannel(LOADING_CHANNEL)
 
-      expect(await overlayRemoval.evaluate(({ sawFading }) => sawFading)).toBe(false)
+      await expect(overlay).toHaveCount(0)
       await mainWindow.waitForSelector(PROMPT_EDITOR_PREFIX_SELECTOR, { state: 'attached' })
     } finally {
       await testHelpers.resumeIpcChannel(LOADING_CHANNEL)

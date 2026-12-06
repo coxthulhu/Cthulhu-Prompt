@@ -70,7 +70,6 @@ import {
   setPromptCollectionContentSectionExpandedStateWithAutosave,
   setPromptCollectionSelectedEntryIdWithAutosave
 } from '@renderer/data/UiState/TabViewState'
-import { createLoadingOverlayState } from '@renderer/common/cthulhu-ui/loading/loadingOverlayState.svelte.ts'
 import type {
   ScrollToWithinWindowBand,
   VirtualWindowScrollApi,
@@ -322,16 +321,13 @@ export const createPromptCollectionScreenController = ({
   let promptCollectionLoadRequestId = $state(0)
   let isLoading = $state(true)
   let initialContentRevealRequestId = $state<number | null>(null)
-  /** Hides the overlay as soon as the collection is ready, since a fade only delays the rows behind it. */
-  const LOADING_OVERLAY_FADE_MS = 0
   let shouldShowLoadingOverlay = $state(false)
-  const loadingOverlay = createLoadingOverlayState({
-    fadeMs: LOADING_OVERLAY_FADE_MS,
-    isLoading: () =>
-      shouldShowLoadingOverlay &&
+  /** Covers an uncached collection until it loads and its initial reveal finishes positioning the rows. */
+  const isLoadingOverlayVisible = $derived(
+    shouldShowLoadingOverlay &&
       (isLoading ||
         promptNavigation.contentRevealRequests.pending?.id === initialContentRevealRequestId)
-  })
+  )
   let isCreatingPrompt = $state(false)
   let errorMessage = $state<string | null>(null)
 
@@ -1431,11 +1427,8 @@ export const createPromptCollectionScreenController = ({
     get breadcrumbSampleOffsetPx(): number {
       return BREADCRUMB_SAMPLE_OFFSET_PX
     },
-    get loadingOverlay() {
-      return loadingOverlay
-    },
-    get loadingOverlayFadeMs(): number {
-      return LOADING_OVERLAY_FADE_MS
+    get isLoadingOverlayVisible(): boolean {
+      return isLoadingOverlayVisible
     },
     persistActivePromptScreenRow,
     scrollToWithinWindowBandWithManualClear,
