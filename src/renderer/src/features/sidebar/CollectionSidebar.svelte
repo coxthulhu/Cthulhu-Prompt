@@ -194,16 +194,16 @@
   // Keep selected-collection overflow actions together as the toolbar gets tighter.
   const selectedPromptCollectionActionsItems = $derived.by((): DropdownPopupItem[] => [
     {
-      id: 'rename-collection',
-      label: 'Rename Collection',
-      icon: Pencil,
-      testId: 'rename-selected-prompt-collection-menu-item'
-    },
-    {
       id: 'manage-categories',
       label: 'Manage Categories',
       icon: FolderCog,
       testId: 'manage-categories-selected-prompt-collection-menu-item'
+    },
+    {
+      id: 'rename-collection',
+      label: 'Rename Collection',
+      icon: Pencil,
+      testId: 'rename-selected-prompt-collection-menu-item'
     },
     {
       id: 'delete-collection',
