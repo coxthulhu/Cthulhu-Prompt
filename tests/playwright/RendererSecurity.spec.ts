@@ -6,7 +6,7 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { focusMonacoEditor } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 
-/** Uses the production Electron startup and existing workspace fixtures. */
+/** Uses the production Electron startup and existing library fixtures. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Renderer security', () => {
@@ -15,7 +15,7 @@ describe('Renderer security', () => {
     testSetup
   }) => {
     await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
 
     const windowId = await electronApp.evaluate(({ BrowserWindow }) => {
@@ -166,9 +166,9 @@ describe('Renderer security', () => {
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
     try {
-      /** A sample workspace loads the real Monaco extension iframe and bundled workers. */
+      /** A sample library loads the real Monaco extension iframe and bundled workers. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'sample' }
+        library: { scenario: 'sample' }
       })
       await testHelpers.navigateToPromptCollections('Development')
       await expect(mainWindow.locator('iframe.web-worker-ext-host-iframe')).toBeAttached()
@@ -311,7 +311,7 @@ describe('Renderer security', () => {
     })
     /** The settings screen exposes the existing supported external link. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToSettingsScreen()
     await mainWindow.getByTestId('about-github-issues-link').click()

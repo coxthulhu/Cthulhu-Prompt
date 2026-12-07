@@ -32,7 +32,7 @@
     selectedTabId: string | null
     /** Open work tabs in display order. */
     workTabs: WorkTab[]
-    /** Enables the New Tab button, which needs an open workspace. */
+    /** Enables the New Tab button, which needs an open library. */
     canAddWorkTab: boolean
     /** Whether the active screen provides a sidebar. */
     hasSidebar: boolean
@@ -698,7 +698,7 @@
     background: var(--ui-neutral-normal-surface);
   }
 
-  /* Matches the shared disabled button appearance while no workspace is open; only the glyph fades so the opaque fill
+  /* Matches the shared disabled button appearance while no library is open; only the glyph fades so the opaque fill
      keeps hiding the background folder label. */
   .titlebar__screen:disabled :global(svg),
   .titlebar__new-tab:disabled :global(svg) {

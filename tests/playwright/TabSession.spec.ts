@@ -1,31 +1,31 @@
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
-import { readTabSession, readWorkspaceState, runSqlQuery, runSqlStatement, seedUserPersistence, seedWorkspaceUiState } from '../helpers/UserPersistenceHelpers'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
+import { readTabSession, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryUiState } from '../helpers/UserPersistenceHelpers'
 import { waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
 
-/** Integration coverage for the workspace-owned tab lifecycle. */
+/** Integration coverage for the library-owned tab lifecycle. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 /** Stable identities expose scope isolation directly in SQLite. */
-const PATH = '/ws/tab-session'
-/** Workspace identity shared by the fixture and persisted session. */
-const ID = 'tab-session-workspace'
+const PATH = '/libraries/tab-session'
+/** Library identity shared by the fixture and persisted session. */
+const ID = 'tab-session-library'
 /** Main collection viewport whose saved position must be exact. */
 const HOST = '[data-testid="prompt-collection-virtual-window"]'
 /** Populated collection provides reachable positions in duplicate tabs. */
-const files = createWorkspaceWithCollections(PATH, [{
+const files = createLibraryWithCollections(PATH, [{
   folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
   prompts: Array.from({ length: 45 }, (_, index) => ({ id: `p${index}`, title: `Prompt ${index}`, promptText: 'First line\nSecond line\nThird line' }))
-}], { settings: { workspaceId: ID } })
+}], { settings: { libraryId: ID } })
 
 /** Starts on the automatically created New Tab screen. */
 const start = async (testSetup: PlaywrightTestFixtures['testSetup']) => {
-  testSetup.setWorkspaceFixtures(files)
-  testSetup.selectWorkspaceFixture(PATH)
-  /** Electron session whose workspace is opened through the real picker. */
-  const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await started.testHelpers.setupWorkspaceViaUI()
+  testSetup.setLibraryFixtures(files)
+  testSetup.selectLibraryFixture(PATH)
+  /** Electron session whose library is opened through the real picker. */
+  const started = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await started.testHelpers.setupLibraryViaUI()
   return started
 }
 
@@ -47,9 +47,9 @@ const reload = async (page: Page): Promise<void> => {
   await expect(page.getByTestId('startup-loading-overlay')).toHaveCount(0)
 }
 
-describe('Workspace tab sessions', () => {
+describe('Library tab sessions', () => {
   test('copies the most recently accessed collection tab and restores independent positions after reload', async ({ electronApp, testSetup }) => {
-    /** Independent collection tabs share one workspace and its content. */
+    /** Independent collection tabs share one library and its content. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
     await testHelpers.scrollVirtualWindowTo(HOST, 210)
@@ -123,8 +123,8 @@ describe('Workspace tab sessions', () => {
     expect(testSetup.getRendererErrors().filter((error) => error.message.includes("reading 'mode'"))).toEqual([])
   })
 
-  test('restores a single prompt and all tabs after workspace close and reopen', async ({ electronApp, testSetup }) => {
-    /** Real workspace lifecycle restores the same independently positioned tabs. */
+  test('restores a single prompt and all tabs after library close and reopen', async ({ electronApp, testSetup }) => {
+    /** Real library lifecycle restores the same independently positioned tabs. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
     await waitForMonacoEditor(mainWindow, '[data-testid="prompt-editor-p0"]')
@@ -146,11 +146,11 @@ describe('Workspace tab sessions', () => {
     await tabs(mainWindow).nth(0).click()
     await expect(mainWindow.getByTestId('single-prompt-screen')).toBeVisible()
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.clearWorkspaceViaUI()
+    await testHelpers.clearLibraryViaUI()
     await expect(tabs(mainWindow)).toHaveCount(0)
     expect((await readTabSession(electronApp, ID)).user?.tabs).toHaveLength(2)
-    testSetup.selectWorkspaceFixture(PATH)
-    await testHelpers.setupWorkspaceViaUI()
+    testSetup.selectLibraryFixture(PATH)
+    await testHelpers.setupLibraryViaUI()
     await expect(tabs(mainWindow)).toHaveText(['Prompt 0', 'Tasks'])
     await tabs(mainWindow).nth(0).click()
     await expect(mainWindow.getByTestId('single-prompt-screen')).toBeVisible()
@@ -159,7 +159,7 @@ describe('Workspace tab sessions', () => {
   })
 
   test('retains each New Tab search through Show All and reload while new tabs start empty', async ({ electronApp, testSetup }) => {
-    /** Browser tabs retain separate searches while sharing their workspace. */
+    /** Browser tabs retain separate searches while sharing their library. */
     const { mainWindow } = await start(testSetup)
     await mainWindow.getByTestId('new-tab-search-input').fill('Tasks')
     await openTasks(mainWindow)
@@ -176,31 +176,31 @@ describe('Workspace tab sessions', () => {
   })
 
   test('imports a project selection and retains failed conversion sources for retry', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(files)
-    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(PATH)).path })
-    await seedWorkspaceUiState(electronApp, { workspaceId: ID, selectedScreen: 'project', selectedScreenData: { promptCollectionId: 'tasks' },
+    testSetup.setLibraryFixtures(files)
+    await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(PATH)).path })
+    await seedLibraryUiState(electronApp, { libraryId: ID, selectedScreen: 'project', selectedScreenData: { promptCollectionId: 'tasks' },
       promptCollectionViewEntries: [{ contentOwnerId: 'tasks', selectedEntryId: 'p1', scrollTopByMode: { active: 240 } }] })
-    await runSqlStatement(electronApp, "CREATE TRIGGER reject_tab_import BEFORE INSERT ON workspace_state WHEN NEW.state_type = 'tab-session-machine' BEGIN SELECT RAISE(ABORT, 'Tab import failure'); END")
+    await runSqlStatement(electronApp, "CREATE TRIGGER reject_tab_import BEFORE INSERT ON library_state WHEN NEW.state_type = 'tab-session-machine' BEGIN SELECT RAISE(ABORT, 'Tab import failure'); END")
     /** Startup attempts conversion while the injected SQLite failure is active. */
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    expect(await readWorkspaceState(electronApp, ID, 'collection-machine', 'tasks')).toEqual({ scrollTopByMode: { active: 240 } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    expect(await readLibraryState(electronApp, ID, 'collection-machine', 'tasks')).toEqual({ scrollTopByMode: { active: 240 } })
     expect((await readTabSession(electronApp, ID)).user).toBeNull()
     await runSqlStatement(electronApp, 'DROP TRIGGER reject_tab_import')
     testSetup.removeRendererErrorsContaining('Tab import failure')
-    testSetup.removeRendererErrorsContaining('Failed to migrate workspace tab session')
+    testSetup.removeRendererErrorsContaining('Failed to migrate library tab session')
     await reload(mainWindow)
     await expect(tabs(mainWindow)).toHaveText(['Tasks'])
     await expectOffset(mainWindow, 240)
-    expect(await readWorkspaceState(electronApp, ID, 'collection-machine', 'tasks')).toBeNull()
+    expect(await readLibraryState(electronApp, ID, 'collection-machine', 'tasks')).toBeNull()
   })
   test('restores independent New Tab scroll positions through Show All, switching, and reload', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(PATH, Array.from({ length: 80 }, (_, index) => ({
+    testSetup.setLibraryFixtures(createLibraryWithCollections(PATH, Array.from({ length: 80 }, (_, index) => ({
       folderName: `Collection${String(index).padStart(2, '0')}`, displayName: `Collection ${index}`, promptCollectionId: `collection-${index}`
-    })), { settings: { workspaceId: ID } }))
-    testSetup.selectWorkspaceFixture(PATH)
+    })), { settings: { libraryId: ID } }))
+    testSetup.selectLibraryFixture(PATH)
     /** Large native browser viewport, independent of the collection virtual scroller. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     /** Browser host is reused by the locator as its owning tab changes. */
     const browser = mainWindow.getByTestId('new-tab-screen')
     await mainWindow.getByTestId('new-tab-search-input').fill('Collection')
@@ -299,7 +299,7 @@ describe('Workspace tab sessions', () => {
   })
 
   test('preserves an intentionally empty session and classifies session storage scopes', async ({ electronApp, testSetup }) => {
-    /** Closing the final work tab is distinct from opening a previously unseen workspace. */
+    /** Closing the final work tab is distinct from opening a previously unseen library. */
     const { mainWindow } = await start(testSetup)
     await mainWindow.getByTestId('work-tab-close').press('Enter')
     await expect.poll(async () => (await readTabSession(electronApp, ID)).user?.tabs).toEqual([])
@@ -307,7 +307,7 @@ describe('Workspace tab sessions', () => {
     await expect(tabs(mainWindow)).toHaveCount(0)
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
     /** Storage classification is asserted against raw SQL, independently of the production adapter. */
-    const rows = await runSqlQuery(electronApp, `SELECT state_type, storage_scope FROM workspace_state WHERE workspace_id = '${ID}' AND state_type LIKE 'tab-session-%' ORDER BY state_type`)
+    const rows = await runSqlQuery(electronApp, `SELECT state_type, storage_scope FROM library_state WHERE library_id = '${ID}' AND state_type LIKE 'tab-session-%' ORDER BY state_type`)
     expect(rows.rows).toEqual([
       { state_type: 'tab-session-machine', storage_scope: 'machine-specific' },
       { state_type: 'tab-session-user', storage_scope: 'user-specific' }

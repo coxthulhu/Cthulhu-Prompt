@@ -14,7 +14,7 @@ export type WorkTab = {
 }
 
 export type UserPersistence = {
-  lastWorkspaceInfoPath: string | null
+  lastLibraryPath: string | null
   appSidebarWidthPx: number
   /** Application-wide sidebar expansion preference for this user. */
   appSidebarExpanded: boolean
@@ -26,14 +26,14 @@ export type UserPersistence = {
   settingsScrollTopPx: number
   /** Share of the single-prompt editor area given to a visible attached note on this machine. */
   singlePromptNoteFraction: number
-  /** Last selected fixed screen when no workspace is open. */
+  /** Last selected fixed screen when no library is open. */
   selectedTabId: string | null
-  /** Last selected mockup, shared across workspaces. */
+  /** Last selected mockup, shared across libraries. */
   selectedMockupId: string | null
 }
 
 export const DEFAULT_USER_PERSISTENCE: UserPersistence = {
-  lastWorkspaceInfoPath: null,
+  lastLibraryPath: null,
   appSidebarWidthPx: 275,
   appSidebarExpanded: true,
   hasShownWelcome: false,
@@ -46,7 +46,7 @@ export const DEFAULT_USER_PERSISTENCE: UserPersistence = {
 
 export const USER_PERSISTENCE_ID = 'user-persistence'
 
-export type PersistedWorkspaceScreen =
+export type PersistedLibraryScreen =
   | 'home'
   | 'settings'
   | 'mockups'
@@ -54,7 +54,7 @@ export type PersistedWorkspaceScreen =
   | 'project'
 
 /** Persisted selection data for the project screen's selected collection. */
-export type ProjectWorkspaceScreenSelection = {
+export type ProjectLibraryScreenSelection = {
   selectedScreen: 'project'
   selectedScreenData: {
     /** Persisted project identity, independent of the selected collection. */
@@ -67,7 +67,7 @@ export type ProjectWorkspaceScreenSelection = {
   }
 }
 
-export type WorkspaceScreenSelection =
+export type LibraryScreenSelection =
   | {
       selectedScreen: 'home'
       selectedScreenData: null
@@ -86,10 +86,10 @@ export type WorkspaceScreenSelection =
         mockupId: string | null
       }
     }
-  | ProjectWorkspaceScreenSelection
+  | ProjectLibraryScreenSelection
 
 /** Persisted collapse and configured sizing state for one accordion section. */
-export type WorkspaceAccordionSectionViewEntry = {
+export type LibraryAccordionSectionViewEntry = {
   id: string
   isExpanded: boolean
   configuredExpandedHeightPx: number
@@ -111,8 +111,8 @@ export const parseUserPersistence = (value: unknown): UserPersistence | null => 
     return null
   }
 
-  const lastWorkspaceInfoPath = value.lastWorkspaceInfoPath
-  if (lastWorkspaceInfoPath !== null && typeof lastWorkspaceInfoPath !== 'string') {
+  const lastLibraryPath = value.lastLibraryPath
+  if (lastLibraryPath !== null && typeof lastLibraryPath !== 'string') {
     return null
   }
 
@@ -122,7 +122,7 @@ export const parseUserPersistence = (value: unknown): UserPersistence | null => 
       : DEFAULT_USER_PERSISTENCE.appSidebarWidthPx
 
   return {
-    lastWorkspaceInfoPath,
+    lastLibraryPath,
     appSidebarWidthPx,
     appSidebarExpanded:
       typeof value.appSidebarExpanded === 'boolean'
@@ -148,7 +148,7 @@ export const parseUserPersistence = (value: unknown): UserPersistence | null => 
   }
 }
 
-const parsePersistedWorkspaceScreen = (value: unknown): PersistedWorkspaceScreen | null => {
+const parsePersistedLibraryScreen = (value: unknown): PersistedLibraryScreen | null => {
   if (
     value === 'home' ||
     value === 'settings' ||
@@ -162,11 +162,11 @@ const parsePersistedWorkspaceScreen = (value: unknown): PersistedWorkspaceScreen
   return null
 }
 
-export const parseWorkspaceScreenSelection = (
+export const parseLibraryScreenSelection = (
   selectedScreenValue: unknown,
   selectedScreenData: unknown
-): WorkspaceScreenSelection | null => {
-  const selectedScreen = parsePersistedWorkspaceScreen(selectedScreenValue)
+): LibraryScreenSelection | null => {
+  const selectedScreen = parsePersistedLibraryScreen(selectedScreenValue)
   if (!selectedScreen) {
     return null
   }
@@ -233,9 +233,9 @@ export const parseWorkspaceScreenSelection = (
 }
 
 /** Parses one persisted accordion section entry. */
-const parseWorkspaceAccordionSectionViewEntry = (
+const parseLibraryAccordionSectionViewEntry = (
   value: unknown
-): WorkspaceAccordionSectionViewEntry | null => {
+): LibraryAccordionSectionViewEntry | null => {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
@@ -253,18 +253,18 @@ const parseWorkspaceAccordionSectionViewEntry = (
 }
 
 /** Parses one persisted accordion section array. */
-export const parseWorkspaceAccordionSections = (
+export const parseLibraryAccordionSections = (
   value: unknown
-): WorkspaceAccordionSectionViewEntry[] | null => {
+): LibraryAccordionSectionViewEntry[] | null => {
   if (!Array.isArray(value)) {
     return null
   }
 
   /** Validated section entries retained in their configured order. */
-  const sections: WorkspaceAccordionSectionViewEntry[] = []
+  const sections: LibraryAccordionSectionViewEntry[] = []
   for (const section of value) {
     /** Validated collapse and sizing state for the current section. */
-    const parsedSection = parseWorkspaceAccordionSectionViewEntry(section)
+    const parsedSection = parseLibraryAccordionSectionViewEntry(section)
     if (!parsedSection) return null
     sections.push(parsedSection)
   }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptCollectionClientStateCollection } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
 
@@ -15,10 +15,10 @@ vi.mock('@renderer/data/IpcFramework/RevisionCollections', () => ({
 }))
 
 import { createPromptCollection } from '@renderer/data/Mutations/PromptCollectionMutations'
-import { movePromptCollection } from '@renderer/data/Mutations/WorkspaceMutations'
+import { movePromptCollection } from '@renderer/data/Mutations/LibraryMutations'
 
-/** Stable workspace used by collection mutation tests. */
-const WORKSPACE_ID = 'root-mutation-workspace'
+/** Stable library used by collection mutation tests. */
+const LIBRARY_ID = 'root-mutation-library'
 /** Existing collection used as creation predecessor and reorder target. */
 const EXISTING_ROOT_ID = 'root-mutation-existing'
 /** Second existing collection used by the reorder test. */
@@ -41,7 +41,7 @@ const createCollection = (id: string) => ({
 describe('prompt-collection domain mutations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    workspaceCollection.utils.deleteAuthoritative(WORKSPACE_ID)
+    libraryCollection.utils.deleteAuthoritative(LIBRARY_ID)
     for (const id of [EXISTING_ROOT_ID, SECOND_ROOT_ID]) {
       promptCollectionsCollection.utils.deleteAuthoritative(id)
       if (promptCollectionClientStateCollection.has(id)) {
@@ -53,13 +53,13 @@ describe('prompt-collection domain mutations', () => {
         data: createCollection(id)
       })
     }
-    workspaceCollection.utils.upsertAuthoritative({
-      id: WORKSPACE_ID,
+    libraryCollection.utils.upsertAuthoritative({
+      id: LIBRARY_ID,
       revision: 3,
       data: {
-        id: WORKSPACE_ID,
-        workspacePath: 'C:\\Workspace',
-        workspaceName: 'Workspace',
+        id: LIBRARY_ID,
+        libraryPath: 'C:\\Library',
+        libraryName: 'Library',
         /** Existing fixtures start without user favorites. */
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [
@@ -74,7 +74,7 @@ describe('prompt-collection domain mutations', () => {
   it('creates a root with local client state and an absent domain expectation', async () => {
     /** Stable ID returned by the renderer-authored creation command. */
     const createdId = await createPromptCollection(
-      WORKSPACE_ID,
+      LIBRARY_ID,
       'project',
       ' Created Root ',
       EXISTING_ROOT_ID,
@@ -82,22 +82,22 @@ describe('prompt-collection domain mutations', () => {
     )
     /** Revision mutation options registered by collection creation. */
     const options = runRevisionMutation.mock.calls[0]?.[0]
-    /** Mutable workspace receiving the optimistic collection insertion. */
-    const workspace = structuredClone(workspaceCollection.get(WORKSPACE_ID)!)
+    /** Mutable library receiving the optimistic collection insertion. */
+    const library = structuredClone(libraryCollection.get(LIBRARY_ID)!)
     /** Optimistic collection insertion spy. */
     const insertRoot = vi.fn()
     /** Optimistic client-state insertion spy. */
     const insertClientState = vi.fn()
     options.mutateOptimistically({
       collections: {
-        workspace: {
-          update: (_id: string, mutate: (draft: typeof workspace) => void) => mutate(workspace)
+        library: {
+          update: (_id: string, mutate: (draft: typeof library) => void) => mutate(library)
         },
         promptCollection: { insert: insertRoot },
         promptCollectionClientState: { insert: insertClientState }
       }
     })
-    expect(workspace.projects[0]!.collectionEntries.map((entry) => entry.id)).toEqual([
+    expect(library.projects[0]!.collectionEntries.map((entry) => entry.id)).toEqual([
       EXISTING_ROOT_ID,
       createdId,
       SECOND_ROOT_ID
@@ -120,7 +120,7 @@ describe('prompt-collection domain mutations', () => {
     expect(invoke).toHaveBeenCalledWith('create-prompt-collection', {
       payload: {
         command: {
-          workspaceId: WORKSPACE_ID,
+          libraryId: LIBRARY_ID,
       projectId: 'project',
           promptCollectionId: createdId,
           displayName: ' Created Root ',
@@ -129,8 +129,8 @@ describe('prompt-collection domain mutations', () => {
         },
         expectations: [
           {
-            entityType: 'workspace',
-            id: WORKSPACE_ID,
+            entityType: 'library',
+            id: LIBRARY_ID,
             expected: 'revision',
             revision: 3
           },
@@ -144,38 +144,38 @@ describe('prompt-collection domain mutations', () => {
     })
   })
 
-  it('reorders a root through one workspace domain target', async () => {
-    await movePromptCollection(WORKSPACE_ID, SECOND_ROOT_ID, null)
+  it('reorders a root through one library domain target', async () => {
+    await movePromptCollection(LIBRARY_ID, SECOND_ROOT_ID, null)
     /** Revision mutation options registered by collection reordering. */
     const options = runRevisionMutation.mock.calls[0]?.[0]
-    /** Mutable workspace receiving the optimistic reorder. */
-    const workspace = structuredClone(workspaceCollection.get(WORKSPACE_ID)!)
+    /** Mutable library receiving the optimistic reorder. */
+    const library = structuredClone(libraryCollection.get(LIBRARY_ID)!)
     options.mutateOptimistically({
       collections: {
-        workspace: {
-          update: (_id: string, mutate: (draft: typeof workspace) => void) => mutate(workspace)
+        library: {
+          update: (_id: string, mutate: (draft: typeof library) => void) => mutate(library)
         }
       }
     })
-    expect(workspace.projects[0]!.collectionEntries.map((entry) => entry.id)).toEqual([
+    expect(library.projects[0]!.collectionEntries.map((entry) => entry.id)).toEqual([
       SECOND_ROOT_ID,
       EXISTING_ROOT_ID
     ])
 
-    /** Generic invoke spy captures the workspace-only expectation. */
+    /** Generic invoke spy captures the library-only expectation. */
     const invoke = vi.fn().mockResolvedValue({ success: false, error: 'inspect only' })
     await options.persistMutations({ invoke, transaction: {} })
     expect(invoke).toHaveBeenCalledWith('move-prompt-collection', {
       payload: {
         command: {
-          workspaceId: WORKSPACE_ID,
+          libraryId: LIBRARY_ID,
           promptCollectionId: SECOND_ROOT_ID,
           previousEntryId: null
         },
         expectations: [
           {
-            entityType: 'workspace',
-            id: WORKSPACE_ID,
+            entityType: 'library',
+            id: LIBRARY_ID,
             expected: 'revision',
             revision: 3
           }

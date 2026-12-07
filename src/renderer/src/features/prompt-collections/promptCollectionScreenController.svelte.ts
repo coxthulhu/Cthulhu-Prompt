@@ -31,7 +31,7 @@ import {
   type PromptCollection,
   type PromptCollectionKind
 } from '@shared/domain/prompt-collection/PromptCollection'
-import { getWorkspaceSelectionContext } from '@renderer/app/WorkspaceSelectionContext'
+import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
 import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
 import {
   getPromptNavigationContext,
@@ -52,7 +52,7 @@ import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { findCollectionProject } from '@shared/domain/workspace/Project'
+import { findCollectionProject } from '@shared/domain/library/Project'
 import type { Category } from '@shared/domain/category/Category'
 import {
   getCategoryContentIds,
@@ -65,8 +65,8 @@ import { deleteMarkdownContent, setMarkdownContentStatus } from './markdownConte
 import {
   lookupPromptCollectionScrollTop,
   setPromptCollectionScrollTopWithAutosave,
-  lookupWorkspacePersistedPromptCollectionContentSectionExpandedState,
-  lookupWorkspacePersistedPromptCollectionSelection,
+  lookupLibraryPersistedPromptCollectionContentSectionExpandedState,
+  lookupLibraryPersistedPromptCollectionSelection,
   setPromptCollectionContentSectionExpandedStateWithAutosave,
   setPromptCollectionSelectedEntryIdWithAutosave
 } from '@renderer/data/UiState/TabViewState'
@@ -136,7 +136,7 @@ export const createPromptCollectionScreenController = ({
   getScreenCollectionId,
   getScreenMode
 }: PromptCollectionScreenControllerOptions) => {
-  const workspaceSelection = getWorkspaceSelectionContext()
+  const librarySelection = getLibrarySelectionContext()
   const systemSettings = getSystemSettingsContext()
   const promptNavigation = getPromptNavigationContext()
   /** Capture this tab's view so unmount callbacks cannot write into its next screen. */
@@ -152,16 +152,16 @@ export const createPromptCollectionScreenController = ({
   const finalModeDefinition = $derived(getFinalPromptCollectionScreenModeDefinition(screenMode))
   /** Whether the screen renders a final-status prompt list. */
   const isFinalMode = $derived(finalModeDefinition !== null)
-  const workspaceId = $derived(workspaceSelection.selectedWorkspaceId)
+  const libraryId = $derived(librarySelection.selectedLibraryId)
   /** App-lifetime live queries, so mounting this screen subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
   /** Live project membership scopes collection names and screen actions to the current project. */
-  const workspaceQuery = liveCollections.workspaces
+  const libraryQuery = liveCollections.libraries
   /** The collection identity determines ownership even after a project rename. */
   const collectionProject = $derived.by(() => {
-    /** Current workspace owns all loaded project records. */
-    const workspace = workspaceQuery.data.find((candidate) => candidate.id === workspaceId)
-    return workspace && findCollectionProject(workspace, screenCollectionId)
+    /** Current library owns all loaded project records. */
+    const library = libraryQuery.data.find((candidate) => candidate.id === libraryId)
+    return library && findCollectionProject(library, screenCollectionId)
   })
   /** Limits collection actions to siblings in the owning project. */
   const projectCollectionIds = $derived(collectionProject?.collectionEntries.map((entry) => entry.id) ?? [])
@@ -335,7 +335,7 @@ export const createPromptCollectionScreenController = ({
   let viewportMetrics = $state<VirtualWindowViewportMetrics | null>(null)
   /** Seeds the virtual window from this collection's persisted status-mode offset. */
   const getRestoredPromptCollectionScrollTop = (): number =>
-    workspaceId ? (lookupPromptCollectionScrollTop(tabView, screenCollectionId, screenMode) ?? 0) : 0
+    libraryId ? (lookupPromptCollectionScrollTop(tabView, screenCollectionId, screenMode) ?? 0) : 0
 
   let initialPromptCollectionScrollTopPx = $state(getRestoredPromptCollectionScrollTop())
   let latestMidlinePromptScreenRow = $state<ActivePromptScreenRow | null>(null)
@@ -347,19 +347,19 @@ export const createPromptCollectionScreenController = ({
   let contentSectionExpandedStates = $state<Record<string, boolean>>({})
 
   const getContentSectionStateKey = (contentOwnerId: string): string =>
-    `${workspaceId ?? 'no-workspace'}:${contentOwnerId}:${screenMode}`
+    `${libraryId ?? 'no-library'}:${contentOwnerId}:${screenMode}`
 
   const lookupPersistedContentSectionExpandedState = (contentOwnerId: string): boolean => {
     if (isFinalMode) {
       return true
     }
 
-    if (!workspaceId) {
+    if (!libraryId) {
       return true
     }
 
     return (
-      lookupWorkspacePersistedPromptCollectionContentSectionExpandedState(tabView, contentOwnerId) ??
+      lookupLibraryPersistedPromptCollectionContentSectionExpandedState(tabView, contentOwnerId) ??
       true
     )
   }
@@ -607,7 +607,7 @@ export const createPromptCollectionScreenController = ({
       [stateKey]: isExpanded
     }
 
-    if (!workspaceId || isFinalMode) {
+    if (!libraryId || isFinalMode) {
       return
     }
 
@@ -709,8 +709,8 @@ export const createPromptCollectionScreenController = ({
       return
     }
 
-    const workspaceId = workspaceSelection.selectedWorkspaceId
-    if (!workspaceId) {
+    const libraryId = librarySelection.selectedLibraryId
+    if (!libraryId) {
       return
     }
 
@@ -738,8 +738,8 @@ export const createPromptCollectionScreenController = ({
       focusPromptId: promptId
     })
 
-    const workspaceId = workspaceSelection.selectedWorkspaceId
-    if (workspaceId) {
+    const libraryId = librarySelection.selectedLibraryId
+    if (libraryId) {
       setPromptCollectionSelectedEntryIdWithAutosave(
         tabView,
         screenCollectionId,
@@ -838,10 +838,10 @@ export const createPromptCollectionScreenController = ({
 
   // Side effect: load prompt-collection records and reset local screen state when collection selection changes.
   $effect(() => {
-    const workspaceId = workspaceSelection.selectedWorkspaceId
-    if (!workspaceId) return
+    const libraryId = librarySelection.selectedLibraryId
+    if (!libraryId) return
 
-    const nextPromptCollectionLoadKey = `${workspaceId}:${screenCollectionId}`
+    const nextPromptCollectionLoadKey = `${libraryId}:${screenCollectionId}`
     if (previousPromptCollectionLoadKey === nextPromptCollectionLoadKey) return
 
     previousPromptCollectionLoadKey = nextPromptCollectionLoadKey
@@ -859,7 +859,7 @@ export const createPromptCollectionScreenController = ({
     const savedScrollTop = lookupPromptCollectionScrollTop(tabView, screenCollectionId, screenMode)
     const persistedSelection =
       !explicitSelectionTarget
-        ? lookupWorkspacePersistedPromptCollectionSelection(tabView, screenCollectionId)
+        ? lookupLibraryPersistedPromptCollectionSelection(tabView, screenCollectionId)
         : null
     const persistedSelectionTarget = persistedSelection
       ? toActivePromptScreenRow(
@@ -939,7 +939,7 @@ export const createPromptCollectionScreenController = ({
 
     void (async () => {
       try {
-        await loadPromptCollectionInitial(workspaceId, screenCollectionId)
+        await loadPromptCollectionInitial(libraryId, screenCollectionId)
         if (requestId !== promptCollectionLoadRequestId) return
         isLoading = !hasCachedPromptCollectionData(screenCollectionId)
       } catch (error) {
@@ -1310,7 +1310,7 @@ export const createPromptCollectionScreenController = ({
   /** Records actual virtual offsets, including clamping and explicit navigation results, for the next capture. */
   const handleVirtualScrollTopChange = (nextScrollTop: number) => {
     scrollTopPx = nextScrollTop
-    if (!workspaceId) return
+    if (!libraryId) return
     // An offset recorded for another status mode belongs to that mode and is written before this one replaces it.
     if (pendingScrollTopWrite && pendingScrollTopWrite.mode !== screenMode) flushPendingScrollTopWrite()
     pendingScrollTopWrite = { mode: screenMode, offset: nextScrollTop }
@@ -1318,7 +1318,7 @@ export const createPromptCollectionScreenController = ({
 
   /** Copies the visible offset to the destination before the header tab remounts the screen. */
   const preserveScrollForScreenMode = (nextMode: PromptCollectionScreenMode): void => {
-    if (!workspaceId || nextMode === screenMode) return
+    if (!libraryId || nextMode === screenMode) return
     flushPendingScrollTopWrite()
     setPromptCollectionScrollTopWithAutosave(
       tabView, screenCollectionId, nextMode, scrollApi?.getScrollTop() ?? scrollTopPx
@@ -1337,8 +1337,8 @@ export const createPromptCollectionScreenController = ({
   }
 
   return {
-    get workspaceId(): string | null {
-      return workspaceId
+    get libraryId(): string | null {
+      return libraryId
     },
     get screenCollectionId(): string {
       return screenCollectionId

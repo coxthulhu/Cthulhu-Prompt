@@ -1,7 +1,7 @@
-import { readRecord, readOrder } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord, readOrder } from '../helpers/LibraryDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import {
   beginPromptTreeRowDrag,
@@ -13,15 +13,15 @@ import { stubClipboard } from '../helpers/ClipboardHelpers'
 
 /** Electron integration suite exercises persisted archive transfers and selection behavior. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Workspace shared by the independently launched regression scenarios. */
-const WORKSPACE_PATH = '/ws/template-archive'
+/** Library shared by the independently launched regression scenarios. */
+const LIBRARY_PATH = '/libraries/template-archive'
 /** Original template identity must survive migration, archive, and restoration. */
 const TEMPLATE_ID = 'archive-template'
 
 /** Builds categorized templates plus a task that already references the first template. */
-const createArchiveWorkspace = (): Record<string, string | null> => {
+const createArchiveLibrary = (): Record<string, string | null> => {
   /** Task fixture retains a selected template across its archive transition. */
-  const tasks = createWorkspaceWithCollections(WORKSPACE_PATH, [{
+  const tasks = createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'archive-tasks',
     prompts: [
       { id: 'archive-task', title: 'Task', promptText: 'Body', templates: [{ id: TEMPLATE_ID }] },
@@ -29,7 +29,7 @@ const createArchiveWorkspace = (): Record<string, string | null> => {
     ]
   }])
   /** Template fixture includes a predecessor to verify restoration at the category top. */
-  const templates = createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+  const templates = createLibraryWithTemplateCollections(LIBRARY_PATH, [{
     folderName: 'Library', displayName: 'Library', collectionId: 'archive-library',
     description: 'Keep root description',
     categories: [{ categoryName: 'Code', displayName: 'Code', categoryId: 'archive-category', templates: [
@@ -42,11 +42,11 @@ const createArchiveWorkspace = (): Record<string, string | null> => {
 
 describe('Template archive', () => {
   test('archives, restores at the category top, and drags templates between status sections', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(createArchiveWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createArchiveLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Shared editor remains addressable as its status changes. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Library')
     /** Populated template defaults to Archive without a confirmation dialog. */
     const editor = mainWindow.locator(promptEditorSelector(TEMPLATE_ID))
@@ -86,11 +86,11 @@ describe('Template archive', () => {
   })
 
   test('hides archived choices while preserving unchanged selection and copied output', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(createArchiveWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createArchiveLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Task and template views share the same loaded authoritative template identity. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Library')
     await mainWindow.locator(promptEditorSelector(TEMPLATE_ID)).getByTestId('prompt-archive-button').click()
     await expect.poll(() => readRecord(electronApp, 'promptTemplate', TEMPLATE_ID).then((item) => item?.status === 'Archived')).toBe(true)
@@ -136,11 +136,11 @@ describe('Template archive', () => {
   })
 
   test('restores to Uncategorized after category deletion and immediately deletes blank templates', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(createArchiveWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createArchiveLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Category deletion is performed through the same UI used for active templates. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Library')
     await mainWindow.locator(promptEditorSelector(TEMPLATE_ID)).getByTestId('prompt-archive-button').click()
     await expect.poll(() => readRecord(electronApp, 'promptTemplate', TEMPLATE_ID).then((item) => item?.status === 'Archived')).toBe(true)

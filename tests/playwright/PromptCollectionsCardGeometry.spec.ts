@@ -9,17 +9,17 @@ import {
   PROMPT_COLLECTION_HOST_SELECTOR,
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const GEOMETRY_WORKSPACE_PATH = '/ws/card-geometry'
+const GEOMETRY_LIBRARY_PATH = '/libraries/card-geometry'
 const GEOMETRY_COLLECTION_NAME = 'Card Geometry'
 const FILL_TOLERANCE_PX = 1
 
-const buildGeometryWorkspace = () =>
-  createWorkspaceWithCollections(GEOMETRY_WORKSPACE_PATH, [
+const buildGeometryLibrary = () =>
+  createLibraryWithCollections(GEOMETRY_LIBRARY_PATH, [
     {
       folderName: GEOMETRY_COLLECTION_NAME,
       displayName: GEOMETRY_COLLECTION_NAME,
@@ -106,7 +106,7 @@ describe('Prompt collection card geometry', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -238,11 +238,11 @@ describe('Prompt collection card geometry', () => {
   })
 
   test('prompt editor cards exactly fill their pinned row height', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(buildGeometryWorkspace())
-    testSetup.selectWorkspaceFixture(GEOMETRY_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildGeometryLibrary())
+    testSetup.selectLibraryFixture(GEOMETRY_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(GEOMETRY_COLLECTION_NAME)
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
 
@@ -267,7 +267,7 @@ describe('Prompt collection card geometry', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+      library: { scenario: 'categories' }
     })
 
     await testHelpers.navigateToPromptCollections('Main')
@@ -320,7 +320,7 @@ describe('Prompt collection card geometry', () => {
 
   test('no virtual row clips its content in either virtual window', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+      library: { scenario: 'categories' }
     })
 
     // The categories screen mounts every collection-screen row kind: collection header,

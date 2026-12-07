@@ -1,12 +1,12 @@
-import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import type { Workspace } from '@shared/domain/workspace/Workspace'
+import type { Library } from '@shared/domain/library/Library'
 import { data } from '../Data/Data'
 
-/** Returns loaded prompt collections in workspace order. */
-export const collectWorkspacePromptCollections = (workspace: Workspace): PromptCollection[] =>
-  getWorkspaceCollectionEntries(workspace).flatMap((entry) => {
-    /** Loaded collection referenced by the workspace. */
+/** Returns loaded prompt collections in library order. */
+export const collectLibraryPromptCollections = (library: Library): PromptCollection[] =>
+  getLibraryCollectionEntries(library).flatMap((entry) => {
+    /** Loaded collection referenced by the library. */
     const promptCollection = data.promptCollection.committedStore.getEntry(entry.id)?.committed
     return promptCollection ? [promptCollection] : []
   })

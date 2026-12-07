@@ -16,7 +16,7 @@ type PersistedTabState = {
 /** Reads the saved work tabs and selected tab without production reconstruction code. */
 const readTabState = async (electronApp: ElectronApplication): Promise<PersistedTabState> => {
   /** This suite uses empty tabs; their title and icon are fixed by the New Tab screen. */
-  const result = await runSqlQuery(electronApp, "SELECT data_json FROM workspace_state WHERE state_type = 'tab-session-user'")
+  const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'tab-session-user'")
   const session = JSON.parse(String(result.rows![0].data_json)) as { tabs: Array<{ id: string }>; selectedTabId: string }
   return { workTabs: session.tabs.map(({ id }) => ({ id, title: 'New Tab', screen: 'new-tab' })), selectedTabId: session.selectedTabId }
 }
@@ -127,7 +127,7 @@ const openSevenTabs = async (mainWindow: Page): Promise<(count: number) => numbe
 
 describe('Work Tabs', () => {
   test('fills the title bar around the screen and tab pills with click targets without moving the pills', async ({ testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     const newTabButton = mainWindow.getByTestId('new-tab-button')
     for (let index = 0; index < 3; index += 1) await newTabButton.click()
@@ -236,7 +236,7 @@ describe('Work Tabs', () => {
   })
 
   test('adds New Tabs that show the New Tab screen, selects them, and closes them', async ({ electronApp, testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     // Mouse closes read the OS cursor, which stays outside the window so held tab widths release at once.
     await moveOsCursor(electronApp, mainWindow, null)
@@ -306,7 +306,7 @@ describe('Work Tabs', () => {
   })
 
   test('shrinks tabs to their minimum width, then scrolls them with the wheel and a hover-only scrollbar', async ({ electronApp, testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     // Mouse closes read the OS cursor, which stays outside the window so held tab widths release at once.
     await moveOsCursor(electronApp, mainWindow, null)
@@ -431,7 +431,7 @@ describe('Work Tabs', () => {
   })
 
   test('drags a work tab over its neighbours within the strip and saves the new order', async ({ electronApp, testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     await addTabs(mainWindow, ['Tab 1', 'Tab 2', 'Tab 3'])
     await expectSelectedTab(mainWindow, 'Tab 3')
@@ -533,7 +533,7 @@ describe('Work Tabs', () => {
     electronApp,
     testSetup
   }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     /** Width each of a given number of tabs takes when they fill the row. */
     const fillWidth = await openSevenTabs(mainWindow)
@@ -573,7 +573,7 @@ describe('Work Tabs', () => {
   })
 
   test('widens the remaining tabs under the pointer when mouse closes go right to left', async ({ electronApp, testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     /** Width each of a given number of tabs takes when they fill the row. */
     const fillWidth = await openSevenTabs(mainWindow)
@@ -628,7 +628,7 @@ describe('Work Tabs', () => {
     electronApp,
     testSetup
   }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
     /** Width each of a given number of tabs takes when they fill the row. */
     const fillWidth = await openSevenTabs(mainWindow)

@@ -11,7 +11,7 @@ describe('Prompt tree DPI scaling', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories-ui' }
+      library: { scenario: 'categories-ui' }
     })
 
     await testHelpers.navigateToPromptCollections('Hierarchy')

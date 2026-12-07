@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+  import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
   import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
   import { NO_TEMPLATE_LABEL } from '@renderer/common/emptyStateText'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
@@ -88,7 +88,7 @@
   // Public inputs and ordered-selection callback for the two dialog variants.
   type Props = {
     open?: boolean
-    workspaceId: string | null
+    libraryId: string | null
     /** Identifies the item being copied in the picker instructions. */
     itemLabel: 'task' | 'routine'
     selectedTemplates?: PromptTemplateReference[] | null
@@ -100,7 +100,7 @@
 
   let {
     open = $bindable(false),
-    workspaceId,
+    libraryId,
     itemLabel,
     selectedTemplates,
     mode = 'set-template',
@@ -110,8 +110,8 @@
 
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
-  // Reactive workspaces determine which template collections appear in the dialog.
-  const workspaceQuery = liveCollections.workspaces
+  // Reactive libraries determine which template collections appear in the dialog.
+  const libraryQuery = liveCollections.libraries
   // Reactive collections provide the complete template-category hierarchy.
   const promptCollectionQuery = liveCollections.promptCollections
   // Reactive authoritative templates keep picker titles and token eligibility current.
@@ -133,9 +133,9 @@
   // Calculated virtual row extent lets short template collections size the dialog to their content.
   let templateTreeContentHeightPx = $state(0)
 
-  // Workspace currently supplying the template collections.
-  const selectedWorkspace = $derived(
-    workspaceQuery.data.find((workspace) => workspace.id === workspaceId) ?? null
+  // Library currently supplying the template collections.
+  const selectedLibrary = $derived(
+    libraryQuery.data.find((library) => library.id === libraryId) ?? null
   )
   // Constant-time collection lookup used while flattening the hierarchy into rows.
   const promptCollectionById = $derived.by(() =>
@@ -178,9 +178,9 @@
     }
     return counts
   })
-  // template collections with usable descendants retain workspace ordering.
+  // template collections with usable descendants retain library ordering.
   const templateCollections = $derived.by(() =>
-    (selectedWorkspace ? getWorkspaceCollectionEntries(selectedWorkspace) : []).flatMap((entry) => {
+    (selectedLibrary ? getLibraryCollectionEntries(selectedLibrary) : []).flatMap((entry) => {
       const collection = promptCollectionById[entry.id]
       return collection?.kind === 'template' && availableTemplateCountByCollectionId[collection.id] > 0
         ? [collection]

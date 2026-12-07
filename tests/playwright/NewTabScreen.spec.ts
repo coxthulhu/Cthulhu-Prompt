@@ -1,35 +1,35 @@
 import type { ElectronApplication, Locator, Page } from 'playwright'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { beginDragFromLocator, dragGhostSelector, finishActiveDrag, moveActiveDragToTarget } from '../helpers/PromptDragDropHelpers'
 import { collectionTileSelector } from '../helpers/PromptCollectionSelectors'
-import { readWorkspaceState, seedWorkspaceState } from '../helpers/UserPersistenceHelpers'
+import { readLibraryState, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-/** Workspace whose two projects fill the New Tab screen. */
-const workspacePath = '/ws/new-tab'
+/** Library whose two projects fill the New Tab screen. */
+const libraryPath = '/libraries/new-tab'
 /** Identity owning the seeded project and collection orders. */
-const workspaceId = createDeterministicId(workspacePath)
+const libraryId = createDeterministicId(libraryPath)
 /** Default project holding two task collections and a template collection. */
-const defaultProjectId = createDeterministicId(`${workspacePath}:DefaultProject`)
+const defaultProjectId = createDeterministicId(`${libraryPath}:DefaultProject`)
 /** Second project holding one collection of each kind. */
 const harborProjectId = 'harbor'
 
 /** Moves a fixture's default-project files into another project's directory. */
 const moveToProject = (files: Record<string, string | null>, folderName: string): Record<string, string | null> =>
   Object.fromEntries(Object.entries(files)
-    .filter(([file]) => file.startsWith(`${workspacePath}/DefaultProject/`))
+    .filter(([file]) => file.startsWith(`${libraryPath}/DefaultProject/`))
     .map(([file, bytes]) => [file.replace('/DefaultProject/', `/${folderName}/`), bytes]))
 
 /** Both projects' collections, with prompt and template counts that tell the tiles apart. */
-const workspaceFiles = {
-  ...createWorkspaceWithCollections(workspacePath, [
+const libraryFiles = {
+  ...createLibraryWithCollections(libraryPath, [
     {
       folderName: 'BugTriage', displayName: 'Bug Triage', promptCollectionId: 'bug-triage',
       prompts: [
@@ -42,22 +42,22 @@ const workspaceFiles = {
       prompts: [{ id: 'feature-1', title: 'Search Bar', promptText: 'Add a search bar.' }]
     }
   ]),
-  ...createWorkspaceWithTemplateCollections(workspacePath, [{
+  ...createLibraryWithTemplateCollections(libraryPath, [{
     folderName: 'CodeReview', displayName: 'Code Review', collectionId: 'code-review',
     templates: [{ id: 'review-1', title: 'Review', templateText: 'Review [[PROMPT_TEXT]]' }]
   }]),
-  ...moveToProject(createWorkspaceWithCollections(workspacePath, [{
+  ...moveToProject(createLibraryWithCollections(libraryPath, [{
     folderName: 'EndpointTests', displayName: 'Endpoint Tests', promptCollectionId: 'endpoint-tests',
     prompts: [{ id: 'endpoint-1', title: 'Auth Endpoint', promptText: 'Test the auth endpoint.' }]
   }]), 'HarborApi'),
-  ...moveToProject(createWorkspaceWithTemplateCollections(workspacePath, [{
+  ...moveToProject(createLibraryWithTemplateCollections(libraryPath, [{
     folderName: 'ReleaseNotes', displayName: 'Release Notes', collectionId: 'release-notes',
     templates: [
       { id: 'notes-1', title: 'Notes', templateText: 'Notes [[PROMPT_TEXT]]' },
       { id: 'notes-2', title: 'Summary', templateText: 'Summary [[PROMPT_TEXT]]' }
     ]
   }]), 'HarborApi'),
-  [`${workspacePath}/HarborApi/ProjectInfo.json`]: JSON.stringify({ id: harborProjectId, name: 'Harbor API' })
+  [`${libraryPath}/HarborApi/ProjectInfo.json`]: JSON.stringify({ id: harborProjectId, name: 'Harbor API' })
 }
 
 /** Tile text for each fixture collection: name, then its count. */
@@ -90,21 +90,21 @@ const expectSectionNames = async (page: Page, names: string[]): Promise<void> =>
 /** Manage Projects dialog opened from the New Tab screen. */
 const projectDialog = (page: Page) => page.getByRole('dialog', { name: 'Manage Projects' })
 
-/** Opens the two-project workspace, with Harbor API first and a reordered default project, on a New Tab; extra files
+/** Opens the two-project library, with Harbor API first and a reordered default project, on a New Tab; extra files
  *  add projects after those two. */
 const openNewTab = async (
   electronApp: ElectronApplication,
   testSetup: TestSetup,
   extraFiles: Record<string, string | null> = {}
 ): Promise<Page> => {
-  await seedWorkspaceState(electronApp, workspaceId, 'project-order', null, { ids: [harborProjectId, defaultProjectId] })
-  await seedWorkspaceState(electronApp, workspaceId, 'collection-order', defaultProjectId, {
+  await seedLibraryState(electronApp, libraryId, 'project-order', null, { ids: [harborProjectId, defaultProjectId] })
+  await seedLibraryState(electronApp, libraryId, 'collection-order', defaultProjectId, {
     entries: ['code-review', 'feature-work', 'bug-triage'].map((id) => ({ kind: 'collection', id }))
   })
-  testSetup.setWorkspaceFixtures({ ...workspaceFiles, ...extraFiles })
-  testSetup.selectWorkspaceFixture(workspacePath)
-  const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await testHelpers.setupWorkspaceViaUI()
+  testSetup.setLibraryFixtures({ ...libraryFiles, ...extraFiles })
+  testSetup.selectLibraryFixture(libraryPath)
+  const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await testHelpers.setupLibraryViaUI()
   await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
   return mainWindow
 }
@@ -119,8 +119,8 @@ const lanternCollections = [
 ]
 /** Lantern Mobile's files holding the given task collections. */
 const createLanternFiles = (collections: typeof lanternCollections): Record<string, string | null> => ({
-  ...moveToProject(createWorkspaceWithCollections(workspacePath, collections), 'LanternMobile'),
-  [`${workspacePath}/LanternMobile/ProjectInfo.json`]: JSON.stringify({ id: lanternProjectId, name: 'Lantern Mobile' })
+  ...moveToProject(createLibraryWithCollections(libraryPath, collections), 'LanternMobile'),
+  [`${libraryPath}/LanternMobile/ProjectInfo.json`]: JSON.stringify({ id: lanternProjectId, name: 'Lantern Mobile' })
 })
 
 /** Starts a real pointer drag on a project title or collection tile. */
@@ -181,7 +181,7 @@ const getTileOpenTag = (tile: Locator) => tile.getByTitle('Open in another tab')
 /** Name and details column, which shrinks for the chevron. */
 const getTileTextStack = (tile: Locator) => tile.locator('.cthulhuUiSelectorButtonTextStack')
 
-/** Asserts a tile shows the Open Workspace dialog's right chevron, brightened and nudged 2px right as on hover, in its
+/** Asserts a tile shows the Open Library dialog's right chevron, brightened and nudged 2px right as on hover, in its
  *  22px box centered on the tile's height. */
 const expectTileChevron = async (page: Page, tile: Locator): Promise<void> => {
   /** Chevron box holding the arrow glyph. */
@@ -206,24 +206,24 @@ const moveActiveDragBelowProjects = async (page: Page): Promise<void> => {
 
 /** Reads one project's saved collection order as collection IDs. */
 const readCollectionOrder = async (electronApp: ElectronApplication, projectId: string): Promise<string[] | undefined> =>
-  (await readWorkspaceState<{ entries: { id: string }[] }>(electronApp, workspaceId, 'collection-order', projectId))
+  (await readLibraryState<{ entries: { id: string }[] }>(electronApp, libraryId, 'collection-order', projectId))
     ?.entries.map((entry) => entry.id)
 
 /** Reads the saved project order. */
 const readProjectOrder = async (electronApp: ElectronApplication): Promise<string[] | undefined> =>
-  (await readWorkspaceState<{ ids: string[] }>(electronApp, workspaceId, 'project-order', null))?.ids
+  (await readLibraryState<{ ids: string[] }>(electronApp, libraryId, 'project-order', null))?.ids
 
 describe('New Tab Screen', () => {
-  test('lists projects in workspace order with their collections in Show All order', async ({ electronApp, testSetup }) => {
+  test('lists projects in library order with their collections in Show All order', async ({ electronApp, testSetup }) => {
     const mainWindow = await openNewTab(electronApp, testSetup)
 
-    // The workspace name heads the screen, above the search bar, New Project button, and reorder hint.
-    await expect(mainWindow.getByTestId('new-tab-workspace-title')).toHaveText('new-tab')
+    // The library name heads the screen, above the search bar, New Project button, and reorder hint.
+    await expect(mainWindow.getByTestId('new-tab-library-title')).toHaveText('new-tab')
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveAttribute('placeholder', 'Search projects and collections')
     await expect(mainWindow.getByTestId('new-tab-new-project-button')).toHaveText('New Project')
     await expect(mainWindow.getByText('Drag to reorder projects and collections')).toBeVisible()
 
-    // Projects follow the workspace, and each one's collections follow its Show All order with kind icons and counts.
+    // Projects follow the library, and each one's collections follow its Show All order with kind icons and counts.
     await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
     await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.endpointTests, tileText.releaseNotes, tileText.routines])
     await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.codeReview, tileText.featureWork, tileText.bugTriage, tileText.routines])
@@ -273,7 +273,7 @@ describe('New Tab Screen', () => {
   })
 
   test('counts the collections and projects a search hides after the visible ones', async ({ electronApp, testSetup }) => {
-    await seedWorkspaceState(electronApp, workspaceId, 'collection-order', lanternProjectId, {
+    await seedLibraryState(electronApp, libraryId, 'collection-order', lanternProjectId, {
       entries: ['release-checklist', 'offline-sync', 'release-builds', 'crash-reports'].map((id) => ({ kind: 'collection', id }))
     })
     const mainWindow = await openNewTab(electronApp, testSetup, createLanternFiles([
@@ -475,7 +475,7 @@ describe('New Tab Screen', () => {
 
   test('keeps existing same-name collections and allows renaming one to a name used in another project', async ({ electronApp, testSetup }) => {
     /** The default project already has a task collection named Bug Triage. */
-    const mainWindow = await openNewTab(electronApp, testSetup, createWorkspaceWithTemplateCollections(workspacePath, [{
+    const mainWindow = await openNewTab(electronApp, testSetup, createLibraryWithTemplateCollections(libraryPath, [{
       folderName: 'BugTriage', displayName: 'Bug Triage', collectionId: 'bug-triage-templates'
     }]))
     await expect(mainWindow.getByTestId('new-tab-collection-bug-triage')).toContainText('Bug Triage')
@@ -706,7 +706,7 @@ describe('New Tab Screen', () => {
   })
 
   test('snaps a dragged tile to the nearest line in the row nearest the pointer, up to 100px outside its grid', async ({ electronApp, testSetup }) => {
-    await seedWorkspaceState(electronApp, workspaceId, 'collection-order', lanternProjectId, {
+    await seedLibraryState(electronApp, libraryId, 'collection-order', lanternProjectId, {
       entries: ['release-checklist', 'offline-sync', 'release-builds', 'crash-reports'].map((id) => ({ kind: 'collection', id }))
     })
     const mainWindow = await openNewTab(electronApp, testSetup, createLanternFiles([
@@ -759,7 +759,7 @@ describe('New Tab Screen', () => {
   })
 
   test('reorders filtered projects and collections right after the visible item before them', async ({ electronApp, testSetup }) => {
-    await seedWorkspaceState(electronApp, workspaceId, 'collection-order', lanternProjectId, {
+    await seedLibraryState(electronApp, libraryId, 'collection-order', lanternProjectId, {
       entries: ['release-checklist', 'offline-sync', 'release-builds'].map((id) => ({ kind: 'collection', id }))
     })
     const mainWindow = await openNewTab(electronApp, testSetup, createLanternFiles(lanternCollections))

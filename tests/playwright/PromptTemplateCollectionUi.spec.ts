@@ -1,4 +1,4 @@
-import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { stubClipboard } from '../helpers/ClipboardHelpers'
@@ -15,15 +15,15 @@ import {
   showAllCollectionsSelector
 } from '../helpers/PromptCollectionSelectors'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { dragSidebarHandleBy } from '../helpers/PromptCollectionHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const WORKSPACE_PATH = '/ws/template-collection-ui'
+const LIBRARY_PATH = '/libraries/template-collection-ui'
 const TEMPLATE_COLLECTION_ID = 'template-ui-collection'
 const EMPTY_TEMPLATE_COLLECTION_ID = 'template-empty-collection'
 const TEMPLATE_ID = 'template-ui-existing'
@@ -34,8 +34,8 @@ const TEMPLATE_CREATION_MIDLINE_RATIO = 0.35
 /** Smallest viewport fraction that midline centering leaves above the created template. */
 const TEMPLATE_CREATION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
 
-const createTemplateUiWorkspace = () =>
-  createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
+const createTemplateUiLibrary = () =>
+  createLibraryWithTemplateCollections(LIBRARY_PATH, [
     {
       folderName: 'Templates',
       displayName: 'Templates',
@@ -134,18 +134,18 @@ const setEditorSelections = async (
 describe('Prompt template collection UI', () => {
   // Verifies template wording and category ownership through collapse after creation.
   test('creates and focuses a template from an expanded empty category', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+    testSetup.setLibraryFixtures(createLibraryWithTemplateCollections(LIBRARY_PATH, [{
       folderName: 'Templates',
       displayName: 'Templates',
       collectionId: TEMPLATE_COLLECTION_ID,
       categories: [{ categoryName: 'Empty', displayName: 'Empty', templates: [] }]
     }]))
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Window and navigation helpers for a collection with one empty template category. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
     /** Template-specific action rendered under the expanded category. */
     const action = mainWindow.getByTestId('prompt-tree-template-category-empty-action-Empty')
@@ -210,13 +210,13 @@ describe('Prompt template collection UI', () => {
 
   // Verifies the collection action creates and focuses the first uncategorized template.
   test('creates a template from the empty-collection action', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Window and navigation helpers for the collection with no templates or categories. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Empty Templates')
 
     /** Shared action replacing the former two-line empty indicator. */
@@ -259,12 +259,12 @@ describe('Prompt template collection UI', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
 
     await electronApp.evaluate(({ BrowserWindow }) => {
@@ -349,12 +349,12 @@ describe('Prompt template collection UI', () => {
   test('shows template parameters and inserts Prompt Text at the default position', async ({
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
     await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
 
@@ -412,11 +412,11 @@ describe('Prompt template collection UI', () => {
   test('inserts at a Monaco cursor and detects only the exact Prompt Text token', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/template-parameter-case'
+    const libraryPath = '/libraries/template-parameter-case'
     const templateId = 'template-parameter-case'
     const editorSelector = promptEditorSelector(templateId)
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithTemplateCollections(workspacePath, [
+    testSetup.setLibraryFixtures(
+      createLibraryWithTemplateCollections(libraryPath, [
         {
           folderName: 'Case',
           displayName: 'Case Templates',
@@ -431,11 +431,11 @@ describe('Prompt template collection UI', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Case Templates')
     await waitForMonacoEditor(mainWindow, editorSelector)
 
@@ -459,12 +459,12 @@ describe('Prompt template collection UI', () => {
   test('replaces the Monaco selection and does not add another configured token', async ({
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
     await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
 
@@ -507,12 +507,12 @@ describe('Prompt template collection UI', () => {
   })
 
   test('does not insert Prompt Text when Monaco has multiple cursors', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
     await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
 
@@ -541,12 +541,12 @@ describe('Prompt template collection UI', () => {
   })
 
   test('creates, edits, copies, and deletes a template', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
     await stubClipboard(mainWindow)
 
@@ -593,12 +593,12 @@ describe('Prompt template collection UI', () => {
   })
 
   test('wraps template actions only below 480 pixels', async ({ electronApp, testSetup }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
 
     const titleRow = mainWindow.locator(`${TEMPLATE_EDITOR} .prompt-editor-title-row`)
@@ -671,12 +671,12 @@ describe('Prompt template collection UI', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateUiWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Templates')
     await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
 
@@ -718,7 +718,7 @@ describe('Prompt template collection UI', () => {
     await expect
       .poll(async () => {
         /** Closed collection snapshot retains its editor location in the machine scope. */
-        const result = await runSqlQuery(electronApp, "SELECT data_json FROM workspace_state WHERE state_type = 'tab-session-machine'")
+        const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'tab-session-machine'")
         return result.rows?.some((row) => Object.values(JSON.parse(String(row.data_json)).lastClosedCollections).some((view: any) => view.editorViewStates[TEMPLATE_ID])) ? TEMPLATE_ID : null
       })
       .toBe(TEMPLATE_ID)
@@ -733,11 +733,11 @@ describe('Prompt template collection UI', () => {
   test('lists both collection kinds with their kind icons in the project selector and quick picks', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/template-cross-kind-drag'
+    const libraryPath = '/libraries/template-cross-kind-drag'
     const promptCollectionId = 'cross-kind-prompts'
     const templateCollectionId = 'cross-kind-templates'
     const filesystem = {
-      ...createWorkspaceWithCollections(workspacePath, [
+      ...createLibraryWithCollections(libraryPath, [
         {
           folderName: 'Prompts',
           displayName: 'Prompts',
@@ -745,7 +745,7 @@ describe('Prompt template collection UI', () => {
           prompts: [{ id: 'cross-kind-prompt', title: 'Prompt', promptText: 'Prompt text.' }]
         }
       ]),
-      ...createWorkspaceWithTemplateCollections(workspacePath, [
+      ...createLibraryWithTemplateCollections(libraryPath, [
         {
           folderName: 'Templates',
           displayName: 'Templates',
@@ -756,12 +756,12 @@ describe('Prompt template collection UI', () => {
         }
       ])
     }
-    testSetup.setWorkspaceFixtures(filesystem)
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.setLibraryFixtures(filesystem)
+    testSetup.selectLibraryFixture(libraryPath)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Prompts')
     await mainWindow.locator(showAllCollectionsSelector).click()

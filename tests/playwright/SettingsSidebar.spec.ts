@@ -41,7 +41,7 @@ const waitForScrollHandling = async (mainWindow: Page): Promise<void> => {
 describe('Settings Sidebar', () => {
   test('lists every settings section and row with all sections expanded', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToSettingsScreen()
 
@@ -87,7 +87,7 @@ describe('Settings Sidebar', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToSettingsScreen()
 
@@ -146,7 +146,7 @@ describe('Settings Sidebar', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToSettingsScreen()
 
@@ -169,7 +169,7 @@ describe('Settings Sidebar', () => {
 
   test('opens a section from its context menu at the section top offset', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToSettingsScreen()
 
@@ -195,7 +195,7 @@ describe('Settings Sidebar', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToSettingsScreen()
 

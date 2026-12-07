@@ -5,7 +5,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Popup', () => {
   test('positions against the viewport, closes and reopens, and allows background navigation', async ({ testSetup }) => {
-    /** Returning user opens the component gallery without a workspace. */
+    /** Returning user opens the component gallery without a library. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await mainWindow.getByTestId('nav-button-test-screen').click()
     /** Shared popup surface with a viewport-relative bottom-left offset. */

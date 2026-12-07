@@ -15,14 +15,14 @@
 
   /** Template selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
   let {
-    workspaceId,
+    libraryId,
     contentKind,
     promptDraftById,
     promptTemplateTextById,
     getStatus,
     onSetPromptStatus
   }: {
-    workspaceId: string | null
+    libraryId: string | null
     /** Templates are copied verbatim and never select templates of their own. */
     contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
     /** Editor view models for every prompt that can open these dialogs. */
@@ -134,7 +134,7 @@
 <PromptTemplateSelectionDialog
   bind:open={isTemplateSelectionDialogOpen}
   itemLabel={contentKind === 'routine' ? 'routine' : 'task'}
-  {workspaceId}
+  {libraryId}
   mode={templateSelectionMode}
   selectedTemplates={templateSelectionPromptId
     ? promptDraftById[templateSelectionPromptId]?.templates

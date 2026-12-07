@@ -1,4 +1,4 @@
-import { createWorkspaceTab } from '../../src/shared/domain/ui-state/TabSession'
+import { createLibraryTab } from '../../src/shared/domain/ui-state/TabSession'
 import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
@@ -66,8 +66,8 @@ const hasTestDomainEntityId = (
   /** Uniform record view used to derive singleton and composite UI-state keys. */
   const record = entity as unknown as Record<string, unknown>
   if (entityType === 'systemSettings') return id === SYSTEM_SETTINGS_ID
-  if (entityType === 'workspaceUiState') return record.workspaceId === id
-  if (entityType === 'attachedNoteUiState') return `${record.workspaceId}:${record.noteId}` === id
+  if (entityType === 'libraryUiState') return record.libraryId === id
+  if (entityType === 'attachedNoteUiState') return `${record.libraryId}:${record.noteId}` === id
   return record.id === id
 }
 
@@ -78,7 +78,7 @@ const createDomainState = (
   /** Complete entity map with empty defaults for unrelated types. */
   const entities = {
     systemSettings: [],
-    workspace: [],
+    library: [],
     promptCollection: [],
     category: [],
     prompt: [],
@@ -87,7 +87,7 @@ const createDomainState = (
     userPersistence: [],
     /** Complete graph includes independently persisted attachment preferences. */
     attachedNoteUiState: [],
-    workspaceUiState: [],
+    libraryUiState: [],
     ...overrides
   } as TestDomainEntities
   return {
@@ -142,16 +142,16 @@ const createCollection = (
 
 describe('shared domain mutation planners', () => {
   for (const ownerKind of ['prompt', 'template'] as const) {
-    it(`creates a visible ${ownerKind} note and its workspace preference in one plan`, () => {
+    it(`creates a visible ${ownerKind} note and its library preference in one plan`, () => {
       const owner = { id: 'owner', title: 'Owner', fallbackTitle: '', modifiedAt: 'old', status: PromptStatus.Todo }
       const collection = createCollection('root', ownerKind, 'category', owner.id)
-      const workspace = {
-        id: 'workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace',
+      const library = {
+        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library',
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: 'root' }] }]
       }
       const state = createDomainState({
-        workspace: [workspace], promptCollection: [collection],
+        library: [library], promptCollection: [collection],
         ...(ownerKind === 'prompt' ? { prompt: [owner] } : {
           promptTemplate: [{ ...owner, status: PromptTemplateStatus.Active }]
         })
@@ -167,8 +167,8 @@ describe('shared domain mutation planners', () => {
       expect(Array.isArray(plan)).toBe(true)
       if (!Array.isArray(plan)) throw new Error('Expected creation changes')
       expect(plan).toHaveLength(3)
-      expect(plan).toContainEqual({ type: 'insert', entityType: 'attachedNoteUiState', id: 'workspace:note',
-        data: { workspaceId: 'workspace', noteId: 'note', visible: true } })
+      expect(plan).toContainEqual({ type: 'insert', entityType: 'attachedNoteUiState', id: 'library:note',
+        data: { libraryId: 'library', noteId: 'note', visible: true } })
       expect(produce(owner, getUpdateRecipe<'prompt'>(plan[0]!))).toMatchObject({ attachedNoteId: 'note' })
       expect(planCreateAttachedNote(createDomainState({
         prompt: [owner], promptTemplate: [{ ...owner, status: PromptTemplateStatus.Active }], promptCollection: [collection]
@@ -183,18 +183,18 @@ describe('shared domain mutation planners', () => {
   it('plans a normalized collection rename as one collection update', () => {
     /** collection selected for the rename. */
     const collection = createCollection('root', 'prompt', null)
-    /** Workspace establishing the collection's sibling scope. */
-    const workspace = {
-      id: 'workspace',
-      workspacePath: 'C:\\Workspace',
-      workspaceName: 'Workspace',
+    /** Library establishing the collection's sibling scope. */
+    const library = {
+      id: 'library',
+      libraryPath: 'C:\\Library',
+      libraryName: 'Library',
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
     /** Shared rename plan applied in renderer and main process. */
     const plan = planRenamePromptCollectionDomainMutation(
-      createDomainState({ workspace: [workspace], promptCollection: [collection] }),
+      createDomainState({ library: [library], promptCollection: [collection] }),
       { promptCollectionId: collection.id, displayName: '  Renamed Root  ' }
     )
     expect(Array.isArray(plan)).toBe(true)
@@ -215,8 +215,8 @@ describe('shared domain mutation planners', () => {
     /** Both shared planners validate against this project even when called without a dialog. */
     const state = createDomainState({
       promptCollection: collections,
-      workspace: [{
-        id: 'workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace',
+      library: [{
+        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library',
         projects: [{
           id: 'project', name: 'Default Project', folderName: 'DefaultProject',
           collectionEntries: collections.map(({ id }) => ({ kind: 'collection', id }))
@@ -224,7 +224,7 @@ describe('shared domain mutation planners', () => {
       }]
     })
     expect(planCreatePromptCollectionDomainMutation(state, {
-      workspaceId: 'workspace', projectId: 'project', promptCollectionId: 'new', displayName: 'guides',
+      libraryId: 'library', projectId: 'project', promptCollectionId: 'new', displayName: 'guides',
       kind: 'prompt', previousEntryId: null
     })).toMatchObject({ status: 'conflict' })
     expect(planRenamePromptCollectionDomainMutation(state, {
@@ -232,23 +232,23 @@ describe('shared domain mutation planners', () => {
     })).toMatchObject({ status: 'conflict' })
   })
 
-  it('plans collection creation and exact workspace reordering', () => {
+  it('plans collection creation and exact library reordering', () => {
     /** Existing sibling root used as the creation predecessor. */
     const sibling = createCollection('sibling', 'prompt', null)
-    /** Workspace receiving the new root after its sibling. */
-    const workspace = {
-      id: 'workspace',
-      workspacePath: 'C:\\Workspace',
-      workspaceName: 'Workspace',
+    /** Library receiving the new root after its sibling. */
+    const library = {
+      id: 'library',
+      libraryPath: 'C:\\Library',
+      libraryName: 'Library',
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: sibling.id }] }]
     }
     /** Root creation plan shared by renderer and main. */
     const createPlan = planCreatePromptCollectionDomainMutation(
-      createDomainState({ workspace: [workspace], promptCollection: [sibling] }),
+      createDomainState({ library: [library], promptCollection: [sibling] }),
       {
-        workspaceId: workspace.id,
+        libraryId: library.id,
       projectId: 'project',
         promptCollectionId: 'created',
         displayName: ' Created Root ',
@@ -258,9 +258,9 @@ describe('shared domain mutation planners', () => {
     )
     expect(Array.isArray(createPlan)).toBe(true)
     if (!Array.isArray(createPlan)) return
-    /** Workspace projection after the creation placement recipe. */
-    const workspaceAfterCreate = produce(workspace, getUpdateRecipe<'workspace'>(createPlan[0]!))
-    expect(workspaceAfterCreate.projects[0]!.collectionEntries.map((entry) => entry.id)).toEqual([
+    /** Library projection after the creation placement recipe. */
+    const libraryAfterCreate = produce(library, getUpdateRecipe<'library'>(createPlan[0]!))
+    expect(libraryAfterCreate.projects[0]!.collectionEntries.map((entry) => entry.id)).toEqual([
       sibling.id,
       'created'
     ])
@@ -271,9 +271,9 @@ describe('shared domain mutation planners', () => {
       data: { displayName: 'Created Root', folderName: 'CreatedRoot' }
     })
 
-    /** Workspace containing both roots for the reorder plan. */
-    const populatedWorkspace = {
-      ...workspace,
+    /** Library containing both roots for the reorder plan. */
+    const populatedLibrary = {
+      ...library,
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [
@@ -286,15 +286,15 @@ describe('shared domain mutation planners', () => {
     /** Root reorder plan moving the created root to the beginning. */
     const movePlan = planMovePromptCollectionDomainMutation(
       createDomainState({
-        workspace: [populatedWorkspace],
+        library: [populatedLibrary],
         promptCollection: [sibling, createdRoot]
       }),
-      { workspaceId: workspace.id, promptCollectionId: 'created', previousEntryId: null }
+      { libraryId: library.id, promptCollectionId: 'created', previousEntryId: null }
     )
     expect(Array.isArray(movePlan)).toBe(true)
     if (!Array.isArray(movePlan)) return
     expect(
-      produce(populatedWorkspace, getUpdateRecipe<'workspace'>(movePlan[0]!)).projects[0]!.collectionEntries.map(
+      produce(populatedLibrary, getUpdateRecipe<'library'>(movePlan[0]!)).projects[0]!.collectionEntries.map(
         (entry) => entry.id
       )
     ).toEqual(['created', sibling.id])
@@ -352,18 +352,18 @@ describe('shared domain mutation planners', () => {
   it('plans category deletion from summary projections with one renderer timestamp', () => {
     /** Root owning the category and its prompt reference. */
     const collection = createCollection('root', 'prompt', 'category', 'prompt')
-    /** Workspace establishing ownership of the deleted category's root. */
-    const workspace = {
-      id: 'workspace',
-      workspacePath: 'C:\\Workspace',
-      workspaceName: 'Workspace',
+    /** Library establishing ownership of the deleted category's root. */
+    const library = {
+      id: 'library',
+      libraryPath: 'C:\\Library',
+      libraryName: 'Library',
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
     /** Planner state containing summary-compatible prompt and template projections. */
     const state = createDomainState({
-      workspace: [workspace],
+      library: [library],
       promptCollection: [collection],
       category: [
         { id: 'category', displayName: 'Shared', shortDescription: null, description: null }
@@ -392,7 +392,7 @@ describe('shared domain mutation planners', () => {
     const plan = planDeleteCategoryDomainMutation(state, {
       categoryId: 'category',
       promptCollectionId: 'root',
-      workspaceId: workspace.id,
+      libraryId: library.id,
       modifiedAt: 'renderer-time'
     })
     expect(Array.isArray(plan)).toBe(true)
@@ -421,11 +421,11 @@ describe('shared domain mutation planners', () => {
       categoryId: 'category-b',
       entries: [{ kind: 'prompt', id: 'prompt-b' }]
     })
-    /** Workspace proving direct ownership of the managed root. */
-    const workspace = {
-      id: 'workspace',
-      workspacePath: 'C:\\Workspace',
-      workspaceName: 'Workspace',
+    /** Library proving direct ownership of the managed root. */
+    const library = {
+      id: 'library',
+      libraryPath: 'C:\\Library',
+      libraryName: 'Library',
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
@@ -466,14 +466,14 @@ describe('shared domain mutation planners', () => {
     ]
     /** Domain graph used for both the valid and duplicate-ID plans. */
     const state = createDomainState({
-      workspace: [workspace],
+      library: [library],
       promptCollection: [collection],
       category: categories,
       prompt: prompts
     })
     /** Atomic command updating one category, inserting two, and deleting one. */
     const command = {
-      workspaceId: workspace.id,
+      libraryId: library.id,
       promptCollectionId: collection.id,
       categories: [
         {
@@ -544,35 +544,35 @@ describe('shared domain mutation planners', () => {
   it('cleans deleted category selections in every tab while retaining unrelated selections', () => {
     /** Collection and category shared by independent tab locations. */
     const collection = createCollection('root', 'prompt', 'category')
-    /** Owning workspace graph used by the domain planner. */
-    const workspace = { id: 'workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace', projects: [{
+    /** Owning library graph used by the domain planner. */
+    const library = { id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', projects: [{
       id: 'project', name: 'Default Project', folderName: 'DefaultProject',
       collectionEntries: [{ kind: 'collection' as const, id: collection.id }]
     }] }
     /** Active category details must become the collection header. */
-    const first = createWorkspaceTab('first')
+    const first = createLibraryTab('first')
     first.collectionId = collection.id
     first.view.contentOwnerId = 'category'
     first.view.selectedEntryId = 'category-details'
     first.view.owners.category = { treeIsExpanded: false, contentSectionIsExpanded: false }
     /** A selected prompt must survive its category's removal. */
-    const second = createWorkspaceTab('second')
+    const second = createLibraryTab('second')
     second.collectionId = collection.id
     second.view.contentOwnerId = 'category'
     second.view.selectedEntryId = 'retained-prompt'
     /** Complete session whose views are updated atomically. */
-    const session = { workspaceId: workspace.id, tabs: [first, second], selectedTabId: first.id, lastClosedCollections: {} }
+    const session = { libraryId: library.id, tabs: [first, second], selectedTabId: first.id, lastClosedCollections: {} }
     /** Category deletion plan includes the session cleanup. */
     const plan = planDeleteCategoryDomainMutation(createDomainState({
-      workspace: [workspace], promptCollection: [collection],
+      library: [library], promptCollection: [collection],
       category: [{ id: 'category', displayName: 'Category', shortDescription: null, description: null }],
-      workspaceUiState: [session]
-    }), { categoryId: 'category', promptCollectionId: collection.id, workspaceId: workspace.id, modifiedAt: 'renderer-time' })
+      libraryUiState: [session]
+    }), { categoryId: 'category', promptCollectionId: collection.id, libraryId: library.id, modifiedAt: 'renderer-time' })
     expect(Array.isArray(plan)).toBe(true)
     if (!Array.isArray(plan)) return
     /** Session mutation preserves independently owned row selections. */
-    const update = plan.find((change) => change.type === 'update' && change.entityType === 'workspaceUiState')!
-    const next = produce(session, getUpdateRecipe<'workspaceUiState'>(update))
+    const update = plan.find((change) => change.type === 'update' && change.entityType === 'libraryUiState')!
+    const next = produce(session, getUpdateRecipe<'libraryUiState'>(update))
     expect(next.tabs.map((tab) => [tab.view.contentOwnerId, tab.view.selectedEntryId])).toEqual([
       ['root', 'collection-header'], ['root', 'retained-prompt']
     ])

@@ -9,7 +9,7 @@ Cthulhu Prompt is a lightweight prompt editor and organizer that helps you write
 - Write prompts in a familiar editor with Markdown support.
 - Browse all your prompts on a single screen with infinite scrolling.
 - Runs locally and quickly without any cloud or internet requirements.
-- Saves each workspace locally in its own SQLite database.
+- Saves each library locally in its own SQLite database.
 - A simple interface with good performance. No elements flashing or popping in!
 - Works with any agentic interface - Just hit the copy button to get your templated prompt in your clipboard.
 
@@ -26,7 +26,7 @@ If Windows SmartScreen shows "Windows protected your PC" the first time you run 
 
 ### Your First Prompt
 
-The first time you start Cthulhu Prompt, it creates a **Default Workspace** with example content and opens the **Welcome** guide. The workspace's three collections, **My Tasks**, **My Routines**, and **My Templates**, open in tabs at the top of the window.
+The first time you start Cthulhu Prompt, it creates a **Default Library** with example content and opens the **Welcome** guide. The library's three collections, **My Tasks**, **My Routines**, and **My Templates**, open in tabs at the top of the window.
 
 1. **Write a template (optional).** In the **My Templates** tab, write reusable instructions for how the AI should work, like investigating a bug or implementing a feature with Q&A. Your task's text is added to the template when you copy it.
 2. **Add a task.** In the **My Tasks** tab, describe the change you want the AI to make, with context, requirements, and details. Name your tasks and group them into categories.
@@ -37,16 +37,16 @@ Use **My Routines** for work you do repeatedly, so you can copy the same routine
 
 To open another collection, click **+** (New Tab) in the title bar and choose it from the list. Click **Welcome** on the Home screen to see the guide again.
 
-### Managing Workspaces
+### Managing Libraries
 
-Each workspace is saved in its own SQLite database. Manage them from the Home screen:
+Each library is saved in its own SQLite database. Manage them from the Home screen:
 
-- **Create** makes a new workspace. Its name is also used for the file name, and you can choose whether to add examples.
-- **Open** switches to another workspace.
-- **Rename** and **Close** act on the current workspace.
-- The button beside the workspace path shows its database file in Explorer.
+- **Create** makes a new library. Its name is also used for the file name, and you can choose whether to add examples.
+- **Open** switches to another library.
+- **Rename** and **Close** act on the current library.
+- The button beside the library path shows its database file in Explorer.
 
-Both the installed and portable versions store workspaces in `%APPDATA%\CthulhuPrompt\Workspaces`.
+Both the installed and portable versions store libraries in `%APPDATA%\CthulhuPrompt\Libraries`. When you upgrade from a version that called these workspaces, the app moves your existing files automatically. Each library keeps its name and saved tabs. If you had a library open, it reopens after the upgrade.
 
 ### Build from Source
 

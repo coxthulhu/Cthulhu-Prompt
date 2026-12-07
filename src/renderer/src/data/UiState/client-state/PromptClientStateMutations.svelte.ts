@@ -120,5 +120,5 @@ export const flushPromptClientStateAutosaves = promptClientState.flushAutosaves
 export const deletePromptClientStates = promptClientState.deleteClientStates
 /** Deletes one prompt's client state and associated UI cache. */
 export const removePromptClientState = promptClientState.removeClientState
-/** Clears all prompt client state for the current workspace. */
+/** Clears all prompt client state for the current library. */
 export const clearPromptClientStateCollection = promptClientState.clearClientStateCollection

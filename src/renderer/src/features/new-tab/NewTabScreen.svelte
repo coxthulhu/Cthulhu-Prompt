@@ -13,13 +13,13 @@
   import MoveHereIndicator from '@renderer/common/drag-drop/MoveHereIndicator.svelte'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { moveProject } from '@renderer/data/Mutations/ProjectMutations'
-  import { movePromptCollection } from '@renderer/data/Mutations/WorkspaceMutations'
+  import { movePromptCollection } from '@renderer/data/Mutations/LibraryMutations'
   import CreatePromptCollectionDialog from '@renderer/features/prompt-collections/CreatePromptCollectionDialog.svelte'
   import { getPromptCollectionDetails } from '@renderer/features/prompt-collections/promptCollectionDetails'
   import { createPromptDragGhost } from '@renderer/features/prompt-drag-drop/promptDragGhost'
   import NewTabCollectionGrid, { type NewTabCollectionTile } from './NewTabCollectionGrid.svelte'
-  import type { Project } from '@shared/domain/workspace/Project'
-  import type { Workspace } from '@shared/domain/workspace/Workspace'
+  import type { Project } from '@shared/domain/library/Project'
+  import type { Library } from '@shared/domain/library/Library'
 
   /** One project section, keyed by its project's ID. */
   type ProjectGroup = {
@@ -35,11 +35,11 @@
     hiddenCollectionCount: number
   }
 
-  let { viewState, workspace, openCollectionIds, onOpenCollection, onCreateProject, onEditProject } = $props<{
+  let { viewState, library, openCollectionIds, onOpenCollection, onCreateProject, onEditProject } = $props<{
     /** This tab's retained search and viewport. */
     viewState: { search: string; scrollTop: number }
-    /** Open workspace whose projects and collections are listed. */
-    workspace: Workspace
+    /** Open library whose projects and collections are listed. */
+    library: Library
     /** Collections shown by other work tabs, whose tiles are marked open. */
     openCollectionIds: string[]
     /** Opens a collection in this tab, including collections already shown elsewhere. */
@@ -82,7 +82,7 @@
     const promptById = new Map(promptQuery.data.map((prompt) => [prompt.id, prompt]))
     const templateById = new Map(promptTemplateQuery.data.map((template) => [template.id, template]))
 
-    return workspace.projects.map((project) => ({
+    return library.projects.map((project) => ({
       id: project.id,
       project,
       collections: project.collectionEntries.flatMap((entry) => {
@@ -135,9 +135,9 @@
         : { id: sections[sections.length - 1].dataset.projectId!, after: true }
     },
     createGhost: (projectId) =>
-      createPromptDragGhost(workspace.projects.find((project) => project.id === projectId)!.name, 'project', Folder),
+      createPromptDragGhost(library.projects.find((project) => project.id === projectId)!.name, 'project', Folder),
     onReorder: (projectId, previousProjectId) =>
-      runIpcBestEffort(() => moveProject(workspace.id, projectId, previousProjectId))
+      runIpcBestEffort(() => moveProject(library.id, projectId, previousProjectId))
   })
 
   /** Opens collection creation for one project. */
@@ -152,11 +152,11 @@
 <main bind:this={scrollHost} onscroll={() => { viewState.scrollTop = scrollHost.scrollTop }} class="newTabScreen flex min-w-0 flex-1 flex-col overflow-y-auto" data-testid="new-tab-screen">
   <div class="mx-auto flex w-full max-w-[880px] flex-col px-6 py-8">
     <Title
-      title={workspace.workspaceName}
-      tooltip={workspace.workspaceName}
-      variant="workspace"
+      title={library.libraryName}
+      tooltip={library.libraryName}
+      variant="library"
       class="mb-4"
-      data-testid="new-tab-workspace-title"
+      data-testid="new-tab-library-title"
     />
 
     <div class="flex items-center gap-2.5">
@@ -237,7 +237,7 @@
             {openCollectionIds}
             {onOpenCollection}
             onMoveCollection={(collectionId, previousCollectionId) =>
-              runIpcBestEffort(() => movePromptCollection(workspace.id, collectionId, previousCollectionId))}
+              runIpcBestEffort(() => movePromptCollection(library.id, collectionId, previousCollectionId))}
           />
         </section>
       {/each}
@@ -258,7 +258,7 @@
 <CreatePromptCollectionDialog
   bind:this={createPromptCollectionDialog}
   projectId={createCollectionProjectId}
-  isWorkspaceReady
+  isLibraryReady
   promptCollections={projectGroups
     .find((group) => group.project.id === createCollectionProjectId)
     ?.collections.map(({ collection }) => collection) ?? []}

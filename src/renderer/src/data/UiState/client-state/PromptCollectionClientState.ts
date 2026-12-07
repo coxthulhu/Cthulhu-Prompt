@@ -67,7 +67,7 @@ export const removePromptCollectionClientState = (promptCollectionId: string): v
   deletePromptCollectionClientStates([promptCollectionId])
 }
 
-/** Clears all prompt-collection load state for the current workspace. */
+/** Clears all prompt-collection load state for the current library. */
 export const clearPromptCollectionClientStateCollection = (): void => {
   const clientStateIds = Array.from(promptCollectionClientStateCollection.keys(), (id) => String(id))
   deletePromptCollectionClientStates(clientStateIds)

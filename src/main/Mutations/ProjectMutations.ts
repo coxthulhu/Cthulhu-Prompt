@@ -1,4 +1,4 @@
-import { parseSaveProjectsCommand, planSaveProjects } from '@shared/domain/workspace/ProjectDomainMutations'
+import { parseSaveProjectsCommand, planSaveProjects } from '@shared/domain/library/ProjectDomainMutations'
 import { handleMainDomainMutation } from './DomainMutation'
 
 /** Registers the complete project-list save through the shared atomic mutation framework. */

@@ -2,8 +2,8 @@
   import { tick } from 'svelte'
   import { Folder, Settings } from '@lucide/svelte'
   import { STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
-  import { getProjectNameError, type ProjectInfo } from '@shared/domain/workspace/Project'
-  import type { Workspace } from '@shared/domain/workspace/Workspace'
+  import { getProjectNameError, type ProjectInfo } from '@shared/domain/library/Project'
+  import type { Library } from '@shared/domain/library/Library'
   import { compactGuid } from '@shared/utilities/compactGuid'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import ManagementDialog from '@renderer/common/cthulhu-ui/dialogs/ManagementDialog.svelte'
@@ -23,8 +23,8 @@
     nameInteracted: boolean
   }
 
-  /** Workspace whose projects are managed; null while no workspace is open. */
-  let { workspace }: { workspace: Workspace | null } = $props()
+  /** Library whose projects are managed; null while no library is open. */
+  let { library }: { library: Library | null } = $props()
 
   /** Component-scoped identity prevents separate dialogs from sharing Monaco models. */
   const modelOwnerId = globalThis.crypto.randomUUID()
@@ -69,7 +69,7 @@
   const selectorItems = $derived(
     drafts.map((draft) => {
       /** Saved collection count, or the starter collections a new project will receive. */
-      const count = workspace?.projects.find((project) => project.id === draft.id)?.collectionEntries.length ??
+      const count = library?.projects.find((project) => project.id === draft.id)?.collectionEntries.length ??
         STARTER_COLLECTION_KINDS.length
       return {
         id: draft.id,
@@ -85,9 +85,9 @@
       projectInfos.filter((info) => info.name || info.shortDescription || info.description)
     ) !== originalProjectsJson
   )
-  /** Submission availability after workspace, change, and draft validation. */
+  /** Submission availability after library, change, and draft validation. */
   const canSubmit = $derived(
-    workspace !== null && !isSubmitting && hasChanges && !nameErrors.some(Boolean)
+    library !== null && !isSubmitting && hasChanges && !nameErrors.some(Boolean)
   )
 
   /** Creates an untouched draft from saved or blank project metadata. */
@@ -118,8 +118,8 @@
 
   /** Opens the dialog to one project, or to a new draft that is opened after saving when openCreatedProject is set. */
   export const openDialog = (options: { projectId?: string; createProject?: boolean }): void => {
-    if (!workspace) return
-    drafts = workspace.projects.map(createDraft)
+    if (!library) return
+    drafts = library.projects.map(createDraft)
     originalProjectsJson = JSON.stringify(drafts.map(toProjectInfo))
     editorSessionId += 1
     submissionError = null
@@ -162,7 +162,7 @@
   /** Removes new drafts immediately and asks before staging deletion of a saved project. */
   const deleteSelectedDraft = (): void => {
     if (!selectedDraft) return
-    if (workspace?.projects.some((project) => project.id === selectedDraft.id)) pendingDeleteId = selectedDraft.id
+    if (library?.projects.some((project) => project.id === selectedDraft.id)) pendingDeleteId = selectedDraft.id
     else removeDraft(selectedDraft.id)
   }
 
@@ -171,13 +171,13 @@
     if (!canSubmit) return
     isSubmitting = true
     submissionError = null
-    /** Workspace and submitted values captured before the asynchronous save. */
-    const workspaceId = workspace!.id
+    /** Library and submitted values captured before the asynchronous save. */
+    const libraryId = library!.id
     const projects = projectInfos
     /** New project opened after saving, if the + button's draft was retained. */
     const didSave = await runIpcBestEffort(
       async () => {
-        await saveProjects(workspaceId, projects)
+        await saveProjects(libraryId, projects)
         return true
       },
       () => false
@@ -193,12 +193,12 @@
   }
 </script>
 
-<!-- Workspace project management with retained multi-item drafts saved as one batch. -->
+<!-- Library project management with retained multi-item drafts saved as one batch. -->
 <ManagementDialog
   bind:open={isDialogOpen}
   icon={Settings}
   title="Manage Projects"
-  subtitle={workspace?.workspaceName ?? ''}
+  subtitle={library?.libraryName ?? ''}
   listLabel="All Projects"
   items={selectorItems}
   {selectedId}
@@ -232,7 +232,7 @@
         <ManagementTextField
           id="manage-project-name-input"
           title="Project Name"
-          help="Required. Names must be unique in this workspace."
+          help="Required. Names must be unique in this library."
           required
           bind:value={selectedDraft.name}
           bind:ref={nameInput}

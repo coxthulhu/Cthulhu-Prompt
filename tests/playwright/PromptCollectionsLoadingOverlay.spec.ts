@@ -15,11 +15,11 @@ describe('Prompt collection loading overlay', () => {
   test('shows blank during initial load, fades in its spinner, hides once loaded, then stays hidden for cached revisit', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.pauseIpcChannel(LOADING_CHANNEL)
     try {

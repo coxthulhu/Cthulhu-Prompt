@@ -1,0 +1,60 @@
+import { detachLibrary, renameLibrary } from '../Persistence/sqlite/LibraryDatabase'
+import { ipcMain } from 'electron'
+import { data } from '../Data/Data'
+import type { IpcMutationActionResponse } from '@shared/ipc/IpcResult'
+import {
+  parseMovePromptCollectionDomainCommand,
+  planMovePromptCollectionDomainMutation
+} from '@shared/domain/prompt-collection/PromptCollectionDomainMutations'
+import { createLibrary } from '../Library/createLibrary'
+import {
+  parseCloseLibraryRequest,
+  parseCreateLibraryRequest,
+  parseRenameLibraryRequest
+} from '../IpcFramework/IpcValidation'
+import { runMutationIpcRequest } from '../IpcFramework/IpcRequest'
+import { handleMainDomainMutation } from './DomainMutation'
+
+/** Registers library lifecycle and collection ordering mutations. */
+export const setupLibraryMutationHandlers = (): void => {
+  ipcMain.handle(
+    'create-library',
+    async (_, request: unknown): Promise<IpcMutationActionResponse> =>
+      await runMutationIpcRequest(request, parseCreateLibraryRequest, async (validated) => {
+        /** Validated command-style library creation payload. */
+        const payload = validated.payload
+        try { return createLibrary(payload.libraryName, payload.includeExamplePrompts) }
+        catch (error) { return { success: false as const, error: error instanceof Error ? error.message : String(error) } }
+      })
+  )
+
+  ipcMain.handle(
+    'rename-library',
+    (_, request: unknown) => runMutationIpcRequest(request, parseRenameLibraryRequest, async ({ payload }) => {
+      try { return { success: true as const, path: renameLibrary(payload.libraryId, payload.libraryName) } }
+      catch (error) { return { success: false as const, error: error instanceof Error ? error.message : String(error) } }
+    })
+  )
+
+  ipcMain.handle(
+    'close-library',
+    async (_, request: unknown): Promise<IpcMutationActionResponse> =>
+      await runMutationIpcRequest(request, parseCloseLibraryRequest, async () => {
+        // Release registered library stores after flushing, preserving application-wide state.
+        for (const [name, store] of Object.entries(data)) {
+          if (name === 'systemSettings' || name === 'userPersistence') continue
+          store.committedStore.clear()
+        }
+        detachLibrary()
+        return { success: true }
+      })
+  )
+
+  handleMainDomainMutation({
+    ipc: { channel: 'move-prompt-collection' },
+    mutation: {
+      parseCommand: parseMovePromptCollectionDomainCommand,
+      plan: planMovePromptCollectionDomainMutation
+    }
+  })
+}

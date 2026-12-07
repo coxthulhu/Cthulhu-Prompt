@@ -4,7 +4,7 @@ import {
   type UserPersistence
 } from '@shared/domain/user-persistence/UserPersistence'
 import { SqliteDataAccess } from './SqliteDataAccess'
-import { WorkspaceStateDataAccess } from './WorkspaceStateDataAccess'
+import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 
 /** Main-process window geometry and display-mode persistence. */
 export type WindowPersistence = {
@@ -30,14 +30,14 @@ const DEFAULT_WINDOW_PERSISTENCE: WindowPersistence = {
 export class UserPersistenceDataAccess {
   /** Reassembles renderer persistence with independent defaults for each storage scope. */
   static readUserPersistence(): UserPersistence {
-    /** Preserve the imported choice before workspace migration removes its source. */
-    const applicationUser = WorkspaceStateDataAccess.read(null, 'application-user', null)
+    /** Preserve the imported choice before library migration removes its source. */
+    const applicationUser = LibraryStateDataAccess.read(null, 'application-user', null)
     /** Latest legacy mockup choice seeds the application preference once. */
     const legacyMockup = SqliteDataAccess.getDatabase().prepare(`SELECT json_extract(data_json, '$.selectedScreenData.mockupId') AS id
-      FROM workspace_state WHERE state_type = 'workspace-navigation' AND json_extract(data_json, '$.selectedScreen') = 'mockups'
+      FROM library_state WHERE state_type = 'library-navigation' AND json_extract(data_json, '$.selectedScreen') = 'mockups'
       ORDER BY rowid DESC LIMIT 1`).get() as { id: string | null } | undefined
     if (applicationUser?.selectedMockupId === undefined && legacyMockup?.id) {
-      WorkspaceStateDataAccess.write(null, 'application-user', null, {
+      LibraryStateDataAccess.write(null, 'application-user', null, {
         hasShownWelcome: applicationUser?.hasShownWelcome ?? false,
         appSidebarExpanded: applicationUser?.appSidebarExpanded ?? true,
         selectedMockupId: legacyMockup.id
@@ -46,8 +46,8 @@ export class UserPersistenceDataAccess {
     return parseUserPersistence({
       ...DEFAULT_USER_PERSISTENCE,
       selectedMockupId: legacyMockup?.id ?? null,
-      ...WorkspaceStateDataAccess.read(null, 'application-machine', null),
-      ...WorkspaceStateDataAccess.read(null, 'application-user', null)
+      ...LibraryStateDataAccess.read(null, 'application-machine', null),
+      ...LibraryStateDataAccess.read(null, 'application-user', null)
     })!
   }
 
@@ -60,13 +60,13 @@ export class UserPersistenceDataAccess {
       settingsScrollTopPx: Math.round(userPersistence.settingsScrollTopPx)
     }
     SqliteDataAccess.runTransaction(() => {
-      WorkspaceStateDataAccess.write(null, 'application-user', null, {
+      LibraryStateDataAccess.write(null, 'application-user', null, {
         hasShownWelcome: next.hasShownWelcome,
         appSidebarExpanded: next.appSidebarExpanded,
         selectedMockupId: next.selectedMockupId
       })
-      WorkspaceStateDataAccess.write(null, 'application-machine', null, {
-        lastWorkspaceInfoPath: next.lastWorkspaceInfoPath,
+      LibraryStateDataAccess.write(null, 'application-machine', null, {
+        lastLibraryPath: next.lastLibraryPath,
         appSidebarWidthPx: next.appSidebarWidthPx,
         settingsCollapsedSectionIds: next.settingsCollapsedSectionIds,
         settingsScrollTopPx: next.settingsScrollTopPx,
@@ -79,12 +79,12 @@ export class UserPersistenceDataAccess {
 
   /** Reads the saved geometry and display modes for this machine. */
   static readWindowPersistence(): WindowPersistence {
-    return WorkspaceStateDataAccess.read(null, 'window', null) ?? DEFAULT_WINDOW_PERSISTENCE
+    return LibraryStateDataAccess.read(null, 'window', null) ?? DEFAULT_WINDOW_PERSISTENCE
   }
 
   /** Saves integer geometry together with its associated display modes. */
   static updateWindowPersistence(windowPersistence: WindowPersistence): void {
-    WorkspaceStateDataAccess.write(null, 'window', null, {
+    LibraryStateDataAccess.write(null, 'window', null, {
       ...windowPersistence,
       x: windowPersistence.x === null ? null : Math.round(windowPersistence.x),
       y: windowPersistence.y === null ? null : Math.round(windowPersistence.y),

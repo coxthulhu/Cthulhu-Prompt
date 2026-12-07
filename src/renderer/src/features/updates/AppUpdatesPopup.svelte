@@ -15,7 +15,7 @@
     /** Title bar toggle, which anchors the popup and handles its own click instead of counting as an outside press. */
     trigger?: HTMLElement
     onclose: () => void
-    /** Starts or retries a download without blocking the workspace. */
+    /** Starts or retries a download without blocking the library. */
     ondownload: () => void
     /** Installs the downloaded release after explicit user consent. */
     oninstall: () => void

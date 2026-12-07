@@ -1,10 +1,10 @@
-import { createCollectionViewState, createWorkspaceTab, type CollectionViewState, type WorkspaceTab } from '@shared/domain/ui-state/TabSession'
-import { createDefaultWorkspaceUiState, type WorkspaceUiState } from '@shared/domain/ui-state/UiState'
-import { parseWorkspaceScreenSelection } from '@shared/domain/user-persistence/UserPersistence'
+import { createCollectionViewState, createLibraryTab, type CollectionViewState, type LibraryTab } from '@shared/domain/ui-state/TabSession'
+import { createDefaultLibraryUiState, type LibraryUiState } from '@shared/domain/ui-state/UiState'
+import { parseLibraryScreenSelection } from '@shared/domain/user-persistence/UserPersistence'
 import { getPromptCollectionCategoryIds, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { SqliteDataAccess } from './SqliteDataAccess'
-import { WorkspaceStateDataAccess } from './WorkspaceStateDataAccess'
+import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 
 /** Machine-local parts of a collection location. */
 type ViewMachineState = Pick<CollectionViewState, 'scrollTopByMode' | 'treeScrollTopByMode' | 'editorViewStates'> & {
@@ -17,7 +17,7 @@ type ViewUserState = Omit<CollectionViewState, keyof ViewMachineState | 'accordi
 /** Portable session navigation and tab contents. */
 export type TabSessionUserState = {
   selectedTabId: string
-  tabs: Array<Pick<WorkspaceTab, 'id' | 'collectionId' | 'openPromptId' | 'lastAccessed'> & { search: string; view: ViewUserState }>
+  tabs: Array<Pick<LibraryTab, 'id' | 'collectionId' | 'openPromptId' | 'lastAccessed'> & { search: string; view: ViewUserState }>
   lastClosedCollections: Record<string, ViewUserState>
 }
 /** Geometry and editor locations, keyed by their tab or collection owner. */
@@ -45,8 +45,8 @@ const joinView = (user: ViewUserState, machine?: ViewMachineState): CollectionVi
   accordionSections: user.accordionSections.map((section) => ({ ...section, configuredExpandedHeightPx: machine?.heights[section.id] ?? 1 }))
 })
 
-/** Atomically saves both storage scopes of a workspace session. */
-export const writeTabSession = (state: WorkspaceUiState): void => {
+/** Atomically saves both storage scopes of a library session. */
+export const writeTabSession = (state: LibraryUiState): void => {
   /** Portable tab identities and navigation choices. */
   const user: TabSessionUserState = { selectedTabId: state.selectedTabId, tabs: [], lastClosedCollections: {} }
   /** Local geometry for those same identities. */
@@ -64,24 +64,24 @@ export const writeTabSession = (state: WorkspaceUiState): void => {
     machine.lastClosedCollections[id] = view.machine
   }
   SqliteDataAccess.runTransaction(() => {
-    WorkspaceStateDataAccess.write(state.workspaceId, 'tab-session-user', null, user)
-    WorkspaceStateDataAccess.write(state.workspaceId, 'tab-session-machine', null, machine)
+    LibraryStateDataAccess.write(state.libraryId, 'tab-session-user', null, user)
+    LibraryStateDataAccess.write(state.libraryId, 'tab-session-machine', null, machine)
   })
 }
 
 /** Loads independently owned portable and local session records. */
-export const readTabSession = (workspaceId: string): WorkspaceUiState | null => {
+export const readTabSession = (libraryId: string): LibraryUiState | null => {
   /** Portable session is required; local geometry can be absent on another machine. */
-  const user = WorkspaceStateDataAccess.read(workspaceId, 'tab-session-user', null)
+  const user = LibraryStateDataAccess.read(libraryId, 'tab-session-user', null)
   if (!user) return null
   /** Local geometry is matched by stable tab identity. */
-  const machine = WorkspaceStateDataAccess.read(workspaceId, 'tab-session-machine', null)
+  const machine = LibraryStateDataAccess.read(libraryId, 'tab-session-machine', null)
   return {
-    workspaceId, selectedTabId: user.selectedTabId,
+    libraryId, selectedTabId: user.selectedTabId,
     tabs: user.tabs.map((tab) => {
       /** Geometry for this tab only. */
       const local = machine?.tabs[tab.id]
-      return { ...createWorkspaceTab(tab.id), collectionId: tab.collectionId, openPromptId: tab.openPromptId,
+      return { ...createLibraryTab(tab.id), collectionId: tab.collectionId, openPromptId: tab.openPromptId,
         lastAccessed: tab.lastAccessed, newTab: { search: tab.search, scrollTop: local?.scrollTop ?? 0 },
         view: joinView(tab.view, local?.view), singlePromptEditorViewStates: local?.singlePromptEditorViewStates ?? {} }
     }),
@@ -90,48 +90,48 @@ export const readTabSession = (workspaceId: string): WorkspaceUiState | null => 
 }
 
 /** Imports the old collection state once; source rows survive any failed transaction for a later retry. */
-export const migrateTabSession = (workspaceId: string, collections: PromptCollection[], workspaceInfoPath: string): void => {
-  if (readTabSession(workspaceId)) return
+export const migrateTabSession = (libraryId: string, collections: PromptCollection[], libraryPath: string): void => {
+  if (readTabSession(libraryId)) return
   try {
     SqliteDataAccess.runTransaction(() => {
       /** Destination stays unpublished until both storage scopes commit. */
-      const state = createDefaultWorkspaceUiState(workspaceId)
-      /** Former workspace-wide screen selection. */
-      const navigation = WorkspaceStateDataAccess.read(workspaceId, 'workspace-navigation', null)
+      const state = createDefaultLibraryUiState(libraryId)
+      /** Former library-wide screen selection. */
+      const navigation = LibraryStateDataAccess.read(libraryId, 'library-navigation', null)
       /** Parsed legacy selection supplies the initial collection tab. */
-      const selection = navigation && parseWorkspaceScreenSelection(navigation.selectedScreen, navigation.selectedScreenData)
-      /** Legacy blank tabs belonged to the last open workspace. */
-      const application = WorkspaceStateDataAccess.read(null, 'application-machine', null) as (ReturnType<typeof WorkspaceStateDataAccess.read<'application-machine'>> & { workTabs?: Array<{ id: string }> })
+      const selection = navigation && parseLibraryScreenSelection(navigation.selectedScreen, navigation.selectedScreenData)
+      /** Legacy blank tabs belonged to the last open library. */
+      const application = LibraryStateDataAccess.read(null, 'application-machine', null) as (ReturnType<typeof LibraryStateDataAccess.read<'application-machine'>> & { workTabs?: Array<{ id: string }> })
       /** Former shared accordion expansion becomes each collection's starting configuration. */
-      const accordion = WorkspaceStateDataAccess.read(workspaceId, 'accordion-user', 'sidebar-prompt-statuses')
+      const accordion = LibraryStateDataAccess.read(libraryId, 'accordion-user', 'sidebar-prompt-statuses')
       /** Legacy accordion heights remain machine-local. */
-      const heights = WorkspaceStateDataAccess.read(workspaceId, 'accordion-machine', 'sidebar-prompt-statuses')?.heights ?? {}
+      const heights = LibraryStateDataAccess.read(libraryId, 'accordion-machine', 'sidebar-prompt-statuses')?.heights ?? {}
       for (const collection of collections) {
         /** Imported collection location becomes its last-closed snapshot. */
         const view = createCollectionViewState()
         /** Portable mode and expansion preferences for this collection. */
-        const saved = WorkspaceStateDataAccess.read(workspaceId, 'collection-user', collection.id)
+        const saved = LibraryStateDataAccess.read(libraryId, 'collection-user', collection.id)
         view.selectedMode = saved?.selectedMode ?? view.selectedMode
         view.shownFinalStatusGroups = saved?.shownFinalStatusGroups ?? {}
-        view.scrollTopByMode = WorkspaceStateDataAccess.read(workspaceId, 'collection-machine', collection.id)?.scrollTopByMode ?? {}
+        view.scrollTopByMode = LibraryStateDataAccess.read(libraryId, 'collection-machine', collection.id)?.scrollTopByMode ?? {}
         view.accordionSections = (accordion?.sections ?? []).map((section) => ({ ...section, configuredExpandedHeightPx: heights[section.id] ?? 1 }))
         for (const ownerId of [collection.id, ...getPromptCollectionCategoryIds(collection)]) {
           /** Collection and category expansion were previously independent records. */
-          const owner = WorkspaceStateDataAccess.read(workspaceId, 'collection-user', ownerId)
+          const owner = LibraryStateDataAccess.read(libraryId, 'collection-user', ownerId)
           if (owner) view.owners[ownerId] = { treeIsExpanded: owner.treeIsExpanded, contentSectionIsExpanded: owner.contentSectionIsExpanded }
         }
         view.contentOwnerId = selection?.selectedScreen === 'project' && selection.selectedScreenData.promptCollectionId === collection.id
           ? selection.selectedScreenData.contentOwnerId : collection.id
-        view.selectedEntryId = WorkspaceStateDataAccess.read(workspaceId, 'collection-user', view.contentOwnerId ?? collection.id)?.selectedEntryId ?? 'collection-header'
+        view.selectedEntryId = LibraryStateDataAccess.read(libraryId, 'collection-user', view.contentOwnerId ?? collection.id)?.selectedEntryId ?? 'collection-header'
         for (const contentId of getMarkdownContentIds(collection)) {
           /** Cursor and internal editor viewport retained from the old persistence system. */
-          const editor = WorkspaceStateDataAccess.read(workspaceId, 'markdown-editor', contentId)
+          const editor = LibraryStateDataAccess.read(libraryId, 'markdown-editor', contentId)
           if (editor) view.editorViewStates[contentId] = editor.editorViewStateJson
         }
         state.lastClosedCollections[collection.id] = view
       }
-      if (application?.lastWorkspaceInfoPath === workspaceInfoPath) {
-        state.tabs = (application.workTabs ?? []).map((tab) => createWorkspaceTab(tab.id))
+      if (application?.lastLibraryPath === libraryPath) {
+        state.tabs = (application.workTabs ?? []).map((tab) => createLibraryTab(tab.id))
         state.selectedTabId = application.selectedTabId ?? selection?.selectedScreen ?? 'home'
       } else state.selectedTabId = selection?.selectedScreen ?? 'home'
       if (selection?.selectedScreen === 'project' && selection.selectedScreenData.promptCollectionId) {
@@ -139,7 +139,7 @@ export const migrateTabSession = (workspaceId: string, collections: PromptCollec
         const collectionId = selection.selectedScreenData.promptCollectionId
         if (state.lastClosedCollections[collectionId]) {
           /** New tab restores the former collection or single-prompt screen. */
-          const tab = createWorkspaceTab(`migrated-${collectionId}`)
+          const tab = createLibraryTab(`migrated-${collectionId}`)
           tab.collectionId = collectionId
           tab.openPromptId = selection.selectedScreenData.openPromptId
           tab.view = structuredClone(state.lastClosedCollections[collectionId])
@@ -149,19 +149,19 @@ export const migrateTabSession = (workspaceId: string, collections: PromptCollec
         }
       }
       if (!navigation && state.tabs.length === 0) {
-        /** A workspace without previous navigation starts with one empty tab. */
-        const tab = createWorkspaceTab(`initial-${workspaceId}`)
+        /** A library without previous navigation starts with one empty tab. */
+        const tab = createLibraryTab(`initial-${libraryId}`)
         state.tabs.push(tab)
         state.selectedTabId = tab.id
       }
       if (!['home', 'settings', 'mockups', 'test-screen', ...state.tabs.map((tab) => tab.id)].includes(state.selectedTabId)) state.selectedTabId = 'home'
       writeTabSession(state)
-      for (const type of ['workspace-navigation', 'collection-user', 'collection-machine', 'accordion-user', 'accordion-machine', 'markdown-editor'] as const) {
-        WorkspaceStateDataAccess.delete(workspaceId, type, null)
-        for (const id of WorkspaceStateDataAccess.listEntityIds(workspaceId, type)) WorkspaceStateDataAccess.delete(workspaceId, type, id)
+      for (const type of ['library-navigation', 'collection-user', 'collection-machine', 'accordion-user', 'accordion-machine', 'markdown-editor'] as const) {
+        LibraryStateDataAccess.delete(libraryId, type, null)
+        for (const id of LibraryStateDataAccess.listEntityIds(libraryId, type)) LibraryStateDataAccess.delete(libraryId, type, id)
       }
     })
   } catch (error) {
-    console.error('Failed to migrate workspace tab session; retained source state for retry.', error)
+    console.error('Failed to migrate library tab session; retained source state for retry.', error)
   }
 }

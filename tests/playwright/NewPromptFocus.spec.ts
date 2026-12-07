@@ -14,9 +14,9 @@ import {
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 
 /** Shared Electron fixtures for creation focus and its persistent setting. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -24,9 +24,9 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 describe('New prompt focus', () => {
   // Checks the default, actual saved JSON, renderer hydration, and Reset through the settings UI.
   test('defaults to Editor, persists Title, and resets to Editor', async ({ testSetup, electronApp }) => {
-    /** Settings navigation uses an ordinary workspace so reload restores the screen. */
+    /** Settings navigation uses an ordinary library so reload restores the screen. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToSettingsScreen()
     /** Existing dropdown and its row-local Reset action. */
@@ -55,16 +55,16 @@ describe('New prompt focus', () => {
     for (const target of ['title', 'editor'] as const) {
       test(`focuses ${target} for new ${kind}s from the sidebar and divider`, async ({ testSetup }) => {
         /** Isolated empty root lets the first creation exercise the sidebar's empty action. */
-        const workspacePath = '/ws/new-prompt-focus'
-        testSetup.setWorkspaceFixtures(
+        const libraryPath = '/libraries/new-prompt-focus'
+        testSetup.setLibraryFixtures(
           kind === 'prompt'
-            ? createWorkspaceWithCollections(workspacePath, [{ folderName: 'Focus', displayName: 'Focus' }])
-            : createWorkspaceWithTemplateCollections(workspacePath, [{ folderName: 'Focus', displayName: 'Focus' }])
+            ? createLibraryWithCollections(libraryPath, [{ folderName: 'Focus', displayName: 'Focus' }])
+            : createLibraryWithTemplateCollections(libraryPath, [{ folderName: 'Focus', displayName: 'Focus' }])
         )
-        testSetup.selectWorkspaceFixture(workspacePath)
+        testSetup.selectLibraryFixture(libraryPath)
         /** Window and navigation helpers for the selected content kind. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-        expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+        expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
         await setNewPromptFocus(mainWindow, testHelpers, target)
         await testHelpers.navigateToPromptCollections('Focus')
         /** Sidebar group owning the newly created rows. */
@@ -99,7 +99,7 @@ describe('New prompt focus', () => {
   for (const target of ['new prompt title', 'existing prompt editor'] as const) {
     test(`keeps focus moved to the ${target} before the new prompt hydrates`, async ({ testSetup }) => {
       /** Sample collection supplies an existing editor beside the inserted prompt. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
       await testHelpers.navigateToPromptCollections('Development')
       /** Existing editor hydrated before the queue pauses so it can take focus. */
       const existingEditorSelector = promptEditorSelector('dev-1')

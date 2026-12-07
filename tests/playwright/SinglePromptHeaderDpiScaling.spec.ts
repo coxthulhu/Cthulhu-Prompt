@@ -1,11 +1,11 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { measureIconTextInk } from '../helpers/IconTextAlignmentHelpers'
 
-/** Isolated workspace containing the prompt opened in the single-prompt screen. */
-const WORKSPACE_PATH = '/ws/single-prompt-header-dpi'
+/** Isolated library containing the prompt opened in the single-prompt screen. */
+const LIBRARY_PATH = '/libraries/single-prompt-header-dpi'
 /** Flat-topped capitals without descenders, so the title's ink spans exactly cap height to baseline. */
 const PROMPT_TITLE = 'TITLE'
 /** Body editor of the open prompt, which finishes mounting after the header. */
@@ -19,14 +19,14 @@ for (const scale of [1, 1.25, 1.5]) {
 
   describe(`Single prompt header at ${scale * 100}% DPI`, () => {
     test('centers the return icon on the path capitals', async ({ testSetup }) => {
-      testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(WORKSPACE_PATH, [{
+      testSetup.setLibraryFixtures(createLibraryWithCollections(LIBRARY_PATH, [{
         folderName: 'Content',
         displayName: 'Content',
         prompts: [{ id: 'p0', title: PROMPT_TITLE, promptText: 'Body' }]
       }]))
-      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      testSetup.selectLibraryFixture(LIBRARY_PATH)
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       await waitForMonacoEditor(mainWindow, promptEditorSelector('p0'))
 

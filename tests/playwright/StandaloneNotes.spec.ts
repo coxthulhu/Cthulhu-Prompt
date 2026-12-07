@@ -1,15 +1,15 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import { getMonacoEditorText, isMonacoEditorFocused, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector, promptTreePromptSelector } from '../helpers/PromptCollectionSelectors'
-import { readOrder, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
 
 /** Real Electron coverage for separating attached notes and editing the resulting standalone notes. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace shared by every standalone-note scenario. */
-const WORKSPACE = '/ws/standalone-notes'
+/** Isolated library shared by every standalone-note scenario. */
+const LIBRARY = '/libraries/standalone-notes'
 /** Stable collection IDs let persisted order assertions read the collection directly. */
 const COLLECTION_ID = { prompt: 'notes-prompts', template: 'notes-templates' } as const
 /** Owner card whose attachment is separated. */
@@ -23,15 +23,15 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', fil
   const fillers = Array.from({ length: fillerCount }, (_, index) => ({ id: `filler-${index}`, title: `Filler ${index}`, text: `Filler ${index}\nSecond line\nThird line` }))
   /** Ordered entries shared by both collection kinds. */
   const entries = [...fillers, { id: 'owner', title: 'Owner', text: 'Owner text' }, { id: 'neighbor', title: 'Neighbor', text: 'Neighbor text' }]
-  testSetup.setWorkspaceFixtures(kind === 'prompt'
-    ? createWorkspaceWithCollections(WORKSPACE, [{ folderName: 'Content', displayName: 'Content', promptCollectionId: COLLECTION_ID.prompt,
+  testSetup.setLibraryFixtures(kind === 'prompt'
+    ? createLibraryWithCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', promptCollectionId: COLLECTION_ID.prompt,
         prompts: entries.map(({ id, title, text }) => ({ id, title, promptText: text })) }])
-    : createWorkspaceWithTemplateCollections(WORKSPACE, [{ folderName: 'Content', displayName: 'Content', collectionId: COLLECTION_ID.template,
+    : createLibraryWithTemplateCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', collectionId: COLLECTION_ID.template,
         templates: entries.map(({ id, title, text }) => ({ id, title, templateText: text })) }]))
-  testSetup.selectWorkspaceFixture(WORKSPACE)
+  testSetup.selectLibraryFixture(LIBRARY)
   /** Application, window, and navigation helpers for this fixture. */
-  const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await started.testHelpers.setupWorkspaceViaUI()
+  const started = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await started.testHelpers.setupLibraryViaUI()
   await started.testHelpers.navigateToPromptCollections('Content')
   // Fillers push the owner past the virtual window's mounted range, so reveal it through the tree.
   if (fillerCount) await started.mainWindow.locator(promptTreePromptSelector('owner', kind === 'prompt' ? 'active' : 'template')).click()

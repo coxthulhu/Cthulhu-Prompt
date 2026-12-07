@@ -1,4 +1,4 @@
-import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import type { DomainChange, DomainPlanner, DomainState, DomainTarget } from '@shared/domain/DomainChanges'
 import { createAttachedNoteUiStateKey, deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
 import {
@@ -101,12 +101,12 @@ const findCollection = (state: DomainState, noteId: string) => {
     : getStandaloneNoteIds(collection).includes(noteId))
 }
 
-/** Resolves the workspace key for attachment-state cleanup during detach or deletion. */
+/** Resolves the library key for attachment-state cleanup during detach or deletion. */
 const clearAttachedNoteUiState = (state: DomainState, collectionId: string, noteId: string): DomainChange => {
-  /** Every loaded collection belongs to one loaded workspace. */
-  const workspace = state.getAll('workspace').find((candidate) =>
-    getWorkspaceCollectionEntries(candidate).some((entry) => entry.id === collectionId))!
-  return deleteAttachedNoteUiState(workspace.id, noteId)
+  /** Every loaded collection belongs to one loaded library. */
+  const library = state.getAll('library').find((candidate) =>
+    getLibraryCollectionEntries(candidate).some((entry) => entry.id === collectionId))!
+  return deleteAttachedNoteUiState(library.id, noteId)
 }
 
 /** Finds sibling standalone titles in one physical status folder. */
@@ -129,13 +129,13 @@ export const planCreateAttachedNote: DomainPlanner<CreateAttachedNoteCommand> = 
   /** Required targets reconcile stale creation attempts. */
   const targets: DomainTarget[] = [{ entityType, id: command.ownerId }, { entityType: 'note', id: command.noteId }]
   if (!owner || owner.attachedNoteId || state.get('note', command.noteId)) return { status: 'conflict', reason: 'Note attachment conflict', targets }
-  /** Resolve the preference's workspace from the owner's authoritative membership. */
+  /** Resolve the preference's library from the owner's authoritative membership. */
   const collection = state.getAll('promptCollection').find((candidate) =>
     getMarkdownContentIds(candidate, command.ownerKind).includes(owner.id))
-  const workspace = collection && state.getAll('workspace').find((candidate) =>
-    getWorkspaceCollectionEntries(candidate).some((entry) => entry.id === collection.id))
-  if (!workspace) return { status: 'conflict', reason: 'Note attachment workspace missing', targets }
-  const id = createAttachedNoteUiStateKey(workspace.id, command.noteId)
+  const library = collection && state.getAll('library').find((candidate) =>
+    getLibraryCollectionEntries(candidate).some((entry) => entry.id === collection.id))
+  if (!library) return { status: 'conflict', reason: 'Note attachment library missing', targets }
+  const id = createAttachedNoteUiStateKey(library.id, command.noteId)
   targets.push({ entityType: 'attachedNoteUiState', id })
   if (state.get('attachedNoteUiState', id)) return { status: 'conflict', reason: 'Note attachment visibility already exists', targets }
   return [
@@ -147,7 +147,7 @@ export const planCreateAttachedNote: DomainPlanner<CreateAttachedNoteCommand> = 
       id: command.noteId, kind: 'attached', noteText: '', modifiedAt: command.modifiedAt
     } },
     { type: 'insert', entityType: 'attachedNoteUiState', id,
-      data: { workspaceId: workspace.id, noteId: command.noteId, visible: true } }
+      data: { libraryId: library.id, noteId: command.noteId, visible: true } }
   ]
 }
 

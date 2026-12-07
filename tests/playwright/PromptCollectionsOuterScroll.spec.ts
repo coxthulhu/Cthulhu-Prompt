@@ -18,7 +18,7 @@ describe('Prompt collection outer scroll containment', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Short')
@@ -105,7 +105,7 @@ describe('Prompt collection outer scroll containment', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Short')
@@ -216,7 +216,7 @@ describe('Prompt collection outer scroll containment', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Short')

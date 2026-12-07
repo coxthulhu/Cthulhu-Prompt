@@ -1,20 +1,20 @@
-import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 
 /** Real Electron workflows verify confirmation before clipboard and persistence changes. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace shared by each independently launched case. */
-const WORKSPACE_PATH = '/ws/copy-confirmation'
+/** Isolated library shared by each independently launched case. */
+const LIBRARY_PATH = '/libraries/copy-confirmation'
 /** Task root used to verify physical status-folder moves. */
 
 /** Builds direct-copy and undecided prompts in the requested workflow with a usable template. */
-const createCopyWorkspace = (status: PromptStatus) => {
+const createCopyLibrary = (status: PromptStatus) => {
   /** Task data preserves an explicit no-template choice for the direct-copy prompt. */
-  const tasks = createWorkspaceWithCollections(WORKSPACE_PATH, [{
+  const tasks = createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'copy-tasks',
     prompts: [
       { id: 'direct', title: 'Direct', promptText: 'Direct body', templates: null, status },
@@ -24,7 +24,7 @@ const createCopyWorkspace = (status: PromptStatus) => {
     ].map((prompt) => ({ ...prompt, finalizedAt: '2026-10-01T10:00:00.000Z' }))
   }])
   /** Template fixture makes the selected choice observable in copied output. */
-  const templates = createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+  const templates = createLibraryWithTemplateCollections(LIBRARY_PATH, [{
     folderName: 'Library', displayName: 'Library', collectionId: 'copy-library',
     templates: [{ id: 'wrapper', title: 'Wrapper', templateText: 'Wrapped [[PROMPT_TEXT]]' }]
   }])
@@ -35,11 +35,11 @@ describe('Prompt copy confirmation', () => {
   // Exercise every non-active workflow because each owns a different physical status folder.
   for (const status of [PromptStatus.Backlog, PromptStatus.Completed, PromptStatus.Archived]) {
     test(`${status}: confirms direct copy and keeps Set Template independent`, async ({ testSetup, electronApp }) => {
-      testSetup.setWorkspaceFixtures(createCopyWorkspace(status))
-      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+      testSetup.setLibraryFixtures(createCopyLibrary(status))
+      testSetup.selectLibraryFixture(LIBRARY_PATH)
       /** Real window and navigation helpers exercise the visible status view. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Tasks')
       await stubClipboard(mainWindow)
       await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
@@ -88,11 +88,11 @@ describe('Prompt copy confirmation', () => {
     // Both selector entry points must defer clipboard and saved selection until confirmation.
     for (const selectionMode of ['quick', 'double-click'] as const) {
       test(`${status}: stages ${selectionMode} choices until confirmation`, async ({ testSetup, electronApp }) => {
-        testSetup.setWorkspaceFixtures(createCopyWorkspace(status))
-        testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+        testSetup.setLibraryFixtures(createCopyLibrary(status))
+        testSetup.selectLibraryFixture(LIBRARY_PATH)
         /** Real window and navigation helpers exercise both selector copy decisions. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-        await testHelpers.setupWorkspaceViaUI()
+        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+        await testHelpers.setupLibraryViaUI()
         await testHelpers.navigateToPromptCollections('Tasks')
         await stubClipboard(mainWindow)
         if (status !== PromptStatus.Backlog) {

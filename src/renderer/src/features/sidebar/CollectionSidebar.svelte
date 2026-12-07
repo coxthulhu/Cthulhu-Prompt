@@ -1,7 +1,7 @@
 <script lang="ts">
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
   import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
-  import { findCollectionProject } from '@shared/domain/workspace/Project'
+  import { findCollectionProject } from '@shared/domain/library/Project'
   import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
   import { getPromptStatusFolderDefinition } from '@shared/domain/prompt/Prompt'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
@@ -14,7 +14,7 @@
     type PromptHandleDragPayload,
     type PromptHandleDropPayload,
   } from '@renderer/features/prompt-drag-drop/promptHandleDrag'
-  import { getWorkspaceSelectionContext } from '@renderer/app/WorkspaceSelectionContext'
+  import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
   import {
     ArrowUpToLine,
     ChevronsDownUp,
@@ -28,7 +28,7 @@
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import {
     PROMPT_STATUS_ACCORDION_PERSISTENCE_ID
-  } from '@renderer/data/UiState/autosave/WorkspaceUiStateAutosave.svelte.ts'
+  } from '@renderer/data/UiState/autosave/LibraryUiStateAutosave.svelte.ts'
   import {
     PROMPT_STATUS_FOLDER_REGISTRY,
     PromptStatusFolderId
@@ -79,8 +79,8 @@
   let {
     title,
     modeData,
-    isWorkspaceReady = false,
-    isWorkspaceLoading = false,
+    isLibraryReady = false,
+    isLibraryLoading = false,
     onScreenCollectionSelect,
     onDeleteSelectedPromptCollection,
     onShowAll
@@ -89,8 +89,8 @@
     title: string
     /** Project mode state shared with the collection screen. */
     modeData: CollectionSidebarModeData
-    isWorkspaceReady?: boolean
-    isWorkspaceLoading?: boolean
+    isLibraryReady?: boolean
+    isLibraryLoading?: boolean
     onScreenCollectionSelect: (screenCollectionId: string) => void
     onDeleteSelectedPromptCollection: (screenCollectionId: string) => void
     /** Returns a work tab to its New Tab screen; when set, the header holds only the title and this Show All button. */
@@ -103,11 +103,11 @@
   const promptCollectionScreenMode = $derived(modeData.screenMode)
   /** Visibility for each toggleable finalized group. */
   const shownFinalStatusGroups = $derived(modeData.shownFinalStatusGroups)
-  const workspaceSelection = getWorkspaceSelectionContext()
+  const librarySelection = getLibrarySelectionContext()
   const promptNavigation = getPromptNavigationContext()
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
-  const workspaceQuery = liveCollections.workspaces
+  const libraryQuery = liveCollections.libraries
   const promptCollectionQuery = liveCollections.promptCollections
   const categoryQuery = liveCollections.categories
   const promptQuery = liveCollections.prompts
@@ -115,12 +115,12 @@
   /** Standalone notes count toward their status groups. */
   const noteQuery = liveCollections.notes
 
-  const selectedWorkspace = $derived.by(() => {
-    const selectedWorkspaceId = workspaceSelection.selectedWorkspaceId
+  const selectedLibrary = $derived.by(() => {
+    const selectedLibraryId = librarySelection.selectedLibraryId
 
-    for (const workspace of workspaceQuery.data) {
-      if (workspace?.id === selectedWorkspaceId) {
-        return workspace
+    for (const library of libraryQuery.data) {
+      if (library?.id === selectedLibraryId) {
+        return library
       }
     }
 
@@ -129,12 +129,12 @@
 
   /** Collections in the owning project remain available to rename validation. */
   const promptCollections = $derived(promptCollectionQuery.data.filter((collection) =>
-    (selectedWorkspace && findCollectionProject(selectedWorkspace, screenCollectionId))
+    (selectedLibrary && findCollectionProject(selectedLibrary, screenCollectionId))
       ?.collectionEntries.some((entry) => entry.id === collection.id)))
   /** The tab sidebar only mounts while its collection is available. */
   const screenCollection = $derived(promptCollectionQuery.data.find((collection) => collection.id === screenCollectionId) ?? null)
   /** Tree loading state follows the selected collection. */
-  const collectionListState = $derived<'loading' | 'ready'>(isWorkspaceLoading ? 'loading' : 'ready')
+  const collectionListState = $derived<'loading' | 'ready'>(isLibraryLoading ? 'loading' : 'ready')
   /** Dialog handles owned by the tab sidebar. */
   let manageCategoriesDialog = $state<ManageCategoriesDialogHandle | null>(null)
   /** Collection rename dialog retained while the sidebar is mounted. */
@@ -294,13 +294,13 @@
     categories: ManagedCategoryInput[]
   ): Promise<boolean> => {
     const promptCollection = screenCollection
-    const workspaceId = selectedWorkspace?.id
-    if (!promptCollection || !workspaceId) return false
+    const libraryId = selectedLibrary?.id
+    if (!promptCollection || !libraryId) return false
 
     return await runIpcBestEffort(
       async () => {
         await saveCategories(
-          workspaceId,
+          libraryId,
           promptCollection.id,
           categories
         )
@@ -351,7 +351,7 @@
   </SidebarHeader>
 
   <SidebarButtonBar>
-    {#if isWorkspaceReady}
+    {#if isLibraryReady}
       <SidebarButtonBarButton
         icon={ArrowUpToLine}
         label="Go to Top"
@@ -461,13 +461,13 @@
   categories={selectedCollectionCategories}
   collectionDisplayName={screenCollection?.displayName ?? ''}
   contentKind={screenCollection?.kind ?? 'prompt'}
-  isWorkspaceReady={screenCollection !== null}
+  isLibraryReady={screenCollection !== null}
   onsubmit={handleSaveCategories}
 />
 
 <RenamePromptCollectionDialog
   bind:this={renamePromptCollectionDialog}
-  isWorkspaceReady={screenCollection !== null}
+  isLibraryReady={screenCollection !== null}
   {promptCollections}
 />
 

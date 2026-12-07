@@ -5,7 +5,7 @@
   import { X } from '@lucide/svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import type { ScrollToWithinWindowBand } from '@renderer/common/virtual-window/virtualWindowTypes'
-  import { getWorkspaceSelectionContext } from '@renderer/app/WorkspaceSelectionContext'
+  import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
   import {
     getPromptNavigationContext,
     promptIdToPromptNavigationRow,
@@ -44,7 +44,7 @@
   } from './find/promptCollectionFindSectionKeys'
   import PromptCollectionHeaderBar from './PromptCollectionHeaderBar.svelte'
   import { buildPromptCollectionBreadcrumb } from './promptCollectionBreadcrumb'
-  import { findCollectionProject } from '@shared/domain/workspace/Project'
+  import { findCollectionProject } from '@shared/domain/library/Project'
   import { promptEditorRowId } from './promptCollectionRowIds'
   import { deleteMarkdownContent, setMarkdownContentStatus } from './markdownContentActions'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from './promptCollectionScrollOffsets'
@@ -60,7 +60,7 @@
   const promptId = untrack(() => sidebarModeData.openPromptId!)
   /** Virtual-row identity reused by find and Monaco cursor measurements. */
   const rowId = promptEditorRowId(promptId)
-  const workspaceId = getWorkspaceSelectionContext().selectedWorkspaceId!
+  const libraryId = getLibrarySelectionContext().selectedLibraryId!
   const promptNavigation = getPromptNavigationContext()
 
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
@@ -74,12 +74,12 @@
   const noteQuery = liveCollections.notes
   const noteVisibilityQuery = liveCollections.attachedNoteUiStates
   const noteClientStateQuery = liveCollections.noteClientStates
-  const workspaceQuery = liveCollections.workspaces
+  const libraryQuery = liveCollections.libraries
   /** Project that owns this collection, shown first in the breadcrumb like the collection screen. */
   const collectionProject = $derived.by(() => {
-    /** Current workspace owns all loaded project records. */
-    const workspace = workspaceQuery.data.find((candidate) => candidate.id === workspaceId)
-    return workspace && findCollectionProject(workspace, collectionId)
+    /** Current library owns all loaded project records. */
+    const library = libraryQuery.data.find((candidate) => candidate.id === libraryId)
+    return library && findCollectionProject(library, collectionId)
   })
 
   /** Whether this collection's full content is loaded, including after a restart into this screen. */
@@ -161,7 +161,7 @@
     return {
       note,
       visible: noteVisibilityQuery.data.find(
-        (state) => state.workspaceId === workspaceId && state.noteId === note.id
+        (state) => state.libraryId === libraryId && state.noteId === note.id
       )?.visible ?? false,
       isEdited: noteClientStateQuery.data.find((state) => state.id === note.id)?.isEdited ?? false,
       // The screen layout sizes the note itself, so no content-based height is reserved.
@@ -217,7 +217,7 @@
     if (isLoaded) return
     void runIpcBestEffort(
       async () => {
-        await loadPromptCollectionInitial(workspaceId, collectionId)
+        await loadPromptCollectionInitial(libraryId, collectionId)
         isLoaded = true
       },
       () => sidebarModeData.closeOpenPrompt()
@@ -323,7 +323,7 @@
             {contentKind}
             layout="screen"
             onClose={sidebarModeData.closeOpenPrompt}
-            {workspaceId}
+            {libraryId}
             screenCollectionId={collectionId}
             promptCollectionId={collectionId}
             {promptId}
@@ -380,7 +380,7 @@
 
 <PromptCopyWorkflow
   bind:this={copyWorkflow}
-  {workspaceId}
+  {libraryId}
   {contentKind}
   promptDraftById={draft ? { [promptId]: draft } : {}}
   {promptTemplateTextById}

@@ -6,7 +6,7 @@ import { createPromptTemplateFull } from '@shared/domain/prompt-template/PromptT
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 
 const mutatePacedRevisionUpdateTransaction = vi.hoisted(() => vi.fn())
 const runRevisionMutation = vi.hoisted(() => vi.fn())
@@ -54,19 +54,19 @@ describe('prompt template mutations', () => {
     for (const id of ['source-collection', 'destination-collection']) {
       promptCollectionsCollection.utils.deleteAuthoritative(id)
     }
-    workspaceCollection.utils.deleteAuthoritative('template-workspace')
+    libraryCollection.utils.deleteAuthoritative('template-library')
     promptCollectionsCollection.utils.upsertAuthoritative({
       id: 'source-collection',
       revision: 1,
       data: templateCollection('source-collection', ['paced-template'])
     })
-    workspaceCollection.utils.upsertAuthoritative({
-      id: 'template-workspace',
+    libraryCollection.utils.upsertAuthoritative({
+      id: 'template-library',
       revision: 1,
       data: {
-        id: 'template-workspace',
-        workspacePath: 'C:\\Workspace',
-        workspaceName: 'Workspace',
+        id: 'template-library',
+        libraryPath: 'C:\\Library',
+        libraryName: 'Library',
         /** Existing fixtures start without user favorites. */
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [
@@ -274,13 +274,13 @@ describe('prompt template mutations', () => {
     expect(deleteTemplate).toHaveBeenCalledWith('paced-template')
     expect(deleteClientState).toHaveBeenCalledWith('paced-template')
     expect(sourceAfterDelete.statusFolders.active.categoryOrder.categories[0]?.entries).toEqual([])
-    /** Generic delete invoke spy captures the workspace-scoped deletion command. */
+    /** Generic delete invoke spy captures the library-scoped deletion command. */
     const deleteInvoke = vi.fn().mockResolvedValue({ success: false, error: 'stop before commit' })
     await deleteOptions.persistMutations({ invoke: deleteInvoke, transaction: {} })
     expect(deleteInvoke).toHaveBeenCalledWith('delete-prompt-template', {
       payload: {
         command: {
-          workspaceId: 'template-workspace',
+          libraryId: 'template-library',
           promptCollectionId: 'source-collection',
           contentId: 'paced-template'
         },

@@ -29,14 +29,14 @@ export const mutatePacedUserPersistenceAutosaveUpdate = ({
   })
 }
 
-export const syncLastWorkspaceInfoPath = async (
-  lastWorkspaceInfoPath: string | null
+export const syncLastLibraryPath = async (
+  lastLibraryPath: string | null
 ): Promise<void> => {
   /** Current singleton used as the base for the immediate complete replacement. */
   const current = userPersistenceCollection.get(USER_PERSISTENCE_ID)
   if (!current) throw new Error('User persistence not loaded')
-  /** Complete desired user persistence with the synchronized workspace path. */
-  const command = { ...current, lastWorkspaceInfoPath }
+  /** Complete desired user persistence with the synchronized library path. */
+  const command = { ...current, lastLibraryPath }
   await runImmediateRendererDomainMutation({
     mutation: { command, plan: planSetUserPersistenceDomainMutation },
     ipc: { channel: UPDATE_USER_PERSISTENCE_CHANNEL },

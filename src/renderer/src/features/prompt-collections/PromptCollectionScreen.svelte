@@ -7,7 +7,7 @@
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { isPromptCollectionEmpty } from '@renderer/data/Collections/PromptCollectionEntries'
-  import { deletePromptCollection } from '@renderer/data/Mutations/WorkspaceMutations'
+  import { deletePromptCollection } from '@renderer/data/Mutations/LibraryMutations'
   import PromptCollectionVirtualContent from './PromptCollectionVirtualContent.svelte'
   import PromptCollectionFindIntegration from './find/PromptCollectionFindIntegration.svelte'
   import { createPromptCollectionScreenController } from './promptCollectionScreenController.svelte.ts'
@@ -73,14 +73,14 @@
   }
 
   const performPromptCollectionDelete = async (promptCollectionId: string): Promise<void> => {
-    const workspaceId = controller.workspaceId
-    if (!workspaceId) return
+    const libraryId = controller.libraryId
+    if (!libraryId) return
 
     const isScreenPromptCollection = promptCollectionId === controller.screenCollectionId
     deletePromptCollectionId = null
     const didDelete = await runIpcBestEffort(
       async () => {
-        await deletePromptCollection(workspaceId, promptCollectionId)
+        await deletePromptCollection(libraryId, promptCollectionId)
         return true
       },
       () => false
@@ -153,7 +153,7 @@
           </div>
         {:else if controller.isVirtualContentReady}
           <PromptCollectionVirtualContent
-            workspaceId={controller.workspaceId}
+            libraryId={controller.libraryId}
             contentKind={controller.contentKind}
             screenCollectionId={controller.screenCollectionId}
             promptEditorSizingConfig={controller.promptEditorSizingConfig}

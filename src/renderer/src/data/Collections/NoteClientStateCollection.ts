@@ -4,7 +4,7 @@ import { createCollection, localOnlyCollectionOptions } from '@tanstack/svelte-d
 export type NoteClientState = {
   /** Stable note identity. */
   id: string
-  /** Remains set after saving until the workspace session ends. */
+  /** Remains set after saving until the library session ends. */
   isEdited: boolean
 }
 

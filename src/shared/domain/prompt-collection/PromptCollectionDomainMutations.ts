@@ -1,5 +1,5 @@
 import { removeCollectionFromTabSession } from '@shared/domain/ui-state/TabSession'
-import { findCollectionProject, type Project } from '@shared/domain/workspace/Project'
+import { findCollectionProject, type Project } from '@shared/domain/library/Project'
 import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
 import type {
@@ -24,7 +24,7 @@ import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownC
 
 /** Renderer-authored command for creating one collection prompt or template collection. */
 export type CreatePromptCollectionDomainCommand = {
-  workspaceId: string
+  libraryId: string
   /** Project receiving the new collection. */
   projectId: string
   promptCollectionId: string
@@ -41,14 +41,14 @@ export type RenamePromptCollectionDomainCommand = {
 
 /** Renderer-authored command for reordering one collection. */
 export type MovePromptCollectionDomainCommand = {
-  workspaceId: string
+  libraryId: string
   promptCollectionId: string
   previousEntryId: string | null
 }
 
 /** Renderer-authored command for deleting one collection and its owned graph. */
 export type DeletePromptCollectionDomainCommand = {
-  workspaceId: string
+  libraryId: string
   promptCollectionId: string
 }
 
@@ -61,7 +61,7 @@ export const parseDeletePromptCollectionDomainCommand = (
   const record = value as Record<string, unknown>
   if (
     Object.keys(record).length !== 2 ||
-    typeof record.workspaceId !== 'string' ||
+    typeof record.libraryId !== 'string' ||
     typeof record.promptCollectionId !== 'string'
   ) {
     return null
@@ -78,7 +78,7 @@ export const parseCreatePromptCollectionDomainCommand = (
   const record = value as Record<string, unknown>
   if (
     Object.keys(record).length !== 6 ||
-    typeof record.workspaceId !== 'string' ||
+    typeof record.libraryId !== 'string' ||
     typeof record.projectId !== 'string' ||
     typeof record.promptCollectionId !== 'string' ||
     typeof record.displayName !== 'string' ||
@@ -88,7 +88,7 @@ export const parseCreatePromptCollectionDomainCommand = (
     return null
   }
   return {
-    workspaceId: record.workspaceId,
+    libraryId: record.libraryId,
     projectId: record.projectId,
     promptCollectionId: record.promptCollectionId,
     displayName: record.displayName,
@@ -126,14 +126,14 @@ export const parseMovePromptCollectionDomainCommand = (
   const record = value as Record<string, unknown>
   if (
     Object.keys(record).length !== 3 ||
-    typeof record.workspaceId !== 'string' ||
+    typeof record.libraryId !== 'string' ||
     typeof record.promptCollectionId !== 'string' ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string')
   ) {
     return null
   }
   return {
-    workspaceId: record.workspaceId,
+    libraryId: record.libraryId,
     promptCollectionId: record.promptCollectionId,
     previousEntryId: record.previousEntryId
   }
@@ -144,19 +144,19 @@ const getProjectCollections = (state: DomainState, project: Project): PromptColl
   project.collectionEntries.map((entry) => state.get('promptCollection', entry.id))
     .filter((collection) => collection !== undefined)
 
-/** Plans collection creation and exact workspace placement. */
+/** Plans collection creation and exact library placement. */
 export const planCreatePromptCollectionDomainMutation: DomainPlanner<
   CreatePromptCollectionDomainCommand
 > = (state, command) => {
-  /** Workspace that will own the new collection. */
-  const workspace = state.get('workspace', command.workspaceId)
+  /** Library that will own the new collection. */
+  const library = state.get('library', command.libraryId)
   /** Project that owns collection names and ordering. */
-  const project = workspace?.projects.find((candidate) => candidate.id === command.projectId)
+  const project = library?.projects.find((candidate) => candidate.id === command.projectId)
   /** Existing entity occupying the requested stable collection ID. */
   const existingPromptCollection = state.get('promptCollection', command.promptCollectionId)
   /** Authoritative targets returned for creation conflicts. */
   const targets: DomainTarget[] = [
-    { entityType: 'workspace', id: command.workspaceId },
+    { entityType: 'library', id: command.libraryId },
     { entityType: 'promptCollection', id: command.promptCollectionId }
   ]
   /** Validated and normalized collection names. */
@@ -167,7 +167,7 @@ export const planCreatePromptCollectionDomainMutation: DomainPlanner<
     : null
 
   if (
-    !workspace || !project ||
+    !library || !project ||
     existingPromptCollection ||
     !preparedName.validation.isValid ||
     hasPromptCollectionNameConflict(getProjectCollections(state, project), preparedName.folderName) ||
@@ -188,8 +188,8 @@ export const planCreatePromptCollectionDomainMutation: DomainPlanner<
   return [
     {
       type: 'update',
-      entityType: 'workspace',
-      id: command.workspaceId,
+      entityType: 'library',
+      id: command.libraryId,
       recipe: (draft) => {
         /** Combined order receiving the new collection at its exact position. */
         draft.projects.find((candidate) => candidate.id === command.projectId)!.collectionEntries.splice(insertIndex, 0, collectionEntryRef(command.promptCollectionId))
@@ -218,14 +218,14 @@ export const planRenamePromptCollectionDomainMutation: DomainPlanner<
     return { status: 'conflict', reason: 'Prompt collection rename conflict', targets }
   }
 
-  /** Workspace that owns the selected collection. */
-  const workspace = state
-    .getAll('workspace')
+  /** Library that owns the selected collection. */
+  const library = state
+    .getAll('library')
     .find((candidate) =>
       findCollectionProject(candidate, promptCollection.id) !== undefined
     )
   /** Project scopes collection name uniqueness. */
-  const project = workspace && findCollectionProject(workspace, promptCollection.id)
+  const project = library && findCollectionProject(library, promptCollection.id)
   /** Validated and normalized display and directory names. */
   const preparedName = preparePromptCollectionName(command.displayName)
 
@@ -255,19 +255,19 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
   state,
   command
 ) => {
-  /** Workspace expected to own the deleted collection. */
-  const workspace = state.get('workspace', command.workspaceId)
+  /** Library expected to own the deleted collection. */
+  const library = state.get('library', command.libraryId)
   /** collection whose complete graph will be removed. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
   /** Project owns the collection order. */
-  const project = workspace && findCollectionProject(workspace, command.promptCollectionId)
-  /** Required workspace and collection targets returned for ownership conflicts. */
+  const project = library && findCollectionProject(library, command.promptCollectionId)
+  /** Required library and collection targets returned for ownership conflicts. */
   const targets: DomainTarget[] = [
-    { entityType: 'workspace', id: command.workspaceId },
+    { entityType: 'library', id: command.libraryId },
     { entityType: 'promptCollection', id: command.promptCollectionId }
   ]
   if (
-    !workspace ||
+    !library ||
     !promptCollection ||
     !project
   ) {
@@ -285,8 +285,8 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
   const changes: DomainChange[] = [
     {
       type: 'update',
-      entityType: 'workspace',
-      id: command.workspaceId,
+      entityType: 'library',
+      id: command.libraryId,
       recipe: (draft) => {
         // Remove only the deleted collection's project-owned preferences.
         const owner = draft.projects.find((candidate) => candidate.id === project.id)!
@@ -295,7 +295,7 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
     },
     ...getCollectionNoteIds(state, promptCollection).flatMap((id): DomainChange[] => [
       { type: 'delete', entityType: 'note', id },
-      ...(state.get('note', id)?.kind === 'attached' ? [deleteAttachedNoteUiState(command.workspaceId, id)] : [])
+      ...(state.get('note', id)?.kind === 'attached' ? [deleteAttachedNoteUiState(command.libraryId, id)] : [])
     ]),
     ...contentIds.map(
       (contentId): DomainChange => ({
@@ -317,13 +317,13 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
       id: command.promptCollectionId
     }
   ]
-  /** Existing workspace screen state adjusted when it references the deleted collection. */
-  const workspaceUiState = state.get('workspaceUiState', command.workspaceId)
-  if (workspaceUiState) {
+  /** Existing library screen state adjusted when it references the deleted collection. */
+  const libraryUiState = state.get('libraryUiState', command.libraryId)
+  if (libraryUiState) {
     changes.push({
       type: 'update',
-      entityType: 'workspaceUiState',
-      id: command.workspaceId,
+      entityType: 'libraryUiState',
+      id: command.libraryId,
       recipe: (draft) => {
         removeCollectionFromTabSession(draft, command.promptCollectionId)
       }
@@ -332,19 +332,19 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
   return changes
 }
 
-/** Plans one collection reorder within its owning workspace. */
+/** Plans one collection reorder within its owning library. */
 export const planMovePromptCollectionDomainMutation: DomainPlanner<
   MovePromptCollectionDomainCommand
 > = (state, command) => {
-  /** Workspace whose collection order is changing. */
-  const workspace = state.get('workspace', command.workspaceId)
+  /** Library whose collection order is changing. */
+  const library = state.get('library', command.libraryId)
   /** collection being repositioned. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
   /** Project owns the collection order. */
-  const project = workspace && findCollectionProject(workspace, command.promptCollectionId)
-  /** Stable workspace target returned for ordering conflicts. */
-  const targets: DomainTarget[] = [{ entityType: 'workspace', id: command.workspaceId }]
-  /** Workspace entries after removing the moved collection. */
+  const project = library && findCollectionProject(library, command.promptCollectionId)
+  /** Stable library target returned for ordering conflicts. */
+  const targets: DomainTarget[] = [{ entityType: 'library', id: command.libraryId }]
+  /** Library entries after removing the moved collection. */
   const entries = project && promptCollection
     ? removeEntry(project.collectionEntries, 'collection', command.promptCollectionId)
     : []
@@ -352,7 +352,7 @@ export const planMovePromptCollectionDomainMutation: DomainPlanner<
   const insertIndex = resolveEntryInsertIndex(entries, command.previousEntryId)
 
   if (
-    !workspace ||
+    !library ||
     !promptCollection ||
     !project ||
     insertIndex === null
@@ -364,8 +364,8 @@ export const planMovePromptCollectionDomainMutation: DomainPlanner<
   return [
     {
       type: 'update',
-      entityType: 'workspace',
-      id: command.workspaceId,
+      entityType: 'library',
+      id: command.libraryId,
       recipe: (draft) => {
         draft.projects.find((candidate) => candidate.id === project.id)!.collectionEntries = entries
       }

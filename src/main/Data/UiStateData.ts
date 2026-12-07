@@ -1,7 +1,7 @@
 import {
   attachedNoteUiStateSqlitePersistence,
   userPersistenceSqlitePersistence,
-  workspaceUiStateSqlitePersistence
+  libraryUiStateSqlitePersistence
 } from '../Persistence/sqlite/UiStateSqlitePersistence'
 import { createRevisionData } from './RevisionDataFactory'
 
@@ -16,9 +16,9 @@ export const userPersistenceData = createRevisionData({
   emitCommittedRevisionChanged
 })
 
-/** Authoritative workspace-level UI state backed by SQLite. */
-export const workspaceUiStateData = createRevisionData({
-  persistence: workspaceUiStateSqlitePersistence,
+/** Authoritative library-level UI state backed by SQLite. */
+export const libraryUiStateData = createRevisionData({
+  persistence: libraryUiStateSqlitePersistence,
   emitCommittedRevisionChanged,
   targetPolicy: 'deleteIfPresent'
 })

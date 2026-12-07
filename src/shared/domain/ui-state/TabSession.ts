@@ -1,5 +1,5 @@
 import { isPromptStatusFolderId, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
-import { parseWorkspaceAccordionSections, type WorkspaceAccordionSectionViewEntry } from '@shared/domain/user-persistence/UserPersistence'
+import { parseLibraryAccordionSections, type LibraryAccordionSectionViewEntry } from '@shared/domain/user-persistence/UserPersistence'
 
 /** Expansion choices owned by one tab's collection or category. */
 export type TabContentOwnerState = {
@@ -17,12 +17,12 @@ export type CollectionViewState = {
   owners: Record<string, TabContentOwnerState>
   scrollTopByMode: Partial<Record<PromptStatusFolderId, number>>
   treeScrollTopByMode: Partial<Record<PromptStatusFolderId, number>>
-  accordionSections: WorkspaceAccordionSectionViewEntry[]
+  accordionSections: LibraryAccordionSectionViewEntry[]
   editorViewStates: Record<string, string>
 }
 
-/** One workspace tab, including its retained New Tab and collection locations. */
-export type WorkspaceTab = {
+/** One library tab, including its retained New Tab and collection locations. */
+export type LibraryTab = {
   id: string
   collectionId: string | null
   openPromptId: string | null
@@ -47,7 +47,7 @@ export const createCollectionViewState = (): CollectionViewState => ({
 })
 
 /** Creates a fresh tab without inheriting another tab's search or scroll position. */
-export const createWorkspaceTab = (id: string): WorkspaceTab => ({
+export const createLibraryTab = (id: string): LibraryTab => ({
   id, collectionId: null, openPromptId: null, lastAccessed: 0,
   newTab: { search: '', scrollTop: 0 }, view: createCollectionViewState(),
   singlePromptEditorViewStates: {}
@@ -75,11 +75,11 @@ export const isCollectionViewState = (value: unknown): value is CollectionViewSt
     typeof value.selectedEntryId === 'string' &&
     isRecord(value.owners) && Object.values(value.owners).every((owner) => isRecord(owner) && Object.keys(owner).length === 2 && typeof owner.treeIsExpanded === 'boolean' && typeof owner.contentSectionIsExpanded === 'boolean') &&
     [value.scrollTopByMode, value.treeScrollTopByMode].every((offsets) => isRecord(offsets) && Object.entries(offsets).every(([mode, offset]) => isPromptStatusFolderId(mode) && isOffset(offset))) &&
-    parseWorkspaceAccordionSections(value.accordionSections) !== null && isEditorStates(value.editorViewStates)
+    parseLibraryAccordionSections(value.accordionSections) !== null && isEditorStates(value.editorViewStates)
 }
 
 /** Strictly validates one persisted tab supplied through IPC. */
-export const isWorkspaceTab = (value: unknown): value is WorkspaceTab =>
+export const isLibraryTab = (value: unknown): value is LibraryTab =>
   isRecord(value) && Object.keys(value).length === 7 && typeof value.id === 'string' &&
   (value.collectionId === null || typeof value.collectionId === 'string') &&
   (value.openPromptId === null || typeof value.openPromptId === 'string') &&
@@ -88,7 +88,7 @@ export const isWorkspaceTab = (value: unknown): value is WorkspaceTab =>
   isCollectionViewState(value.view) && isEditorStates(value.singlePromptEditorViewStates)
 
 /** Removes a deleted collection from every tab and its remembered closed location. */
-export const removeCollectionFromTabSession = (state: { tabs: WorkspaceTab[]; lastClosedCollections: Record<string, CollectionViewState> }, collectionId: string): void => {
+export const removeCollectionFromTabSession = (state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> }, collectionId: string): void => {
   delete state.lastClosedCollections[collectionId]
   for (const tab of state.tabs) {
     if (tab.collectionId !== collectionId) continue
@@ -100,7 +100,7 @@ export const removeCollectionFromTabSession = (state: { tabs: WorkspaceTab[]; la
 }
 
 /** Transfers deleted category selections to the collection while preserving selected content. */
-export const removeCategoriesFromTabSession = (state: { tabs: WorkspaceTab[]; lastClosedCollections: Record<string, CollectionViewState> }, collectionId: string, categoryIds: string[]): void => {
+export const removeCategoriesFromTabSession = (state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> }, collectionId: string, categoryIds: string[]): void => {
   /** Open views and the closed snapshot are independently owned. */
   const views = [...state.tabs.filter((tab) => tab.collectionId === collectionId).map((tab) => tab.view)]
   if (state.lastClosedCollections[collectionId]) views.push(state.lastClosedCollections[collectionId])
@@ -115,7 +115,7 @@ export const removeCategoriesFromTabSession = (state: { tabs: WorkspaceTab[]; la
 
 /** Repairs all retained views after content disappears or moves outside this collection. */
 export const pruneCollectionTabViews = (
-  state: { tabs: WorkspaceTab[]; lastClosedCollections: Record<string, CollectionViewState> },
+  state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> },
   collectionId: string,
   categoryIds: string[],
   contentIds: string[],
@@ -142,7 +142,7 @@ export const pruneCollectionTabViews = (
 
 /** Deletes editor locations and selection references atomically with their prompt or template. */
 export const removeContentFromTabSession = (
-  state: { tabs: WorkspaceTab[]; lastClosedCollections: Record<string, CollectionViewState> },
+  state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> },
   collectionId: string,
   contentId: string,
   attachedNoteId?: string | null

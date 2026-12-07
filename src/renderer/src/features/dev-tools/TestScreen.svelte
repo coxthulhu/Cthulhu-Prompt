@@ -199,12 +199,12 @@
       icon: Archive
     }
   ]
-  const errorDialogText = 'Invalid workspace path\nC:\\Source\\PromptApps\\MissingWorkspace'
+  const errorDialogText = 'Invalid library path\nC:\\Source\\PromptApps\\MissingLibrary'
   const TEST_LOADING_OVERLAY_VISIBLE_MS = 5000
 
   let fontSizeStepperValue = $state('14')
   let minLinesStepperValue = $state('8')
-  let workspaceNameValue = $state('Engineering Prompts')
+  let libraryNameValue = $state('Engineering Prompts')
   let readonlyPathValue = $state('C:\\Source\\PromptApps\\CthulhuPromptPublic')
   let folderInputValue = $state('')
   // Interactive gallery state demonstrates the controlled ToolbarButton toggle API.
@@ -304,7 +304,7 @@
                   <CardSurface {variant}>
                     <div class="sample-card-content">
                       <div class="sample-title text-sm">CardSurface: {variant}</div>
-                      <p>Prompt workspace metadata, compact controls, or nested content.</p>
+                      <p>Prompt library metadata, compact controls, or nested content.</p>
                     </div>
                   </CardSurface>
                 </div>
@@ -513,7 +513,7 @@
               'Card, display row, setting row, value pill and inline code value pill, and count display composition.'
             )}
 
-            <Card label="Card: Workspace details">
+            <Card label="Card: Library details">
               <div class="flex flex-wrap items-center gap-6 p-4">
                 <CountDisplay icon={FileText} count={24} label="Prompts" />
                 <CountDisplay icon={Folders} count={3} label="Collections" />
@@ -521,7 +521,7 @@
               </div>
               <DisplayRow
                 icon={FileText}
-                label="DisplayRow: Active workspace"
+                label="DisplayRow: Active library"
                 detail="Prompt library metadata"
               >
                 {#snippet trailing()}
@@ -751,9 +751,9 @@
               <div class="component-sample">
                 {@render componentLabel('TextInput')}
                 <TextInput
-                  bind:value={workspaceNameValue}
-                  aria-label="Workspace name sample"
-                  placeholder="Workspace name"
+                  bind:value={libraryNameValue}
+                  aria-label="Library name sample"
+                  placeholder="Library name"
                 />
               </div>
               <div class="component-sample">
@@ -769,18 +769,18 @@
                 <TextInput
                   bind:value={readonlyPathValue}
                   readonlyDisplay
-                  aria-label="Readonly workspace path sample"
+                  aria-label="Readonly library path sample"
                 />
               </div>
               <div class="component-sample validation-sample">
                 {@render componentLabel('FloatingValidationMessage')}
                 <FloatingValidationMessage
-                  message="Workspace name is required."
+                  message="Library name is required."
                   textTestId="test-screen-floating-validation"
                 >
                   <TextInput
                     value=""
-                    aria-label="Invalid workspace name sample"
+                    aria-label="Invalid library name sample"
                     aria-invalid="true"
                     placeholder="Invalid value"
                   />
@@ -790,8 +790,8 @@
                 {@render componentLabel('FolderInput')}
                 <FolderInput
                   bind:value={folderInputValue}
-                  buttonText="Browse workspace"
-                  ariaLabel="Browse workspace sample"
+                  buttonText="Browse library"
+                  ariaLabel="Browse library sample"
                   disabled
                 />
               </div>
@@ -1109,7 +1109,7 @@
 
 <ErrorDialog
   bind:open={ErrorDialogOpen}
-  title="Workspace error"
+  title="Library error"
   description="The selected folder did not load."
   errorText={errorDialogText}
 />

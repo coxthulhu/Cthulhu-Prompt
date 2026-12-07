@@ -1,6 +1,6 @@
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import {
   selectedCollectionTitleSelector,
   MONACO_PLACEHOLDER_SELECTOR,
@@ -44,18 +44,18 @@ const SAMPLE_COLLECTION_NAME = 'Development'
 const SAMPLE_PROMPT_ID = 'dev-1'
 const samplePromptTreeRowSelector = `[data-testid="prompt-tree-active-prompt-${SAMPLE_PROMPT_ID}"]`
 const samplePromptTitleSelector = `${promptEditorSelector(SAMPLE_PROMPT_ID)} ${PROMPT_TITLE_SELECTOR}`
-const UNOPENED_UNTITLED_WORKSPACE_PATH = '/ws/tree-untitled-summaries'
+const UNOPENED_UNTITLED_LIBRARY_PATH = '/libraries/tree-untitled-summaries'
 const LOADED_COLLECTION_NAME = 'Loaded'
 const UNOPENED_COLLECTION_PROMPT_1_SELECTOR = '[data-testid="prompt-tree-active-prompt-unopened-1"]'
 const UNOPENED_COLLECTION_PROMPT_2_SELECTOR = '[data-testid="prompt-tree-active-prompt-unopened-2"]'
-const COMPLETED_TREE_WORKSPACE_PATH = '/ws/completed-tree-navigation'
+const COMPLETED_TREE_LIBRARY_PATH = '/libraries/completed-tree-navigation'
 const COMPLETED_TREE_COLLECTION_NAME = 'Completed Tree Navigation'
 const COMPLETED_TREE_PROMPT_COUNT = 20
 const COMPLETED_TREE_TARGET_PROMPT_ID = 'completed-tree-prompt-0'
-const CATEGORIES_WORKSPACE_PATH = '/ws/categories'
-const CATEGORIES_MAIN_COLLECTION_ID = createDeterministicId(`${CATEGORIES_WORKSPACE_PATH}:Main`)
+const CATEGORIES_LIBRARY_PATH = '/libraries/categories'
+const CATEGORIES_MAIN_COLLECTION_ID = createDeterministicId(`${CATEGORIES_LIBRARY_PATH}:Main`)
 const CATEGORY_ID = createDeterministicId(
-  `${CATEGORIES_WORKSPACE_PATH}:Main/Category`
+  `${CATEGORIES_LIBRARY_PATH}:Main/Category`
 )
 /** Category selector used to prove the Main collection is not duplicated in the tree. */
 const MAIN_ROOT_DUPLICATE_CATEGORY_TOGGLE =
@@ -82,8 +82,8 @@ const PROMPT_COLLECTION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
 /** Minimum viewport-top offset retained when a complete editor is too tall for symmetric space. */
 const PROMPT_COLLECTION_MINIMUM_TOP_OFFSET_PX = 20
 
-const buildCompletedTreeWorkspace = (): Record<string, string | null> => {
-  const workspace = createWorkspaceWithCollections(COMPLETED_TREE_WORKSPACE_PATH, [
+const buildCompletedTreeLibrary = (): Record<string, string | null> => {
+  const library = createLibraryWithCollections(COMPLETED_TREE_LIBRARY_PATH, [
     {
       folderName: COMPLETED_TREE_COLLECTION_NAME,
       displayName: COMPLETED_TREE_COLLECTION_NAME,
@@ -96,7 +96,7 @@ const buildCompletedTreeWorkspace = (): Record<string, string | null> => {
       }))
     }
   ])
-  return workspace
+  return library
 }
 
 const scrollPromptTreeRowIntoView = async (
@@ -236,7 +236,7 @@ describe('Prompt collection prompt tree', () => {
   }) => {
     /** Sample prompt exposes persistent status colors and all three rail controls. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections(SAMPLE_COLLECTION_NAME)
     /** Tree selection triggers the editor rail animation. */
@@ -304,12 +304,12 @@ describe('Prompt collection prompt tree', () => {
     electronApp,
     testSetup
   }) => {
-    const workspaceId = createDeterministicId(CATEGORIES_WORKSPACE_PATH)
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const libraryId = createDeterministicId(CATEGORIES_LIBRARY_PATH)
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
@@ -470,7 +470,7 @@ describe('Prompt collection prompt tree', () => {
     await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText('Main')
     await expect
       .poll(async () => {
-        const persisted = await readTabSession(electronApp, workspaceId)
+        const persisted = await readTabSession(electronApp, libraryId)
         return persisted.user?.tabs[0].collectionId
       })
       .toBe(CATEGORIES_MAIN_COLLECTION_ID)
@@ -479,7 +479,7 @@ describe('Prompt collection prompt tree', () => {
     await expect
       .poll(
         async () => {
-          const persisted = await readCollectionView(electronApp, workspaceId)
+          const persisted = await readCollectionView(electronApp, libraryId)
           return persisted?.selectedEntryId
         },
         { timeout: 15000 }
@@ -604,7 +604,7 @@ describe('Prompt collection prompt tree', () => {
     await expect
       .poll(
         async () => {
-          const persisted = await readCollectionView(electronApp, workspaceId)
+          const persisted = await readCollectionView(electronApp, libraryId)
           return persisted?.owners[CATEGORY_ID]?.treeIsExpanded
         },
         { timeout: 15000 }
@@ -623,7 +623,7 @@ describe('Prompt collection prompt tree', () => {
     await expect
       .poll(
         async () => {
-          const persisted = await readCollectionView(electronApp, workspaceId)
+          const persisted = await readCollectionView(electronApp, libraryId)
           const categoryEntry = persisted?.owners[CATEGORY_ID]
           return categoryEntry?.treeIsExpanded
         },
@@ -638,7 +638,7 @@ describe('Prompt collection prompt tree', () => {
   }) => {
     /** Existing fixture includes both a populated category and an empty category. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories-ui' }
+      library: { scenario: 'categories-ui' }
     })
     await testHelpers.navigateToPromptCollections('Hierarchy')
     /** Empty category header and its indented creation action. */
@@ -681,14 +681,14 @@ describe('Prompt collection prompt tree', () => {
 
   // Verifies the collection ghost action creates, selects, and focuses uncategorized content.
   test('creates and focuses a prompt from an empty Active status action', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedTreeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_TREE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedTreeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_TREE_LIBRARY_PATH)
 
     /** Window and navigation helpers for a collection whose prompts are all Completed. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(COMPLETED_TREE_COLLECTION_NAME)
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
 
@@ -721,10 +721,10 @@ describe('Prompt collection prompt tree', () => {
   })
 
   test('shows category add-to-top only in the Active tree', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories-ui' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories-ui' }
     })
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Hierarchy')
     await mainWindow.locator('[data-testid="toggle-completed-prompts-button"]').click()
 
@@ -751,11 +751,11 @@ describe('Prompt collection prompt tree', () => {
   test('reduces prompt navigation top offset to 20px after a tall editor hydrates', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'long-wrapped-lines' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(LONG_SINGLE_LINE_COLLECTION_NAME)
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -826,11 +826,11 @@ describe('Prompt collection prompt tree', () => {
   test('stops tracking a navigated prompt after category hydration', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -880,7 +880,7 @@ describe('Prompt collection prompt tree', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -949,13 +949,13 @@ describe('Prompt collection prompt tree', () => {
   })
 
   test('centers a completed prompt on the midline when clicking its prompt tree row', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedTreeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_TREE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedTreeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_TREE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(COMPLETED_TREE_COLLECTION_NAME)
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
     await expect(mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')).toHaveText(
@@ -991,11 +991,11 @@ describe('Prompt collection prompt tree', () => {
   })
 
   test('opens selected collection deletion from a scrolled prompt tree', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -1024,11 +1024,11 @@ describe('Prompt collection prompt tree', () => {
   test('expands collapsed prompts section when selecting a prompt in the prompt tree', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -1046,11 +1046,11 @@ describe('Prompt collection prompt tree', () => {
   })
 
   test('updates prompt tree title while typing in title input', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(SAMPLE_COLLECTION_NAME)
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -1077,11 +1077,11 @@ describe('Prompt collection prompt tree', () => {
   test('shows every prompt in the selected collection', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
@@ -1096,11 +1096,11 @@ describe('Prompt collection prompt tree', () => {
   })
 
   test('omits the root row and reduces direct entry indentation', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     await expect(mainWindow.locator(MAIN_ROOT_DUPLICATE_CATEGORY_TOGGLE)).toHaveCount(0)
@@ -1148,11 +1148,11 @@ describe('Prompt collection prompt tree', () => {
   test('uses the category action space only while category actions are visible', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     const categoryToggle = mainWindow.locator(CATEGORY_TOGGLE)
@@ -1191,11 +1191,11 @@ describe('Prompt collection prompt tree', () => {
   test('selects prompt rows and toggles category rows from the left gutter', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     const promptRow = mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')
@@ -1225,11 +1225,11 @@ describe('Prompt collection prompt tree', () => {
   test('does not select prompt tree text when dragging from between rows', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     const firstPrompt = mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')
@@ -1261,11 +1261,11 @@ describe('Prompt collection prompt tree', () => {
   test('keeps root prompt rows visible when a category is collapsed', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     await expect(mainWindow.locator(CATEGORY_TOGGLE)).toHaveAttribute('aria-expanded', 'true')
@@ -1284,8 +1284,8 @@ describe('Prompt collection prompt tree', () => {
   test('keeps placeholder fallback numbering for unopened collections with blank titles', async ({
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithCollections(UNOPENED_UNTITLED_WORKSPACE_PATH, [
+    testSetup.setLibraryFixtures(
+      createLibraryWithCollections(UNOPENED_UNTITLED_LIBRARY_PATH, [
         {
           folderName: 'Loaded',
           displayName: LOADED_COLLECTION_NAME,
@@ -1315,14 +1315,14 @@ describe('Prompt collection prompt tree', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(UNOPENED_UNTITLED_WORKSPACE_PATH)
+    testSetup.selectLibraryFixture(UNOPENED_UNTITLED_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Unopened Untitled')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })

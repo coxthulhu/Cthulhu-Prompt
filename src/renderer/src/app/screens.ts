@@ -11,7 +11,7 @@ export type ScreenId =
 type ScreenConfig = {
   label: string
   testId: string
-  requiresWorkspace: boolean
+  requiresLibrary: boolean
   devOnly?: boolean
   icon?: LucideIcon
   /** Sidebar mode displayed beside this screen, or null for screens without a sidebar. */
@@ -22,21 +22,21 @@ export const screens: Record<ScreenId, ScreenConfig> = {
   home: {
     label: 'Home',
     testId: 'nav-button-home',
-    requiresWorkspace: false,
+    requiresLibrary: false,
     icon: Home,
     sidebarMode: null
   },
   settings: {
     label: 'System Settings',
     testId: 'nav-button-settings',
-    requiresWorkspace: false,
+    requiresLibrary: false,
     icon: Settings,
     sidebarMode: SidebarModeId.Settings
   },
   mockups: {
     label: 'Mockups',
     testId: 'nav-button-mockups',
-    requiresWorkspace: false,
+    requiresLibrary: false,
     devOnly: true,
     icon: PanelsTopLeft,
     sidebarMode: null
@@ -44,7 +44,7 @@ export const screens: Record<ScreenId, ScreenConfig> = {
   'test-screen': {
     label: 'Test Screen',
     testId: 'nav-button-test-screen',
-    requiresWorkspace: false,
+    requiresLibrary: false,
     devOnly: true,
     icon: Bug,
     sidebarMode: null
@@ -54,7 +54,7 @@ export const screens: Record<ScreenId, ScreenConfig> = {
   'work-tab': {
     label: 'Work Tab',
     testId: 'nav-button-work-tab',
-    requiresWorkspace: true,
+    requiresLibrary: true,
     icon: LayoutGrid,
     sidebarMode: SidebarModeId.Collection
   }

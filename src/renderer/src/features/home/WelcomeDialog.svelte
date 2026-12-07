@@ -7,7 +7,7 @@
   import { markWelcomeShown } from '@renderer/data/Mutations/UserPersistenceMutations'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
 
-  /** The shell supplies the available destination for the current workspace. */
+  /** The shell supplies the available destination for the current library. */
   let { open = $bindable(true), action, onopen } = $props<{
     open?: boolean
     action: string | null
@@ -26,12 +26,12 @@
   })
 </script>
 
-<!-- Four steps guide the user from the starter workspace to copying a prompt. -->
+<!-- Four steps guide the user from the starter library to copying a prompt. -->
 <Dialog
   bind:open
   icon={BookOpen}
   title="Welcome to Cthulhu Prompt"
-  subtitle="Your first prompt, from workspace to clipboard."
+  subtitle="Your first prompt, from library to clipboard."
   submitText={action ?? ''}
   submitIcon={ArrowRight}
   submitTestId="welcome-open-tab-button"
@@ -44,8 +44,8 @@
     <NumberedStepRow
       number={1}
       icon={Home}
-      title="Make the workspace yours"
-      description="You can rename the default workspace on Home, and rename its project and collections from a New Tab. Use the tabs at the top to switch between open collections."
+      title="Make the library yours"
+      description="You can rename the default library on Home, and rename its project and collections from a New Tab. Use the tabs at the top to switch between open collections."
     >
       {#snippet tip()}
         To open another collection, click + (New Tab) and choose it from the list.

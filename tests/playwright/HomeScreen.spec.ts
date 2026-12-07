@@ -1,41 +1,41 @@
-import { findCollection } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection } from '../helpers/LibraryDatabaseHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
-import { runSqlStatement, readTabSession, readWorkspaceCollectionOrder } from '../helpers/UserPersistenceHelpers'
+import { runSqlStatement, readTabSession, readLibraryCollectionOrder } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 
 describe('Home Screen', () => {
-  test('shows the get started state on launch without a workspace', async ({ testSetup }) => {
+  test('shows the get started state on launch without a library', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     // Confirm the app rendered the home screen before checking state.
     await expect(mainWindow.locator('[data-testid="home-screen"]')).toBeVisible()
-    await expect(mainWindow.locator('[data-testid="create-workspace-button"]')).toBeVisible()
-    await expect(mainWindow.locator('[data-testid="workspace-ready-path"]')).toHaveCount(0)
+    await expect(mainWindow.locator('[data-testid="create-library-button"]')).toBeVisible()
+    await expect(mainWindow.locator('[data-testid="library-ready-path"]')).toHaveCount(0)
     await expect(mainWindow.getByTestId('home-primary-card')).toContainText(
-      'Open a workspace or create one to get started.'
+      'Open a library or create one to get started.'
     )
-    // New tabs need a workspace, so Home does not prompt for one yet and Open stays the accent action.
+    // New tabs need a library, so Home does not prompt for one yet and Open stays the accent action.
     await expect(mainWindow.getByTestId('home-new-tab-card')).toHaveCount(0)
-    await expect(mainWindow.getByTestId('open-workspace-button')).toHaveAttribute('data-variant', 'accent')
+    await expect(mainWindow.getByTestId('open-library-button')).toHaveAttribute('data-variant', 'accent')
     await expect(mainWindow.locator('.sidebarPromptTreeStatus')).toHaveCount(0)
 
-    expect(await testHelpers.isWorkspaceGetStarted()).toBe(true)
-    expect(await testHelpers.isWorkspaceReady()).toBe(false)
+    expect(await testHelpers.isLibraryGetStarted()).toBe(true)
+    expect(await testHelpers.isLibraryReady()).toBe(false)
   })
 
   test('renders the base home layout structure', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     // Validate key structural elements without relying on text matching.
@@ -45,11 +45,11 @@ describe('Home Screen', () => {
     expect(pageStructure.hasWelcomeText).toBe(true)
 
     await expect(mainWindow.getByTestId('home-title')).toHaveText('Cthulhu Prompt')
-    await expect(mainWindow.getByTestId('home-primary-card')).toContainText('No workspace open')
-    await expect(mainWindow.getByTestId('close-workspace-button')).toBeDisabled()
-    await expect(mainWindow.getByTestId('home-open-workspace-folder-button')).toBeDisabled()
-    // Without a workspace there is no name to rename, so the title has no pencil.
-    await expect(mainWindow.getByTestId('workspace-title-edit')).toHaveCount(0)
+    await expect(mainWindow.getByTestId('home-primary-card')).toContainText('No library open')
+    await expect(mainWindow.getByTestId('close-library-button')).toBeDisabled()
+    await expect(mainWindow.getByTestId('home-open-library-folder-button')).toBeDisabled()
+    // Without a library there is no name to rename, so the title has no pencil.
+    await expect(mainWindow.getByTestId('library-title-edit')).toHaveCount(0)
     await expect(mainWindow.getByTestId('show-welcome-button')).toBeVisible()
     await expect(mainWindow.getByTestId('get-started-github-issues-link')).toHaveAttribute(
       'href',
@@ -57,19 +57,19 @@ describe('Home Screen', () => {
     )
   })
 
-  test('places the workspace rename pencil after the workspace title', async ({ testSetup }) => {
+  test('places the library rename pencil after the library title', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
 
     await testHelpers.navigateToHomeScreen()
     const card = mainWindow.getByTestId('home-primary-card')
-    /** Workspace name title in the card's summary row. */
+    /** Library name title in the card's summary row. */
     const title = card.locator('.cthulhuUiRow .cthulhuUiTitle')
-    const pencil = mainWindow.getByTestId('workspace-title-edit')
+    const pencil = mainWindow.getByTestId('library-title-edit')
     await expect(title).toHaveText('minimal')
     await expect(pencil).toBeEnabled()
-    await expect(pencil).toHaveAttribute('aria-label', 'Rename workspace')
+    await expect(pencil).toHaveAttribute('aria-label', 'Rename library')
     // The action row no longer carries a separate Rename button.
     await expect(card.getByRole('button', { name: 'Rename', exact: true })).toHaveCount(0)
 
@@ -85,15 +85,15 @@ describe('Home Screen', () => {
     expect(Math.abs(lineBox!.height - titleBox!.height)).toBeLessThanOrEqual(1)
 
     await pencil.click()
-    await expect(mainWindow.getByTestId('rename-workspace-name-input')).toHaveValue('minimal')
+    await expect(mainWindow.getByTestId('rename-library-name-input')).toHaveValue('minimal')
   })
 
-  test('keeps the workspace card and actions within the screen at narrow and wide sizes', async ({
+  test('keeps the library card and actions within the screen at narrow and wide sizes', async ({
     electronApp,
     testSetup
   }) => {
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
 
     await mainWindow.getByTestId('nav-button-home').click()
@@ -106,7 +106,7 @@ describe('Home Screen', () => {
 
       const homeScreen = mainWindow.getByTestId('home-screen')
       await expect(mainWindow.getByTestId('home-title')).toBeInViewport()
-      await expect(mainWindow.getByTestId('close-workspace-button')).toBeInViewport()
+      await expect(mainWindow.getByTestId('close-library-button')).toBeInViewport()
       await expect
         .poll(() => homeScreen.evaluate((element) => element.scrollWidth - element.clientWidth))
         .toBeLessThanOrEqual(1)
@@ -115,8 +115,8 @@ describe('Home Screen', () => {
         homeScreen.boundingBox(),
         mainWindow.getByTestId('home-primary-card').boundingBox(),
         mainWindow.getByTestId('home-title').boundingBox(),
-        mainWindow.getByTestId('open-workspace-button').boundingBox(),
-        mainWindow.getByTestId('close-workspace-button').boundingBox()
+        mainWindow.getByTestId('open-library-button').boundingBox(),
+        mainWindow.getByTestId('close-library-button').boundingBox()
       ])
       expect(cardBox!.width).toBeLessThanOrEqual(781)
       expect(cardBox!.x).toBeGreaterThanOrEqual(screenBox!.x)
@@ -127,16 +127,16 @@ describe('Home Screen', () => {
     }
   })
 
-  test('prompts for a New Tab only while the open workspace has no tabs', async ({ testSetup }) => {
+  test('prompts for a New Tab only while the open library has no tabs', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
-    /** Home callout that points an open workspace without tabs to the tab bar. */
+    /** Home callout that points an open library without tabs to the tab bar. */
     const newTabCard = mainWindow.getByTestId('home-new-tab-card')
     /** Work tabs in the title bar. */
     const workTabs = mainWindow.getByTestId('work-tab')
 
-    // The workspace restores with its initial tab, so Home has no callout.
+    // The library restores with its initial tab, so Home has no callout.
     await expect(workTabs).toHaveCount(1)
     await testHelpers.navigateToHomeScreen()
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
@@ -160,13 +160,13 @@ describe('Home Screen', () => {
     await expect(newTabCard).toHaveCount(0)
   })
 
-  describe('Workspace Management', () => {
-    test('counts every prompt and collection type in the workspace statistics', async ({
+  describe('Library Management', () => {
+    test('counts every prompt and collection type in the library statistics', async ({
       testSetup
     }) => {
-      const workspacePath = '/ws/home-workspace-statistics'
+      const libraryPath = '/libraries/home-library-statistics'
       const filesystem = {
-        ...createWorkspaceWithCollections(workspacePath, [
+        ...createLibraryWithCollections(libraryPath, [
           {
             folderName: 'Tasks',
             displayName: 'Tasks',
@@ -190,7 +190,7 @@ describe('Home Screen', () => {
             ]
           }
         ]),
-        ...createWorkspaceWithTemplateCollections(workspacePath, [
+        ...createLibraryWithTemplateCollections(libraryPath, [
           {
             folderName: 'Templates',
             displayName: 'Templates',
@@ -203,13 +203,13 @@ describe('Home Screen', () => {
         ])
       }
 
-      testSetup.setWorkspaceFixtures(filesystem)
-      testSetup.selectWorkspaceFixture(workspacePath)
+      testSetup.setLibraryFixtures(filesystem)
+      testSetup.selectLibraryFixture(libraryPath)
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
 
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.setupLibraryViaUI()
 
       await testHelpers.navigateToHomeScreen()
       const promptStat = mainWindow.locator('[data-testid="home-prompt-count-stat"]')
@@ -222,46 +222,46 @@ describe('Home Screen', () => {
       await expect(promptCollectionStat.locator('span')).toHaveText('Collections')
     })
 
-    test('closes a workspace after category management has mounted', async ({ testSetup }) => {
-      const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-        workspace: { scenario: 'categories' }
+    test('closes a library after category management has mounted', async ({ testSetup }) => {
+      const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+        library: { scenario: 'categories' }
       })
 
-      expect(workspaceSetupResult!.setupDialogAppeared).toBe(false)
-      expect(workspaceSetupResult!.workspaceReady).toBe(true)
+      expect(librarySetupResult!.setupDialogAppeared).toBe(false)
+      expect(librarySetupResult!.libraryReady).toBe(true)
 
       await testHelpers.navigateToHomeScreen()
-      await testHelpers.assertWorkspaceReadyPath('/ws/categories')
+      await testHelpers.assertLibraryReadyPath('/libraries/categories')
       await testHelpers.navigateToPromptCollections('Main')
       await mainWindow.locator('[data-testid="prompt-collection-manage-categories-button"]').click()
       await expect(mainWindow.getByRole('dialog', { name: 'Manage Categories' })).toBeVisible()
       await mainWindow.locator('[data-testid="manage-categories-close-button"]').click()
       await testHelpers.navigateToHomeScreen()
 
-      await testHelpers.clearWorkspaceViaUI()
-      expect(await testHelpers.isWorkspaceGetStarted()).toBe(true)
-      expect(await testHelpers.isWorkspaceReady()).toBe(false)
+      await testHelpers.clearLibraryViaUI()
+      expect(await testHelpers.isLibraryGetStarted()).toBe(true)
+      expect(await testHelpers.isLibraryReady()).toBe(false)
     })
 
-    test('keeps workspace ready across navigation', async ({ testSetup }) => {
-      const { testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-        workspace: { scenario: 'minimal' }
+    test('keeps library ready across navigation', async ({ testSetup }) => {
+      const { testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+        library: { scenario: 'minimal' }
       })
 
-      expect(workspaceSetupResult!.workspaceReady).toBe(true)
+      expect(librarySetupResult!.libraryReady).toBe(true)
 
       await testHelpers.navigateToSettingsScreen()
       await testHelpers.navigateToHomeScreen()
 
-      expect(await testHelpers.isWorkspaceReady()).toBe(true)
+      expect(await testHelpers.isLibraryReady()).toBe(true)
     })
 
     test('initializes a missing SQLite collection order during load', async ({
       electronApp,
       testSetup
     }) => {
-      const workspacePath = '/ws/missing-collection-order'
-      const filesystem = createWorkspaceWithCollections(workspacePath, [
+      const libraryPath = '/libraries/missing-collection-order'
+      const filesystem = createLibraryWithCollections(libraryPath, [
         {
           folderName: 'Examples',
           displayName: 'Examples',
@@ -270,23 +270,23 @@ describe('Home Screen', () => {
       ])
 
 
-      testSetup.setWorkspaceFixtures(filesystem)
-      testSetup.selectWorkspaceFixture(workspacePath)
-      await testSetup.prepareWorkspaceFixture(workspacePath)
-      await runSqlStatement(electronApp, "DELETE FROM workspace_state WHERE state_type = 'collection-order'")
+      testSetup.setLibraryFixtures(filesystem)
+      testSetup.selectLibraryFixture(libraryPath)
+      await testSetup.prepareLibraryFixture(libraryPath)
+      await runSqlStatement(electronApp, "DELETE FROM library_state WHERE state_type = 'collection-order'")
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
 
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.setupLibraryViaUI()
 
       await mainWindow.getByTestId('nav-button-home').click()
-      await expect(mainWindow.locator('[data-testid="workspace-ready-path"]')).toBeVisible()
+      await expect(mainWindow.locator('[data-testid="library-ready-path"]')).toBeVisible()
       await expect(
-        mainWindow.locator('[role="dialog"][aria-label="Failed to Open Workspace"]')
+        mainWindow.locator('[role="dialog"][aria-label="Failed to Open Library"]')
       ).toHaveCount(0)
-      expect(await testHelpers.isWorkspaceReady()).toBe(true)
-      expect(await readWorkspaceCollectionOrder(electronApp, workspacePath)).toEqual({ entries: [{ kind: 'collection', id: 'collection-examples' },
+      expect(await testHelpers.isLibraryReady()).toBe(true)
+      expect(await readLibraryCollectionOrder(electronApp, libraryPath)).toEqual({ entries: [{ kind: 'collection', id: 'collection-examples' },
         { kind: 'collection', id: (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id }] })
     })
 
@@ -294,16 +294,16 @@ describe('Home Screen', () => {
       electronApp,
       testSetup
     }) => {
-      /** Running application and helpers used to create and inspect a new workspace. */
+      /** Running application and helpers used to create and inspect a new library. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'empty', path: '/empty-directory', autoSetup: false }
+        library: { scenario: 'empty', path: '/empty-directory', autoSetup: false }
       })
 
-      /** Successful UI creation result for the new workspace. */
-      const setupResult = await testHelpers.createWorkspaceViaUI()
+      /** Successful UI creation result for the new library. */
+      const setupResult = await testHelpers.createLibraryViaUI()
       expect(setupResult.setupDialogAppeared).toBe(true)
-      expect(setupResult.workspaceReady).toBe(true)
-      /** All three collection tabs open as part of workspace creation. */
+      expect(setupResult.libraryReady).toBe(true)
+      /** All three collection tabs open as part of library creation. */
       const tabs = mainWindow.getByTestId('work-tab').getByRole('tab')
       await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
@@ -317,11 +317,11 @@ describe('Home Screen', () => {
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await testHelpers.navigateToHomeScreen()
-      /** Created workspace root shown by the ready-state home screen. */
-      const workspacePath = await testHelpers.getDisplayedWorkspacePath()
-      expect(workspacePath).not.toBeNull()
+      /** Created library root shown by the ready-state home screen. */
+      const libraryPath = await testHelpers.getDisplayedLibraryPath()
+      expect(libraryPath).not.toBeNull()
       /** Persisted identity lets the test wait for later user changes before reopening. */
-      const workspaceId = (await runSqlQuery(electronApp, 'SELECT id FROM content.workspace')).rows![0].id as string
+      const libraryId = (await runSqlQuery(electronApp, 'SELECT id FROM content.library')).rows![0].id as string
 
       // Later selection and tab closure must replace the initial defaults permanently.
       await tabs.nth(1).click()
@@ -330,7 +330,7 @@ describe('Home Screen', () => {
       await expect(tabs).toHaveText(['My Routines', 'My Templates'])
       await expect.poll(async () => {
         /** Observe the saved two remaining tabs before reloading the renderer. */
-        const saved = (await readTabSession(electronApp, workspaceId)).user
+        const saved = (await readTabSession(electronApp, libraryId)).user
         return [saved?.tabs.length, saved?.selectedTabId === saved?.tabs[0]?.id]
       }).toEqual([2, true])
       await mainWindow.reload()
@@ -340,18 +340,18 @@ describe('Home Screen', () => {
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
     })
 
-    test('keeps create workspace dialog open after outside click', async ({ testSetup }) => {
+    test('keeps create library dialog open after outside click', async ({ testSetup }) => {
       const { mainWindow } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
 
-      await mainWindow.click('[data-testid="create-workspace-button"]')
+      await mainWindow.click('[data-testid="create-library-button"]')
 
-      const createDialog = mainWindow.locator('[role="dialog"][aria-label="Create Workspace"]')
+      const createDialog = mainWindow.locator('[role="dialog"][aria-label="Create Library"]')
       await expect(createDialog).toBeVisible()
       await expect(createDialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
       await expect(createDialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-        'Choose a name for your new workspace.'
+        'Choose a name for your new library.'
       )
       await expect(createDialog.locator('.cthulhuUiPopupSurface')).toHaveCSS('padding-top', '18px')
       await expect(createDialog.locator('.cthulhuUiDialogHeader')).toHaveCSS(
@@ -362,39 +362,39 @@ describe('Home Screen', () => {
         'line-height',
         '28px'
       )
-      await mainWindow.fill('[data-testid="create-workspace-name-input"]', 'Example Workspace')
+      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Example Library')
 
       await mainWindow.mouse.click(10, 10)
 
       await expect(createDialog).toBeVisible()
-      await expect(mainWindow.locator('[data-testid="create-workspace-name-input"]')).toHaveValue(
-        'Example Workspace'
+      await expect(mainWindow.locator('[data-testid="create-library-name-input"]')).toHaveValue(
+        'Example Library'
       )
     })
 
-    test('adds examples to all three starter collections when setting up a new workspace', async ({
+    test('adds examples to all three starter collections when setting up a new library', async ({
       testSetup
     }) => {
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'empty', path: '/empty-with-examples', autoSetup: false }
+        library: { scenario: 'empty', path: '/empty-with-examples', autoSetup: false }
       })
 
-      await mainWindow.click('[data-testid="create-workspace-button"]')
+      await mainWindow.click('[data-testid="create-library-button"]')
 
-      const createDialog = mainWindow.locator('[role="dialog"][aria-label="Create Workspace"]')
+      const createDialog = mainWindow.locator('[role="dialog"][aria-label="Create Library"]')
       await expect(createDialog).toBeVisible()
-      await mainWindow.fill('[data-testid="create-workspace-name-input"]', 'Example Workspace')
+      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Example Library')
 
       const includeExamplesToggle = mainWindow.locator(
-        '[data-testid="create-workspace-examples-toggle"]'
+        '[data-testid="create-library-examples-toggle"]'
       )
       await expect(includeExamplesToggle).toBeVisible()
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'true')
 
       await expect(
-        mainWindow.locator('[data-testid="create-workspace-submit-button"]')
+        mainWindow.locator('[data-testid="create-library-submit-button"]')
       ).toBeEnabled()
-      await mainWindow.click('[data-testid="create-workspace-submit-button"]')
+      await mainWindow.click('[data-testid="create-library-submit-button"]')
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
@@ -402,7 +402,7 @@ describe('Home Screen', () => {
         timeout: 5000
       })
 
-      expect(await testHelpers.isWorkspaceReady()).toBe(true)
+      expect(await testHelpers.isLibraryReady()).toBe(true)
 
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
@@ -511,24 +511,24 @@ describe('Home Screen', () => {
 
     test('creates a blank My Tasks collection when examples are disabled', async ({ testSetup }) => {
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'empty', path: '/empty-without-examples', autoSetup: false }
+        library: { scenario: 'empty', path: '/empty-without-examples', autoSetup: false }
       })
 
-      await mainWindow.click('[data-testid="create-workspace-button"]')
+      await mainWindow.click('[data-testid="create-library-button"]')
 
       await expect(
-        mainWindow.locator('[role="dialog"][aria-label="Create Workspace"]')
+        mainWindow.locator('[role="dialog"][aria-label="Create Library"]')
       ).toBeVisible()
-      await mainWindow.fill('[data-testid="create-workspace-name-input"]', 'Blank Workspace')
+      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Blank Library')
 
       const includeExamplesToggle = mainWindow.locator(
-        '[data-testid="create-workspace-examples-toggle"]'
+        '[data-testid="create-library-examples-toggle"]'
       )
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'true')
       await includeExamplesToggle.click()
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'false')
 
-      await mainWindow.click('[data-testid="create-workspace-submit-button"]')
+      await mainWindow.click('[data-testid="create-library-submit-button"]')
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
@@ -536,7 +536,7 @@ describe('Home Screen', () => {
         timeout: 5000
       })
 
-      expect(await testHelpers.isWorkspaceReady()).toBe(true)
+      expect(await testHelpers.isLibraryReady()).toBe(true)
 
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
       await expect(mainWindow.locator('[data-testid="prompt-collection-header-collection"]')).toHaveText(
@@ -572,19 +572,19 @@ describe('Home Screen', () => {
       expect((await testHelpers.getPromptCollectionScreenInfo()).promptCount).toBe(0)
     })
 
-    test('disables Create Workspace for invalid workspace names', async ({ testSetup }) => {
+    test('disables Create Library for invalid library names', async ({ testSetup }) => {
       const { mainWindow } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
 
-      await mainWindow.click('[data-testid="create-workspace-button"]')
-      await mainWindow.fill('[data-testid="create-workspace-name-input"]', 'Bad/Name')
+      await mainWindow.click('[data-testid="create-library-button"]')
+      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Bad/Name')
 
-      await expect(mainWindow.locator('[data-testid="create-workspace-name-error"]')).toContainText(
-        'Workspace name contains illegal characters'
+      await expect(mainWindow.locator('[data-testid="create-library-name-error"]')).toContainText(
+        'Library name contains illegal characters'
       )
       await expect(
-        mainWindow.locator('[data-testid="create-workspace-submit-button"]')
+        mainWindow.locator('[data-testid="create-library-submit-button"]')
       ).toBeDisabled()
     })
 

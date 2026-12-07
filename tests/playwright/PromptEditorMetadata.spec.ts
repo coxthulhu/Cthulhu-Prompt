@@ -25,7 +25,7 @@ describe('Prompt editor metadata', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Empty')
@@ -57,7 +57,7 @@ describe('Prompt editor metadata', () => {
 
   test('updates the token count from prompt text edits', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Empty')
@@ -73,7 +73,7 @@ describe('Prompt editor metadata', () => {
 
   test('shows the prompt file modified time with a tooltip', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Empty')
@@ -90,7 +90,7 @@ describe('Prompt editor metadata', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: {
+      library: {
         scenario: 'sample',
         modifiedAtById: {
           'simple-1': OLD_PROMPT_MODIFIED_AT,

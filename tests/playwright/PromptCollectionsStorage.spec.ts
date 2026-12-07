@@ -1,6 +1,6 @@
-import { findCollection, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
-import { readWorkspaceCollectionOrder } from '../helpers/UserPersistenceHelpers'
+import { readLibraryCollectionOrder } from '../helpers/UserPersistenceHelpers'
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
@@ -15,8 +15,8 @@ import {
 // The repository Playwright wrapper supplies the configured test primitives.
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-// The sample workspace supplies existing canonical prompt collections.
-const WORKSPACE_PATH = '/ws/sample'
+// The sample library supplies existing canonical prompt collections.
+const LIBRARY_PATH = '/libraries/sample'
 // These selectors target the shared collection-creation controls.
 const COLLECTION_NAME_INPUT = '[data-testid="create-prompt-collection-name-input"]'
 const COLLECTION_CREATE_BUTTON = '[data-testid="create-prompt-collection-button"]'
@@ -58,12 +58,12 @@ const waitForActivePromptIds = async (
 }
 
 describe('Prompt collection storage', () => {
-  test('creates a collection in the workspace database and enables category controls', async ({
+  test('creates a collection in the library database and enables category controls', async ({
     electronApp,
     testSetup
   }) => {
-    // The project shows the collection selector for the sample workspace.
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    // The project shows the collection selector for the sample library.
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
 
     await showCollectionBrowser(mainWindow)
     await openCollectionCreation(mainWindow)
@@ -84,8 +84,8 @@ describe('Prompt collection storage', () => {
 
     // Task collections persist in their independent user-specific SQLite order.
     const alphaId = (await findCollection(electronApp, ALPHA_NAME))!.id
-    const workspaceOrder = (await readWorkspaceCollectionOrder(electronApp, WORKSPACE_PATH))!
-    expect(workspaceOrder.entries).toContainEqual({ kind: 'collection', id: alphaId })
+    const libraryOrder = (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!
+    expect(libraryOrder.entries).toContainEqual({ kind: 'collection', id: alphaId })
     await expect(readPromptCollectionEntryIds(electronApp, ALPHA_NAME)).resolves.toEqual([])
     await showCollectionBrowser(mainWindow)
     await openCollectionCreation(mainWindow, 'template')
@@ -94,7 +94,7 @@ describe('Prompt collection storage', () => {
     await expect.poll(() => findCollection(electronApp, 'TemplateAlpha', 'template')).toMatchObject({ id: expect.any(String) })
     /** The committed collection's stable ID must lead the combined project order. */
     const templateAlphaId = (await findCollection(electronApp, 'TemplateAlpha', 'template'))!.id
-    await expect.poll(async () => (await readWorkspaceCollectionOrder(electronApp, WORKSPACE_PATH))!.entries[0])
+    await expect.poll(async () => (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!.entries[0])
       .toEqual({ kind: 'collection', id: templateAlphaId })
   })
 
@@ -104,7 +104,7 @@ describe('Prompt collection storage', () => {
   }) => {
     // Two prompt collections provide a cross-collection move destination.
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await createCollection(mainWindow, ALPHA_NAME)
     await createCollection(mainWindow, BETA_NAME)

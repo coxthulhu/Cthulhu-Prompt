@@ -1,14 +1,14 @@
 import { expect as baseExpect, type Page } from '@playwright/test'
 import * as screenHelpers from './ScreenHelpers'
 import * as buttonHelpers from './ButtonHelpers'
-import * as workspaceHelpers from './WorkspaceHelpers'
+import * as libraryHelpers from './LibraryHelpers'
 import * as virtualWindowHelpers from './VirtualWindowHelpers'
 import * as promptCollectionHelpers from './PromptCollectionHelpers'
 import * as uiValidationHelpers from './UiValidationHelpers'
 
 /** IPC gates exposed through both setup and page-bound helpers. */
 export interface IpcControls {
-  prepareWorkspaceFixture: () => Promise<{ path: string }>
+  prepareLibraryFixture: () => Promise<{ path: string }>
   pauseIpcChannel: (channel: string) => Promise<void>
   resumeIpcChannel: (channel: string) => Promise<void>
 }
@@ -34,22 +34,22 @@ export function createPageHelpers(mainWindow: Page, ipcControls: IpcControls) {
       buttonHelpers.clickNavButton(mainWindow, buttonText, timeout),
     /** Validate page structure using this test’s main window. */
     validatePageStructure: () => uiValidationHelpers.validatePageStructure(mainWindow),
-    /** Setup workspace via u i using this test’s main window. */
-    setupWorkspaceViaUI: async () => workspaceHelpers.setupWorkspaceViaUI(mainWindow, (await ipcControls.prepareWorkspaceFixture()).path),
-    /** Create workspace via u i using this test’s main window. */
-    createWorkspaceViaUI: () => workspaceHelpers.createWorkspaceViaUI(mainWindow),
-    /** Clear workspace via u i using this test’s main window. */
-    clearWorkspaceViaUI: () => workspaceHelpers.clearWorkspaceViaUI(mainWindow),
-    /** Is workspace ready using this test’s main window. */
-    isWorkspaceReady: () => workspaceHelpers.isWorkspaceReady(mainWindow),
-    /** Is workspace get started using this test’s main window. */
-    isWorkspaceGetStarted: () => workspaceHelpers.isWorkspaceGetStarted(mainWindow),
-    /** Get displayed workspace path using this test’s main window. */
-    getDisplayedWorkspacePath: () => workspaceHelpers.getDisplayedWorkspacePath(mainWindow),
-    /** Assert workspace ready path using this test’s main window. */
-    assertWorkspaceReadyPath: async (path: string) => {
-      baseExpect(await workspaceHelpers.getDisplayedWorkspacePath(mainWindow)).toMatch(new RegExp('Workspaces[\\\\/]' + path.split('/').at(-1) + '\\.cthulhuprompt$'))
-      baseExpect(await workspaceHelpers.isWorkspaceReady(mainWindow)).toBe(true)
+    /** Setup library via u i using this test’s main window. */
+    setupLibraryViaUI: async () => libraryHelpers.setupLibraryViaUI(mainWindow, (await ipcControls.prepareLibraryFixture()).path),
+    /** Create library via u i using this test’s main window. */
+    createLibraryViaUI: () => libraryHelpers.createLibraryViaUI(mainWindow),
+    /** Clear library via u i using this test’s main window. */
+    clearLibraryViaUI: () => libraryHelpers.clearLibraryViaUI(mainWindow),
+    /** Is library ready using this test’s main window. */
+    isLibraryReady: () => libraryHelpers.isLibraryReady(mainWindow),
+    /** Is library get started using this test’s main window. */
+    isLibraryGetStarted: () => libraryHelpers.isLibraryGetStarted(mainWindow),
+    /** Get displayed library path using this test’s main window. */
+    getDisplayedLibraryPath: () => libraryHelpers.getDisplayedLibraryPath(mainWindow),
+    /** Assert library ready path using this test’s main window. */
+    assertLibraryReadyPath: async (path: string) => {
+      baseExpect(await libraryHelpers.getDisplayedLibraryPath(mainWindow)).toMatch(new RegExp('Libraries[\\\\/]' + path.split('/').at(-1) + '\\.cthulhuprompt$'))
+      baseExpect(await libraryHelpers.isLibraryReady(mainWindow)).toBe(true)
     },
     /** Click prompt collection item using this test’s main window. */
     clickPromptCollectionItem: (folderName: string, timeout?: number) =>

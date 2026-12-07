@@ -17,7 +17,7 @@ describe('Keyboard routing', () => {
     test(`dismisses category management before Find with ${focusTarget} focused`, async ({ testSetup }) => {
       /** Sample collection provides stable searchable content and the actual management entry point. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'sample' }
+        library: { scenario: 'sample' }
       })
       await testHelpers.navigateToPromptCollections('Development')
       await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toBeVisible()
@@ -61,9 +61,9 @@ describe('Keyboard routing', () => {
   }
 
   test('blocks opening Find behind a dialog or dropdown and preserves local typing', async ({ testSetup }) => {
-    /** Shared sample workspace keeps Find available while overlays are exercised. */
+    /** Shared sample library keeps Find available while overlays are exercised. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
     /** Absent Find input must stay absent for both overlay kinds. */
@@ -100,7 +100,7 @@ describe('Keyboard routing', () => {
   test('dismisses a dropdown before Find and releases shortcuts when leaving the screen', async ({ testSetup }) => {
     /** Sample collection allows the screen registration to be mounted and unmounted through navigation. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
     /** Search remains open behind the root selector until the following Escape. */
@@ -134,7 +134,7 @@ describe('Keyboard routing', () => {
   test('consumes Escape while dialog cancellation is disabled during saving', async ({ testSetup }) => {
     /** Paused category persistence keeps the real dialog in its non-dismissible saving state. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
     /** Background Find must remain open while the dialog consumes Escape without closing. */

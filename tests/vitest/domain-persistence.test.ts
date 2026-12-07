@@ -11,7 +11,7 @@ const mockDomainData = vi.hoisted(() => {
   /** Entity stores keyed by authoritative domain type and ID. */
   const entries = {
     systemSettings: new Map<string, Entry>(),
-    workspace: new Map<string, Entry>(),
+    library: new Map<string, Entry>(),
     promptCollection: new Map<string, Entry>(),
     category: new Map<string, Entry>(),
     prompt: new Map<string, Entry>(),
@@ -20,7 +20,7 @@ const mockDomainData = vi.hoisted(() => {
     userPersistence: new Map<string, Entry>(),
     /** Optional visibility participates in the complete persistence graph. */
     attachedNoteUiState: new Map<string, Entry>(),
-    workspaceUiState: new Map<string, Entry>()
+    libraryUiState: new Map<string, Entry>()
   }
   /** Creates the committed-store reads used by domain persistence planning. */
   const createStore = (entityType: keyof typeof entries) => ({
@@ -30,7 +30,7 @@ const mockDomainData = vi.hoisted(() => {
   /** Main data registry mock with one committed store per domain type. */
   const data = {
     systemSettings: { committedStore: createStore('systemSettings') },
-    workspace: { committedStore: createStore('workspace') },
+    library: { committedStore: createStore('library') },
     promptCollection: { committedStore: createStore('promptCollection') },
     category: { committedStore: createStore('category') },
     prompt: { committedStore: createStore('prompt') },
@@ -38,7 +38,7 @@ const mockDomainData = vi.hoisted(() => {
     promptTemplate: { committedStore: createStore('promptTemplate') },
     userPersistence: { committedStore: createStore('userPersistence') },
     attachedNoteUiState: { committedStore: createStore('attachedNoteUiState'), targetPolicy: 'deleteIfPresent' },
-    workspaceUiState: { committedStore: createStore('workspaceUiState') }
+    libraryUiState: { committedStore: createStore('libraryUiState') }
   }
   /** Clears authoritative entries between persistence-planning tests. */
   const reset = (): void => {
@@ -76,8 +76,8 @@ describe('domain persistence planning', () => {
       description: null
     }
     mockDomainData.seed('category', category.id, category, {
-      workspaceId: 'workspace',
-      workspacePath: 'C:\\Workspace\\DefaultProject',
+      libraryId: 'library',
+      libraryPath: 'C:\\Library\\DefaultProject',
       promptCollectionId: 'Root',
       collectionFolderName: 'Root',
       kind: 'prompt',

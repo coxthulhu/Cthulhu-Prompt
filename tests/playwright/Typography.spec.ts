@@ -5,7 +5,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 describe('Typography', () => {
   // Computed styles catch inherited line heights and CSS overrides of the Tailwind scale.
   test('uses standard text sizes and preserves explicit button line heights', async ({ testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await mainWindow.getByTestId('nav-button-test-screen').click()
     const gallery = mainWindow.locator('.test-screen-shell')
     await expect(gallery).toBeVisible()
@@ -44,8 +44,8 @@ describe('Typography', () => {
 
   // Larger collection headings must fit their fixed row, and find text must use its own default scale.
   test('fits standardized collection headings and find text inside their fixed controls', async ({ testSetup }) => {
-    // A real workspace exercises feature styles that are absent from the component gallery.
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    // A real library exercises feature styles that are absent from the component gallery.
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     // The heading must leave room for Windows font glyphs beyond the standard line height.
     const title = mainWindow.getByTestId('prompt-collection-title')

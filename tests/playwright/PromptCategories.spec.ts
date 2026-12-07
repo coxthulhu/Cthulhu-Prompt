@@ -1,19 +1,19 @@
-import { findCollection, findRecord, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection, findRecord, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { expectPointerCapture, interruptPointerDrag, recordPointerId } from '../helpers/PointerCaptureHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { openManageCategoriesFromSidebar } from '../helpers/PromptCollectionHelpers'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { focusMonacoEditor } from '../helpers/MonacoHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import {
   readCollectionView,
-  seedWorkspaceUiState
+  seedLibraryUiState
 } from '../helpers/UserPersistenceHelpers'
 import {
   beginCategoryHandleDrag,
@@ -26,8 +26,8 @@ import {
 // The repository Playwright wrapper supplies the configured test primitives.
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-// Stable workspace path shared by the category feature scenarios.
-const WORKSPACE_PATH = '/ws/prompt-categories'
+// Stable library path shared by the category feature scenarios.
+const LIBRARY_PATH = '/libraries/prompt-categories'
 // Stable category IDs make frontmatter and category file ownership explicit.
 const PROMPT_CATEGORY_ID = '11111111111111111111111111111111'
 const TEMPLATE_CATEGORY_ID = '22222222222222222222222222222222'
@@ -47,9 +47,9 @@ const readCategoryOrder = async (
   orderPath: string
 ) => (await findCollection(electronApp, orderPath.split('/').at(-3)!, orderPath.includes('/Templates/') ? 'template' : 'prompt'))!.statusFolders.active.categoryOrder
 
-/** Creates a workspace containing categorized prompts and templates. */
-const createCategorizedWorkspace = (): Record<string, string | null> => ({
-  ...createWorkspaceWithCollections(WORKSPACE_PATH, [
+/** Creates a library containing categorized prompts and templates. */
+const createCategorizedLibrary = (): Record<string, string | null> => ({
+  ...createLibraryWithCollections(LIBRARY_PATH, [
     {
       folderName: 'Prompts',
       displayName: 'Prompts',
@@ -74,7 +74,7 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
       ]
     }
   ]),
-  ...createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
+  ...createLibraryWithTemplateCollections(LIBRARY_PATH, [
     {
       folderName: 'Templates',
       displayName: 'Templates',
@@ -89,7 +89,7 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
       ]
     }
   ]),
-  [`${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Categories/Code Review.category.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Categories/Code Review.category.json`]: JSON.stringify(
     {
       id: PROMPT_CATEGORY_ID,
       displayName: 'Code Review',
@@ -99,7 +99,7 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${WORKSPACE_PATH}/DefaultProject/Templates/Templates/Categories/Writing.category.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Templates/Templates/Categories/Writing.category.json`]: JSON.stringify(
     {
       id: TEMPLATE_CATEGORY_ID,
       displayName: 'Writing',
@@ -109,7 +109,7 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`]: JSON.stringify(
     {
       categories: [
         {
@@ -128,7 +128,7 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${WORKSPACE_PATH}/DefaultProject/Templates/Templates/Active/_CategoryOrder.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Templates/Templates/Active/_CategoryOrder.json`]: JSON.stringify(
     {
       categories: [
         { categoryId: null, entries: [] },
@@ -146,9 +146,9 @@ const createCategorizedWorkspace = (): Record<string, string | null> => ({
 /** Adds an empty second prompt category and returns the root order path. */
 const addSecondPromptCategory = (filesystem: Record<string, string | null>): string => {
   /** Metadata path for the added category. */
-  const categoryPath = `${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Categories/Second.category.json`
+  const categoryPath = `${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Categories/Second.category.json`
   /** CategoryOrder path updated with the added category group. */
-  const orderPath = `${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
+  const orderPath = `${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
   /** Existing categorized order extended for multi-category drag tests. */
   const categoryOrder = JSON.parse(filesystem[orderPath]!) as {
     categories: Array<{
@@ -172,17 +172,17 @@ const addSecondPromptCategory = (filesystem: Record<string, string | null>): str
   return orderPath
 }
 
-/** Starts the app with a caller-provided category workspace. */
-const startCategoryWorkspace = async (
+/** Starts the app with a caller-provided category library. */
+const startCategoryLibrary = async (
   testSetup: any,
   filesystem: Record<string, string | null>
 ): Promise<{ mainWindow: any; testHelpers: any }> => {
-  testSetup.setWorkspaceFixtures(filesystem)
-  testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+  testSetup.setLibraryFixtures(filesystem)
+  testSetup.selectLibraryFixture(LIBRARY_PATH)
   const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-    workspace: { scenario: 'none' }
+    library: { scenario: 'none' }
   })
-  expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+  expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
   return { mainWindow, testHelpers }
 }
 
@@ -191,7 +191,7 @@ describe('Prompt categories', () => {
   for (const workflow of ['active', 'backlog', 'template'] as const) {
     test(`reveals empty ${workflow} dividers and retains hover and focus colors`, async ({ testSetup }) => {
       /** Fixture retains Active prompts when checking the independently empty Backlog. */
-      const filesystem = createCategorizedWorkspace()
+      const filesystem = createCategorizedLibrary()
       /** Content directory whose entries are removed for the empty workflow. */
       const contentPath = workflow === 'template' ? '/DefaultProject/Templates/Templates/Active/' : '/DefaultProject/Prompts/Prompts/Active/'
       if (workflow !== 'backlog') {
@@ -199,13 +199,13 @@ describe('Prompt categories', () => {
           if (path.includes(contentPath) && (path.endsWith('.prompt.json') || path.endsWith('.template.json'))) delete filesystem[path]
         }
         /** Empty the matching groups while retaining the category headers under test. */
-        const path = WORKSPACE_PATH + contentPath + '_CategoryOrder.json'
+        const path = LIBRARY_PATH + contentPath + '_CategoryOrder.json'
         const order = JSON.parse(filesystem[path]!)
         for (const group of order.categories) group.entries = []
         filesystem[path] = JSON.stringify(order)
       }
       /** Window and navigation helpers for this empty workflow. */
-      const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+      const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
       if (workflow === 'template') await testHelpers.navigateToPromptCollections('Templates')
       else await testHelpers.navigateToPromptCollections('Prompts')
       if (workflow === 'backlog') await mainWindow.getByTestId('prompt-collection-backlog-filter').click()
@@ -249,7 +249,7 @@ describe('Prompt categories', () => {
   for (const contentKind of ['prompt', 'template'] as const) {
     test(`retains the top ${contentKind} divider when adding before a category`, async ({ testSetup }) => {
       /** Categorized content remains populated while Uncategorized starts empty. */
-      const filesystem = createCategorizedWorkspace()
+      const filesystem = createCategorizedLibrary()
       if (contentKind === 'prompt') {
         for (const path of Object.keys(filesystem)) {
           if (path.endsWith('/uncategorized-prompt.prompt.json') || path.endsWith('/unknown-category-prompt.prompt.json')) {
@@ -257,13 +257,13 @@ describe('Prompt categories', () => {
           }
         }
         /** Only the Uncategorized group loses its source content. */
-        const path = WORKSPACE_PATH + '/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json'
+        const path = LIBRARY_PATH + '/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json'
         const order = JSON.parse(filesystem[path]!)
         order.categories.find((group: { categoryId: string | null }) => group.categoryId === null).entries = []
         filesystem[path] = JSON.stringify(order)
       }
       /** Window and navigation helpers for the category-boundary transition. */
-      const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+      const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
       if (contentKind === 'template') await testHelpers.navigateToPromptCollections('Templates')
       else await testHelpers.navigateToPromptCollections('Prompts')
       /** Top button initially doubles as the first category drop boundary. */
@@ -283,9 +283,9 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(
+    const { mainWindow, testHelpers } = await startCategoryLibrary(
       testSetup,
-      createCategorizedWorkspace()
+      createCategorizedLibrary()
     )
 
     await testHelpers.navigateToPromptCollections('Prompts')
@@ -304,14 +304,14 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Category workspace used for the status round trip. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(
+    /** Category library used for the status round trip. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(
       testSetup,
-      createCategorizedWorkspace()
+      createCategorizedLibrary()
     )
     /** Persisted collection order whose category group owns the active prompt. */
     const categoryOrderPath =
-      `${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
+      `${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
 
     await testHelpers.navigateToPromptCollections('Prompts')
     await mainWindow
@@ -370,14 +370,14 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Categorized workspace extended with an empty reorder destination. */
-    const filesystem = createCategorizedWorkspace()
+    /** Categorized library extended with an empty reorder destination. */
+    const filesystem = createCategorizedLibrary()
     /** Root CategoryOrder path observed after every drag operation. */
     const orderPath = addSecondPromptCategory(filesystem)
     /** Initial order used to prove prompt-only and blocked targets preserve persistence. */
     const initialOrder = JSON.parse(filesystem[orderPath]!)
 
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Prompts')
 
     /** Category editor for the populated category. */
@@ -589,7 +589,7 @@ describe('Prompt categories', () => {
       testSetup
     }) => {
       /** Existing category fixture extended with enough entries to unload either source. */
-      const filesystem = createCategorizedWorkspace()
+      const filesystem = createCategorizedLibrary()
       /** Persisted category order checked after a cancelled reorder. */
       const orderPath = addSecondPromptCategory(filesystem)
       /** Original category order used to attach filler prompts to the first category. */
@@ -597,7 +597,7 @@ describe('Prompt categories', () => {
       for (let index = 0; index < 80; index += 1) {
         /** Stable fixture prompt identity and filename. */
         const id = `capture-filler-${index}`
-        filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/${id}.prompt.json`] =
+        filesystem[`${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Active/${id}.prompt.json`] =
           JSON.stringify({
             id,
             title: id,
@@ -611,8 +611,8 @@ describe('Prompt categories', () => {
         order.categories[1].entries.push({ kind: 'prompt', id })
       }
       filesystem[orderPath] = JSON.stringify(order)
-      /** Running categorized workspace with virtualized editor and tree surfaces. */
-      const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+      /** Running categorized library with virtualized editor and tree surfaces. */
+      const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
       await testHelpers.navigateToPromptCollections('Prompts')
       /** Source row that must disappear while its viewport retains capture. */
       const row = source === 'editor'
@@ -644,12 +644,12 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Two-category workspace used by the isolated prompt-tree reorder flow. */
-    const filesystem = createCategorizedWorkspace()
+    /** Two-category library used by the isolated prompt-tree reorder flow. */
+    const filesystem = createCategorizedLibrary()
     /** Root order path observed after each prompt-tree category drop. */
     const orderPath = addSecondPromptCategory(filesystem)
-    /** Started category workspace exposing both prompt-tree category rows. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+    /** Started category library exposing both prompt-tree category rows. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Prompts')
 
     await beginPromptTreeCategoryRowDrag(mainWindow, 'Second')
@@ -686,12 +686,12 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Categorized workspace used by the collapsed sidebar target flow. */
-    const filesystem = createCategorizedWorkspace()
+    /** Categorized library used by the collapsed sidebar target flow. */
+    const filesystem = createCategorizedLibrary()
     /** Root order path observed after the prompt changes category. */
-    const orderPath = `${WORKSPACE_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
-    /** Started prompt workspace exposing the editor handle and sidebar category. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+    const orderPath = `${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
+    /** Started prompt library exposing the editor handle and sidebar category. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Prompts')
 
     /** Sidebar category header that remains a target while collapsed. */
@@ -735,8 +735,8 @@ describe('Prompt categories', () => {
   }) => {
     /** Template root ID used by the isolated parity scenario. */
     const templateRootId = 'template-target-root'
-    /** Template workspace with one Uncategorized and one categorized template. */
-    const filesystem = createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
+    /** Template library with one Uncategorized and one categorized template. */
+    const filesystem = createLibraryWithTemplateCollections(LIBRARY_PATH, [
       {
         folderName: 'TemplateTargets',
         displayName: 'Template Targets',
@@ -766,9 +766,9 @@ describe('Prompt categories', () => {
     ])
     /** Template order path observed after the category drop. */
     const orderPath =
-      `${WORKSPACE_PATH}/DefaultProject/Templates/TemplateTargets/Active/_CategoryOrder.json`
-    /** Started template workspace exposing the shared editor and tree drag behavior. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+      `${LIBRARY_PATH}/DefaultProject/Templates/TemplateTargets/Active/_CategoryOrder.json`
+    /** Started template library exposing the shared editor and tree drag behavior. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Template Targets')
 
     /** Collapsed template category header that owns the category-start target. */
@@ -806,8 +806,8 @@ describe('Prompt categories', () => {
   }) => {
     /** Root ID for the isolated empty-Uncategorized scenario. */
     const rootId = 'empty-uncategorized-root'
-    /** Categorized-only workspace with no initial Uncategorized entries. */
-    const filesystem = createWorkspaceWithCollections(WORKSPACE_PATH, [
+    /** Categorized-only library with no initial Uncategorized entries. */
+    const filesystem = createLibraryWithCollections(LIBRARY_PATH, [
       {
         folderName: 'CategoryOnly',
         displayName: 'Category Only',
@@ -824,10 +824,10 @@ describe('Prompt categories', () => {
     ])
     /** Category metadata path required by the categorized-only root. */
     const categoryPath =
-      `${WORKSPACE_PATH}/DefaultProject/Prompts/CategoryOnly/Categories/Code Review.category.json`
+      `${LIBRARY_PATH}/DefaultProject/Prompts/CategoryOnly/Categories/Code Review.category.json`
     /** Root order path observed after each top-target drop. */
     const orderPath =
-      `${WORKSPACE_PATH}/DefaultProject/Prompts/CategoryOnly/Active/_CategoryOrder.json`
+      `${LIBRARY_PATH}/DefaultProject/Prompts/CategoryOnly/Active/_CategoryOrder.json`
     filesystem[categoryPath] = JSON.stringify(
       {
         id: PROMPT_CATEGORY_ID,
@@ -851,8 +851,8 @@ describe('Prompt categories', () => {
       null,
       2
     )
-    /** Started categorized-only workspace exposing both top targets. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+    /** Started categorized-only library exposing both top targets. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Category Only')
 
     await beginPromptHandleDrag(mainWindow, 'category-only-prompt')
@@ -910,14 +910,14 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    const filesystem = createWorkspaceWithCollections(WORKSPACE_PATH, [
+    const filesystem = createLibraryWithCollections(LIBRARY_PATH, [
       {
         folderName: 'Empty',
         displayName: 'Empty',
         promptCollectionId: PROMPT_ROOT_ID
       }
     ])
-    filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Empty/Categories/Existing.category.json`] =
+    filesystem[`${LIBRARY_PATH}/DefaultProject/Prompts/Empty/Categories/Existing.category.json`] =
       JSON.stringify(
         {
           id: EXISTING_CATEGORY_ID,
@@ -928,7 +928,7 @@ describe('Prompt categories', () => {
         null,
         2
       )
-    filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Empty/Active/_CategoryOrder.json`] =
+    filesystem[`${LIBRARY_PATH}/DefaultProject/Prompts/Empty/Active/_CategoryOrder.json`] =
       JSON.stringify(
         {
           categories: [
@@ -939,7 +939,7 @@ describe('Prompt categories', () => {
         null,
         2
       )
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Empty')
 
     const activeSidebarSection = mainWindow.locator(
@@ -1070,8 +1070,8 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Category workspace containing membership across Active and Completed statuses. */
-    const filesystem = createWorkspaceWithCollections(WORKSPACE_PATH, [
+    /** Category library containing membership across Active and Completed statuses. */
+    const filesystem = createLibraryWithCollections(LIBRARY_PATH, [
       {
         folderName: 'Managed',
         displayName: 'Managed',
@@ -1101,7 +1101,7 @@ describe('Prompt categories', () => {
       }
     ])
     /** First category metadata used by the Active ordering and cross-status count. */
-    filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Managed/Categories/Code Review.category.json`] =
+    filesystem[`${LIBRARY_PATH}/DefaultProject/Prompts/Managed/Categories/Code Review.category.json`] =
       JSON.stringify(
         {
           id: PROMPT_CATEGORY_ID,
@@ -1113,7 +1113,7 @@ describe('Prompt categories', () => {
         2
       )
     /** Second category metadata staged for deletion in the management dialog. */
-    filesystem[`${WORKSPACE_PATH}/DefaultProject/Prompts/Managed/Categories/Second.category.json`] =
+    filesystem[`${LIBRARY_PATH}/DefaultProject/Prompts/Managed/Categories/Second.category.json`] =
       JSON.stringify(
         {
           id: SECOND_PROMPT_CATEGORY_ID,
@@ -1124,8 +1124,8 @@ describe('Prompt categories', () => {
         null,
         2
       )
-    /** Started category workspace exposing the prompt-collection management entry points. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, filesystem)
+    /** Started category library exposing the prompt-collection management entry points. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
     await testHelpers.navigateToPromptCollections('Managed')
 
     /** General management entry that must select the first Active-ordered category. */
@@ -1184,7 +1184,7 @@ describe('Prompt categories', () => {
     await mainWindow.getByTestId('prompt-tree-active-prompt-managed-second').click()
     await expect.poll(async () => {
       /** Saved precondition proves this test starts with a selection owned by the deleted category. */
-      const view = await readCollectionView(electronApp, createDeterministicId(WORKSPACE_PATH))
+      const view = await readCollectionView(electronApp, createDeterministicId(LIBRARY_PATH))
       return { contentOwnerId: view?.contentOwnerId, selectedEntryId: view?.selectedEntryId }
     }).toEqual({ contentOwnerId: SECOND_PROMPT_CATEGORY_ID, selectedEntryId: 'managed-second' })
     await openManageCategoriesFromSidebar(mainWindow)
@@ -1226,7 +1226,7 @@ describe('Prompt categories', () => {
       .poll(() =>
         readCategoryOrder(
           electronApp,
-          `${WORKSPACE_PATH}/DefaultProject/Prompts/Managed/Active/_CategoryOrder.json`
+          `${LIBRARY_PATH}/DefaultProject/Prompts/Managed/Active/_CategoryOrder.json`
         )
       )
       .toMatchObject({
@@ -1257,14 +1257,14 @@ describe('Prompt categories', () => {
     await waitForRendererPersistence(mainWindow)
     await expect.poll(async () => {
       /** Deleted category state must stay absent when the tab captures its current location. */
-      const view = await readCollectionView(electronApp, createDeterministicId(WORKSPACE_PATH))
+      const view = await readCollectionView(electronApp, createDeterministicId(LIBRARY_PATH))
       return { contentOwnerId: view?.contentOwnerId, selectedEntryId: view?.selectedEntryId, deletedOwner: view?.owners[SECOND_PROMPT_CATEGORY_ID] }
     }).toEqual({ contentOwnerId: PROMPT_ROOT_ID, selectedEntryId: 'managed-second', deletedOwner: undefined })
   })
 
   test('confirms before closing category management discards unsaved changes', async ({ testSetup }) => {
-    /** Started workspace whose Prompts collection owns the saved Code Review category. */
-    const { mainWindow, testHelpers } = await startCategoryWorkspace(testSetup, createCategorizedWorkspace())
+    /** Started library whose Prompts collection owns the saved Code Review category. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, createCategorizedLibrary())
     await testHelpers.navigateToPromptCollections('Prompts')
     /** Opener that should regain focus once both dialogs close. */
     const manageButton = mainWindow.getByTestId('prompt-collection-manage-categories-button')
@@ -1317,16 +1317,16 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Category workspace with authoritative prompt and template collection-order ownership. */
-    const filesystem = createCategorizedWorkspace()
-    /** Deterministic workspace ID used to seed split startup UI-state collections. */
-    const workspaceId = createDeterministicId(WORKSPACE_PATH)
+    /** Category library with authoritative prompt and template collection-order ownership. */
+    const filesystem = createCategorizedLibrary()
+    /** Deterministic library ID used to seed split startup UI-state collections. */
+    const libraryId = createDeterministicId(LIBRARY_PATH)
     /** An old timestamp makes the category deletion's modifiedAt update observable. */
     const initialModifiedAt = '2020-01-01T00:00:00.000Z'
-    testSetup.setWorkspaceFixtures(filesystem, { 'categorized-prompt': initialModifiedAt })
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    testSetup.setLibraryFixtures(filesystem, { 'categorized-prompt': initialModifiedAt })
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: {
         promptCollectionId: PROMPT_ROOT_ID,
@@ -1346,24 +1346,24 @@ describe('Prompt categories', () => {
         }
       ]
     })
-    /** Running category workspace hydrated from the split SQLite UI-state records. */
+    /** Running category library hydrated from the split SQLite UI-state records. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     expect(await readRecord(electronApp, 'prompt', 'categorized-prompt')).toMatchObject({ category: PROMPT_CATEGORY_ID })
     expect(await readRecord(electronApp, 'promptTemplate', 'categorized-template')).toMatchObject({ category: TEMPLATE_CATEGORY_ID })
 
     await waitForRendererPersistence(mainWindow)
     /** Atomic retained-set response returned by the main-process IPC handler. */
     const { saveResponse, rootOwnerBeforeDelete } = await mainWindow.evaluate(
-      async ({ categoryId, collectionId, workspaceId }) => {
+      async ({ categoryId, collectionId, libraryId }) => {
         /** Read the session's actual revision after startup autosaves finish. */
-        const session = await (window as any).electron.ipcRenderer.invoke('load-workspace-ui-state', {
-          requestId: 'category-delete-session', clientId: (window as any).ipcClientId, payload: { workspaceId }
+        const session = await (window as any).electron.ipcRenderer.invoke('load-library-ui-state', {
+          requestId: 'category-delete-session', clientId: (window as any).ipcClientId, payload: { libraryId }
         })
         /** Mounted collection selection can expand its root before the deletion command. */
-        const rootOwnerBeforeDelete = session.workspaceUiState.data.tabs.find((tab: any) => tab.collectionId === collectionId).view.owners[collectionId]
+        const rootOwnerBeforeDelete = session.libraryUiState.data.tabs.find((tab: any) => tab.collectionId === collectionId).view.owners[collectionId]
         /** The mutation must retain those live flags independently of the last-closed snapshot. */
         const saveResponse = await (window as any).electron.ipcRenderer.invoke('save-categories', {
           requestId: 'save-categories-delete-test',
@@ -1371,7 +1371,7 @@ describe('Prompt categories', () => {
           payload: {
             command: {
               promptCollectionId: collectionId,
-              workspaceId,
+              libraryId,
               categories: [],
               modifiedAt: '2026-08-29T12:00:00Z'
             },
@@ -1395,17 +1395,17 @@ describe('Prompt categories', () => {
                 revision: 0
               },
               {
-                entityType: 'workspaceUiState',
-                id: workspaceId,
+                entityType: 'libraryUiState',
+                id: libraryId,
                 expected: 'revision',
-                revision: session.workspaceUiState.revision
+                revision: session.libraryUiState.revision
               }
             ]
           }
         })
         return { saveResponse, rootOwnerBeforeDelete }
       },
-      { categoryId: PROMPT_CATEGORY_ID, collectionId: PROMPT_ROOT_ID, workspaceId }
+      { categoryId: PROMPT_CATEGORY_ID, collectionId: PROMPT_ROOT_ID, libraryId }
     )
 
     expect(saveResponse).toMatchObject({
@@ -1445,8 +1445,8 @@ describe('Prompt categories', () => {
             })
           }),
           expect.objectContaining({
-            entityType: 'workspaceUiState',
-            id: workspaceId,
+            entityType: 'libraryUiState',
+            id: libraryId,
             data: expect.objectContaining({
               tabs: expect.arrayContaining([expect.objectContaining({ collectionId: PROMPT_ROOT_ID, view: expect.objectContaining({
                 contentOwnerId: PROMPT_ROOT_ID, selectedEntryId: 'categorized-prompt',
@@ -1475,7 +1475,7 @@ describe('Prompt categories', () => {
     await expect
       .poll(async () => {
         /** The active tab must transfer selection and drop the removed category's state. */
-        const view = await readCollectionView(electronApp, workspaceId)
+        const view = await readCollectionView(electronApp, libraryId)
         return {
           contentOwnerId: view?.contentOwnerId,
           categoryPresent: Boolean(view?.owners[PROMPT_CATEGORY_ID]),

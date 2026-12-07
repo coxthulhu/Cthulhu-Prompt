@@ -1,4 +1,4 @@
-import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import {
   planCreateCategoryDomainMutation,
@@ -14,7 +14,7 @@ import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection
 import { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import {
   mutatePacedRendererDomainMutation,
   runImmediateRendererDomainMutation
@@ -22,13 +22,13 @@ import {
 
 /** Atomically persists every retained category draft for one collection. */
 export const saveCategories = async (
-  workspaceId: string,
+  libraryId: string,
   promptCollectionId: string,
   categories: SaveCategoriesDomainValue[]
 ): Promise<void> => {
   /** Shared complete-set command projected optimistically and persisted atomically. */
   const command = {
-    workspaceId,
+    libraryId,
     promptCollectionId,
     categories,
     modifiedAt: getCurrentIsoSecondTimestamp()
@@ -141,16 +141,16 @@ export const deleteCategory = async (categoryId: string): Promise<void> => {
     getPromptCollectionCategoryIds(collection).includes(categoryId)
   )
   if (!promptCollection) throw new Error('Category prompt collection not loaded')
-  /** Workspace that directly owns the category collection. */
-  const workspace = workspaceCollection.toArray.find((candidate) =>
-    getWorkspaceCollectionEntries(candidate).some((entry) => entry.id === promptCollection.id)
+  /** Library that directly owns the category collection. */
+  const library = libraryCollection.toArray.find((candidate) =>
+    getLibraryCollectionEntries(candidate).some((entry) => entry.id === promptCollection.id)
   )
-  if (!workspace) throw new Error('Category workspace not loaded')
+  if (!library) throw new Error('Category library not loaded')
   /** Renderer-authored command shared with the main-process planner. */
   const command = {
     categoryId,
     promptCollectionId: promptCollection.id,
-    workspaceId: workspace.id,
+    libraryId: library.id,
     modifiedAt: getCurrentIsoSecondTimestamp()
   }
 

@@ -18,9 +18,9 @@ type RendererMutationCollections =
   Parameters<NonNullable<ImmediateRendererDomainMutationOptions<unknown>['renderer']['mutate']>>[0]['collections']
 
 /** Sets one attachment's user-specific visibility without editing its Markdown. */
-export const setAttachedNoteVisible = async (workspaceId: string, noteId: string, visible: boolean): Promise<void> => {
+export const setAttachedNoteVisible = async (libraryId: string, noteId: string, visible: boolean): Promise<void> => {
   await runImmediateRendererDomainMutation({
-    mutation: { command: { workspaceId, noteId, visible }, plan: planSetAttachedNoteVisible },
+    mutation: { command: { libraryId, noteId, visible }, plan: planSetAttachedNoteVisible },
     ipc: { channel: 'set-attached-note-visible' }, renderer: {}
   })
 }
@@ -66,7 +66,7 @@ export const mutatePacedNoteUpdate = (edit: Omit<UpdateNoteCommand, 'modifiedAt'
   })
 }
 
-/** Flushes note text before workspace changes and application shutdown. */
+/** Flushes note text before library changes and application shutdown. */
 export const flushNoteAutosaves = async (): Promise<void> => {
   await Promise.allSettled(noteClientStateCollection.toArray.map((state) =>
     submitPacedUpdateTransactionAndWait(notesCollection.id, state.id)))

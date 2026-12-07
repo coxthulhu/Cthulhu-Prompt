@@ -7,9 +7,9 @@ description: Decide where Cthulhu Prompt data belongs, distinguish user-specific
 
 ## Choose the right storage
 
-- Keep globally shared workspace content in workspace files.
+- Keep globally shared library content in library files.
 - Keep application settings and remembered UI state in SQLite as JSON objects.
-- Scope state to the application, workspace, or individual entity according to what owns it.
+- Scope state to the application, library, or individual entity according to what owns it.
 
 ## Classify state
 
@@ -21,7 +21,7 @@ description: Decide where Cthulhu Prompt data belongs, distinguish user-specific
 ## Preserve ownership and data
 
 - Keep independently owned state separate so one writer cannot overwrite another's changes.
-- Save or delete related pieces atomically. Remove entity state when its owner disappears without affecting other entities or workspaces.
+- Save or delete related pieces atomically. Remove entity state when its owner disappears without affecting other entities or libraries.
 - Keep application-facing data contracts independent of storage layout.
 - Preserve existing values during migration. Commit imported data before removing its source, and make retries safe.
 - Retain invalid import sources and log the failure. Use defaults when no usable persisted state exists.

@@ -3,26 +3,26 @@ import { flushNoteAutosaves } from '@renderer/data/Mutations/NoteMutations'
 import { flushPromptTemplateClientStateAutosaves } from '@renderer/data/UiState/client-state/PromptTemplateClientStateMutations.svelte.ts'
 import { flushSystemSettingsAutosaves } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte.ts'
 import { flushUserPersistenceAutosaves } from './UserPersistenceAutosave.svelte.ts'
-import { flushWorkspaceUiStateAutosaves } from './WorkspaceUiStateAutosave.svelte.ts'
+import { flushLibraryUiStateAutosaves } from './LibraryUiStateAutosave.svelte.ts'
 
 type AutosaveFlushTask = () => Promise<void>
 
-const workspaceScopedAutosaveFlushTasks: AutosaveFlushTask[] = [
+const libraryScopedAutosaveFlushTasks: AutosaveFlushTask[] = [
   flushNoteAutosaves,
   flushPromptClientStateAutosaves,
   flushPromptTemplateClientStateAutosaves,
   flushSystemSettingsAutosaves,
-  flushWorkspaceUiStateAutosaves
+  flushLibraryUiStateAutosaves
 ]
 
 const flushAutosaveTasks = async (tasks: AutosaveFlushTask[]): Promise<void> => {
   await Promise.allSettled(tasks.map((task) => task()))
 }
 
-export const flushWorkspaceScopedAutosaves = async (): Promise<void> => {
-  await flushAutosaveTasks(workspaceScopedAutosaveFlushTasks)
+export const flushLibraryScopedAutosaves = async (): Promise<void> => {
+  await flushAutosaveTasks(libraryScopedAutosaveFlushTasks)
 }
 
 export const flushAllAutosaves = async (): Promise<void> => {
-  await flushAutosaveTasks([...workspaceScopedAutosaveFlushTasks, flushUserPersistenceAutosaves])
+  await flushAutosaveTasks([...libraryScopedAutosaveFlushTasks, flushUserPersistenceAutosaves])
 }

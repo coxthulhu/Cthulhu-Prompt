@@ -9,7 +9,7 @@ import { loadPromptCollectionInitial } from '@renderer/data/Queries/PromptCollec
 import { setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
 import { deletePrompt } from '@renderer/data/Mutations/PromptMutations'
 import { deletePromptTemplate } from '@renderer/data/Mutations/PromptTemplateMutations'
-import { deletePromptCollection } from '@renderer/data/Mutations/WorkspaceMutations'
+import { deletePromptCollection } from '@renderer/data/Mutations/LibraryMutations'
 import { renamePromptCollection } from '@renderer/data/Mutations/PromptCollectionMutations'
 import { deleteCategory } from '@renderer/data/Mutations/CategoryMutations'
 import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
@@ -28,8 +28,8 @@ export const playwrightNoteControls = {
   ...notes,
   getAttachedNoteVisible,
   /** Reads raw renderer state so cleanup assertions cannot be masked by the default. */
-  getAttachedNoteUiState: (workspaceId: string, noteId: string) =>
-    attachedNoteUiStateCollection.get(createAttachedNoteUiStateKey(workspaceId, noteId)),
+  getAttachedNoteUiState: (libraryId: string, noteId: string) =>
+    attachedNoteUiStateCollection.get(createAttachedNoteUiStateKey(libraryId, noteId)),
   loadCollection: loadPromptCollectionInitial,
   setOwnerLocation: setPromptLocation,
   deleteCollection: deletePromptCollection,

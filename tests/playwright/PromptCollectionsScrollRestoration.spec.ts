@@ -4,32 +4,32 @@ import {
   createPlaywrightTestSuite,
   type PlaywrightTestFixtures
 } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { clickPromptCollectionItem } from '../helpers/PromptCollectionHelpers'
 import {
   readCollectionView,
   seedUserPersistence,
-  seedWorkspaceUiState
+  seedLibraryUiState
 } from '../helpers/UserPersistenceHelpers'
 
 /** Isolated suite for persisted status-mode viewport navigation. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 /** Main content viewport, independent of each sidebar tree viewport. */
 const HOST = '[data-testid="prompt-collection-virtual-window"]'
-/** Stable workspace path and explicit IDs simplify persisted state assertions. */
-const WORKSPACE_PATH = '/ws/status-scroll'
-/** Workspace identity shared by fixtures and SQLite seed data. */
-const WORKSPACE_ID = 'status-scroll-workspace'
+/** Stable library path and explicit IDs simplify persisted state assertions. */
+const LIBRARY_PATH = '/libraries/status-scroll'
+/** Library identity shared by fixtures and SQLite seed data. */
+const LIBRARY_ID = 'status-scroll-library'
 
 /** Starts two populated collections with distinct saved offsets and a conflicting selected item. */
-const startSavedWorkspace = async (
+const startSavedLibrary = async (
   { electronApp, testSetup }: Pick<PlaywrightTestFixtures, 'electronApp' | 'testSetup'>,
   initialActiveOffset = 137,
   selectedMode: 'active' | 'backlog' = 'active'
 ) => {
-  testSetup.setWorkspaceFixtures(
-    createWorkspaceWithCollections(
-      WORKSPACE_PATH,
+  testSetup.setLibraryFixtures(
+    createLibraryWithCollections(
+      LIBRARY_PATH,
       ['Alpha', 'Beta'].map((folderName) => ({
         folderName,
         displayName: folderName,
@@ -45,14 +45,14 @@ const startSavedWorkspace = async (
             }))
         )
       })),
-      { settings: { workspaceId: WORKSPACE_ID } }
+      { settings: { libraryId: LIBRARY_ID } }
     )
   )
   await seedUserPersistence(electronApp, {
-    lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(WORKSPACE_PATH)).path
+    lastLibraryPath: (await testSetup.prepareLibraryFixture(LIBRARY_PATH)).path
   })
-  await seedWorkspaceUiState(electronApp, {
-    workspaceId: WORKSPACE_ID,
+  await seedLibraryUiState(electronApp, {
+    libraryId: LIBRARY_ID,
     selectedScreen: 'project',
     selectedScreenData: { promptCollectionId: 'Alpha' },
     promptCollectionViewEntries: [
@@ -69,12 +69,12 @@ const startSavedWorkspace = async (
       }
     ]
   })
-  return await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+  return await testSetup.setupAndStart({ library: { scenario: 'none' } })
 }
 
 /** Reads saved offsets without extending existing snapshot equality contracts. */
 const readOffsets = async (electronApp: ElectronApplication, collectionId: 'Alpha' | 'Beta') => {
-  return (await readCollectionView(electronApp, WORKSPACE_ID, collectionId))?.scrollTopByMode ?? {}
+  return (await readCollectionView(electronApp, LIBRARY_ID, collectionId))?.scrollTopByMode ?? {}
 }
 
 /** Checks actual viewport position with the repository's pixel tolerance. */
@@ -90,7 +90,7 @@ const expectScroll = async (
 describe('Prompt collection status scroll restoration', () => {
   test('clamps an empty restored mode to its reachable offset', async ({ electronApp, testSetup }) => {
     /** Backlog restores its saved 900px position without a header click replacing that offset. */
-    const { mainWindow, testHelpers } = await startSavedWorkspace({ electronApp, testSetup }, 137, 'backlog')
+    const { mainWindow, testHelpers } = await startSavedLibrary({ electronApp, testSetup }, 137, 'backlog')
     await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Backlog')
     /** Empty content's actual scroll limit must replace the unreachable persisted position. */
     const reachableOffset = Math.max(0,
@@ -106,7 +106,7 @@ describe('Prompt collection status scroll restoration', () => {
 
   test('restores exact startup and root offsets, while explicit item and overview navigation win', async ({ electronApp, testSetup }) => {
     /** Startup uses Active's saved viewport even though prompt 10 was selected. */
-    const { mainWindow, testHelpers } = await startSavedWorkspace({ electronApp, testSetup }, 1200)
+    const { mainWindow, testHelpers } = await startSavedLibrary({ electronApp, testSetup }, 1200)
     await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
     await expectScroll(testHelpers, 1200)
     await testHelpers.scrollVirtualWindowTo(HOST, 181)
@@ -133,7 +133,7 @@ describe('Prompt collection status scroll restoration', () => {
 
   test('header tabs copy the current offset and persist the reachable position in an empty mode', async ({ electronApp, testSetup }) => {
     /** A shallow scroll leaves the header tabs visible for a genuine pointer click. */
-    const { mainWindow, testHelpers } = await startSavedWorkspace({ electronApp, testSetup })
+    const { mainWindow, testHelpers } = await startSavedLibrary({ electronApp, testSetup })
     await expectScroll(testHelpers, 137)
     await testHelpers.scrollVirtualWindowTo(HOST, 40)
     await expectScroll(testHelpers, 40)
@@ -178,7 +178,7 @@ describe('Prompt collection status scroll restoration', () => {
 
   test('enabling a finalized sidebar section resets only that mode in the selected root', async ({ electronApp, testSetup }) => {
     /** Both finalized modes begin hidden while their saved offsets remain available. */
-    const { mainWindow, testHelpers } = await startSavedWorkspace({ electronApp, testSetup })
+    const { mainWindow, testHelpers } = await startSavedLibrary({ electronApp, testSetup })
     await expectScroll(testHelpers, 137)
     await mainWindow.getByTestId('toggle-completed-prompts-button').click()
     await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toHaveAttribute(

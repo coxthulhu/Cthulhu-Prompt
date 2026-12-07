@@ -23,7 +23,7 @@ import {
   scrollUntilPromptEditorVisible
 } from '../helpers/PromptDragDropHelpers'
 import { expectCurrentCollectionPromptEditors } from '../helpers/PromptCollectionHelpers'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -31,8 +31,8 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 const DEVELOPMENT_COLLECTION_NAME = 'Development'
 const DEV_1_ID = 'dev-1'
 const DEV_2_ID = 'dev-2'
-const DRAG_SCROLL_WORKSPACE_PATH = '/ws/drag-scroll-anchor'
-const CATEGORY_SCROLL_WORKSPACE_PATH = '/ws/drag-category-scroll'
+const DRAG_SCROLL_LIBRARY_PATH = '/libraries/drag-scroll-anchor'
+const CATEGORY_SCROLL_LIBRARY_PATH = '/libraries/drag-category-scroll'
 const ANCHORING_COLLECTION_NAME = 'Anchoring'
 const DESTINATION_COLLECTION_NAME = 'Destination'
 const CATEGORY_SCROLL_COLLECTION_NAME = 'Cross Category'
@@ -232,10 +232,10 @@ const scrollPromptTreeUntilRowUnmounts = async (
   throw new Error(`Dragged prompt row stayed mounted after wheel scrolling: ${promptId}`)
 }
 
-const buildDragScrollAnchoringWorkspace = (workspacePath: string) => {
+const buildDragScrollAnchoringLibrary = (libraryPath: string) => {
   const tallPrompt = heightTestPrompts.twoHundredLine
 
-  return createWorkspaceWithCollections(workspacePath, [
+  return createLibraryWithCollections(libraryPath, [
     {
       folderName: ANCHORING_COLLECTION_NAME,
       displayName: ANCHORING_COLLECTION_NAME,
@@ -271,7 +271,7 @@ const buildDragScrollAnchoringWorkspace = (workspacePath: string) => {
   ])
 }
 
-const buildCategoryScrollWorkspace = (): Record<string, string | null> => {
+const buildCategoryScrollLibrary = (): Record<string, string | null> => {
   const rootPrompts = [
     {
       id: CATEGORY_SCROLL_SOURCE_ID,
@@ -284,7 +284,7 @@ const buildCategoryScrollWorkspace = (): Record<string, string | null> => {
       promptText: 'Keeps the destination category outside both initial viewports.'
     }))
   ]
-  const filesystem = createWorkspaceWithCollections(CATEGORY_SCROLL_WORKSPACE_PATH, [
+  const filesystem = createLibraryWithCollections(CATEGORY_SCROLL_LIBRARY_PATH, [
     {
       folderName: CATEGORY_SCROLL_COLLECTION_NAME,
       displayName: CATEGORY_SCROLL_COLLECTION_NAME,
@@ -300,7 +300,7 @@ const buildCategoryScrollWorkspace = (): Record<string, string | null> => {
     }
   ])
   filesystem[
-    `${CATEGORY_SCROLL_WORKSPACE_PATH}/DefaultProject/Prompts/${CATEGORY_SCROLL_COLLECTION_NAME}/Categories/Destination.category.json`
+    `${CATEGORY_SCROLL_LIBRARY_PATH}/DefaultProject/Prompts/${CATEGORY_SCROLL_COLLECTION_NAME}/Categories/Destination.category.json`
   ] = JSON.stringify(
     {
       id: CATEGORY_SCROLL_CATEGORY_ID,
@@ -321,7 +321,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -371,7 +371,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -393,7 +393,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -425,7 +425,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -496,7 +496,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -531,7 +531,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -549,7 +549,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -572,7 +572,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -589,7 +589,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -636,11 +636,11 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildDragScrollAnchoringWorkspace(DRAG_SCROLL_WORKSPACE_PATH))
-    testSetup.selectWorkspaceFixture(DRAG_SCROLL_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildDragScrollAnchoringLibrary(DRAG_SCROLL_LIBRARY_PATH))
+    testSetup.selectLibraryFixture(DRAG_SCROLL_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(ANCHORING_COLLECTION_NAME)
     await waitForMonacoEditor(mainWindow, promptEditorSelector(ANCHOR_1_ID))
 
@@ -675,11 +675,11 @@ describe('Prompt collection prompt drag-drop', () => {
       testSetup,
       electronApp
     }) => {
-      testSetup.setWorkspaceFixtures(buildCategoryScrollWorkspace())
-      testSetup.selectWorkspaceFixture(CATEGORY_SCROLL_WORKSPACE_PATH)
+      testSetup.setLibraryFixtures(buildCategoryScrollLibrary())
+      testSetup.selectLibraryFixture(CATEGORY_SCROLL_LIBRARY_PATH)
 
       const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections(CATEGORY_SCROLL_COLLECTION_NAME)
       await waitForMonacoEditor(mainWindow, promptEditorSelector(CATEGORY_SCROLL_SOURCE_ID))
 
@@ -734,7 +734,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -751,7 +751,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
@@ -778,7 +778,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -801,7 +801,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -821,7 +821,7 @@ describe('Prompt collection prompt drag-drop', () => {
 
   test('starts prompt-tree dragging from the prompt row gutter', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -837,7 +837,7 @@ describe('Prompt collection prompt drag-drop', () => {
 
   test('shows the same prompt row ghost from both prompt drag handles', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
@@ -890,7 +890,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
@@ -948,7 +948,7 @@ describe('Prompt collection prompt drag-drop', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
@@ -1012,7 +1012,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
@@ -1071,7 +1071,7 @@ describe('Prompt collection prompt drag-drop', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)

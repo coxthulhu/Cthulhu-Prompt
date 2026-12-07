@@ -17,7 +17,7 @@ const focusWithKeyboard = async (mainWindow: Page, control: Locator): Promise<vo
 describe('Focus outline', () => {
   test('draws the shared outline around focused text inputs and numeric steppers', async ({ testSetup }) => {
     /** The gallery exposes valid, invalid, and stepper inputs without feature-specific styling. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Palette colors for the outline and the borders that focus must leave unchanged. */
     const [focusBorder, normalBorder, dangerBorder] = await resolvePaletteColors(
@@ -27,8 +27,8 @@ describe('Focus outline', () => {
 
     // Valid and invalid fields both take the neutral outline outside their idle border, with no focus ring shadow.
     for (const [name, border] of [
-      ['Workspace name sample', normalBorder],
-      ['Invalid workspace name sample', dangerBorder]
+      ['Library name sample', normalBorder],
+      ['Invalid library name sample', dangerBorder]
     ] as const) {
       /** Mouse focus still shows the outline because text fields always match :focus-visible. */
       const input = mainWindow.getByRole('textbox', { name, exact: true })
@@ -58,7 +58,7 @@ describe('Focus outline', () => {
 
   test('draws the shared outline inside focused prompt tree rows and title bar tab pills', async ({ testSetup }) => {
     /** Opening a collection shows its prompt tree and a work tab. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     /** Outline color shared by every focused control. */
     const [focusBorder] = await resolvePaletteColors(mainWindow.locator('body'), ['--ui-neutral-focus-border'])

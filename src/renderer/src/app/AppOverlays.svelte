@@ -3,7 +3,7 @@
   import DragGhostOverlay from '@renderer/common/drag-drop/DragGhostOverlay.svelte'
 
   type Props = {
-    /** Shows the full-screen workspace loading overlay while startup restoration runs. */
+    /** Shows the full-screen library loading overlay while startup restoration runs. */
     isStartupRestoring: boolean
   }
 
@@ -13,5 +13,5 @@
 <DragGhostOverlay />
 
 {#if isStartupRestoring}
-  <LoadingOverlay testId="startup-loading-overlay" message="Loading workspace..." fullscreen />
+  <LoadingOverlay testId="startup-loading-overlay" message="Loading library..." fullscreen />
 {/if}

@@ -44,7 +44,7 @@ export type PromptTemplate = PromptTemplateSummary | PromptTemplateFull
 // Prompt template data as stored on disk.
 export type PromptTemplatePersisted = Omit<PromptTemplateFull, 'loadingState'>
 
-// Prompt template data loaded during workspace bootstrap for tree/title hydration.
+// Prompt template data loaded during library bootstrap for tree/title hydration.
 export type PromptTemplateSummaryData = Pick<
   PromptTemplatePersisted,
   'id' | 'attachedNoteId' | 'title' | 'fallbackTitle' | 'modifiedAt' | 'category' | 'status' | 'finalizedAt'

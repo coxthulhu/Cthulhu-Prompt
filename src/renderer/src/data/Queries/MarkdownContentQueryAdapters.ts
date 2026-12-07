@@ -5,7 +5,7 @@ import {
   type PromptTemplateFull
 } from '@shared/domain/prompt-template/PromptTemplate'
 import type { LoadPromptCollectionInitialResult } from '@shared/domain/prompt-collection/PromptCollection'
-import type { LoadWorkspaceByPathResult } from '@shared/domain/workspace/Workspace'
+import type { LoadLibraryByPathResult } from '@shared/domain/library/Library'
 import type { PromptCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
@@ -49,8 +49,8 @@ const clearChangedTemplateMeasurements = (templates: PromptTemplateFull[]): void
 
 type MarkdownContentQueryAdapter = {
   kind: PromptCollectionContentKind
-  getWorkspaceIds: (result: LoadWorkspaceByPathResult & { success: true }) => Set<string>
-  applyWorkspaceResult: (result: LoadWorkspaceByPathResult & { success: true }) => void
+  getLibraryIds: (result: LoadLibraryByPathResult & { success: true }) => Set<string>
+  applyLibraryResult: (result: LoadLibraryByPathResult & { success: true }) => void
   applyCollectionResult: (result: LoadPromptCollectionInitialResult & { success: true }) => void
   delete: (contentIds: string[]) => void
 }
@@ -58,8 +58,8 @@ type MarkdownContentQueryAdapter = {
 export const markdownContentQueryAdapters: readonly MarkdownContentQueryAdapter[] = [
   {
     kind: 'prompt',
-    getWorkspaceIds: (result) => new Set(result.prompts.map((prompt) => prompt.id)),
-    applyWorkspaceResult: (result) => {
+    getLibraryIds: (result) => new Set(result.prompts.map((prompt) => prompt.id)),
+    applyLibraryResult: (result) => {
       promptsCollection.utils.upsertManyAuthoritative(
         result.prompts.map((prompt) => ({ ...prompt, data: createPromptSummary(prompt.data) }))
       )
@@ -81,8 +81,8 @@ export const markdownContentQueryAdapters: readonly MarkdownContentQueryAdapter[
   },
   {
     kind: 'template',
-    getWorkspaceIds: (result) => new Set(result.promptTemplates.map((template) => template.id)),
-    applyWorkspaceResult: (result) => {
+    getLibraryIds: (result) => new Set(result.promptTemplates.map((template) => template.id)),
+    applyLibraryResult: (result) => {
       const snapshots = result.promptTemplates.map((template) => ({
         ...template,
         data: createPromptTemplateFull(template.data)

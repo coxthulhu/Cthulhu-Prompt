@@ -1,13 +1,13 @@
-import { findCollection } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection } from '../helpers/LibraryDatabaseHelpers'
 import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
 import { createDeterministicId } from '../fixtures/FixtureIds'
-import { readWorkspaceCollectionOrder, runSqlQuery, runSqlStatement, seedWorkspaceState } from '../helpers/UserPersistenceHelpers'
+import { readLibraryCollectionOrder, runSqlQuery, runSqlStatement, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import type { ElectronApplication, Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import {
   finishActiveDrag,
   moveActiveDragToTarget
@@ -15,27 +15,27 @@ import {
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const COLLECTION_ORDER_WORKSPACE_PATH = '/ws/collection-order'
-const CREATE_COLLECTION_WORKSPACE_PATH = '/ws/collection-order-create'
-const COMBINED_REPAIR_WORKSPACE_PATH = '/ws/collection-order-combined-repair'
+const COLLECTION_ORDER_LIBRARY_PATH = '/libraries/collection-order'
+const CREATE_COLLECTION_LIBRARY_PATH = '/libraries/collection-order-create'
+const COMBINED_REPAIR_LIBRARY_PATH = '/libraries/collection-order-combined-repair'
 const PROMPT_COLLECTION_SELECTOR_MENU = '[data-testid="new-tab-screen"]'
 const PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX = 'new-tab-collection-'
 /** Combined fallback order sorts both kinds' folder names together; equal names keep tasks first. */
 const COMBINED_ALPHABETICAL_IDS = ['prompt-alpha', 'template-alpha', 'template-beta', 'prompt-zulu']
 
 /** Reads stable IDs from the user's persisted combined SQLite order. */
-const readWorkspacePromptCollectionIds = async (
+const readLibraryPromptCollectionIds = async (
   electronApp: ElectronApplication,
-  workspacePath: string
+  libraryPath: string
 ): Promise<string[]> =>
-  (await readWorkspaceCollectionOrder(electronApp, workspacePath))!.entries.map((entry) => entry.id)
+  (await readLibraryCollectionOrder(electronApp, libraryPath))!.entries.map((entry) => entry.id)
 
 /** Reads persisted references independently of the renderer's collection cache. */
-const readWorkspacePromptCollectionEntries = async (
+const readLibraryPromptCollectionEntries = async (
   electronApp: ElectronApplication,
-  workspacePath: string
+  libraryPath: string
 ): Promise<Array<{ kind: 'collection'; id: string }>> =>
-  (await readWorkspaceCollectionOrder(electronApp, workspacePath))!.entries
+  (await readLibraryCollectionOrder(electronApp, libraryPath))!.entries
 
 const readPromptCollectionDropdownItemTestIds = async (page: Page): Promise<string[]> => {
   if ((await page.locator(PROMPT_COLLECTION_SELECTOR_MENU).count()) === 0) {
@@ -69,46 +69,46 @@ const beginPromptCollectionDropdownDrag = async (page: Page, collectionId: strin
 
 
 
-const createCombinedCollectionWorkspace = (workspacePath: string) => ({
-  ...createWorkspaceWithCollections(workspacePath, [
+const createCombinedCollectionLibrary = (libraryPath: string) => ({
+  ...createLibraryWithCollections(libraryPath, [
     { folderName: 'Zulu', displayName: 'Zulu', promptCollectionId: 'prompt-zulu' },
     { folderName: 'alpha', displayName: 'Prompt Alpha', promptCollectionId: 'prompt-alpha' }
   ]),
-  ...createWorkspaceWithTemplateCollections(workspacePath, [
+  ...createLibraryWithTemplateCollections(libraryPath, [
     { folderName: 'Beta', displayName: 'Template Beta', collectionId: 'template-beta' },
     { folderName: 'Alpha', displayName: 'Template Alpha', collectionId: 'template-alpha' }
   ])
 })
 
 describe('Prompt Collection Order', () => {
-  test('persists fallback, creation, rename, and workspace isolation through reopening', async ({ electronApp, testSetup }) => {
+  test('persists fallback, creation, rename, and library isolation through reopening', async ({ electronApp, testSetup }) => {
     /** Folder and display names deliberately sort in opposite orders. */
-    const workspacePath = '/ws/sqlite-order'
-    /** Another workspace reuses collection IDs but owns an independent order. */
-    const otherPath = `${workspacePath}-other`
-    /** Both workspaces have the same IDs to expose incorrect storage scope. */
+    const libraryPath = '/libraries/sqlite-order'
+    /** Another library reuses collection IDs but owns an independent order. */
+    const otherPath = `${libraryPath}-other`
+    /** Both libraries have the same IDs to expose incorrect storage scope. */
     const filesystem = {
-      ...createCombinedCollectionWorkspace(workspacePath),
-      ...createCombinedCollectionWorkspace(otherPath)
+      ...createCombinedCollectionLibrary(libraryPath),
+      ...createCombinedCollectionLibrary(otherPath)
     }
     for (const [index, folderName] of ['alpha', 'Zulu'].entries()) {
       /** Existing collection identity remains unchanged while its display name is reversed. */
-      const infoPath = `${workspacePath}/DefaultProject/Prompts/${folderName}/_CollectionInfo.json`
+      const infoPath = `${libraryPath}/DefaultProject/Prompts/${folderName}/_CollectionInfo.json`
       filesystem[infoPath] = JSON.stringify({ ...JSON.parse(filesystem[infoPath]!), displayName: index === 0 ? 'Zulu Display' : 'Alpha Display' })
     }
-    await seedWorkspaceState(electronApp, createDeterministicId(otherPath), 'collection-order', createDeterministicId(`${otherPath}:DefaultProject`), {
+    await seedLibraryState(electronApp, createDeterministicId(otherPath), 'collection-order', createDeterministicId(`${otherPath}:DefaultProject`), {
       entries: [...COMBINED_ALPHABETICAL_IDS].reverse().map((id) => ({ kind: 'collection', id }))
     })
-    testSetup.setWorkspaceFixtures(filesystem)
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.setLibraryFixtures(filesystem)
+    testSetup.selectLibraryFixture(libraryPath)
     /** Real UI actions must persist through clearing the main and renderer caches. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
-    /** Both workspaces append a distinct routine starter to their original order. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
+    /** Both libraries append a distinct routine starter to their original order. */
     const originalOrder = [...COMBINED_ALPHABETICAL_IDS, (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id]
     const otherOrder = [...COMBINED_ALPHABETICAL_IDS].reverse()
-    expect(await readWorkspacePromptCollectionIds(electronApp, workspacePath)).toEqual(originalOrder)
-    expect((await runSqlQuery(electronApp, "SELECT DISTINCT storage_scope FROM workspace_state WHERE state_type = 'collection-order'")).rows).toEqual([{ storage_scope: 'user-specific' }])
+    expect(await readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual(originalOrder)
+    expect((await runSqlQuery(electronApp, "SELECT DISTINCT storage_scope FROM library_state WHERE state_type = 'collection-order'")).rows).toEqual([{ storage_scope: 'user-specific' }])
 
     await testHelpers.navigateToPromptCollections('Zulu Display')
     await mainWindow.getByTestId('sidebar-collection-overview-button').click()
@@ -116,54 +116,54 @@ describe('Prompt Collection Order', () => {
     await mainWindow.getByTestId('rename-prompt-collection-name-input').fill('Zzz Renamed')
     await mainWindow.getByTestId('rename-prompt-collection-button').click()
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Zzz Renamed')
-    expect(await readWorkspacePromptCollectionIds(electronApp, workspacePath)).toEqual(originalOrder)
+    expect(await readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual(originalOrder)
 
     await showCollectionBrowser(mainWindow)
     await openCollectionCreation(mainWindow, 'template')
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('New Collection')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
-    await expect.poll(() => readWorkspacePromptCollectionIds(electronApp, workspacePath)).toEqual([
+    await expect.poll(() => readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual([
       expect.any(String), ...originalOrder
     ])
-    /** Captured stable IDs must survive opening a workspace with conflicting orders. */
-    const savedIds = await readWorkspacePromptCollectionIds(electronApp, workspacePath)
-    for (const path of [otherPath, workspacePath]) {
+    /** Captured stable IDs must survive opening a library with conflicting orders. */
+    const savedIds = await readLibraryPromptCollectionIds(electronApp, libraryPath)
+    for (const path of [otherPath, libraryPath]) {
       await testHelpers.navigateToHomeScreen()
-      await testHelpers.clearWorkspaceViaUI()
-      testSetup.selectWorkspaceFixture(path)
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.clearLibraryViaUI()
+      testSetup.selectLibraryFixture(path)
+      await testHelpers.setupLibraryViaUI()
       if (path === otherPath) otherOrder.push((await findCollection(electronApp, 'MyRoutines', 'routine'))!.id)
       await expect.poll(() => readPromptCollectionDropdownItemTestIds(mainWindow)).toEqual(
         (path === otherPath ? otherOrder : savedIds).map((id) => `${PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX}${id}`)
       )
       await mainWindow.keyboard.press('Escape')
     }
-    expect(await readWorkspacePromptCollectionIds(electronApp, otherPath)).toEqual(otherOrder)
+    expect(await readLibraryPromptCollectionIds(electronApp, otherPath)).toEqual(otherOrder)
   })
 
   test('rolls back the SQLite order and collection creation when the collection-order write fails', async ({ electronApp, testSetup }) => {
     /** The favorites write follows the order write, so the order must roll back when it fails. */
-    const workspacePath = '/ws/sqlite-order-rollback'
-    testSetup.setWorkspaceFixtures(createCombinedCollectionWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/sqlite-order-rollback'
+    testSetup.setLibraryFixtures(createCombinedCollectionLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
     /** Creation uses the real mutation and staged filesystem commit. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Prompt Alpha')
-    await runSqlStatement(electronApp, `CREATE TRIGGER reject_collection_order BEFORE INSERT ON workspace_state
+    await runSqlStatement(electronApp, `CREATE TRIGGER reject_collection_order BEFORE INSERT ON library_state
       WHEN NEW.state_type = 'collection-order' BEGIN SELECT RAISE(ABORT, 'Controlled collection order failure'); END`)
     await showCollectionBrowser(mainWindow)
     await openCollectionCreation(mainWindow)
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('Retry Collection')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
     await expect(mainWindow.getByTestId('create-prompt-collection-name-error')).toBeVisible()
-    expect(await readWorkspacePromptCollectionIds(electronApp, workspacePath)).toEqual([...COMBINED_ALPHABETICAL_IDS, (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id])
+    expect(await readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual([...COMBINED_ALPHABETICAL_IDS, (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id])
     expect(await findCollection(electronApp, 'RetryCollection').then(Boolean)).toBe(false)
     await runSqlStatement(electronApp, 'DROP TRIGGER reject_collection_order')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
     // The successful retry opens the created collection.
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Retry Collection')
-    await expect.poll(() => readWorkspacePromptCollectionIds(electronApp, workspacePath)).toEqual([
+    await expect.poll(() => readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual([
       expect.any(String), ...COMBINED_ALPHABETICAL_IDS, expect.stringMatching(/^[a-f0-9]{32}$/)
     ])
     expect(await findCollection(electronApp, 'RetryCollection').then(Boolean)).toBe(true)
@@ -175,24 +175,24 @@ describe('Prompt Collection Order', () => {
     electronApp,
     testSetup
   }) => {
-    const filesystem = createWorkspaceWithCollections(COLLECTION_ORDER_WORKSPACE_PATH, [
+    const filesystem = createLibraryWithCollections(COLLECTION_ORDER_LIBRARY_PATH, [
       { folderName: 'zeta', displayName: 'Zeta', promptCollectionId: 'collection-zeta' },
       { folderName: 'Alpha', displayName: 'Alpha', promptCollectionId: 'collection-alpha' },
       { folderName: 'middle', displayName: 'Middle', promptCollectionId: 'collection-middle' },
       { folderName: 'beta', displayName: 'Beta', promptCollectionId: 'collection-beta' }
     ])
-    await seedWorkspaceState(electronApp, createDeterministicId(COLLECTION_ORDER_WORKSPACE_PATH), 'collection-order', createDeterministicId(`${COLLECTION_ORDER_WORKSPACE_PATH}:DefaultProject`), {
+    await seedLibraryState(electronApp, createDeterministicId(COLLECTION_ORDER_LIBRARY_PATH), 'collection-order', createDeterministicId(`${COLLECTION_ORDER_LIBRARY_PATH}:DefaultProject`), {
       entries: ['missing-collection', 'collection-middle', 'collection-middle', 'collection-zeta'].map((id) => ({ kind: 'collection', id }))
     })
 
-    testSetup.setWorkspaceFixtures(filesystem)
-    testSetup.selectWorkspaceFixture(COLLECTION_ORDER_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(filesystem)
+    testSetup.selectLibraryFixture(COLLECTION_ORDER_LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
     /** The fixture places the project's routine collection last. */
     const routineId = (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id
 
@@ -206,10 +206,10 @@ describe('Prompt Collection Order', () => {
         `new-tab-collection-${routineId}`
       ])
     await expect(
-      await readWorkspacePromptCollectionIds(electronApp, COLLECTION_ORDER_WORKSPACE_PATH)
+      await readLibraryPromptCollectionIds(electronApp, COLLECTION_ORDER_LIBRARY_PATH)
     ).toEqual(['collection-middle', 'collection-zeta', 'collection-alpha', 'collection-beta', routineId])
     await expect(
-      await readWorkspacePromptCollectionEntries(electronApp, COLLECTION_ORDER_WORKSPACE_PATH)
+      await readLibraryPromptCollectionEntries(electronApp, COLLECTION_ORDER_LIBRARY_PATH)
     ).toEqual(
       ['collection-middle', 'collection-zeta', 'collection-alpha', 'collection-beta', routineId].map((id) => ({
         kind: 'collection',
@@ -225,23 +225,23 @@ describe('Prompt Collection Order', () => {
     electronApp,
     testSetup
   }) => {
-    const filesystem = createCombinedCollectionWorkspace(COMBINED_REPAIR_WORKSPACE_PATH)
+    const filesystem = createCombinedCollectionLibrary(COMBINED_REPAIR_LIBRARY_PATH)
 
 
 
-    testSetup.setWorkspaceFixtures(filesystem)
-    testSetup.selectWorkspaceFixture(COMBINED_REPAIR_WORKSPACE_PATH)
-    await testSetup.prepareWorkspaceFixture(COMBINED_REPAIR_WORKSPACE_PATH)
-    await runSqlStatement(electronApp, "DELETE FROM workspace_state WHERE state_type = 'collection-order'")
+    testSetup.setLibraryFixtures(filesystem)
+    testSetup.selectLibraryFixture(COMBINED_REPAIR_LIBRARY_PATH)
+    await testSetup.prepareLibraryFixture(COMBINED_REPAIR_LIBRARY_PATH)
+    await runSqlStatement(electronApp, "DELETE FROM library_state WHERE state_type = 'collection-order'")
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     const routineId = (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id
     const initial = ['prompt-alpha', 'template-alpha', 'template-beta', routineId, 'prompt-zulu']
     await expect
-      .poll(async () => await readWorkspacePromptCollectionIds(electronApp, COMBINED_REPAIR_WORKSPACE_PATH))
+      .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
       .toEqual(initial)
     await expect
       .poll(async () => await readPromptCollectionDropdownItemTestIds(mainWindow))
@@ -253,7 +253,7 @@ describe('Prompt Collection Order', () => {
     await moveActiveDragToTarget(mainWindow, promptCollectionDropdownItemSelector('prompt-alpha'), 'center', 'left')
     await finishActiveDrag(mainWindow)
     await expect
-      .poll(async () => await readWorkspacePromptCollectionIds(electronApp, COMBINED_REPAIR_WORKSPACE_PATH))
+      .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
       .toEqual(['template-beta', 'prompt-alpha', 'template-alpha', routineId, 'prompt-zulu'])
   })
 
@@ -261,19 +261,19 @@ describe('Prompt Collection Order', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithCollections(CREATE_COLLECTION_WORKSPACE_PATH, [
+    testSetup.setLibraryFixtures(
+      createLibraryWithCollections(CREATE_COLLECTION_LIBRARY_PATH, [
         { folderName: 'Alpha', displayName: 'Alpha', promptCollectionId: 'collection-alpha' },
         { folderName: 'Beta', displayName: 'Beta', promptCollectionId: 'collection-beta' }
       ])
     )
-    testSetup.selectWorkspaceFixture(CREATE_COLLECTION_WORKSPACE_PATH)
+    testSetup.selectLibraryFixture(CREATE_COLLECTION_LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
     /** The fixture places the project's routine collection last. */
     const routineId = (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id
 
@@ -292,7 +292,7 @@ describe('Prompt Collection Order', () => {
       ])
     await expect
       .poll(
-        async () => await readWorkspacePromptCollectionIds(electronApp, CREATE_COLLECTION_WORKSPACE_PATH)
+        async () => await readLibraryPromptCollectionIds(electronApp, CREATE_COLLECTION_LIBRARY_PATH)
       )
       .toEqual([expect.not.stringMatching(/^collection-(alpha|beta)$/), 'collection-alpha', 'collection-beta', routineId])
   })

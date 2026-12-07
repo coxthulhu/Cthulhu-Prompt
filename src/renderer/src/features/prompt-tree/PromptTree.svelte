@@ -36,9 +36,9 @@
     type PromptNavigationTarget
   } from '@renderer/app/PromptNavigationContext.svelte.ts'
   import type { ConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
-  import { getWorkspaceSelectionContext } from '@renderer/app/WorkspaceSelectionContext'
+  import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
   import {
-    lookupWorkspacePersistedCategoryTreeExpandedState,
+    lookupLibraryPersistedCategoryTreeExpandedState,
     setCategoryTreeExpandedStateWithAutosave,
     setPromptCollectionSelectedEntryIdWithAutosave
   } from '@renderer/data/UiState/TabViewState'
@@ -84,7 +84,7 @@
   import { createBlankPromptTemplateInCollection } from '../prompt-collections/createBlankPromptTemplateInCollection'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '../prompt-collections/promptCollectionScrollOffsets'
 
-  type CollectionListState = 'no-workspace' | 'loading' | 'empty' | 'ready'
+  type CollectionListState = 'no-library' | 'loading' | 'empty' | 'ready'
   type PromptTreeBulkExpansionRequest = {
     /** Exact category workflow receiving this toolbar request. */
     statusFolderId: PromptCollectionScreenMode
@@ -126,7 +126,7 @@
   const promptNavigation = getPromptNavigationContext()
   /** Capture this tab's view so unmount callbacks cannot write into its next screen. */
   const tabView = getTabStateContext()!.view
-  const workspaceSelection = getWorkspaceSelectionContext()
+  const librarySelection = getLibrarySelectionContext()
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
   const promptClientStateQuery = liveCollections.promptClientStates
@@ -264,7 +264,7 @@
   /** Category-only target state keyed by the virtual row that owns each boundary. */
   const promptTreeCategoryDroppableState = createDroppableStateRegistry<string>()
   const getCategoryTreeExpandedStateKey = (categoryId: string): string =>
-    `${workspaceSelection.selectedWorkspaceId ?? 'no-workspace'}:${categoryId}`
+    `${librarySelection.selectedLibraryId ?? 'no-library'}:${categoryId}`
 
   const getPromptTreeCategoryExpandedState = (categoryId: string): boolean => {
     const stateKey = getCategoryTreeExpandedStateKey(categoryId)
@@ -273,13 +273,13 @@
       return localState
     }
 
-    const workspaceId = workspaceSelection.selectedWorkspaceId
-    if (!workspaceId) {
+    const libraryId = librarySelection.selectedLibraryId
+    if (!libraryId) {
       return true
     }
 
     return (
-      lookupWorkspacePersistedCategoryTreeExpandedState(tabView, categoryId) ??
+      lookupLibraryPersistedCategoryTreeExpandedState(tabView, categoryId) ??
       true
     )
   }
@@ -295,8 +295,8 @@
       [stateKey]: isExpanded
     }
 
-    const workspaceId = workspaceSelection.selectedWorkspaceId
-    if (workspaceId) {
+    const libraryId = librarySelection.selectedLibraryId
+    if (libraryId) {
       setCategoryTreeExpandedStateWithAutosave(tabView, categoryId, isExpanded)
     }
   }
@@ -589,9 +589,9 @@
       treeExpansion: 'owner'
     })
 
-    /** Selected workspace whose category selection is persisted. */
-    const workspaceId = workspaceSelection.selectedWorkspaceId
-    if (workspaceId) {
+    /** Selected library whose category selection is persisted. */
+    const libraryId = librarySelection.selectedLibraryId
+    if (libraryId) {
       setPromptCollectionSelectedEntryIdWithAutosave(
         tabView,
         collection.id,

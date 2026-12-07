@@ -6,16 +6,16 @@
   /** Sidebar host that renders the content of the active sidebar mode. */
   let {
     mode,
-    isWorkspaceReady,
-    isWorkspaceLoading,
+    isLibraryReady,
+    isLibraryLoading,
     onScreenCollectionSelect,
     onDeleteSelectedPromptCollection,
     onShowAll
   }: {
     /** Active sidebar mode, chosen by the active screen. */
     mode: SidebarMode
-    isWorkspaceReady: boolean
-    isWorkspaceLoading: boolean
+    isLibraryReady: boolean
+    isLibraryLoading: boolean
     /** Navigates to a collection selected from a collection mode. */
     onScreenCollectionSelect: (collectionId: string) => void
     /** Opens the screen-owned deletion flow for a collection mode's selected collection. */
@@ -33,8 +33,8 @@
       <CollectionSidebar
         title={mode.title}
         modeData={mode.data}
-        {isWorkspaceReady}
-        {isWorkspaceLoading}
+        {isLibraryReady}
+        {isLibraryLoading}
         {onScreenCollectionSelect}
         {onDeleteSelectedPromptCollection}
         {onShowAll}

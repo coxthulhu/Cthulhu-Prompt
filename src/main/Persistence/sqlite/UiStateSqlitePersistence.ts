@@ -4,31 +4,31 @@ import {
   type UserPersistence
 } from '@shared/domain/user-persistence/UserPersistence'
 import type {
-  WorkspaceUiState
+  LibraryUiState
 } from '@shared/domain/ui-state/UiState'
 import { readTabSession, writeTabSession } from './TabSessionPersistence'
-import { WorkspaceStateDataAccess } from './WorkspaceStateDataAccess'
+import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 import { UserPersistenceDataAccess } from './UserPersistenceDataAccess'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
 
 /** Empty location metadata used by authoritative records stored directly in SQLite. */
 export type SqlitePersistenceFields = Record<string, never>
 
-/** Two workspace-scoped ID components decoded from a composite authoritative key. */
-type WorkspaceCompositeKey = {
-  workspaceId: string
+/** Two library-scoped ID components decoded from a composite authoritative key. */
+type LibraryCompositeKey = {
+  libraryId: string
   localId: string
 }
 
-/** Splits a workspace-scoped authoritative key at its first separator. */
-const parseWorkspaceCompositeKey = (id: string): WorkspaceCompositeKey => {
-  /** Separator between the workspace ID and collection-local ID. */
+/** Splits a library-scoped authoritative key at its first separator. */
+const parseLibraryCompositeKey = (id: string): LibraryCompositeKey => {
+  /** Separator between the library ID and collection-local ID. */
   const separatorIndex = id.indexOf(':')
   if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
-    throw new Error(`Invalid workspace-scoped UI-state ID: ${id}`)
+    throw new Error(`Invalid library-scoped UI-state ID: ${id}`)
   }
   return {
-    workspaceId: id.slice(0, separatorIndex),
+    libraryId: id.slice(0, separatorIndex),
     localId: id.slice(separatorIndex + 1)
   }
 }
@@ -47,15 +47,15 @@ export const userPersistenceSqlitePersistence: SqlitePersistenceLayer<
   }
 }
 
-/** SQLite adapter for workspace navigation, which follows the user. */
-export const workspaceUiStateSqlitePersistence: SqlitePersistenceLayer<WorkspaceUiState, SqlitePersistenceFields> = {
+/** SQLite adapter for library navigation, which follows the user. */
+export const libraryUiStateSqlitePersistence: SqlitePersistenceLayer<LibraryUiState, SqlitePersistenceFields> = {
   kind: 'sqlite',
   query: readTabSession,
-  command: (workspaceId, transition) => {
+  command: (libraryId, transition) => {
     if (transition.after) writeTabSession(transition.after.data)
     else {
-      WorkspaceStateDataAccess.delete(workspaceId, 'tab-session-user', null)
-      WorkspaceStateDataAccess.delete(workspaceId, 'tab-session-machine', null)
+      LibraryStateDataAccess.delete(libraryId, 'tab-session-user', null)
+      LibraryStateDataAccess.delete(libraryId, 'tab-session-machine', null)
     }
   }
 }
@@ -64,16 +64,16 @@ export const workspaceUiStateSqlitePersistence: SqlitePersistenceLayer<Workspace
 export const attachedNoteUiStateSqlitePersistence: SqlitePersistenceLayer<AttachedNoteUiState, SqlitePersistenceFields> = {
   kind: 'sqlite',
   query: (id) => {
-    /** Composite identity scopes each preference to its workspace and note. */
-    const { workspaceId, localId: noteId } = parseWorkspaceCompositeKey(id)
+    /** Composite identity scopes each preference to its library and note. */
+    const { libraryId, localId: noteId } = parseLibraryCompositeKey(id)
     /** Missing rows leave the attachment hidden by default. */
-    const state = WorkspaceStateDataAccess.read(workspaceId, 'attached-note', noteId)
-    return state ? { workspaceId, noteId, ...state } : null
+    const state = LibraryStateDataAccess.read(libraryId, 'attached-note', noteId)
+    return state ? { libraryId, noteId, ...state } : null
   },
   command: (id, transition) => {
     /** Identity comes from the authoritative target. */
-    const { workspaceId, localId: noteId } = parseWorkspaceCompositeKey(id)
-    if (transition.after) WorkspaceStateDataAccess.write(workspaceId, 'attached-note', noteId, { visible: transition.after.data.visible })
-    else WorkspaceStateDataAccess.delete(workspaceId, 'attached-note', noteId)
+    const { libraryId, localId: noteId } = parseLibraryCompositeKey(id)
+    if (transition.after) LibraryStateDataAccess.write(libraryId, 'attached-note', noteId, { visible: transition.after.data.visible })
+    else LibraryStateDataAccess.delete(libraryId, 'attached-note', noteId)
   }
 }

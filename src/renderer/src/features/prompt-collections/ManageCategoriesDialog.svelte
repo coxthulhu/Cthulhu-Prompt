@@ -45,7 +45,7 @@
     categories: Category[]
     collectionDisplayName: string
     contentKind: PromptCollectionKind
-    isWorkspaceReady: boolean
+    isLibraryReady: boolean
     onsubmit: (categories: ManagedCategoryInput[]) => Promise<boolean>
   }
 
@@ -54,7 +54,7 @@
     categories,
     collectionDisplayName,
     contentKind,
-    isWorkspaceReady,
+    isLibraryReady,
     onsubmit
   }: Props = $props()
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
@@ -167,9 +167,9 @@
       normalizedDrafts.filter((draft) => draft.displayName || draft.shortDescription || draft.description)
     ) !== JSON.stringify(normalizedOriginalCategories)
   )
-  /** Submission availability after workspace, change, and draft validation. */
+  /** Submission availability after library, change, and draft validation. */
   const canSubmit = $derived(
-    isWorkspaceReady && !isSubmitting && hasChanges && areDraftsValid
+    isLibraryReady && !isSubmitting && hasChanges && areDraftsValid
   )
 
   /** Replaces transient dialog state with a fresh snapshot of authoritative categories. */
@@ -196,7 +196,7 @@
   export const openDialog = (
     options: ManageCategoriesDialogOpenOptions = {}
   ): void => {
-    if (!isWorkspaceReady) return
+    if (!isLibraryReady) return
     initializeDrafts()
     editorSessionId += 1
     selectedId = options.categoryId && drafts.some((draft) => draft.id === options.categoryId)

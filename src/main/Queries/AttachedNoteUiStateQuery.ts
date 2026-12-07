@@ -3,10 +3,10 @@ import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import { data } from '../Data/Data'
 
 /** Hydrates saved visibility for attached notes, including finalized owners. */
-export const loadAttachedNoteUiStates = async (workspaceId: string, noteIds: string[]): Promise<RevisionEnvelope<AttachedNoteUiState>[]> => {
+export const loadAttachedNoteUiStates = async (libraryId: string, noteIds: string[]): Promise<RevisionEnvelope<AttachedNoteUiState>[]> => {
   /** Only attached records can have meaningful visibility. */
   const ids = noteIds.filter((id) => data.note.committedStore.getEntry(id)?.committed.kind === 'attached')
-    .map((id) => createAttachedNoteUiStateKey(workspaceId, id))
+    .map((id) => createAttachedNoteUiStateKey(libraryId, id))
   await Promise.all(ids.filter((id) => !data.attachedNoteUiState.committedStore.getEntry(id))
     .map((id) => data.attachedNoteUiState.loadDataFromPersistence(id, {})))
   return ids.flatMap((id) => {

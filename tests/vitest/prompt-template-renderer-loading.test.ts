@@ -3,7 +3,7 @@ import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collectio
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { createPromptTemplateSummary } from '@shared/domain/prompt-template/PromptTemplate'
-import { loadWorkspaceByPath } from '@renderer/data/Queries/WorkspaceQuery'
+import { loadLibraryByPath } from '@renderer/data/Queries/LibraryQuery'
 import { loadPromptCollectionInitial } from '@renderer/data/Queries/PromptCollectionQuery'
 import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
@@ -28,16 +28,16 @@ describe('prompt template renderer loading', () => {
     }
   })
 
-  it('stores full workspace templates and template edit markers in the renderer', async () => {
+  it('stores full library templates and template edit markers in the renderer', async () => {
     ipcInvokeWithPayload.mockResolvedValue({
       success: true,
-      workspace: {
-        id: 'renderer-template-workspace',
+      library: {
+        id: 'renderer-template-library',
         revision: 0,
         data: {
-          id: 'renderer-template-workspace',
-          workspacePath: 'C:\\Templates',
-          workspaceName: 'Templates',
+          id: 'renderer-template-library',
+          libraryPath: 'C:\\Templates',
+          libraryName: 'Templates',
           /** Existing fixtures start without user favorites. */
           projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: 'renderer-template-collection' }] }]
@@ -87,7 +87,7 @@ describe('prompt template renderer loading', () => {
       ]
     })
 
-    await loadWorkspaceByPath('C:\\Templates\\Templates.cthulhuprompt')
+    await loadLibraryByPath('C:\\Templates\\Templates.cthulhuprompt')
 
     expect(promptTemplatesCollection.get('renderer-template')).toMatchObject({
       id: 'renderer-template',
@@ -118,7 +118,7 @@ describe('prompt template renderer loading', () => {
     promptCollectionClientStateCollection.update('renderer-template-collection', (clientState) => {
       clientState.hasLoadedInitialData = true
     })
-    await loadWorkspaceByPath('C:\\Templates\\Templates.cthulhuprompt')
+    await loadLibraryByPath('C:\\Templates\\Templates.cthulhuprompt')
     expect(promptCollectionClientStateCollection.get('renderer-template-collection')).toMatchObject({
       hasLoadedInitialData: true
     })
@@ -206,10 +206,10 @@ describe('prompt template renderer loading', () => {
       ]
     })
 
-    await loadPromptCollectionInitial('renderer-template-workspace', 'renderer-template-collection')
+    await loadPromptCollectionInitial('renderer-template-library', 'renderer-template-collection')
 
     expect(ipcInvokeWithPayload).toHaveBeenCalledWith('load-prompt-collection-initial', {
-      workspaceId: 'renderer-template-workspace',
+      libraryId: 'renderer-template-library',
       promptCollectionId: 'renderer-template-collection'
     })
 

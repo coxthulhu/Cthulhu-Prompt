@@ -6,13 +6,13 @@ import { setSettingsCollapsedSectionIdsWithAutosave } from '@renderer/data/UiSta
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
 import { PROMPT_STATUS_FOLDER_REGISTRY, type PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
-import { createCollectionViewState, createWorkspaceTab, type WorkspaceTab } from '@shared/domain/ui-state/TabSession'
+import { createCollectionViewState, createLibraryTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
 import { createPromptNavigationContextValue } from '@renderer/app/PromptNavigationContext.svelte.ts'
 import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
 import type { ManageCategoriesDialogOpenOptions } from '@renderer/features/prompt-collections/ManageCategoriesDialog.svelte'
 import { settingsTreeSections } from '@renderer/features/settings/settingsTreeSections'
 
-/** Sidebar modes available beside fixed screens and workspace tabs. */
+/** Sidebar modes available beside fixed screens and library tabs. */
 export enum SidebarModeId {
   Collection = 'collection',
   Settings = 'settings'
@@ -33,8 +33,8 @@ export const getTabStateContext = (): CollectionSidebarModeData | undefined => g
 
 /** One tab's navigation and independently persisted view state. */
 export class CollectionSidebarModeData {
-  /** Serializable location observed by the workspace session autosave. */
-  record = $state<WorkspaceTab>(createWorkspaceTab(''))
+  /** Serializable location observed by the library session autosave. */
+  record = $state<LibraryTab>(createLibraryTab(''))
   /** Transient reveal requests and selection belong to this tab alone. */
   readonly navigation = createPromptNavigationContextValue()
   /** Called before a collection view is closed, including entry into single-prompt mode. */
@@ -43,7 +43,7 @@ export class CollectionSidebarModeData {
   private collectionDialogs: CollectionDialogOpeners | null = null
 
   /** Seeds the tab from its saved record and installs the session-owned close rule. */
-  constructor(record = createWorkspaceTab(''), onCloseCollection = () => {}) {
+  constructor(record = createLibraryTab(''), onCloseCollection = () => {}) {
     this.record = record
     this.onCloseCollection = onCloseCollection
   }

@@ -14,13 +14,13 @@ Put renderer load functions under `src/renderer/src/data/Queries` and use the sh
 
 ```ts
 export const loadPromptCollectionInitial = async (
-  workspaceId: string,
+  libraryId: string,
   promptCollectionId: string
 ): Promise<void> => {
   const result = await runLoad(() =>
     ipcInvokeWithPayload<LoadPromptCollectionInitialResult, LoadPromptCollectionInitialPayload>(
       'load-prompt-collection-initial',
-      { workspaceId, promptCollectionId }
+      { libraryId, promptCollectionId }
     )
   )
 
@@ -37,7 +37,7 @@ Wrap loads with `runLoad` so unsuccessful `IpcResult` values become thrown error
 Responses contain authoritative revision envelopes. Apply them with revision collection utilities:
 
 ```ts
-workspaceCollection.utils.upsertAuthoritative(result.workspace)
+libraryCollection.utils.upsertAuthoritative(result.library)
 promptCollectionsCollection.utils.upsertManyAuthoritative(result.promptCollections)
 promptsCollection.utils.upsertManyAuthoritative(promptSnapshots)
 ```
@@ -50,7 +50,7 @@ The revision adapter ignores stale snapshots. Prompt loads additionally allow a 
 
 Normalize IPC data before authoritative insertion when the shared domain has distinct renderer representations:
 
-- Use `createPromptSummary` for workspace-level prompt lists.
+- Use `createPromptSummary` for library-level prompt lists.
 - Use `createPromptFull` for prompt-collection initial loads and mutation responses.
 - Use the equivalent prompt-template constructor when loading template summaries.
 - Serialize full prompt data with the established persisted conversion before mutation IPC.
@@ -81,7 +81,7 @@ For graph or subset reloads:
 
 Reconcile only the entities owned by the load contract. For example, the current prompt-collection initial load prunes removed prompts and prompt client state, while other associated collections have their own lifecycle. Do not infer cross-entity deletes that the response does not establish.
 
-Do not clear whole authoritative singleton collections when switching or reloading a workspace; preserve revision-aware reconciliation and delete only records proven absent. Workspace-scoped client-state collections are cleared through `WorkspaceStoreBridge.ts` after their autosaves flush.
+Do not clear whole authoritative singleton collections when switching or reloading a library; preserve revision-aware reconciliation and delete only records proven absent. Library-scoped client-state collections are cleared through `LibraryStoreBridge.ts` after their autosaves flush.
 
 ## Main-Process Companion Work
 
@@ -100,8 +100,8 @@ For mutation command/parser/planner registration, target/revision conflicts, ato
 ## Loading Boundaries
 
 - Load system settings and user persistence before the first Svelte mount in `main.ts`.
-- Load workspaces on explicit select/create/restore flows.
-- Load full prompt-collection data on navigation, while workspace loads retain prompt summaries.
+- Load libraries on explicit select/create/restore flows.
+- Load full prompt-collection data on navigation, while library loads retain prompt summaries.
 - Track active request IDs and feature loading/error state in the owning Svelte component or controller.
 - Do not rely on revision collection `isReady()` or live-query `isLoading` for IPC requests made outside collection sync.
 

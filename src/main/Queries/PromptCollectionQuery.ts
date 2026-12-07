@@ -27,9 +27,9 @@ export const loadPromptCollectionInitialData = async (
     return { success: false, error: 'Collection not loaded' }
   }
 
-  if (!data.workspace.committedStore.getEntry(payload.workspaceId)?.committed.projects.some((project) =>
+  if (!data.library.committedStore.getEntry(payload.libraryId)?.committed.projects.some((project) =>
     project.collectionEntries.some((entry) => entry.id === payload.promptCollectionId))) {
-    return { success: false, error: 'Collection does not belong to the workspace' }
+    return { success: false, error: 'Collection does not belong to the library' }
   }
 
   try {
@@ -58,7 +58,7 @@ export const loadPromptCollectionInitialData = async (
       categories,
       prompts,
       promptTemplates,
-      attachedNoteUiStates: await loadAttachedNoteUiStates(payload.workspaceId, noteIds),
+      attachedNoteUiStates: await loadAttachedNoteUiStates(payload.libraryId, noteIds),
       notes: noteIds.flatMap((id) => {
         /** Loaded note snapshot carries full text for future editors. */
         const entry = data.note.committedStore.getEntry(id)

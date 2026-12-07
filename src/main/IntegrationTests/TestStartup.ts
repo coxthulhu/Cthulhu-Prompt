@@ -1,4 +1,4 @@
-import { publishWorkspace, type WorkspaceContents } from '../Persistence/sqlite/WorkspaceDatabase'
+import { publishLibrary, type LibraryContents } from '../Persistence/sqlite/LibraryDatabase'
 import { app, ipcMain, BrowserWindow, screen } from 'electron'
 import { Volume } from 'memfs'
 import { startupNormally } from '../NormalStartup'
@@ -270,13 +270,13 @@ export function setupTestStartupListener(): void {
       })
     }
   })
-  // Publish test records without disturbing the currently attached workspace.
-  ;(app as any).on('test-prepare-workspace', (source: WorkspaceContents, ready: (path: string) => void) => {
-    ready(publishWorkspace(source))
+  // Publish test records without disturbing the currently attached library.
+  ;(app as any).on('test-prepare-library', (source: LibraryContents, ready: (path: string) => void) => {
+    ready(publishLibrary(source))
   })
   ;(app as any).on('test-setup-file-dialog', (results: string[] | null) => {
     testFixtures.fileDialogResults = results ?? undefined
-    // Apply replacement dialog selections while Electron stays running during workspace tests.
+    // Apply replacement dialog selections while Electron stays running during library tests.
     // Null restores the real provider so tests can stub only Electron's native dialog boundary.
     setDialogProvider(results === null ? undefined : createTestDialogProvider(results))
   })

@@ -31,11 +31,11 @@ const getActivePromptTreeEntryTestId = async (mainWindow: Page): Promise<string 
 
 describe('Prompt collections measured heights', () => {
   test('persists measured padding after navigation', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'long-wrapped-lines' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(MEASUREMENT_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
@@ -66,11 +66,11 @@ describe('Prompt collections measured heights', () => {
   })
 
   test('keeps measured height cached after editing and navigation', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
@@ -105,11 +105,11 @@ describe('Prompt collections measured heights', () => {
   test('restores prompt collection scroll position after navigation and collection switches', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
@@ -152,11 +152,11 @@ describe('Prompt collections measured heights', () => {
   test('restores prompt tree selection after tiny scroll navigation restore', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })

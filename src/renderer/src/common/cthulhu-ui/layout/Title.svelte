@@ -3,7 +3,7 @@
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
 
   /** Text size and treatment of a title. */
-  export type TitleVariant = 'page' | 'small' | 'card' | 'dialog' | 'row' | 'workspace'
+  export type TitleVariant = 'page' | 'small' | 'card' | 'dialog' | 'row' | 'library'
 
   const textClasses: Record<TitleVariant, string> = {
     page: 'text-3xl leading-9',
@@ -11,7 +11,7 @@
     card: 'text-lg',
     dialog: 'text-lg',
     row: 'text-base',
-    workspace: 'text-2xl leading-8'
+    library: 'text-2xl leading-8'
   }
 
   type Props = HTMLAttributes<HTMLDivElement> & {
@@ -37,7 +37,7 @@
       [data-variant='small'],
       [data-variant='card'],
       [data-variant='dialog'],
-      [data-variant='workspace']
+      [data-variant='library']
     ) {
     color: var(--ui-normal-text);
   }
@@ -46,18 +46,18 @@
       [data-variant='page'],
       [data-variant='dialog'],
       [data-variant='row'],
-      [data-variant='workspace']
+      [data-variant='library']
     ) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .cthulhuUiTitle:is([data-variant='page'], [data-variant='row'], [data-variant='workspace']) {
+  .cthulhuUiTitle:is([data-variant='page'], [data-variant='row'], [data-variant='library']) {
     min-width: 0;
   }
 
-  .cthulhuUiTitle:is([data-variant='page'], [data-variant='workspace']) {
+  .cthulhuUiTitle:is([data-variant='page'], [data-variant='library']) {
     letter-spacing: -0.03em;
   }
 

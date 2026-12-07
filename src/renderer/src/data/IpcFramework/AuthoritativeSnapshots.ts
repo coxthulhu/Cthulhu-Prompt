@@ -13,8 +13,8 @@ import { promptTemplateClientState } from '@renderer/data/UiState/client-state/P
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
-import { workspaceUiStateCollection } from '@renderer/data/Collections/WorkspaceUiStateCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
+import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { clearPromptEditorMeasuredHeight } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 
 /** Returns the renderer collection owning one registered entity's authoritative revision. */
@@ -26,8 +26,8 @@ export const getRendererRevisionCollection = (entityType: DomainEntityType) => {
       return notesCollection
     case 'systemSettings':
       return systemSettingsCollection
-    case 'workspace':
-      return workspaceCollection
+    case 'library':
+      return libraryCollection
     case 'promptCollection':
       return promptCollectionsCollection
     case 'category':
@@ -38,8 +38,8 @@ export const getRendererRevisionCollection = (entityType: DomainEntityType) => {
       return promptTemplatesCollection
     case 'userPersistence':
       return userPersistenceCollection
-    case 'workspaceUiState':
-      return workspaceUiStateCollection
+    case 'libraryUiState':
+      return libraryUiStateCollection
   }
 }
 
@@ -68,8 +68,8 @@ const reconcileRendererAuthoritativeSnapshot = (
     case 'systemSettings':
       systemSettingsCollection.utils.upsertAuthoritative(snapshot)
       return
-    case 'workspace':
-      workspaceCollection.utils.upsertAuthoritative(snapshot)
+    case 'library':
+      libraryCollection.utils.upsertAuthoritative(snapshot)
       return
     case 'promptCollection':
       promptCollectionsCollection.utils.upsertAuthoritative(snapshot)
@@ -115,8 +115,8 @@ const reconcileRendererAuthoritativeSnapshot = (
     case 'userPersistence':
       userPersistenceCollection.utils.upsertAuthoritative(snapshot)
       return
-    case 'workspaceUiState':
-      workspaceUiStateCollection.utils.upsertAuthoritative(snapshot)
+    case 'libraryUiState':
+      libraryUiStateCollection.utils.upsertAuthoritative(snapshot)
       return
   }
 }

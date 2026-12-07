@@ -1,4 +1,4 @@
-import { contentPersistence } from '../Persistence/sqlite/WorkspaceDatabase'
+import { contentPersistence } from '../Persistence/sqlite/LibraryDatabase'
 import { createRevisionData } from './RevisionDataFactory'
 
 /** Placeholder category revision notification hook for future multi-window updates. */

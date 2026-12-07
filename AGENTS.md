@@ -7,18 +7,18 @@ This repository contains Cthulhu Prompt, an Electron application that stores and
 ## Major Application Components
 
 - **App Title Bar** — The custom Windows title bar holding the app icon, the Home, Settings, Mockups, and Test Screen buttons, the persisted work tabs and New Tab button, the App Updates button, and the window controls.
-- **App Sidebar** — The collapsible, resizable workspace panel that renders the active Collection or Settings sidebar beneath a shared title header; Home, New Tab, Mockups, and Test Screen hide it.
+- **App Sidebar** — The collapsible, resizable library panel that renders the active Collection or Settings sidebar beneath a shared title header; Home, New Tab, Mockups, and Test Screen hide it.
 - **Prompt Tree** — The folder-tree type component inside the App Sidebar that allows creating, reordering, and navigating to prompts/templates and italic standalone notes inside of a prompt/template collection.
-- **Home Screen** — Opens, creates, closes, and summarizes the current workspace.
-- **New Tab Screen** — Lists workspace projects and collections, offers project and collection management, and opens a clicked collection in that tab, including collections already open elsewhere; each tab retains its search and scroll position.
-- **Workspace Tab Session** — Restores each tab's collection, single prompt, and screen locations, and seeds newly opened collections from the most recently accessed collection tab or their last-closed location.
+- **Home Screen** — Opens, creates, closes, and summarizes the current library.
+- **New Tab Screen** — Lists library projects and collections, offers project and collection management, and opens a clicked collection in that tab, including collections already open elsewhere; each tab retains its search and scroll position.
+- **Library Tab Session** — Restores each tab's collection, single prompt, and screen locations, and seeds newly opened collections from the most recently accessed collection tab or their last-closed location.
 - **Prompt Collections Screen** — Manages and edits prompt collections, categories, prompts, and prompt templates.
 - **Single Prompt Screen** — Shows one prompt, template, or standalone note full screen beside the collection sidebar, with a resizable attached note and a path and Find scoped to that entry.
 - **System Settings Screen** — Configures prompt editor appearance and layout settings and displays application information.
 - **Tab Collection Sidebar** — The App Sidebar collection mode beside a work tab's collection or single-prompt screen, holding the collection's title, a Show All button that returns the tab to its New Tab screen, and the prompt tree with its button bar.
 - **Settings Sidebar** — The App Sidebar mode on the System Settings Screen that shows a settings tree that scrolls to each settings section and row.
 - **App Updates Popup** — Shows stable releases, checks for updates, and downloads and restarts installed Windows copies to update.
-- **Manage Projects Dialog** — Edits, creates, and deletes workspace projects as one batched save, opened from the New Tab screen's project controls.
+- **Manage Projects Dialog** — Edits, creates, and deletes library projects as one batched save, opened from the New Tab screen's project controls.
 - **Mockups Screen** — Provides a development-only interface for previewing UI mockups.
 - **Test Screen** — Provides a development-only interactive gallery for shared UI components.
 
@@ -59,7 +59,7 @@ When adding a new major application component or screen, add it to this list wit
 
 ## Project Structure & Module Organization
 
-- `src/main/` — Electron main process (IPC handlers, workspace/prompt APIs).
+- `src/main/` — Electron main process (IPC handlers, library/prompt APIs).
 - `src/preload/` — Safe bridge via `contextBridge` exposing `promptAPI`.
 - `src/renderer/` — Svelte + TypeScript UI. App source in `src/renderer/src` (components, stores, actions, contexts, styles).
 - `tests/vitest/` — Unit/integration tests (logic, filesystem with `memfs`).
@@ -96,7 +96,7 @@ Console/page errors captured during Playwright runs are written to `temp/test-re
 
 Only run the performance tests when the user explicitly gives permission. They render on the real GPU in a visible window maximized on the primary monitor and take several minutes, which significantly affects the machine. Use a 600000 ms timeout, and never run them alongside another Playwright command.
 
-- `tests/performance/PromptCollectionPerformance.spec.ts` holds every scenario and uses its own config, so the regular Playwright suite never runs it. Each run imports the fixture workspace into a real on-disk workspace database.
+- `tests/performance/PromptCollectionPerformance.spec.ts` holds every scenario and uses its own config, so the regular Playwright suite never runs it. Each run imports the fixture library into a real on-disk library database.
 - Each scenario runs three measured runs with minimal frame tracking, then a profiling run that records a DevTools performance trace with labelled transitions. There are no pass/fail thresholds.
 - `--no-profile` skips the profiling run when only checking baselines. `--scenario name` limits the run to that scenario and can be repeated. `--selector-stats` also records CSS selector statistics in the profiling run's trace, which slows that run, so compare its timings only with other selector-stats traces; the measured runs are unaffected.
 - `home-collection-switching` measures first opens and returns between Home and four large collection tabs, returns that switch directly from one tab to the next, and opening a collection from a new tab.
@@ -115,9 +115,9 @@ Only run the performance tests when the user explicitly gives permission. They r
 
 - Review similar tests in `tests/playwright`; copy the closest pattern.
 - Initialize: `const { test, describe, expect } = createPlaywrightTestSuite()`.
-- Select a workspace and start:
-  - `const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' | 'sample' | 'empty' | 'virtual' | 'height', path?: '/ws/...', autoSetup?: boolean } })`
-  - `autoSetup` defaults to true; set `false` and call `await testHelpers.setupWorkspaceViaUI()` to exercise the dialog.
+- Select a library and start:
+  - `const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' | 'sample' | 'empty' | 'virtual' | 'height', path?: '/libraries/...', autoSetup?: boolean } })`
+  - `autoSetup` defaults to true; set `false` and call `await testHelpers.setupLibraryViaUI()` to exercise the dialog.
 - Prefer `testHelpers` and `[data-testid=...]` selectors; avoid raw text when mapped.
 
 ```ts
@@ -125,9 +125,9 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('My Feature', () => {
-  test('works with a minimal workspace', async ({ testSetup }) => {
+  test('works with a minimal library', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.navigateToHomeScreen()
     await expect(mainWindow.locator('[data-testid="nav-button-home"]')).toBeVisible()

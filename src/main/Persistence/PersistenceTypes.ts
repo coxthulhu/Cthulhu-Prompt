@@ -12,7 +12,7 @@ export type PersistenceTransition<TData, TPersistenceFields> = {
   after: PersistenceRecord<TData, TPersistenceFields> | null
 }
 
-/** Workspace records and preferences are addressed by stable entity ID. */
+/** Library records and preferences are addressed by stable entity ID. */
 export type DomainPersistenceFieldsMap = Record<DomainEntityType, Record<string, never>>
 
 /** SQLite persistence queried by authoritative ID and changed through one database command. */

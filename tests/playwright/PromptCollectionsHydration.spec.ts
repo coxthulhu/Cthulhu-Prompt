@@ -225,11 +225,11 @@ const prepareUncappedSidebarBaseline = async (
 
 describe('Prompt Collection Hydration', () => {
   test('keeps scroll position at the top when loading tall prompts', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(LONG_COLLECTION_NAME)
 
@@ -244,7 +244,7 @@ describe('Prompt Collection Hydration', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+      library: { scenario: 'long-wrapped-lines' }
     })
 
     await testHelpers.navigateToPromptCollections(LONG_SINGLE_LINE_COLLECTION_NAME)
@@ -290,7 +290,7 @@ describe('Prompt Collection Hydration', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual-placeholder' }
+      library: { scenario: 'virtual-placeholder' }
     })
 
     await testHelpers.openPromptCollectionAndWaitForHydrationReady({
@@ -341,7 +341,7 @@ describe('Prompt Collection Hydration', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual-placeholder' }
+      library: { scenario: 'virtual-placeholder' }
     })
 
     await testHelpers.openPromptCollectionAndWaitForHydrationReady({
@@ -387,7 +387,7 @@ describe('Prompt Collection Hydration', () => {
   test('preserves the viewport position inside a wrapped prompt when collapsing the sidebar', async ({ testSetup }) => {
     /** Long single-line prompts wrap far beyond their initial height estimate at either width. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+      library: { scenario: 'long-wrapped-lines' }
     })
     await testHelpers.navigateToPromptCollections(LONG_SINGLE_LINE_COLLECTION_NAME)
     /** Selector for the first prompt's hydrated editor. */
@@ -446,7 +446,7 @@ describe('Prompt Collection Hydration', () => {
   }) => {
     /** Identical long prompts reach the editor height limit at both sidebar widths. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+      library: { scenario: 'long-wrapped-lines' }
     })
     // At this width the sidebar makes the prompt toolbar occupy a second line.
     await electronApp.evaluate(({ BrowserWindow }) => {
@@ -485,7 +485,7 @@ describe('Prompt Collection Hydration', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+      library: { scenario: 'long-wrapped-lines' }
     })
 
     await testHelpers.openPromptCollectionAndWaitForHydrationReady({
@@ -539,11 +539,11 @@ describe('Prompt Collection Hydration', () => {
   test('retains scroll anchor offset after hydration in long wrapped singles', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'long-wrapped-lines' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await mainWindow.waitForFunction(() => Boolean(window.svelteVirtualWindowTestControls))
     await mainWindow.evaluate(() => {

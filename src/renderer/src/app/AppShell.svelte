@@ -1,8 +1,8 @@
 <script lang="ts">
   import ManageProjectsDialog from '@renderer/features/projects/ManageProjectsDialog.svelte'
-  import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+  import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
   import { tick, untrack } from 'svelte'
-  import { clearWorkspaceMonacoModels } from '@renderer/common/Monaco'
+  import { clearLibraryMonacoModels } from '@renderer/common/Monaco'
   import { useLiveQuery } from '@tanstack/svelte-db'
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import ResizableSidebar from '@renderer/features/sidebar/ResizableSidebar.svelte'
@@ -27,36 +27,36 @@
     SidebarModeId,
     type SidebarMode
   } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
-  import type { WorkspaceSelectionResult } from '@renderer/features/workspace/types'
+  import type { LibrarySelectionResult } from '@renderer/features/library/types'
   import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
   import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-  import { workspaceUiStateCollection } from '@renderer/data/Collections/WorkspaceUiStateCollection'
+  import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
   import { setSystemSettingsContext, type SystemSettingsContext } from './systemSettingsContext'
   import { createLiveCollections, setLiveCollectionsContext } from './liveCollectionsContext'
   import {
-    getSelectedWorkspaceId,
-    setSelectedWorkspaceId
-  } from '@renderer/app/workspaceSelection.svelte.ts'
-  import { syncLastWorkspaceInfoPath } from '@renderer/data/Mutations/UserPersistenceMutations'
-  import { setWorkspaceUiStateWithAutosave } from '@renderer/data/Mutations/WorkspaceUiStateMutations'
+    getSelectedLibraryId,
+    setSelectedLibraryId
+  } from '@renderer/app/librarySelection.svelte.ts'
+  import { syncLastLibraryPath } from '@renderer/data/Mutations/UserPersistenceMutations'
+  import { setLibraryUiStateWithAutosave } from '@renderer/data/Mutations/LibraryUiStateMutations'
   import {
     setAppSidebarExpandedWithAutosave,
     setApplicationNavigationWithAutosave,
     setAppSidebarWidthWithAutosave
   } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
-  import { loadWorkspaceUiState } from '@renderer/data/Queries/WorkspaceUiStateQuery'
-  import { loadWorkspaceByPath } from '@renderer/data/Queries/WorkspaceQuery'
+  import { loadLibraryUiState } from '@renderer/data/Queries/LibraryUiStateQuery'
+  import { loadLibraryByPath } from '@renderer/data/Queries/LibraryQuery'
   import {
-    closeWorkspace as closeWorkspaceMutation,
-    createWorkspace,
-    renameWorkspace
-  } from '@renderer/data/Mutations/WorkspaceMutations'
+    closeLibrary as closeLibraryMutation,
+    createLibrary,
+    renameLibrary
+  } from '@renderer/data/Mutations/LibraryMutations'
   import { ipcInvoke, runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import {
-    setWorkspaceSelectionContext,
-    type WorkspaceSelectionContext
-  } from './WorkspaceSelectionContext'
+    setLibrarySelectionContext,
+    type LibrarySelectionContext
+  } from './LibrarySelectionContext'
   import {
     createPromptNavigationContextValue,
     promptNavigationRowToPersistedEntryId,
@@ -65,7 +65,7 @@
   import { flushAllAutosaves } from '@renderer/data/UiState/autosave/AutosaveFlushes.svelte.ts'
   import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
   import { flushMonacoDisposals } from '@renderer/features/prompt-editor/monacoDisposalQueue'
-  import { createCollectionViewState, createWorkspaceTab, pruneCollectionTabViews, type CollectionViewState, type WorkspaceTab } from '@shared/domain/ui-state/TabSession'
+  import { createCollectionViewState, createLibraryTab, pruneCollectionTabViews, type CollectionViewState, type LibraryTab } from '@shared/domain/ui-state/TabSession'
   import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
   import { AUTOSAVE_MS } from '@renderer/data/UiState/autosave/draftAutosave'
   import {
@@ -121,9 +121,9 @@
       return systemSettingsQuery.data.updateChannel
     }
   }
-  const workspaceSelection: WorkspaceSelectionContext = {
-    get selectedWorkspaceId() {
-      return getSelectedWorkspaceId()
+  const librarySelection: LibrarySelectionContext = {
+    get selectedLibraryId() {
+      return getSelectedLibraryId()
     }
   }
   const promptNavigation = createPromptNavigationContextValue()
@@ -131,20 +131,20 @@
   /** Returns the startup-loaded user persistence singleton. */
   const getUserPersistence = () => userPersistenceCollection.get(USER_PERSISTENCE_ID)!
   const appSidebarDefaultWidthPx = getUserPersistence().appSidebarWidthPx
-  /** Startup decision retained while workspace restoration updates preferences. */
+  /** Startup decision retained while library restoration updates preferences. */
   const needsWelcome = !getUserPersistence().hasShownWelcome
   /** Welcome visibility shared with Home after startup restoration completes. */
   let showWelcomeDialog = $state(false)
-  /** Home's open-failure dialog visibility, raised here when a double-clicked workspace fails. */
-  let showWorkspaceOpenErrorDialog = $state(false)
+  /** Home's open-failure dialog visibility, raised here when a double-clicked library fails. */
+  let showLibraryOpenErrorDialog = $state(false)
   /** Failure details shown by Home's open-failure dialog. */
-  let workspaceOpenErrorText = $state('')
+  let libraryOpenErrorText = $state('')
   /** Restores the user's expansion preference for screens that provide a sidebar. */
   let sidebarExpanded = $state(getUserPersistence().appSidebarExpanded)
 
   /** App-lifetime live queries shared by every screen, so switching screens mounts no queries of its own. */
   const liveCollections = createLiveCollections()
-  const workspaceQuery = liveCollections.workspaces
+  const libraryQuery = liveCollections.libraries
   const promptCollectionQuery = liveCollections.promptCollections
   /** Prompts and templates whose titles name work tabs with a prompt open. */
   const promptQuery = liveCollections.prompts
@@ -154,7 +154,7 @@
 
   setLiveCollectionsContext(liveCollections)
   setSystemSettingsContext(systemSettings)
-  setWorkspaceSelectionContext(workspaceSelection)
+  setLibrarySelectionContext(librarySelection)
   setPromptNavigationContext(() => selectedWorkTab?.mode.navigation ?? promptNavigation)
   setTabStateContext(() => selectedWorkTab?.mode)
 
@@ -162,18 +162,18 @@
   /** One open work tab and the collection state it shows; it shows its New Tab screen while no collection is selected. */
   type OpenWorkTab = { id: string; mode: CollectionSidebarModeData }
   /** Builds a work tab showing its New Tab screen. */
-  const createWorkTab = (record: WorkspaceTab): OpenWorkTab => {
+  const createWorkTab = (record: LibraryTab): OpenWorkTab => {
     /** The callback closes this specific tab even when it is in the background. */
     const tab: OpenWorkTab = { id: record.id, mode: new CollectionSidebarModeData(record, () => rememberClosedCollection(tab)) }
     return tab
   }
   /** Describes a work tab on its New Tab screen to the title bar and to persistence. */
   const toNewTab = (id: string): WorkTab => ({ id, title: 'New Tab', screen: 'new-tab' })
-  /** Open work tabs in display order, restored from the workspace session. */
+  /** Open work tabs in display order, restored from the library session. */
   let workTabs = $state<OpenWorkTab[]>([])
   /** Last collection views closed by the user, independent of open tab locations. */
   let lastClosedCollections = $state<Record<string, CollectionViewState>>({})
-  /** Workspace replacement must not autosave the intermediate empty tab list. */
+  /** Library replacement must not autosave the intermediate empty tab list. */
   let restoringSession = $state(false)
   /** Work tab whose screen is shown while the work tab screen is active. */
   let selectedWorkTabId = $state<string | null>(null)
@@ -184,7 +184,7 @@
   /** Work tabs as the title bar shows them: a collection tab is named after its open prompt, else its collection. */
   const titleBarWorkTabs = $derived(workTabs.map((tab): WorkTab => {
     /** Collection the tab shows, absent on its New Tab screen. */
-    const collection = selectedWorkspacePromptCollections.find((candidate) => candidate.id === tab.mode.collectionId)
+    const collection = selectedLibraryPromptCollections.find((candidate) => candidate.id === tab.mode.collectionId)
     if (!collection) return toNewTab(tab.id)
     /** Prompt, template, or standalone note open in the tab's single-prompt editor, if any. */
     const openPrompt = tab.mode.openPromptId
@@ -208,7 +208,7 @@
     const modeId = screens[activeScreen].sidebarMode
     if (modeId === SidebarModeId.Collection) {
       /** Collection shown by the selected work tab, absent on its New Tab screen. */
-      const collection = selectedWorkspacePromptCollections.find(
+      const collection = selectedLibraryPromptCollections.find(
         (candidate) => candidate.id === selectedWorkTab?.mode.collectionId
       )
       return collection ? { id: modeId, title: collection.displayName, data: selectedWorkTab!.mode } : null
@@ -218,20 +218,20 @@
   /** Screens without a sidebar always use the collapsed layout, including programmatic navigation. */
   const isAppSidebarExpanded = $derived(activeSidebarMode !== null && sidebarExpanded)
   let selectedMockupId = $state<string | null>(getUserPersistence().selectedMockupId)
-  const selectedWorkspace = $derived.by(() => {
-    const selectedWorkspaceId = getSelectedWorkspaceId()
+  const selectedLibrary = $derived.by(() => {
+    const selectedLibraryId = getSelectedLibraryId()
 
-    for (const workspace of workspaceQuery.data) {
-      if (workspace?.id === selectedWorkspaceId) {
-        return workspace
+    for (const library of libraryQuery.data) {
+      if (library?.id === selectedLibraryId) {
+        return library
       }
     }
 
     return null
   })
-  const workspacePath = $derived(selectedWorkspace?.workspacePath ?? null)
-  const selectedWorkspacePromptCollections = $derived.by(() => {
-    if (!selectedWorkspace) {
+  const libraryPath = $derived(selectedLibrary?.libraryPath ?? null)
+  const selectedLibraryPromptCollections = $derived.by(() => {
+    if (!selectedLibrary) {
       return []
     }
 
@@ -242,14 +242,14 @@
       }
     }
 
-    return getWorkspaceCollectionEntries(selectedWorkspace)
+    return getLibraryCollectionEntries(selectedLibrary)
       .map((entry) => entry.id)
       .map((promptCollectionId) => promptCollectionById.get(promptCollectionId))
       .filter((promptCollection): promptCollection is PromptCollection => promptCollection !== undefined)
   })
-  const workspacePromptCount = $derived.by(() => {
+  const libraryPromptCount = $derived.by(() => {
     const promptIds = new SvelteSet<string>()
-    for (const promptCollection of selectedWorkspacePromptCollections) {
+    for (const promptCollection of selectedLibraryPromptCollections) {
       for (const promptId of getMarkdownContentIds(promptCollection)) {
         promptIds.add(promptId)
       }
@@ -257,27 +257,27 @@
 
     return promptIds.size
   })
-  const workspacePromptCollectionCount = $derived(selectedWorkspacePromptCollections.length)
-  /** Welcome targets the first task collection named My Tasks in workspace order. */
-  const myTasks = $derived(selectedWorkspacePromptCollections.find(
+  const libraryPromptCollectionCount = $derived(selectedLibraryPromptCollections.length)
+  /** Welcome targets the first task collection named My Tasks in library order. */
+  const myTasks = $derived(selectedLibraryPromptCollections.find(
     (collection) => collection.kind === 'prompt' && collection.displayName === 'My Tasks'
   ))
   /** Mounted prompt-collection screen used for sidebar actions owned by that screen. */
   let promptCollectionScreen = $state<PromptCollectionScreenHandle | null>(null)
   /** Shell-owned project management opened from the New Tab screen. */
   let manageProjectsDialog = $state<ManageProjectsDialog | null>(null)
-  const isWorkspaceReady = $derived(Boolean(selectedWorkspace))
-  let workspaceActionCount = $state(0)
-  const isWorkspaceLoading = $derived(workspaceActionCount > 0)
+  const isLibraryReady = $derived(Boolean(selectedLibrary))
+  let libraryActionCount = $state(0)
+  const isLibraryLoading = $derived(libraryActionCount > 0)
   type StartupRestorePhase = 'pending' | 'restoring' | 'ready'
   let startupRestorePhase = $state<StartupRestorePhase>('pending')
-  /** Startup workspace restoration, covered by the full-screen loading overlay until it finishes. */
+  /** Startup library restoration, covered by the full-screen loading overlay until it finishes. */
   const isStartupRestoring = $derived(startupRestorePhase !== 'ready')
   /** Native pickers and Welcome follow-up actions defer unsolicited update notifications. */
   let homeWorkflowBusy = $state(false)
   /** Shell-owned updater survives screen changes and shares close-time save preparation. */
   const updater = createAppUpdates(
-    () => !isStartupRestoring && !showWelcomeDialog && !homeWorkflowBusy && !isWorkspaceLoading,
+    () => !isStartupRestoring && !showWelcomeDialog && !homeWorkflowBusy && !isLibraryLoading,
     async () => {
       captureTabState()
       saveTabSession()
@@ -297,12 +297,12 @@
   const extractErrorMessage = (error: unknown): string | undefined =>
     error instanceof Error ? error.message : typeof error === 'string' ? error : undefined
 
-  const beginWorkspaceAction = () => {
-    workspaceActionCount += 1
+  const beginLibraryAction = () => {
+    libraryActionCount += 1
   }
 
-  const endWorkspaceAction = () => {
-    workspaceActionCount -= 1
+  const endLibraryAction = () => {
+    libraryActionCount -= 1
   }
 
   /** Captures the visible row and Monaco positions before a tab leaves its mounted screen. */
@@ -326,58 +326,58 @@
     lastClosedCollections[collectionId] = globalThis.structuredClone($state.snapshot(tab.mode.view))
   }
 
-  /** Queues the complete workspace session through the existing authoritative autosave flow. */
+  /** Queues the complete library session through the existing authoritative autosave flow. */
   const saveTabSession = (): void => {
-    /** Session writes always belong to the currently loaded workspace. */
-    const workspaceId = getSelectedWorkspaceId()
-    if (!workspaceId || restoringSession) return
+    /** Session writes always belong to the currently loaded library. */
+    const libraryId = getSelectedLibraryId()
+    if (!libraryId || restoringSession) return
     /** Snapshot is read reactively; writing it must not subscribe this effect to the mutation queue. */
     const session = {
-      workspaceId, tabs: workTabs.map((tab) => $state.snapshot(tab.mode.record)),
+      libraryId, tabs: workTabs.map((tab) => $state.snapshot(tab.mode.record)),
       selectedTabId: selectedTabId ?? 'home', lastClosedCollections: $state.snapshot(lastClosedCollections)
     }
-    untrack(() => setWorkspaceUiStateWithAutosave(session, AUTOSAVE_MS))
+    untrack(() => setLibraryUiStateWithAutosave(session, AUTOSAVE_MS))
   }
 
-  /** Saves the current workspace before releasing its data and navigation caches. */
-  const closeSelectedWorkspace = async (): Promise<void> => {
+  /** Saves the current library before releasing its data and navigation caches. */
+  const closeSelectedLibrary = async (): Promise<void> => {
     captureTabState()
     saveTabSession()
     restoringSession = true
-    await closeWorkspaceMutation()
+    await closeLibraryMutation()
     workTabs = []
     lastClosedCollections = {}
     selectedWorkTabId = null
     activeScreen = 'home'
     promptNavigation.clear()
     restoringSession = false
-    // Side effect: let workspace editors unmount before releasing their Monaco models.
+    // Side effect: let library editors unmount before releasing their Monaco models.
     await tick()
     flushMonacoDisposals()
-    await clearWorkspaceMonacoModels()
+    await clearLibraryMonacoModels()
   }
 
-  const resetWorkspaceState = async () => {
-    await runIpcBestEffort(closeSelectedWorkspace)
+  const resetLibraryState = async () => {
+    await runIpcBestEffort(closeSelectedLibrary)
   }
 
-  const loadWorkspaceSelection = async (workspaceInfoPath: string): Promise<void> => {
-    await closeSelectedWorkspace()
-    const workspaceId = await loadWorkspaceByPath(workspaceInfoPath)
-    await loadWorkspaceUiState(workspaceId)
-    setSelectedWorkspaceId(workspaceId)
-    await restoreWorkspaceScreenFromPersistence()
-    await syncLastWorkspaceInfoPath(workspaceInfoPath)
-    // Startup restores and manual selections both reach this point after the workspace opens.
-    await runIpcBestEffort(() => ipcInvoke<void>('record-workspace-open', workspaceId))
+  const loadLibrarySelection = async (libraryPath: string): Promise<void> => {
+    await closeSelectedLibrary()
+    const libraryId = await loadLibraryByPath(libraryPath)
+    await loadLibraryUiState(libraryId)
+    setSelectedLibraryId(libraryId)
+    await restoreLibraryScreenFromPersistence()
+    await syncLastLibraryPath(libraryPath)
+    // Startup restores and manual selections both reach this point after the library opens.
+    await runIpcBestEffort(() => ipcInvoke<void>('record-library-open', libraryId))
   }
 
-  /** Restores this workspace's tabs and selected screen for every workspace-opening route. */
-  const restoreWorkspaceScreenFromPersistence = async (): Promise<void> => {
-    /** Workspace state has already loaded before its tabs are created. */
-    const workspaceId = getSelectedWorkspaceId()!
+  /** Restores this library's tabs and selected screen for every library-opening route. */
+  const restoreLibraryScreenFromPersistence = async (): Promise<void> => {
+    /** Library state has already loaded before its tabs are created. */
+    const libraryId = getSelectedLibraryId()!
     /** Authoritative session is cloned into independent reactive tab records. */
-    const session = workspaceUiStateCollection.get(workspaceId)!
+    const session = libraryUiStateCollection.get(libraryId)!
     restoringSession = true
     workTabs = session.tabs.map((record) => createWorkTab(globalThis.structuredClone(record)))
     lastClosedCollections = globalThis.structuredClone(session.lastClosedCollections)
@@ -392,89 +392,89 @@
     restoringSession = false
   }
 
-  const isWorkspaceMissingError = (message?: string): boolean => {
-    return message === 'Invalid workspace path'
+  const isLibraryMissingError = (message?: string): boolean => {
+    return message === 'Invalid library path'
   }
 
-  const restoreWorkspaceFromPersistence = async (): Promise<void> => {
-    const lastWorkspaceInfoPath = getUserPersistence().lastWorkspaceInfoPath
+  const restoreLibraryFromPersistence = async (): Promise<void> => {
+    const lastLibraryPath = getUserPersistence().lastLibraryPath
 
-    if (!lastWorkspaceInfoPath) {
+    if (!lastLibraryPath) {
       return
     }
 
-    const selectionResult = await selectWorkspace(lastWorkspaceInfoPath)
+    const selectionResult = await selectLibrary(lastLibraryPath)
     if (selectionResult.success) return
 
-    if (isWorkspaceMissingError(selectionResult.message)) {
-      await syncLastWorkspaceInfoPath(null)
-      console.error('Failed to restore last workspace. Cleared persisted path.', {
-        workspaceInfoPath: lastWorkspaceInfoPath,
+    if (isLibraryMissingError(selectionResult.message)) {
+      await syncLastLibraryPath(null)
+      console.error('Failed to restore last library. Cleared persisted path.', {
+        libraryPath: lastLibraryPath,
         error: selectionResult.message
       })
       return
     }
 
     activeScreen = 'home'
-    workspaceOpenErrorText = selectionResult.message
-    showWorkspaceOpenErrorDialog = true
-    console.error('Failed to restore last workspace.', {
-      workspaceInfoPath: lastWorkspaceInfoPath,
+    libraryOpenErrorText = selectionResult.message
+    showLibraryOpenErrorDialog = true
+    console.error('Failed to restore last library.', {
+      libraryPath: lastLibraryPath,
       error: selectionResult.message
     })
   }
 
-  const selectWorkspace = async (workspaceInfoPath: string): Promise<WorkspaceSelectionResult> => {
-    beginWorkspaceAction()
+  const selectLibrary = async (libraryPath: string): Promise<LibrarySelectionResult> => {
+    beginLibraryAction()
 
     try {
-      await loadWorkspaceSelection(workspaceInfoPath)
+      await loadLibrarySelection(libraryPath)
       return { success: true }
     } catch (error) {
       const message = extractErrorMessage(error)
-      const workspaceMissing = isWorkspaceMissingError(message)
-      await resetWorkspaceState()
+      const libraryMissing = isLibraryMissingError(message)
+      await resetLibraryState()
       return {
         success: false,
-        message: workspaceMissing
-          ? 'Invalid workspace path'
-          : (message ?? 'Failed to open workspace')
+        message: libraryMissing
+          ? 'Invalid library path'
+          : (message ?? 'Failed to open library')
       }
     } finally {
-      endWorkspaceAction()
+      endLibraryAction()
     }
   }
 
   /** Loads the managed file returned by Create or Rename with its saved tabs and screen. */
-  const saveAndOpenWorkspace = async (
+  const saveAndOpenLibrary = async (
     save: () => Promise<{ path: string }>
-  ): Promise<WorkspaceSelectionResult> => {
-    beginWorkspaceAction()
+  ): Promise<LibrarySelectionResult> => {
+    beginLibraryAction()
 
     try {
       /** The main process returns the final filename after committing the change. */
       const { path } = await save()
-      await loadWorkspaceSelection(path)
+      await loadLibrarySelection(path)
       return { success: true }
     } catch (error) {
-      return { success: false, message: extractErrorMessage(error) ?? 'Failed to save workspace' }
+      return { success: false, message: extractErrorMessage(error) ?? 'Failed to save library' }
     } finally {
-      endWorkspaceAction()
+      endLibraryAction()
     }
   }
 
-  const closeWorkspace = async (): Promise<void> => {
-    beginWorkspaceAction()
+  const closeLibrary = async (): Promise<void> => {
+    beginLibraryAction()
 
     try {
-      await runIpcBestEffort(closeSelectedWorkspace)
-      await runIpcBestEffort(() => syncLastWorkspaceInfoPath(null))
+      await runIpcBestEffort(closeSelectedLibrary)
+      await runIpcBestEffort(() => syncLastLibraryPath(null))
     } finally {
-      endWorkspaceAction()
+      endLibraryAction()
     }
   }
 
-  // Side effect: restore the previous workspace once from the bootstrap-loaded user persistence.
+  // Side effect: restore the previous library once from the bootstrap-loaded user persistence.
   $effect(() => {
     if (startupRestorePhase !== 'pending') {
       return
@@ -483,14 +483,14 @@
     startupRestorePhase = 'restoring'
     void (async () => {
       try {
-        await restoreWorkspaceFromPersistence()
-        if (!getSelectedWorkspaceId()) {
-          /** Fixed screens can also restore without an open workspace. */
+        await restoreLibraryFromPersistence()
+        if (!getSelectedLibraryId()) {
+          /** Fixed screens can also restore without an open library. */
           const savedScreen = getUserPersistence().selectedTabId
           activeScreen = savedScreen && savedScreen in screens && savedScreen !== 'work-tab' ? savedScreen as ScreenId : 'home'
         }
       } catch (error) {
-        console.error('Failed to restore workspace from user persistence.', error)
+        console.error('Failed to restore library from user persistence.', error)
       } finally {
         startupRestorePhase = 'ready'
         showWelcomeDialog = needsWelcome
@@ -507,7 +507,7 @@
   // Side effect: deleted collections release all their tab views and last-closed snapshots.
   $effect(() => {
     /** Current collection identities exclude deleted or externally removed collections. */
-    const ids = new Set(selectedWorkspacePromptCollections.map((collection) => collection.id))
+    const ids = new Set(selectedLibraryPromptCollections.map((collection) => collection.id))
     for (const tab of workTabs) {
       if (tab.mode.collectionId && !ids.has(tab.mode.collectionId)) untrack(() => {
         delete lastClosedCollections[tab.mode.collectionId!]
@@ -516,12 +516,12 @@
       })
     }
     for (const id of Object.keys(lastClosedCollections)) if (!ids.has(id)) untrack(() => { delete lastClosedCollections[id] })
-    for (const collection of selectedWorkspacePromptCollections) {
+    for (const collection of selectedLibraryPromptCollections) {
       /** Ownership is available in collection summaries even when no editor has been loaded. */
       const categoryIds = getPromptCollectionCategoryIds(collection)
       /** Current content and standalone note IDs repair single-prompt tabs and retained row selections after deletion. */
       const contentIds = [...getMarkdownContentIds(collection), ...getStandaloneNoteIds(collection)]
-      /** Notes are loaded with the workspace before its tab session is restored. */
+      /** Notes are loaded with the library before its tab session is restored. */
       const noteIds = noteQuery.data.map((note) => note.id)
       untrack(() => pruneCollectionTabViews({ tabs: workTabs.map((tab) => tab.mode.record), lastClosedCollections }, collection.id, categoryIds, contentIds, noteIds))
     }
@@ -532,10 +532,10 @@
     document.title = windowTitle
   })
 
-  // Side effect: fixed-screen selection and mockup selection also work without a workspace.
+  // Side effect: fixed-screen selection and mockup selection also work without a library.
   $effect(() => {
     if (startupRestorePhase !== 'ready') return
-    /** Without a workspace, the application falls back to Home instead of a work tab. */
+    /** Without a library, the application falls back to Home instead of a work tab. */
     const screen = activeScreen === 'work-tab' ? 'home' : activeScreen
     /** Mockup selection is application-wide. */
     const mockupId = selectedMockupId
@@ -562,7 +562,7 @@
   /** Selects a fixed screen after capturing the departing tab. */
   const navigateToScreen = (screen: ScreenId): void => {
     if (screens[screen].devOnly && !isDevMode) return
-    if (screens[screen].requiresWorkspace && !isWorkspaceReady) return
+    if (screens[screen].requiresLibrary && !isLibraryReady) return
     captureTabState()
     selectedWorkTabId = null
     activeScreen = screen
@@ -599,7 +599,7 @@
   /** Appends a New Tab after every open tab and selects it. */
   const addWorkTab = (): void => {
     /** Fresh tabs intentionally inherit no search or viewport state. */
-    const tab = createWorkTab(createWorkspaceTab(compactGuid(globalThis.crypto.randomUUID())))
+    const tab = createWorkTab(createLibraryTab(compactGuid(globalThis.crypto.randomUUID())))
     workTabs = [...workTabs, tab]
     selectWorkTab(tab.id)
   }
@@ -658,7 +658,7 @@
 
   /** Navigates to the selected collection and opens its screen-owned deletion flow after it mounts. */
   const requestSelectedPromptCollectionDelete = (promptCollectionId: string): void => {
-    if (!selectedWorkspacePromptCollections.some((collection) => collection.id === promptCollectionId)) return
+    if (!selectedLibraryPromptCollections.some((collection) => collection.id === promptCollectionId)) return
     navigateToScreenCollection()
     // Side effect: wait for navigation to mount the selected collection screen before opening its dialog.
     void (async () => {
@@ -684,7 +684,7 @@
 
 <div class="flex h-screen w-full flex-col">
   {#if isWindows}
-    <WindowsTitleBar {selectedTabId} workTabs={titleBarWorkTabs} canAddWorkTab={isWorkspaceReady} {isDevMode} {executionFolderName} onNavigate={activateFixedScreen}
+    <WindowsTitleBar {selectedTabId} workTabs={titleBarWorkTabs} canAddWorkTab={isLibraryReady} {isDevMode} {executionFolderName} onNavigate={activateFixedScreen}
       hasSidebar={activeSidebarMode !== null} {isAppSidebarExpanded} onToggleSidebar={() => setSidebarExpanded(!sidebarExpanded)}
       onSelectWorkTab={selectWorkTab} onAddWorkTab={addWorkTab} onCloseWorkTab={closeWorkTab} onMoveWorkTab={moveWorkTab}
       bind:updatesButton updatesOpen={updater.updates.open} updateAvailable={updater.updates.snapshot?.hasUpdate ?? false}
@@ -713,8 +713,8 @@
           {#key selectedTabId}
           <AppSidebar
             mode={activeSidebarMode}
-            {isWorkspaceReady}
-            {isWorkspaceLoading}
+            {isLibraryReady}
+            {isLibraryLoading}
             onScreenCollectionSelect={navigateToScreenCollection}
             onDeleteSelectedPromptCollection={requestSelectedPromptCollectionDelete}
             onShowAll={() => selectedWorkTab!.mode.clear()}
@@ -730,27 +730,27 @@
           {#if activeScreen === 'home'}
             <HomeScreen
               onShowWelcome={() => { showWelcomeDialog = true }}
-              bind:showWorkspaceOpenErrorDialog
-              bind:workspaceOpenErrorText
-              {workspacePath}
-              workspaceName={selectedWorkspace?.workspaceName}
-              {isWorkspaceReady}
-              {isWorkspaceLoading}
-              promptCount={workspacePromptCount}
-              promptCollectionCount={workspacePromptCollectionCount}
+              bind:showLibraryOpenErrorDialog
+              bind:libraryOpenErrorText
+              {libraryPath}
+              libraryName={selectedLibrary?.libraryName}
+              {isLibraryReady}
+              {isLibraryLoading}
+              promptCount={libraryPromptCount}
+              promptCollectionCount={libraryPromptCollectionCount}
               hasWorkTabs={workTabs.length > 0}
               onAddWorkTab={addWorkTab}
-              onWorkspaceSelect={selectWorkspace}
-              onWorkspaceCreate={(name, examples) => saveAndOpenWorkspace(() => createWorkspace(name, examples))}
-              onWorkspaceRename={(name) => saveAndOpenWorkspace(() => renameWorkspace(selectedWorkspace!.id, name))}
-              onWorkspaceClear={() => void closeWorkspace()}
+              onLibrarySelect={selectLibrary}
+              onLibraryCreate={(name, examples) => saveAndOpenLibrary(() => createLibrary(name, examples))}
+              onLibraryRename={(name) => saveAndOpenLibrary(() => renameLibrary(selectedLibrary!.id, name))}
+              onLibraryClear={() => void closeLibrary()}
               onWorkflowBusy={(busy) => { homeWorkflowBusy = busy }}
             />
           {:else if activeScreen === 'settings'}
             <SettingsScreen sidebarModeData={sidebarModes[SidebarModeId.Settings].data} />
           {:else if activeScreen === 'mockups'}
             <MockupsScreen bind:activeMockupId={selectedMockupId} />
-          {:else if activeScreen === 'work-tab' && selectedWorkspace && selectedWorkTab}
+          {:else if activeScreen === 'work-tab' && selectedLibrary && selectedWorkTab}
             <!-- The keyed item retains its owning tab through teardown after selection or removal. -->
             {#each [selectedWorkTab] as tab (tab.id)}
             {#if tab.mode.collectionId}
@@ -758,7 +758,7 @@
             {:else}
               <NewTabScreen
                 viewState={tab.mode.record.newTab}
-                workspace={selectedWorkspace}
+                library={selectedLibrary}
                 openCollectionIds={workTabs.flatMap((tab) => tab.mode.collectionId ?? [])}
                 onOpenCollection={openCollectionInWorkTab}
                 onCreateProject={() => manageProjectsDialog?.openDialog({ createProject: true })}
@@ -775,11 +775,11 @@
   </div>
 </div>
 
-<ManageProjectsDialog bind:this={manageProjectsDialog} workspace={selectedWorkspace} />
+<ManageProjectsDialog bind:this={manageProjectsDialog} library={selectedLibrary} />
 
 {#if showWelcomeDialog}
   <WelcomeDialog bind:open={showWelcomeDialog}
-    action={isWorkspaceReady ? myTasks ? 'Open My Tasks' : 'Open New Tab' : null}
+    action={isLibraryReady ? myTasks ? 'Open My Tasks' : 'Open New Tab' : null}
     onopen={openWelcomeTab} />
 {/if}
 

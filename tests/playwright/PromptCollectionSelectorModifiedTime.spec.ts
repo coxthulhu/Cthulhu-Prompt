@@ -17,7 +17,7 @@ describe('Prompt collection selector metadata', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: {
+      library: {
         scenario: 'categories-ui',
         modifiedAtById: {
           'categories-ui-root-before': daysAgo(5),

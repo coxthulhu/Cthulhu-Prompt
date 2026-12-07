@@ -9,7 +9,7 @@ describe('Prompt collection stacking', () => {
   test('keeps Monaco overflow widgets above screen chrome and below dialogs', async ({ testSetup }) => {
     /** A scrollable collection exposes the scrollbar and top scroll shadow together. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
     await testHelpers.navigateToPromptCollections('Short')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))

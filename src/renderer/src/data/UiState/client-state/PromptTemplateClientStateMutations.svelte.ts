@@ -24,7 +24,7 @@ export const deletePromptTemplateClientStates = promptTemplateClientState.delete
 export const removePromptTemplateClientState = promptTemplateClientState.removeClientState
 /** Flushes autosaves associated with prompt-template client state. */
 export const flushPromptTemplateClientStateAutosaves = promptTemplateClientState.flushAutosaves
-/** Clears all prompt-template client state for the current workspace. */
+/** Clears all prompt-template client state for the current library. */
 export const clearPromptTemplateClientStateCollection = promptTemplateClientState.clearClientStateCollection
 
 /** Resolves filename siblings within the template's current physical status directory. */

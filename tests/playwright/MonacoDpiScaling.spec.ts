@@ -12,7 +12,7 @@ describe('Monaco DPI scaling', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')

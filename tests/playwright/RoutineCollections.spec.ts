@@ -1,6 +1,6 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
-import { findCollection, findRecord, readOrder, readRecord, rows } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection, findRecord, readOrder, readRecord, rows } from '../helpers/LibraryDatabaseHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { beginPromptTreeRowDrag, finishActiveDrag, moveActiveDragToTarget } from '../helpers/PromptDragDropHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
@@ -87,20 +87,20 @@ describe('Routine collections', () => {
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('Other Routines')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
     await expect(mainWindow.getByRole('dialog', { name: 'Create Collection' })).toHaveCount(0)
-    /** Stable record IDs and revisions come from this fresh workspace. */
+    /** Stable record IDs and revisions come from this fresh library. */
     const routine = (await findRecord(electronApp, 'prompt', 'title', 'Update the Changelog'))!
     const source = (await findCollection(electronApp, 'MyRoutines', 'routine'))!
-    const workspaceId = String((await rows(electronApp, 'SELECT id FROM content.workspace'))[0].id)
+    const libraryId = String((await rows(electronApp, 'SELECT id FROM content.library'))[0].id)
     /** A routine attachment inherits Active and takes the next position when split. */
-    const noteId = await mainWindow.evaluate(async ({ workspaceId, collectionId, routineId }) => {
+    const noteId = await mainWindow.evaluate(async ({ libraryId, collectionId, routineId }) => {
       /** Load the full owner before editing its attachment. */
       const notes = window.playwrightTestControls!.notes
-      await notes.loadCollection(workspaceId, collectionId)
+      await notes.loadCollection(libraryId, collectionId)
       /** Keep the stable attachment ID through the split and later status changes. */
       const id = await notes.createAttachedNote('prompt', routineId)
       await notes.detachNote(id)
       return id
-    }, { workspaceId, collectionId: source.id, routineId: routine.id })
+    }, { libraryId, collectionId: source.id, routineId: routine.id })
     expect((await readOrder(electronApp, source.id)).categories[0].entries).toEqual([
       { kind: 'prompt', id: routine.id }, { kind: 'note', id: noteId }
     ])
@@ -127,14 +127,14 @@ describe('Routine collections', () => {
         expect((await readRecord(electronApp, 'promptCollection', destination.id))!.statusFolders.archived.entries).toEqual([])
         expect(await readRecord(electronApp, 'note', noteId)).not.toHaveProperty('finalizedAt')
       }
-      const result = await mainWindow.evaluate(async ({ workspaceId, from, to, id }) => {
+      const result = await mainWindow.evaluate(async ({ libraryId, from, to, id }) => {
         /** Send each call through the normal validated Electron channel. */
         const invoke = (channel: string, payload: object) => window.electron.ipcRenderer.invoke(channel, {
           requestId: crypto.randomUUID(), clientId: window.ipcClientId, payload
         })
         /** Load both collection revisions and the source prompt revision immediately before moving. */
-        const source = await invoke('load-prompt-collection-initial', { workspaceId, promptCollectionId: from })
-        const target = await invoke('load-prompt-collection-initial', { workspaceId, promptCollectionId: to })
+        const source = await invoke('load-prompt-collection-initial', { libraryId, promptCollectionId: from })
+        const target = await invoke('load-prompt-collection-initial', { libraryId, promptCollectionId: to })
         return invoke('set-prompt-location', {
           command: { kind: 'routine', sourcePromptCollectionId: from, promptId: id,
             location: { promptCollectionId: to, categoryId: null, previousEntryId: null, status: 'Active' },
@@ -145,7 +145,7 @@ describe('Routine collections', () => {
             { entityType: 'prompt', id, expected: 'revision', revision: source.prompts[0].revision }
           ]
         })
-      }, { workspaceId, from: source.id, to: destination.id, id: routine.id })
+      }, { libraryId, from: source.id, to: destination.id, id: routine.id })
       expect(result).toMatchObject(kind === 'routine' ? { success: true } : { success: false, conflict: true })
       expect((await readOrder(electronApp, destination.id)).categories[0].entries.some((entry) => entry.id === routine.id)).toBe(kind === 'routine')
       expect((await readOrder(electronApp, source.id)).categories[0].entries.some((entry) => entry.id === routine.id)).toBe(kind !== 'routine')

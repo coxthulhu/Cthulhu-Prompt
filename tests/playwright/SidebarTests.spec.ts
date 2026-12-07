@@ -1,9 +1,9 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
-import { readWorkspaceState, seedWorkspaceState } from '../helpers/UserPersistenceHelpers'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
+import { readLibraryState, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 
 const { test, expect } = createPlaywrightTestSuite()
 
@@ -12,9 +12,9 @@ test.describe('Sidebar Tests', () => {
   // Each finalized group must reopen expanded after its saved state was collapsed.
   for (const groupId of ['completed', 'archived']) {
     test(`shows ${groupId} expanded at its previous resized height`, async ({ testSetup }) => {
-      /** Workspace with a selectable prompt collection and the real sidebar accordion. */
+      /** Library with a selectable prompt collection and the real sidebar accordion. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'sample' }
+        library: { scenario: 'sample' }
       })
       await testHelpers.navigateToPromptCollections('Development')
 
@@ -65,7 +65,7 @@ test.describe('Sidebar Tests', () => {
   // Screens without a sidebar stay collapsed even when their activity is activated again.
   test('keeps screens without a sidebar collapsed across activity switches and repeated clicks', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     const sidebar = mainWindow.getByTestId('app-sidebar')
     /** In development, Test Screen is the last screen button before the sidebar toggle. */
@@ -98,19 +98,19 @@ test.describe('Sidebar Tests', () => {
 
   // Each collection mode restores its own collection and status view after other modes are displayed.
   test('restores the project collection selection across activity switches', async ({ testSetup }) => {
-    /** Workspace with distinct task and template collection names. */
-    const path = '/ws/sidebar-modes'
-    testSetup.setWorkspaceFixtures({
-      ...createWorkspaceWithCollections(path, ['Alpha', 'Beta'].map((name) => (
+    /** Library with distinct task and template collection names. */
+    const path = '/libraries/sidebar-modes'
+    testSetup.setLibraryFixtures({
+      ...createLibraryWithCollections(path, ['Alpha', 'Beta'].map((name) => (
         { folderName: name, displayName: name, promptCollectionId: `prompt-${name}` }
       ))),
-      ...createWorkspaceWithTemplateCollections(path, ['Gamma', 'Delta'].map((name) => (
+      ...createLibraryWithTemplateCollections(path, ['Gamma', 'Delta'].map((name) => (
         { folderName: name, displayName: name, collectionId: `template-${name}` }
       )))
     })
-    testSetup.selectWorkspaceFixture(path)
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    testSetup.selectLibraryFixture(path)
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     /** Shared header title identifying the displayed sidebar mode. */
     const sidebarTitle = mainWindow.getByTestId('sidebar-title')
     /** Collection screen title identifying the displayed collection. */
@@ -138,7 +138,7 @@ test.describe('Sidebar Tests', () => {
 
   test('home selected on startup and settings enabled', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     const activeScreen = await testHelpers.getActiveScreen()
@@ -152,7 +152,7 @@ test.describe('Sidebar Tests', () => {
   })
 
   test('keeps Home active on startup and when re-clicked', async ({ testSetup }) => {
-    const { testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
 
     await testHelpers.assertHomeActive()
 
@@ -162,7 +162,7 @@ test.describe('Sidebar Tests', () => {
 
   // The title bar icon is plain decoration; the Test Screen button carries the rotating tooltip.
   test('shows the title bar app icon and rotates the Test Screen tooltip on hover', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     /** App icon at the start of the title bar. */
     const appIcon = mainWindow.locator('.titlebar__app-icon')
     /** Test Screen button whose tooltip changes on every hover. */
@@ -188,14 +188,14 @@ test.describe('Sidebar Tests', () => {
     await testHelpers.assertHomeActive()
   })
 
-  test('allows Settings without a workspace', async ({ electronApp, testSetup }) => {
+  test('allows Settings without a library', async ({ electronApp, testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
     const expectedVersion = await electronApp.evaluate(({ app }) => app.getVersion())
 
     await testHelpers.assertHomeActive()
-    expect(await testHelpers.isWorkspaceReady()).toBe(false)
+    expect(await testHelpers.isLibraryReady()).toBe(false)
 
     const settingsButton = mainWindow.locator('[data-testid="nav-button-settings"]')
     await expect(settingsButton).toBeVisible()
@@ -209,12 +209,12 @@ test.describe('Sidebar Tests', () => {
     )
   })
 
-  test('allows navigating to Settings after workspace setup', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'empty' }
+  test('allows navigating to Settings after library setup', async ({ testSetup }) => {
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'empty' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
 
     await testHelpers.navigateToSettingsScreen()
@@ -231,12 +231,12 @@ test.describe('Sidebar Tests', () => {
     testSetup
   }) => {
     // A saved collapsed preference proves that switching activities overrides it.
-    await seedWorkspaceState(electronApp, null, 'application-user', null, {
+    await seedLibraryState(electronApp, null, 'application-user', null, {
       hasShownWelcome: true,
       appSidebarExpanded: false
     })
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     /** Sidebar shared by both sidebar activities. */
     const sidebar = mainWindow.getByTestId('app-sidebar')
@@ -247,7 +247,7 @@ test.describe('Sidebar Tests', () => {
     /** Window state that keyboard presses on title bar buttons must not change. */
     const initiallyMaximized = await isMaximized()
     await expect(sidebar).toHaveCount(0)
-    expect((await readWorkspaceState(electronApp, null, 'application-user', null))?.appSidebarExpanded).toBe(false)
+    expect((await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded).toBe(false)
 
     for (const screen of ['settings', 'work-tab']) {
       if (screen === 'work-tab') await testHelpers.navigateToPromptCollections('Development')
@@ -272,7 +272,7 @@ test.describe('Sidebar Tests', () => {
       expect(await isMaximized()).toBe(initiallyMaximized)
     }
     await expect.poll(async () =>
-      (await readWorkspaceState(electronApp, null, 'application-user', null))?.appSidebarExpanded
+      (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded
     ).toBe(true)
 
     // Re-clicking the active project keeps its selected collection and prompt.

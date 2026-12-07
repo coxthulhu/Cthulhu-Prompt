@@ -59,7 +59,7 @@ export type DomainTransitionProjection = {
 /** Creates an empty typed graph-entry registry. */
 const createEmptyGraphEntries = (): DomainGraphEntries => ({
   systemSettings: new Map(),
-  workspace: new Map(),
+  library: new Map(),
   promptCollection: new Map(),
   category: new Map(),
   note: new Map(),
@@ -67,7 +67,7 @@ const createEmptyGraphEntries = (): DomainGraphEntries => ({
   promptTemplate: new Map(),
   userPersistence: new Map(),
   attachedNoteUiState: new Map(),
-  workspaceUiState: new Map(),
+  libraryUiState: new Map(),
 })
 
 /** Wraps typed entity maps with uniform graph lookup helpers. */
@@ -91,12 +91,12 @@ const getDomainEntityId = <TEntityType extends DomainEntityType>(
       return SYSTEM_SETTINGS_ID
     case 'userPersistence':
       return USER_PERSISTENCE_ID
-    case 'workspaceUiState':
-      return (entity as DomainEntityMap['workspaceUiState']).workspaceId
+    case 'libraryUiState':
+      return (entity as DomainEntityMap['libraryUiState']).libraryId
     case 'attachedNoteUiState': {
-      /** Workspace and note identify one portable visibility preference. */
+      /** Library and note identify one portable visibility preference. */
       const uiState = entity as DomainEntityMap['attachedNoteUiState']
-      return createAttachedNoteUiStateKey(uiState.workspaceId, uiState.noteId)
+      return createAttachedNoteUiStateKey(uiState.libraryId, uiState.noteId)
     }
     default:
       return (entity as { id: string }).id
@@ -110,7 +110,7 @@ const captureCommittedDomainGraph = (): DomainGraph => {
   /** Domain entity types copied into the projected graph. */
   const entityTypes: DomainEntityType[] = [
     'systemSettings',
-    'workspace',
+    'library',
     'promptCollection',
     'category',
     'note',
@@ -118,7 +118,7 @@ const captureCommittedDomainGraph = (): DomainGraph => {
     'promptTemplate',
     'userPersistence',
     'attachedNoteUiState',
-    'workspaceUiState',
+    'libraryUiState',
   ]
 
   for (const entityType of entityTypes) {
@@ -145,7 +145,7 @@ const captureCommittedDomainGraph = (): DomainGraph => {
 const copyDomainGraph = (graph: DomainGraph): DomainGraph =>
   createDomainGraph({
     systemSettings: new Map(graph.entries.systemSettings),
-    workspace: new Map(graph.entries.workspace),
+    library: new Map(graph.entries.library),
     promptCollection: new Map(graph.entries.promptCollection),
     category: new Map(graph.entries.category),
     note: new Map(graph.entries.note),
@@ -153,7 +153,7 @@ const copyDomainGraph = (graph: DomainGraph): DomainGraph =>
     promptTemplate: new Map(graph.entries.promptTemplate),
     userPersistence: new Map(graph.entries.userPersistence),
     attachedNoteUiState: new Map(graph.entries.attachedNoteUiState),
-    workspaceUiState: new Map(graph.entries.workspaceUiState),
+    libraryUiState: new Map(graph.entries.libraryUiState),
   })
 
 /** Finds the optional renderer expectation associated with one planned target. */

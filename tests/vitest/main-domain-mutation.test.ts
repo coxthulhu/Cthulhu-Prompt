@@ -21,7 +21,7 @@ const mockMainData = vi.hoisted(() => {
   /** Entity entries keyed by domain type. */
   const entries = {
     systemSettings: new Map<string, Entry>(),
-    workspace: new Map<string, Entry>(),
+    library: new Map<string, Entry>(),
     promptCollection: new Map<string, Entry>(),
     category: new Map<string, Entry>(),
     prompt: new Map<string, Entry>(),
@@ -37,7 +37,7 @@ const mockMainData = vi.hoisted(() => {
   /** Mock main data registry. */
   const data = {
     systemSettings: { committedStore: createStore('systemSettings'), targetPolicy: 'requirePresent' },
-    workspace: { committedStore: createStore('workspace'), targetPolicy: 'requirePresent' },
+    library: { committedStore: createStore('library'), targetPolicy: 'requirePresent' },
     promptCollection: { committedStore: createStore('promptCollection'), targetPolicy: 'requirePresent' },
     category: { committedStore: createStore('category'), targetPolicy: 'requirePresent' },
     prompt: { committedStore: createStore('prompt'), targetPolicy: 'requirePresent' },
@@ -81,7 +81,7 @@ vi.mock('../../src/main/Data/GlobalMutationQueue', () => ({
 }))
 
 vi.mock('../../src/main/Data/DataSnapshotHelpers', () => ({
-  buildWorkspaceSnapshot: (entry: MockSnapshotEntry) => ({
+  buildLibrarySnapshot: (entry: MockSnapshotEntry) => ({
     id: entry.committed.id,
     revision: entry.revision,
     data: entry.committed
@@ -414,11 +414,11 @@ describe('main domain mutation framework', () => {
   })
 
   it('uses collection delete policy for the required expectation target set', async () => {
-    const optionalUiStateId = 'workspace:note'
+    const optionalUiStateId = 'library:note'
     mockMainData.entries.attachedNoteUiState.set(optionalUiStateId, {
       revision: 7,
       committed: {
-        workspaceId: 'workspace',
+        libraryId: 'library',
         noteId: 'note',
         visible: true
       },

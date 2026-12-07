@@ -16,11 +16,11 @@ const PROMPT_PREFIX_SELECTOR = '[data-testid^="prompt-editor-virtualization-test
 
 describe('Prompt Collections Virtualization', () => {
   test('renders the first prompt with expected content', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Long')
 
@@ -39,11 +39,11 @@ describe('Prompt Collections Virtualization', () => {
   })
 
   test('does not render distant prompts before scrolling', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Long')
 
@@ -71,11 +71,11 @@ describe('Prompt Collections Virtualization', () => {
   })
 
   test('renders a scrollable spacer for virtualization', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Long')
 

@@ -10,7 +10,7 @@ import { getFs } from '../fs-provider'
 import type { SqlitePersistenceLayer } from './PersistenceTypes'
 import { readJsonFile } from './FilePersistenceHelpers'
 import { SqliteDataAccess } from './sqlite/SqliteDataAccess'
-import { WorkspaceStateDataAccess } from './sqlite/WorkspaceStateDataAccess'
+import { LibraryStateDataAccess } from './sqlite/LibraryStateDataAccess'
 
 /** SQLite settings require no filesystem location metadata. */
 export type SystemSettingsPersistenceFields = Record<string, never>
@@ -35,8 +35,8 @@ export const importLegacySystemSettings = (): void => {
   }
   SqliteDataAccess.runTransaction(() => {
     // An interrupted file deletion must never replace settings already saved in SQLite.
-    if (!WorkspaceStateDataAccess.read(null, 'system-settings', null)) {
-      WorkspaceStateDataAccess.write(null, 'system-settings', null, normalizeSystemSettings(parsed))
+    if (!LibraryStateDataAccess.read(null, 'system-settings', null)) {
+      LibraryStateDataAccess.write(null, 'system-settings', null, normalizeSystemSettings(parsed))
     }
   })
   try {
@@ -52,16 +52,16 @@ export const systemSettingsPersistence: SqlitePersistenceLayer<SystemSettings, S
   query: (id) => {
     if (id !== SYSTEM_SETTINGS_ID) return null
     /** Existing SQLite settings take priority over a retained legacy file. */
-    const settings = WorkspaceStateDataAccess.read(null, 'system-settings', null)
+    const settings = LibraryStateDataAccess.read(null, 'system-settings', null)
     if (settings) return normalizeSystemSettings({ ...settings })
-    WorkspaceStateDataAccess.write(null, 'system-settings', null, DEFAULT_SYSTEM_SETTINGS)
+    LibraryStateDataAccess.write(null, 'system-settings', null, DEFAULT_SYSTEM_SETTINGS)
     return DEFAULT_SYSTEM_SETTINGS
   },
   command: (_id, transition) => {
     if (!transition.after) {
-      WorkspaceStateDataAccess.delete(null, 'system-settings', null)
+      LibraryStateDataAccess.delete(null, 'system-settings', null)
       return
     }
-    WorkspaceStateDataAccess.write(null, 'system-settings', null, normalizeSystemSettings({ ...transition.after.data }))
+    LibraryStateDataAccess.write(null, 'system-settings', null, normalizeSystemSettings({ ...transition.after.data }))
   }
 }

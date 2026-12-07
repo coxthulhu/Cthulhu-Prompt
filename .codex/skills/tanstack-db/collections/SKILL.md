@@ -12,7 +12,7 @@ Use one of the repository's two established collection types. Do not substitute 
 
 | Role | Options creator | Examples |
 | --- | --- | --- |
-| Persisted authoritative entity | `revisionCollectionOptions<T>()` | workspace, prompt collection, prompt, settings, persistence |
+| Persisted authoritative entity | `revisionCollectionOptions<T>()` | library, prompt collection, prompt, settings, persistence |
 | Renderer-session client state | `localOnlyCollectionOptions<T>()` | prompt edit markers, collection load markers, settings inputs |
 
 Create singleton collections in `src/renderer/src/data/Collections`.
@@ -99,7 +99,7 @@ Register client-state collections in `RevisionCollections.ts`. After IPC success
 
 - Keep collection IDs globally unique and stable.
 - Keep entity keys aligned with IPC revision envelope IDs.
-- Keep renderer keys and envelope IDs stable even when the main revision store uses a composite scope key such as `workspaceId:promptId`.
+- Keep renderer keys and envelope IDs stable even when the main revision store uses a composite scope key such as `libraryId:promptId`.
 - Add a revision collection to `RevisionCollections.ts` when it participates in shared mutations.
 - Add a client-state collection to both the optimistic and client-state maps when a domain transaction may change it.
 - For a new authoritative domain entity, also update `DomainChanges.ts`, renderer domain state/change/reconciliation dispatch, main `data`, domain graph/snapshot dispatch, and persistence adapters.

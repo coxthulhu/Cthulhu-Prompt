@@ -6,14 +6,14 @@
   import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
-  import { getWorkspaceSelectionContext } from '@renderer/app/WorkspaceSelectionContext'
+  import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
   import { createPromptCollection } from '@renderer/data/Mutations/PromptCollectionMutations'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import type { PromptCollection, PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
   import PromptCollectionNameDialog from './PromptCollectionNameDialog.svelte'
 
   let {
-    isWorkspaceReady,
+    isLibraryReady,
     projectId,
     promptCollections = [],
     isPromptCollectionListLoading,
@@ -21,7 +21,7 @@
   } = $props<{
     /** Selected project owns the new collection. */
     projectId: string | null
-    isWorkspaceReady: boolean
+    isLibraryReady: boolean
     /** Collections in the project receiving the new collection. */
     promptCollections: PromptCollection[]
     isPromptCollectionListLoading: boolean
@@ -70,7 +70,7 @@
     }
   ]
 
-  const workspaceSelection = getWorkspaceSelectionContext()
+  const librarySelection = getLibrarySelectionContext()
   let promptCollectionNameDialog = $state<{ openDialog: () => void } | null>(null)
   /** Collection kind chosen in the dialog's type picker. */
   let kind = $state<PromptCollectionKind>('prompt')
@@ -82,13 +82,13 @@
 
   /** Creates one collection of the chosen kind. */
   const handleCreateCollection = async (normalizedDisplayName: string): Promise<boolean> => {
-    const selectedWorkspaceId = workspaceSelection.selectedWorkspaceId
-    if (!selectedWorkspaceId || !projectId) return false
+    const selectedLibraryId = librarySelection.selectedLibraryId
+    if (!selectedLibraryId || !projectId) return false
 
     return await runIpcBestEffort(
       async () => {
         const createdPromptCollectionId = await createPromptCollection(
-          selectedWorkspaceId,
+          selectedLibraryId,
           projectId,
           normalizedDisplayName,
           null,
@@ -106,7 +106,7 @@
 
 <PromptCollectionNameDialog
   bind:this={promptCollectionNameDialog}
-  {isWorkspaceReady}
+  {isLibraryReady}
   {promptCollections}
   {isPromptCollectionListLoading}
   title="Create Collection"

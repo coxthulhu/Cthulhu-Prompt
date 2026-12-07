@@ -4,19 +4,19 @@ import type { CategoryOrder, CollectionContentEntry, PromptCollection } from '@s
 import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
-import type { Workspace } from '@shared/domain/workspace/Workspace'
+import type { Library } from '@shared/domain/library/Library'
 import type { Category } from '@shared/domain/category/Category'
 import type { CommittedEntry } from './CommittedStore'
 import { data } from './Data'
 
-export type WorkspaceCommittedEntry = CommittedEntry<Workspace, Record<string, never>>
+export type LibraryCommittedEntry = CommittedEntry<Library, Record<string, never>>
 export type PromptCollectionCommittedEntry = CommittedEntry<PromptCollection, Record<string, never>>
 export type PromptCommittedEntry = CommittedEntry<PromptPersisted, Record<string, never>>
 export type PromptTemplateCommittedEntry = CommittedEntry<
   PromptTemplatePersisted,
   Record<string, never>
 >
-/** Category and revision loaded from the workspace database. */
+/** Category and revision loaded from the library database. */
 export type CategoryCommittedEntry = CommittedEntry<Category, Record<string, never>>
 
 const getLoadedEntries = <TData, TPersistenceFields>(
@@ -75,15 +75,15 @@ export const filterLoadedPromptCollectionEntries = (entries: CollectionEntryRef[
   return entries.filter((entry) => data.promptCollection.committedStore.getEntry(entry.id) !== null)
 }
 
-export const buildWorkspaceSnapshot = (
-  workspaceEntry: WorkspaceCommittedEntry
-): RevisionEnvelope<Workspace> => {
+export const buildLibrarySnapshot = (
+  libraryEntry: LibraryCommittedEntry
+): RevisionEnvelope<Library> => {
   return {
-    id: workspaceEntry.committed.id,
-    revision: workspaceEntry.revision,
+    id: libraryEntry.committed.id,
+    revision: libraryEntry.revision,
     data: {
-      ...workspaceEntry.committed,
-      projects: workspaceEntry.committed.projects.map((project) => ({
+      ...libraryEntry.committed,
+      projects: libraryEntry.committed.projects.map((project) => ({
         ...project, collectionEntries: filterLoadedPromptCollectionEntries(project.collectionEntries)
       }))
     }

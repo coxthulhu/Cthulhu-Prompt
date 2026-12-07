@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { getMonacoEditorText, isMonacoEditorFocused, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import {
@@ -12,10 +12,10 @@ import { readTabSession } from '../helpers/UserPersistenceHelpers'
 
 /** Real application coverage for the full-screen single-prompt editor. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace used by every single-prompt scenario. */
-const WORKSPACE_PATH = '/ws/single-prompt-editor'
+/** Isolated library used by every single-prompt scenario. */
+const LIBRARY_PATH = '/libraries/single-prompt-editor'
 /** Stable identity for persisted screen-selection assertions. */
-const WORKSPACE_ID = 'single-prompt-editor-workspace'
+const LIBRARY_ID = 'single-prompt-editor-library'
 /** Query present in two prompts so collection-wide and prompt-only find differ. */
 const FIND_QUERY = 'singlefindmarker'
 const SCREEN = '[data-testid="single-prompt-screen"]'
@@ -24,8 +24,8 @@ const BODY = `${SCREEN} .prompt-editor-body-editor-section`
 const NOTE = `${SCREEN} [data-testid="attached-note-editor"]`
 
 /** Opens thirty multi-line prompts so the collection view has room to scroll, optionally replacing p1's text. */
-const startWorkspace = async (testSetup: TestSetup, p1Text?: string) => {
-  testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(WORKSPACE_PATH, [{
+const startLibrary = async (testSetup: TestSetup, p1Text?: string) => {
+  testSetup.setLibraryFixtures(createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Content',
     displayName: 'Content',
     prompts: Array.from({ length: 30 }, (_, index) => ({
@@ -33,10 +33,10 @@ const startWorkspace = async (testSetup: TestSetup, p1Text?: string) => {
       title: `Prompt ${index}`,
       promptText: index === 1 && p1Text !== undefined ? p1Text : `Body ${index}\nSecond line${index === 0 || index === 1 ? ` ${FIND_QUERY}` : ''}\nThird line`
     }))
-  }], { settings: { workspaceId: WORKSPACE_ID } }))
-  testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
-  const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await started.testHelpers.setupWorkspaceViaUI()
+  }], { settings: { libraryId: LIBRARY_ID } }))
+  testSetup.selectLibraryFixture(LIBRARY_PATH)
+  const started = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await started.testHelpers.setupLibraryViaUI()
   await started.testHelpers.navigateToPromptCollections('Content')
   await waitForMonacoEditor(started.mainWindow, promptEditorSelector('p0'))
   return started
@@ -100,7 +100,7 @@ const getFirstPromptIdInViewport = async (page: Page): Promise<string> => {
 
 describe('Single prompt editor', () => {
   test('opens from the button bar and returns to the saved collection scroll position', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await startWorkspace(testSetup)
+    const { mainWindow, testHelpers } = await startLibrary(testSetup)
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 900)
     const savedScrollTop = await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)
     const promptId = await getFirstPromptIdInViewport(mainWindow)
@@ -132,7 +132,7 @@ describe('Single prompt editor', () => {
   })
 
   test('returns to the collection view at path segments and sidebar entries', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await startWorkspace(testSetup)
+    const { mainWindow, testHelpers } = await startLibrary(testSetup)
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 600)
     const promptId = await getFirstPromptIdInViewport(mainWindow)
     await openPrompt(mainWindow, promptId)
@@ -168,7 +168,7 @@ describe('Single prompt editor', () => {
   })
 
   test('renames the collection from the sidebar actions menu on both project screens', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     const renameDialog = mainWindow.getByRole('dialog', { name: 'Rename Collection' })
     const nameInput = mainWindow.getByTestId('rename-prompt-collection-name-input')
     const submitButton = mainWindow.getByTestId('rename-prompt-collection-button')
@@ -199,7 +199,7 @@ describe('Single prompt editor', () => {
   })
 
   test('limits find to the open prompt', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p0')
     await mainWindow.getByTestId('prompt-collection-find-button').click()
     await mainWindow.getByTestId('prompt-find-input').fill(FIND_QUERY)
@@ -207,7 +207,7 @@ describe('Single prompt editor', () => {
   })
 
   test('follows Active and Backlog moves without changing accordion sections and closes when finalized or deleted', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     const backlogHeader = mainWindow.getByTestId('sidebar-prompt-status-accordion-header-backlog')
     const activeHeader = mainWindow.getByTestId('sidebar-prompt-status-accordion-header-active')
     await expect(backlogHeader).toHaveAttribute('aria-expanded', 'true')
@@ -241,10 +241,10 @@ describe('Single prompt editor', () => {
   })
 
   test('restores the open prompt after a renderer reload', async ({ electronApp, testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p1')
     await expect.poll(async () => {
-      const state = await readTabSession(electronApp, WORKSPACE_ID)
+      const state = await readTabSession(electronApp, LIBRARY_ID)
       return state.user?.tabs.find((tab) => tab.id === state.user?.selectedTabId)?.openPromptId
     }).toBe('p1')
 
@@ -256,13 +256,13 @@ describe('Single prompt editor', () => {
 
     await mainWindow.getByTestId('single-prompt-return-button').click()
     await expect.poll(async () => {
-      const state = await readTabSession(electronApp, WORKSPACE_ID)
+      const state = await readTabSession(electronApp, LIBRARY_ID)
       return state.user?.tabs.find((tab) => tab.id === state.user?.selectedTabId)?.openPromptId
     }).toBeNull()
   })
 
   test('ignores move shortcuts', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p1')
     await mainWindow.locator(SCREEN).getByTestId('prompt-title').focus()
     await mainWindow.keyboard.press('Control+Shift+ArrowDown')
@@ -275,7 +275,7 @@ describe('Single prompt editor', () => {
   })
 
   test('resizes the attached note with one-line minimums and shares its visibility', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p1')
     await mainWindow.locator(SCREEN).getByTestId('attached-note-button').click()
     await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
@@ -312,7 +312,7 @@ describe('Single prompt editor', () => {
   })
 
   test('keeps the body editor anchored while the attached note collapses and expands', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(
+    const { mainWindow } = await startLibrary(
       testSetup,
       Array.from({ length: 200 }, (_, index) => `Line ${index}`).join('\n')
     )

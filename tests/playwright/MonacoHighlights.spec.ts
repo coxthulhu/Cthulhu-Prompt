@@ -52,9 +52,9 @@ describe('Monaco inactive highlights', () => {
   test('keeps whitespace markers disabled and emphasizes line numbers only while focused', async ({
     testSetup
   }) => {
-    /** Sample workspace supplies two editors for a real focus transfer. */
+    /** Sample library supplies two editors for a real focus transfer. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
     await focusMonacoEditor(mainWindow, FIRST_EDITOR)
@@ -97,9 +97,9 @@ describe('Monaco inactive highlights', () => {
   test('hides selections and matching text when another editor or title receives focus', async ({
     testSetup
   }) => {
-    /** Sample workspace provides two simultaneously visible prompt editors. */
+    /** Sample library provides two simultaneously visible prompt editors. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
     await focusMonacoEditor(mainWindow, FIRST_EDITOR)
@@ -147,7 +147,7 @@ describe('Monaco inactive highlights', () => {
   test('hides word occurrences on blur and restores them on focus', async ({ testSetup }) => {
     /** Sample prompt begins with a word that Monaco highlights on cursor movement. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
     await focusMonacoEditor(mainWindow, FIRST_EDITOR)

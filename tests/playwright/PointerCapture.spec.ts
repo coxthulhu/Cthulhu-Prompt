@@ -18,9 +18,9 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 describe('Pointer capture', () => {
   for (const pointerType of ['touch', 'pen'] as const) {
     test(`accepts ${pointerType} for sash and virtualized prompt dragging`, async ({ testSetup }) => {
-      /** Sample workspace supports both sizing and a prompt drag in the same browser. */
+      /** Sample library supports both sizing and a prompt drag in the same browser. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'sample' }
+        library: { scenario: 'sample' }
       })
       /** Chromium input session generates trusted device events and real pointer capture. */
       const input = await mainWindow.context().newCDPSession(mainWindow)
@@ -83,9 +83,9 @@ describe('Pointer capture', () => {
   for (const control of ['accordion', 'sidebar', 'scrollbar'] as const) {
     for (const interruption of ['pointercancel', 'lostpointercapture'] as const) {
       test(`${control} stops and clears visuals after ${interruption}`, async ({ testSetup }) => {
-        /** Virtual workspace supplies enough content for a draggable scrollbar. */
+        /** Virtual library supplies enough content for a draggable scrollbar. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-          workspace: { scenario: 'virtual' }
+          library: { scenario: 'virtual' }
         })
         if (control === 'accordion') await testHelpers.clickNavButton('Test Screen')
         else await testHelpers.navigateToPromptCollections('Long')
@@ -143,9 +143,9 @@ describe('Pointer capture', () => {
   for (const source of ['editor', 'tree'] as const) {
     for (const interruption of ['pointercancel', 'lostpointercapture'] as const) {
       test(`${source} prompt cancels a valid drop after ${interruption}`, async ({ testSetup, electronApp }) => {
-        /** Sample workspace provides two prompts whose persisted order can be compared. */
+        /** Sample library provides two prompts whose persisted order can be compared. */
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-          workspace: { scenario: 'sample' }
+          library: { scenario: 'sample' }
         })
         await testHelpers.navigateToPromptCollections('Development')
         /** Capture belongs to the source virtual frame, never the recycled row. */

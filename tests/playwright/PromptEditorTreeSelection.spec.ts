@@ -2,21 +2,21 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { focusMonacoEditor, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { stubClipboard } from '../helpers/ClipboardHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 
 /** Real Electron coverage of temporary editor-driven sidebar selection. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace used by both prompt and template variants. */
-const WORKSPACE_PATH = '/ws/editor-tree-selection'
+/** Isolated library used by both prompt and template variants. */
+const LIBRARY_PATH = '/libraries/editor-tree-selection'
 
 /** Builds enough short editors to scroll the sidebar independently of the main viewport. */
-const createSelectionWorkspace = (kind: 'prompt' | 'template', categorized = false) => {
+const createSelectionLibrary = (kind: 'prompt' | 'template', categorized = false) => {
   /** Stable content identities allow the same assertions for both content kinds. */
   const entries = Array.from({ length: categorized ? 3 : 35 }, (_, index) => ({
     id: `entry-${index}`, title: `Entry ${index}`, text: `Body ${index}.`
   }))
   if (kind === 'template') {
-    return createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+    return createLibraryWithTemplateCollections(LIBRARY_PATH, [{
       folderName: 'Content', displayName: 'Content', collectionId: 'content',
       templates: entries.filter((_, index) => !categorized || index === 0).map((entry) => ({
         id: entry.id, title: entry.title, templateText: entry.text
@@ -30,7 +30,7 @@ const createSelectionWorkspace = (kind: 'prompt' | 'template', categorized = fal
     }])
   }
   /** Task fixture metadata places the later entries in a real sidebar category. */
-  const structure = createWorkspaceWithCollections(WORKSPACE_PATH, [{
+  const structure = createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Content', displayName: 'Content', promptCollectionId: 'content',
     prompts: entries.map((entry, index) => ({
       id: entry.id, title: entry.title, promptText: entry.text, templates: [],
@@ -38,7 +38,7 @@ const createSelectionWorkspace = (kind: 'prompt' | 'template', categorized = fal
     }))
   }])
   if (categorized) {
-    structure[`${WORKSPACE_PATH}/DefaultProject/Prompts/Content/Categories/Category.category.json`] = JSON.stringify({
+    structure[`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Categories/Category.category.json`] = JSON.stringify({
       id: 'category', displayName: 'Category', shortDescription: null, description: ''
     })
   }
@@ -49,11 +49,11 @@ describe('Editor-driven prompt tree selection', () => {
   // Both wrappers must share edit, activation, and scroll-release behavior.
   for (const kind of ['prompt', 'template'] as const) {
     test(`${kind} edits and toolbar activation hold selection until main scrolling or tree navigation`, async ({ testSetup }) => {
-      testSetup.setWorkspaceFixtures(createSelectionWorkspace(kind))
-      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+      testSetup.setLibraryFixtures(createSelectionLibrary(kind))
+      testSetup.selectLibraryFixture(LIBRARY_PATH)
       /** Window and virtual-scroll helpers for this content kind. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       await stubClipboard(mainWindow)
       /** Sidebar namespace distinguishes the two content kinds. */
@@ -131,11 +131,11 @@ describe('Editor-driven prompt tree selection', () => {
     })
 
     test(`${kind} editing and move shortcuts preserve collapsed tree categories`, async ({ testSetup }) => {
-      testSetup.setWorkspaceFixtures(createSelectionWorkspace(kind, true))
-      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+      testSetup.setLibraryFixtures(createSelectionLibrary(kind, true))
+      testSetup.selectLibraryFixture(LIBRARY_PATH)
       /** Window and navigation helpers for a root with a categorized editor. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Content kind determines the sidebar test IDs. */
       const group = kind === 'template' ? 'template' : 'active'
@@ -172,23 +172,23 @@ describe('Editor-driven prompt tree selection', () => {
     test(`${kind} internal Monaco scrolling retains the edited selection`, async ({ testSetup }) => {
       /** Long second body ensures that the editor has its own scrollbar. */
       const body = Array.from({ length: 100 }, (_, index) => `Line ${index}`).join('\n')
-      testSetup.setWorkspaceFixtures(kind === 'template'
-        ? createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+      testSetup.setLibraryFixtures(kind === 'template'
+        ? createLibraryWithTemplateCollections(LIBRARY_PATH, [{
             folderName: 'Content', displayName: 'Content', collectionId: 'content', templates: [
               { id: 'first', title: 'First', templateText: 'Short.' },
               { id: 'second', title: 'Second', templateText: body }
             ]
           }])
-        : createWorkspaceWithCollections(WORKSPACE_PATH, [{
+        : createLibraryWithCollections(LIBRARY_PATH, [{
             folderName: 'Content', displayName: 'Content', promptCollectionId: 'content', prompts: [
               { id: 'first', title: 'First', promptText: 'Short.' },
               { id: 'second', title: 'Second', promptText: body }
             ]
           }]))
-      testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+      testSetup.selectLibraryFixture(LIBRARY_PATH)
       /** Window and virtual-scroll helpers for the long-body fixture. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Sidebar namespace for the long editor's selected row. */
       const group = kind === 'template' ? 'template' : 'active'

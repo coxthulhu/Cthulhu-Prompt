@@ -29,7 +29,7 @@ type PromptCollectionsTestContext = {
     navigateToPromptCollections: (collectionDisplayName: string) => Promise<void>
     scrollVirtualWindowTo: (selector: string, scrollTopPx: number) => Promise<void>
   }
-  workspaceSetupResult: { workspaceReady: boolean }
+  librarySetupResult: { libraryReady: boolean }
 }
 
 type ExpectPromptCollectionsOptions = {
@@ -181,10 +181,10 @@ async function measurePromptCollections(
 
 async function startPromptCollectionsScenario(testSetup: any): Promise<PromptCollectionsTestContext> {
   const context = await testSetup.setupAndStart({
-    workspace: { scenario: 'height' }
+    library: { scenario: 'height' }
   })
 
-  expect(context.workspaceSetupResult!.workspaceReady).toBe(true)
+  expect(context.librarySetupResult!.libraryReady).toBe(true)
   return context
 }
 

@@ -9,7 +9,7 @@ import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { DomainTargetPolicy } from '@shared/domain/DomainChanges'
 
 export interface RevisionCollectionUtils<TRecord extends object> extends UtilsRecord {
-  /** Clears all authoritative records and revision metadata at a workspace boundary. */
+  /** Clears all authoritative records and revision metadata at a library boundary. */
   clearAuthoritative: () => void
   upsertAuthoritative: (snapshot: RevisionEnvelope<TRecord>) => void
   upsertManyAuthoritative: (snapshots: Array<RevisionEnvelope<TRecord>>) => void

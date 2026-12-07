@@ -114,11 +114,11 @@ const findPromptEditorBelowViewport = async (
 
 describe('Prompt Collections Autoscroll', () => {
   test('scrolls title input to 100px from bottom when typing', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Long')
 
@@ -191,11 +191,11 @@ describe('Prompt Collections Autoscroll', () => {
   })
 
   test('scrolls Monaco cursor to 100px from bottom when typing', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(EMPTY_COLLECTION_NAME)
 
@@ -336,11 +336,11 @@ describe('Prompt Collections Autoscroll', () => {
   test('scrolls Monaco cursor within wrapped lines to 100px from bottom when navigating', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'long-wrapped-lines' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'long-wrapped-lines' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await setPromptEditorMaxLines(mainWindow, testHelpers, 40)
     await testHelpers.navigateToPromptCollections(LONG_WRAPPED_COLLECTION_NAME)

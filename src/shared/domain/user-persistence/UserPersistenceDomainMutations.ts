@@ -13,8 +13,8 @@ export const parseSetUserPersistenceDomainCommand = (
   const record = value as Record<string, unknown>
   if (
     Object.keys(record).length !== 9 ||
-    (record.lastWorkspaceInfoPath !== null &&
-      typeof record.lastWorkspaceInfoPath !== 'string') ||
+    (record.lastLibraryPath !== null &&
+      typeof record.lastLibraryPath !== 'string') ||
     typeof record.appSidebarWidthPx !== 'number' ||
     typeof record.appSidebarExpanded !== 'boolean' ||
     typeof record.hasShownWelcome !== 'boolean' ||
@@ -28,7 +28,7 @@ export const parseSetUserPersistenceDomainCommand = (
     return null
   }
   return {
-    lastWorkspaceInfoPath: record.lastWorkspaceInfoPath,
+    lastLibraryPath: record.lastLibraryPath,
     appSidebarWidthPx: Math.round(record.appSidebarWidthPx),
     appSidebarExpanded: record.appSidebarExpanded,
     hasShownWelcome: record.hasShownWelcome,

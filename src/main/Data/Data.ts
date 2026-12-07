@@ -6,13 +6,13 @@ import { promptData } from './PromptData'
 import { promptCollectionData } from './PromptCollectionData'
 import { promptTemplateData } from './PromptTemplateData'
 import { systemSettingsData } from './SystemSettingsData'
-import { workspaceData } from './WorkspaceData'
+import { libraryData } from './LibraryData'
 import { categoryData } from './CategoryData'
 import type { DomainTargetPolicy } from '@shared/domain/DomainChanges'
 import {
   attachedNoteUiStateData,
   userPersistenceData,
-  workspaceUiStateData
+  libraryUiStateData
 } from './UiStateData'
 
 export type DataRecipe<TData> = (draft: Draft<TData>) => void
@@ -28,7 +28,7 @@ export type RevisionData<TData, TPersistenceFields> = {
 
 export const data = {
   systemSettings: systemSettingsData,
-  workspace: workspaceData,
+  library: libraryData,
   promptCollection: promptCollectionData,
   category: categoryData,
   note: noteData,
@@ -36,5 +36,5 @@ export const data = {
   promptTemplate: promptTemplateData,
   userPersistence: userPersistenceData,
   attachedNoteUiState: attachedNoteUiStateData,
-  workspaceUiState: workspaceUiStateData,
+  libraryUiState: libraryUiStateData,
 }

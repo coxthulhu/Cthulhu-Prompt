@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import {
   MONACO_PLACEHOLDER_SELECTOR,
   PROMPT_COLLECTION_HOST_SELECTOR,
@@ -17,8 +17,8 @@ const FIND_INPUT = '[data-testid="prompt-find-input"]'
 const QUERY = 'needle-measured-match'
 
 /** Creates enough rows to require mounting a distant match without preliminary scrolling. */
-const buildWorkspace = (path: string, section: 'title' | 'body', targetIndex: number) =>
-  createWorkspaceWithCollections(path, [{
+const buildLibrary = (path: string, section: 'title' | 'body', targetIndex: number) =>
+  createLibraryWithCollections(path, [{
     folderName: 'Measured',
     displayName: 'Measured',
     promptCollectionId: 'measured-collection',
@@ -46,9 +46,9 @@ describe('Measured Find Scrolling', () => {
   // Expanding a hidden category must prepare its editor without the old preliminary main scroll.
   test('expands a collapsed find category and selects its prompt before body hydration', async ({ testSetup }) => {
     /** Collection prompts keep the category's find target outside the main viewport and overscan. */
-    const path = '/ws/measured-find-category'
+    const path = '/libraries/measured-find-category'
     /** Category-backed fixture searches expanded content while its sidebar path is collapsed. */
-    const filesystem = createWorkspaceWithCollections(path, [{
+    const filesystem = createLibraryWithCollections(path, [{
       folderName: 'Measured', displayName: 'Measured', promptCollectionId: 'measured-collection',
       prompts: [
         ...Array.from({ length: 29 }, (_, index) => ({
@@ -60,11 +60,11 @@ describe('Measured Find Scrolling', () => {
     filesystem[`${path}/DefaultProject/Prompts/Measured/Categories/Hidden.category.json`] = JSON.stringify({
       id: 'measured-category', displayName: 'Hidden', shortDescription: null, description: null
     })
-    testSetup.setWorkspaceFixtures(filesystem)
-    testSetup.selectWorkspaceFixture(path)
+    testSetup.setLibraryFixtures(filesystem)
+    testSetup.selectLibraryFixture(path)
     /** Window and helpers exercise category expansion through real find navigation. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Measured')
     /** Sidebar toggle collapses only the tree; main-content prompts remain searchable. */
     const toggleSelector = '[data-testid="prompt-tree-active-category-toggle-button-Hidden"]'
@@ -103,13 +103,13 @@ describe('Measured Find Scrolling', () => {
   // Both target sections must preserve an in-band viewport and synchronously center an out-of-band match.
   for (const section of ['title', 'body'] as const) {
     test(`keeps an in-band ${section} match still and synchronously centers it outside the band`, async ({ testSetup }) => {
-      /** Isolated workspace containing a nearby target that can hydrate before navigation. */
-      const path = `/ws/measured-find-band-${section}`
-      testSetup.setWorkspaceFixtures(buildWorkspace(path, section, 5))
-      testSetup.selectWorkspaceFixture(path)
+      /** Isolated library containing a nearby target that can hydrate before navigation. */
+      const path = `/libraries/measured-find-band-${section}`
+      testSetup.setLibraryFixtures(buildLibrary(path, section, 5))
+      testSetup.selectLibraryFixture(path)
       /** Window and helpers exercise real input events and virtual scroll controls. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
       await testHelpers.navigateToPromptCollections('Measured')
       /** Hydrated row provides the API's synchronous measurement fast path. */
       const selector = promptEditorSelector('measured-5')
@@ -172,12 +172,12 @@ describe('Measured Find Scrolling', () => {
   for (const action of ['clear', 'close', 'wheel-at-top', 'scrollbar-press', 'navigation', 'new-query'] as const) {
     test(`cancels a pending measured reveal on ${action}`, async ({ testSetup }) => {
       /** Isolated collection with its only match far outside the normal overscan window. */
-      const path = `/ws/measured-find-cancel-${action}`
-      testSetup.setWorkspaceFixtures(buildWorkspace(path, 'title', 30))
-      testSetup.selectWorkspaceFixture(path)
+      const path = `/libraries/measured-find-cancel-${action}`
+      testSetup.setLibraryFixtures(buildLibrary(path, 'title', 30))
+      testSetup.selectLibraryFixture(path)
       /** Window and helpers expose the hydration pause without replacing real navigation. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
       await mainWindow.waitForFunction(() => Boolean(window.svelteVirtualWindowTestControls))
       await mainWindow.evaluate(() => window.svelteVirtualWindowTestControls!.pauseMonacoHydration())
       try {

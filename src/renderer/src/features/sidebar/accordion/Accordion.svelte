@@ -3,7 +3,7 @@
   import { onDestroy, type Snippet } from 'svelte'
   import { startPointerDrag } from '@renderer/common/drag-drop/pointerDrag'
   import type { HTMLAttributes } from 'svelte/elements'
-  import type { WorkspaceAccordionSectionViewEntry } from '@shared/domain/user-persistence/UserPersistence'
+  import type { LibraryAccordionSectionViewEntry } from '@shared/domain/user-persistence/UserPersistence'
   import {
     setAccordionContext,
     type AccordionContext,
@@ -14,7 +14,7 @@
   /** Fixed total height of every collapsed accordion section. */
   const COLLAPSED_SECTION_HEIGHT_PX = 36
 
-  /** Public properties for the workspace-persisted resizable accordion. */
+  /** Public properties for the library-persisted resizable accordion. */
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
     persistenceId: string
     children: Snippet
@@ -24,7 +24,7 @@
 
   /** Resolved runtime state for one registered accordion section. */
   type ResolvedAccordionSection = AccordionSectionRegistration &
-    WorkspaceAccordionSectionViewEntry
+    LibraryAccordionSectionViewEntry
 
   /** Active sash drag measured from its pointer-down layout snapshot. */
   type AccordionDragState = {
@@ -45,8 +45,8 @@
 
   /** Tab view captured at mount; gallery examples retain sections only locally. */
   const tabView = getTabStateContext()?.view
-  /** Section choices for gallery examples outside workspace tabs. */
-  let localSections = $state<WorkspaceAccordionSectionViewEntry[]>([])
+  /** Section choices for gallery examples outside library tabs. */
+  let localSections = $state<LibraryAccordionSectionViewEntry[]>([])
   /** Active section choices owned by this tab or standalone example. */
   const savedSections = $derived(tabView?.accordionSections ?? localSections)
   /** Accordion root measured whenever its available height changes. */
@@ -222,8 +222,8 @@
     return dragState?.sectionId === sectionId
   }
 
-  /** Persists one complete ordered accordion snapshot through workspace autosave. */
-  const persistAccordionSections = (sections: WorkspaceAccordionSectionViewEntry[]): void => {
+  /** Persists one complete ordered accordion snapshot through library autosave. */
+  const persistAccordionSections = (sections: LibraryAccordionSectionViewEntry[]): void => {
     /** Updated visible sections indexed without discarding temporarily unrendered sections. */
     const updatedSectionById = new Map(sections.map((section) => [section.id, section]))
     /** Saved section order with visible values replaced by their latest interaction state. */
@@ -480,7 +480,7 @@
   setAccordionContext(accordionContext)
 </script>
 
-<!-- Workspace-persisted accordion with proportional sizing and draggable section sashes. -->
+<!-- Library-persisted accordion with proportional sizing and draggable section sashes. -->
 <div
   bind:this={accordionElement}
   class={mergeClasses('cthulhuUiAccordion', className)}

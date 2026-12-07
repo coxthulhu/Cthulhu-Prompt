@@ -87,7 +87,7 @@ Feature code must not capture revisions or construct expectations. The main hand
 
 Business conflicts, target-set mismatches, revision mismatches, and atomic transition conflicts return current authoritative snapshots. The renderer reconciles success and conflict snapshots before the low-level transaction completes or rejects, so a rejected transaction rolls its optimistic layer back onto current server truth.
 
-Keep persistence rules in `DomainStorageAdapters.ts` and the applicable persistence layer. Do not duplicate filesystem or SQLite behavior in planners or IPC registrations. Lifecycle actions that are not edits to an existing renderer domain graph, such as creating or closing a workspace, may retain their dedicated validated handlers; follow the closest existing operation instead of forcing them through domain planning.
+Keep persistence rules in `DomainStorageAdapters.ts` and the applicable persistence layer. Do not duplicate filesystem or SQLite behavior in planners or IPC registrations. Lifecycle actions that are not edits to an existing renderer domain graph, such as creating or closing a library, may retain their dedicated validated handlers; follow the closest existing operation instead of forcing them through domain planning.
 
 ## Creation and Deletion Contracts
 
@@ -112,7 +112,7 @@ Use `validateBeforeEnqueue` when client-state inputs may temporarily be invalid.
 
 Before an immediate mutation applies optimism, the framework flushes paced work for every touched collection ID/element ID. All immediate and paced commits then serialize through the same renderer global queue, while the main domain handler also serializes atomic persistence through its global queue.
 
-Use existing flush helpers before workspace changes, navigation that can discard client state, application teardown, or boundaries already covered by `AutosaveFlushes.svelte.ts`.
+Use existing flush helpers before library changes, navigation that can discard client state, application teardown, or boundaries already covered by `AutosaveFlushes.svelte.ts`.
 
 Current paced setter APIs return `void`. Aggregate flushes use `Promise.allSettled`, and enqueue tracking converts rejection to settled tracking promises. A flush therefore waits for work to settle but does not report that every save succeeded. If a task requires user-visible autosave failures, extend the shared framework with an explicit result/error channel and tests; do not imply callers can catch the current setter or aggregate flush.
 

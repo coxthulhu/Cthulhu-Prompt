@@ -18,7 +18,7 @@
   type SubmitPromptCollectionName = (displayName: string, folderName: string) => Promise<boolean>
 
   let {
-    isWorkspaceReady,
+    isLibraryReady,
     promptCollections = [],
     isPromptCollectionListLoading,
     title,
@@ -38,7 +38,7 @@
     class: className,
     onsubmit
   } = $props<{
-    isWorkspaceReady: boolean
+    isLibraryReady: boolean
     promptCollections: PromptCollection[]
     isPromptCollectionListLoading: boolean
     title: string
@@ -68,7 +68,7 @@
   let isSubmitting = $state(false)
 
   export const openDialog = (nextDisplayName = initialDisplayName) => {
-    if (!isWorkspaceReady) return
+    if (!isLibraryReady) return
 
     displayName = nextDisplayName
     submissionError = null
@@ -106,7 +106,7 @@
     Boolean(
       !validationMessage &&
       validation.isValid &&
-      isWorkspaceReady &&
+      isLibraryReady &&
       !isPromptCollectionListLoading &&
       !isUnchangedDisplayName
     )

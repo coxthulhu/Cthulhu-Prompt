@@ -1,14 +1,28 @@
 import type { ElectronApplication } from 'playwright'
 import { runSqlStatement, toSqlText } from '../helpers/UserPersistenceHelpers'
 
+/** Recreates the unified application database that shipped before the library rename. */
+export const createLegacyUnifiedStateDatabase = async (app: ElectronApplication, version: 27 | 28): Promise<void> => {
+  for (const sql of [
+    'DROP TABLE library_state',
+    `CREATE TABLE workspace_state (workspace_id TEXT, state_type TEXT NOT NULL, entity_id TEXT,
+      storage_scope TEXT NOT NULL CHECK (storage_scope IN ('machine-specific', 'user-specific')),
+      data_json TEXT NOT NULL CHECK (json_valid(data_json) AND json_type(data_json) = 'object'))`,
+    `CREATE UNIQUE INDEX workspace_state_identity ON workspace_state (
+      workspace_id IS NULL, COALESCE(workspace_id, ''), state_type, entity_id IS NULL, COALESCE(entity_id, ''))`,
+    'CREATE INDEX workspace_state_workspace_type ON workspace_state (workspace_id, state_type)',
+    `UPDATE schema_version SET version = ${version}`
+  ]) await runSqlStatement(app, sql)
+}
+
 /** Recreates the real legacy schema instead of relying on the current schema's tables. */
 export const createLegacyStateDatabase = async (
   electronApp: ElectronApplication,
   version: 24 | 25 | 26 = 26,
-  workspaceInfoPath: string | null = null
+  libraryPath: string | null = null
 ): Promise<void> => {
   for (const sql of [
-    'DROP TABLE workspace_state',
+    'DROP TABLE library_state',
     `CREATE TABLE app_persistence (
       id INTEGER PRIMARY KEY, last_workspace_info_path TEXT, app_sidebar_width_px INTEGER NOT NULL,
       window_x_px INTEGER, window_y_px INTEGER, window_width_px INTEGER, window_height_px INTEGER,
@@ -34,7 +48,7 @@ export const createLegacyStateDatabase = async (
       PRIMARY KEY (workspace_id, content_id)
     )`,
     `INSERT INTO app_persistence (id, last_workspace_info_path, app_sidebar_width_px)
-      VALUES (1, ${workspaceInfoPath === null ? 'NULL' : toSqlText(workspaceInfoPath)}, 275)`,
+      VALUES (1, ${libraryPath === null ? 'NULL' : toSqlText(libraryPath)}, 275)`,
     `UPDATE schema_version SET version = ${version}`
   ]) await runSqlStatement(electronApp, sql)
   if (version === 24) {

@@ -46,7 +46,7 @@
   const openFolderDialog = async (): Promise<OpenFolderDialogResult> => {
     isBrowsing = true
     try {
-      return await ipcInvoke<OpenFolderDialogResult>('select-workspace-folder')
+      return await ipcInvoke<OpenFolderDialogResult>('select-library-folder')
     } finally {
       isBrowsing = false
     }

@@ -125,8 +125,8 @@ export const warmupMonacoEditor = async (): Promise<void> => {
 
 export { monaco }
 
-/** Releases Monaco's retained workspace models and virtual files after application saves finish. */
-export const clearWorkspaceMonacoModels = async (): Promise<void> => {
+/** Releases Monaco's retained library models and virtual files after application saves finish. */
+export const clearLibraryMonacoModels = async (): Promise<void> => {
   /** Monaco's text-file cache can retain dirty models after their editors unmount. */
   const textFileService = await getService(ITextFileService)
   await Promise.all(
@@ -138,7 +138,7 @@ export const clearWorkspaceMonacoModels = async (): Promise<void> => {
         model.dispose()
       })
   )
-  /** Virtual editor files are separate from the user's on-disk workspace. */
+  /** Virtual editor files are separate from the user's on-disk library. */
   const fileService = await getService(IFileService)
   /** Shared virtual root exists once Monaco has created its first model. */
   const root = monaco.Uri.file(PROMPT_EDITOR_MODEL_URI_ROOT)

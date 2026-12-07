@@ -1,19 +1,19 @@
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  setupWorkspaceScenario
-} from '../fixtures/WorkspaceFixtures'
+  setupLibraryScenario
+} from '../fixtures/LibraryFixtures'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createTestRequestId } from '../helpers/TestRequestId'
 import {
   readUserPersistence,
-  readWorkspaceState,
+  readLibraryState,
   readTabSession,
   readCollectionView,
-  seedWorkspaceState,
+  seedLibraryState,
   seedUserPersistence,
   seedWindowPersistence,
-  seedWorkspaceUiState,
+  seedLibraryUiState,
 } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -180,9 +180,9 @@ describe('User Persistence', () => {
       electronApp,
       testSetup
     }) => {
-      /** Real workspace allows startup to restore the active screen alongside sidebar visibility. */
+      /** Real library allows startup to restore the active screen alongside sidebar visibility. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'sample' }
+        library: { scenario: 'sample' }
       })
       await testHelpers.navigateToPromptCollections('Development')
       if (screen === 'settings') await testHelpers.navigateToSettingsScreen()
@@ -193,14 +193,14 @@ describe('User Persistence', () => {
       const nextScreen = screen === 'work-tab' ? 'settings' : 'work-tab'
       /** Activity that forces the collapsed sidebar open by switching screens. */
       const nextActivity = nextScreen === 'work-tab' ? mainWindow.getByTestId('work-tab').getByRole('tab').first() : mainWindow.getByTestId('nav-button-settings')
-      /** Workspace whose saved screen selection is restored on reload. */
-      const workspaceId = createDeterministicId('/ws/sample')
+      /** Library whose saved screen selection is restored on reload. */
+      const libraryId = createDeterministicId('/libraries/sample')
       /** Sidebar surface and sash must agree with the saved expansion preference. */
       const sidebar = mainWindow.getByTestId('app-sidebar')
       /** Resize handle must remain unavailable while the sidebar is collapsed. */
       const resizeHandle = mainWindow.getByTestId('app-sidebar-resize-handle')
       await expect(sidebar).toBeVisible()
-      await expect.poll(async () => (await readTabSession(electronApp, workspaceId)).user?.selectedTabId).toBe(screen === 'work-tab' ? (await readTabSession(electronApp, workspaceId)).user?.tabs[0].id : screen)
+      await expect.poll(async () => (await readTabSession(electronApp, libraryId)).user?.selectedTabId).toBe(screen === 'work-tab' ? (await readTabSession(electronApp, libraryId)).user?.tabs[0].id : screen)
 
       /** Title bar toggle shared by Settings and collection tabs. */
       const toggle = mainWindow.getByTestId('app-sidebar-toggle-button')
@@ -213,7 +213,7 @@ describe('User Persistence', () => {
       await expect(toggle.locator('svg')).toContainClass('lucide-panel-left-open')
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await expect.poll(async () =>
-        (await readWorkspaceState(electronApp, null, 'application-user', null))?.appSidebarExpanded
+        (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded
       ).toBe(false)
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
@@ -235,9 +235,9 @@ describe('User Persistence', () => {
       await nextActivity.click()
       await expect(sidebar).toBeVisible()
       await expect.poll(async () =>
-        (await readWorkspaceState(electronApp, null, 'application-user', null))?.appSidebarExpanded
+        (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded
       ).toBe(true)
-      await expect.poll(async () => (await readTabSession(electronApp, workspaceId)).user?.selectedTabId).toBe(nextScreen === 'work-tab' ? (await readTabSession(electronApp, workspaceId)).user?.tabs[0].id : nextScreen)
+      await expect.poll(async () => (await readTabSession(electronApp, libraryId)).user?.selectedTabId).toBe(nextScreen === 'work-tab' ? (await readTabSession(electronApp, libraryId)).user?.tabs[0].id : nextScreen)
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
       await expect(nextActivity).toHaveAttribute(nextScreen === 'work-tab' ? 'aria-selected' : 'aria-current', nextScreen === 'work-tab' ? 'true' : 'page')
@@ -246,44 +246,44 @@ describe('User Persistence', () => {
     })
   }
 
-  test('reopens the persisted workspace on startup', async ({ electronApp, testSetup }) => {
-    const persistedWorkspacePath = '/ws/persisted-workspace'
+  test('reopens the persisted library on startup', async ({ electronApp, testSetup }) => {
+    const persistedLibraryPath = '/libraries/persisted-library'
 
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'minimal'))
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'minimal'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
 
-    // Startup should restore the workspace directly from user persistence.
+    // Startup should restore the library directly from user persistence.
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertWorkspaceReadyPath(persistedWorkspacePath)
+    await testHelpers.assertLibraryReadyPath(persistedLibraryPath)
     await expect(
       mainWindow.getByTestId('home-primary-card').locator('.cthulhuUiRow .cthulhuUiTitle')
-    ).toHaveText('persisted-workspace')
+    ).toHaveText('persisted-library')
   })
 
   test('applies persisted sidebar widths from user persistence', async ({
     electronApp,
     testSetup
   }) => {
-    const persistedWorkspacePath = '/ws/persisted-widths'
+    const persistedLibraryPath = '/libraries/persisted-widths'
 
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path,
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path,
       appSidebarWidthPx: 260
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertWorkspaceReadyPath(persistedWorkspacePath)
+    await testHelpers.assertLibraryReadyPath(persistedLibraryPath)
 
     await testHelpers.navigateToPromptCollections('Development')
 
@@ -311,7 +311,7 @@ describe('User Persistence', () => {
     })
 
     await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect
@@ -336,7 +336,7 @@ describe('User Persistence', () => {
     })
 
     await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect
@@ -361,7 +361,7 @@ describe('User Persistence', () => {
     })
 
     await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect
@@ -377,7 +377,7 @@ describe('User Persistence', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -396,22 +396,22 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    const persistedWorkspacePath = '/ws/persisted-screen'
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
-    const persistedPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Development`)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    const persistedLibraryPath = '/libraries/persisted-screen'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    const persistedPromptCollectionId = createDeterministicId(`${persistedLibraryPath}:Development`)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId: persistedPromptCollectionId },
       promptCollectionViewEntries: []
     })
 
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toBeVisible()
@@ -424,28 +424,28 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    const persistedWorkspacePath = '/ws/persisted-invalid-screen'
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    const persistedLibraryPath = '/libraries/persisted-invalid-screen'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId: 'missing-collection-id' },
       promptCollectionViewEntries: []
     })
 
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect(mainWindow.locator('[data-testid="home-screen"]')).toBeVisible()
 
     await expect
       .poll(async () => {
-        const persisted = await readTabSession(electronApp, workspaceId)
+        const persisted = await readTabSession(electronApp, libraryId)
         return persisted.user?.selectedTabId
       })
       .toBe('home')
@@ -455,26 +455,26 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    const persistedWorkspacePath = '/ws/persisted-malformed-screen-data'
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    const persistedLibraryPath = '/libraries/persisted-malformed-screen-data'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceState(electronApp, workspaceId, 'workspace-navigation', null, {
+    await seedLibraryState(electronApp, libraryId, 'library-navigation', null, {
       selectedScreen: 'project', selectedScreenData: '{malformed',
       lastCollectionId: null
     })
 
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect(mainWindow.locator('[data-testid="home-screen"]')).toBeVisible()
 
     await expect
       .poll(async () => {
-        const persisted = await readTabSession(electronApp, workspaceId)
+        const persisted = await readTabSession(electronApp, libraryId)
         return persisted.user?.selectedTabId
       })
       .toBe('home')
@@ -482,15 +482,15 @@ describe('User Persistence', () => {
 
 
 
-  test('autosaves active prompt tree entry id in workspace persistence', async ({
+  test('autosaves active prompt tree entry id in library persistence', async ({
     electronApp,
     testSetup
   }) => {
-    const workspacePath = '/ws/sample'
-    const workspaceId = createDeterministicId(workspacePath)
-    const developmentPromptCollectionId = createDeterministicId(`${workspacePath}:Development`)
+    const libraryPath = '/libraries/sample'
+    const libraryId = createDeterministicId(libraryPath)
+    const developmentPromptCollectionId = createDeterministicId(`${libraryPath}:Development`)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -502,7 +502,7 @@ describe('User Persistence', () => {
     await expect
       .poll(
         async () => {
-          return (await readCollectionView(electronApp, workspaceId, developmentPromptCollectionId))?.selectedEntryId ?? null
+          return (await readCollectionView(electronApp, libraryId, developmentPromptCollectionId))?.selectedEntryId ?? null
         },
         { timeout: 15000 }
       )
@@ -513,16 +513,16 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    /** Workspace path used by the categories fixture. */
-    const workspacePath = '/ws/categories'
-    /** Stable workspace identity derived by the categories fixture. */
-    const workspaceId = createDeterministicId(workspacePath)
+    /** Library path used by the categories fixture. */
+    const libraryPath = '/libraries/categories'
+    /** Stable library identity derived by the categories fixture. */
+    const libraryId = createDeterministicId(libraryPath)
     /** prompt-collection identity derived by the categories fixture. */
-    const promptCollectionId = createDeterministicId(`${workspacePath}:Main`)
+    const promptCollectionId = createDeterministicId(`${libraryPath}:Main`)
     /** Category identity derived by the categories fixture. */
-    const categoryId = createDeterministicId(`${workspacePath}:Main/Category`)
+    const categoryId = createDeterministicId(`${libraryPath}:Main/Category`)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+      library: { scenario: 'categories' }
     })
 
     await testHelpers.navigateToPromptCollections('Main')
@@ -542,8 +542,8 @@ describe('User Persistence', () => {
       await expect
         .poll(
           async () => {
-            /** Workspace persistence flushed while final window confirmation remains gated. */
-            const persisted = await readTabSession(electronApp, workspaceId)
+            /** Library persistence flushed while final window confirmation remains gated. */
+            const persisted = await readTabSession(electronApp, libraryId)
             const tab = persisted.user?.tabs[0]
             return `${tab?.collectionId ?? 'none'}:${tab?.view.contentOwnerId ?? 'none'}:${tab?.view.selectedEntryId ?? 'none'}`
           },
@@ -564,12 +564,12 @@ describe('User Persistence', () => {
   })
 
   test('autosaves prompt tree entries for multiple collections', async ({ electronApp, testSetup }) => {
-    const workspacePath = '/ws/sample'
-    const workspaceId = createDeterministicId(workspacePath)
-    const examplesPromptCollectionId = createDeterministicId(`${workspacePath}:Examples`)
-    const developmentPromptCollectionId = createDeterministicId(`${workspacePath}:Development`)
+    const libraryPath = '/libraries/sample'
+    const libraryId = createDeterministicId(libraryPath)
+    const examplesPromptCollectionId = createDeterministicId(`${libraryPath}:Examples`)
+    const developmentPromptCollectionId = createDeterministicId(`${libraryPath}:Development`)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -586,8 +586,8 @@ describe('User Persistence', () => {
     await expect
       .poll(
         async () => {
-          const examplesEntry = await readCollectionView(electronApp, workspaceId, examplesPromptCollectionId)
-          const developmentEntry = await readCollectionView(electronApp, workspaceId, developmentPromptCollectionId)
+          const examplesEntry = await readCollectionView(electronApp, libraryId, examplesPromptCollectionId)
+          const developmentEntry = await readCollectionView(electronApp, libraryId, developmentPromptCollectionId)
           return `${examplesEntry?.selectedEntryId ?? 'none'}:${developmentEntry?.selectedEntryId ?? 'none'}`
         },
         { timeout: 15000 }
@@ -599,11 +599,11 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    const workspacePath = '/ws/categories'
-    const workspaceId = createDeterministicId(workspacePath)
-    const categoryId = createDeterministicId(`${workspacePath}:Main/Category`)
+    const libraryPath = '/libraries/categories'
+    const libraryId = createDeterministicId(libraryPath)
+    const categoryId = createDeterministicId(`${libraryPath}:Main/Category`)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+      library: { scenario: 'categories' }
     })
 
     await testHelpers.navigateToPromptCollections('Main')
@@ -620,7 +620,7 @@ describe('User Persistence', () => {
     await expect
       .poll(
         async () => {
-          return (await readCollectionView(electronApp, workspaceId))?.owners[categoryId]?.contentSectionIsExpanded ?? null
+          return (await readCollectionView(electronApp, libraryId))?.owners[categoryId]?.contentSectionIsExpanded ?? null
         },
         { timeout: 15000 }
       )
@@ -628,15 +628,15 @@ describe('User Persistence', () => {
   })
 
   test('restores persisted prompt tree entry on startup', async ({ electronApp, testSetup }) => {
-    const persistedWorkspacePath = '/ws/persisted-prompt-tree-entry'
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
-    const developmentPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Development`)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    const persistedLibraryPath = '/libraries/persisted-prompt-tree-entry'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    const developmentPromptCollectionId = createDeterministicId(`${persistedLibraryPath}:Development`)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId: developmentPromptCollectionId },
       promptCollectionViewEntries: [
@@ -648,7 +648,7 @@ describe('User Persistence', () => {
     })
 
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toBeVisible()
@@ -659,20 +659,20 @@ describe('User Persistence', () => {
   })
 
   test('restores a persisted category selection on startup', async ({ electronApp, testSetup }) => {
-    /** Workspace path isolated from the other persistence startup cases. */
-    const persistedWorkspacePath = '/ws/persisted-category-selection'
-    /** Stable workspace identity derived by the categories fixture. */
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
+    /** Library path isolated from the other persistence startup cases. */
+    const persistedLibraryPath = '/libraries/persisted-category-selection'
+    /** Stable library identity derived by the categories fixture. */
+    const libraryId = createDeterministicId(persistedLibraryPath)
     /** prompt-collection identity derived by the categories fixture. */
-    const promptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Main`)
+    const promptCollectionId = createDeterministicId(`${persistedLibraryPath}:Main`)
     /** Category identity derived by the categories fixture. */
-    const categoryId = createDeterministicId(`${persistedWorkspacePath}:Main/Category`)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'categories'))
+    const categoryId = createDeterministicId(`${persistedLibraryPath}:Main/Category`)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'categories'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId, contentOwnerId: categoryId },
       promptCollectionViewEntries: [
@@ -684,7 +684,7 @@ describe('User Persistence', () => {
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     /** Sidebar category row whose active state proves owner-aware restoration. */
@@ -706,20 +706,20 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    /** Workspace path isolated from the category-row startup case. */
-    const persistedWorkspacePath = '/ws/persisted-categorized-prompt-selection'
-    /** Stable workspace identity derived by the categories fixture. */
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
+    /** Library path isolated from the category-row startup case. */
+    const persistedLibraryPath = '/libraries/persisted-categorized-prompt-selection'
+    /** Stable library identity derived by the categories fixture. */
+    const libraryId = createDeterministicId(persistedLibraryPath)
     /** prompt-collection identity derived by the categories fixture. */
-    const promptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Main`)
+    const promptCollectionId = createDeterministicId(`${persistedLibraryPath}:Main`)
     /** Category identity derived by the categories fixture. */
-    const categoryId = createDeterministicId(`${persistedWorkspacePath}:Main/Category`)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'categories'))
+    const categoryId = createDeterministicId(`${persistedLibraryPath}:Main/Category`)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'categories'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId, contentOwnerId: categoryId },
       promptCollectionViewEntries: [
@@ -731,7 +731,7 @@ describe('User Persistence', () => {
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect.poll(async () => getActivePromptTreeTitle(mainWindow)).toBe('Category Prompt')
@@ -747,16 +747,16 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    const persistedWorkspacePath = '/ws/persisted-prompt-tree-entry-long'
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
-    const longPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Long`)
+    const persistedLibraryPath = '/libraries/persisted-prompt-tree-entry-long'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    const longPromptCollectionId = createDeterministicId(`${persistedLibraryPath}:Long`)
     const persistedPromptId = 'virtualization-test-45'
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'virtual'))
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'virtual'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId: longPromptCollectionId },
       promptCollectionViewEntries: [
@@ -768,7 +768,7 @@ describe('User Persistence', () => {
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toBeVisible()
@@ -782,15 +782,15 @@ describe('User Persistence', () => {
     electronApp,
     testSetup
   }) => {
-    const persistedWorkspacePath = '/ws/persisted-prompt-tree-entry-missing'
-    const workspaceId = createDeterministicId(persistedWorkspacePath)
-    const developmentPromptCollectionId = createDeterministicId(`${persistedWorkspacePath}:Development`)
-    testSetup.setWorkspaceFixtures(setupWorkspaceScenario(persistedWorkspacePath, 'sample'))
+    const persistedLibraryPath = '/libraries/persisted-prompt-tree-entry-missing'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    const developmentPromptCollectionId = createDeterministicId(`${persistedLibraryPath}:Development`)
+    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(persistedWorkspacePath)).path
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'project',
       selectedScreenData: { promptCollectionId: developmentPromptCollectionId },
       promptCollectionViewEntries: [
@@ -802,7 +802,7 @@ describe('User Persistence', () => {
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
     await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toBeVisible()

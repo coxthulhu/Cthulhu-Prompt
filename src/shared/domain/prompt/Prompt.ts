@@ -98,7 +98,7 @@ export const PROMPT_STATUS_BEHAVIORS: Record<PromptStatus, PromptStatusBehavior>
   [PromptStatus.Archived]: { copyStatus: PromptStatus.InProgress }
 }
 
-/** Default group selected when opening a prompt workspace. */
+/** Default group selected when opening a prompt library. */
 export const DEFAULT_PROMPT_STATUS_FOLDER_ID = PromptStatusFolderId.Active
 
 /** Reports whether an unknown value is one stable prompt status-folder identity. */
@@ -168,7 +168,7 @@ export type Prompt = PromptSummary | PromptFull
 // Prompt data as stored on disk and sent through prompt mutations.
 export type PromptPersisted = Omit<PromptFull, 'loadingState'>
 
-// Prompt data loaded during workspace bootstrap for tree/title hydration.
+// Prompt data loaded during library bootstrap for tree/title hydration.
 export type PromptSummaryData = Pick<
   PromptPersisted,
   | 'id'

@@ -1,9 +1,9 @@
-import { readOrder, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { stubClipboard, readClipboardText } from '../helpers/ClipboardHelpers'
 import {
@@ -13,11 +13,11 @@ import {
 } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { createDeterministicId } from '../fixtures/FixtureIds'
-import { seedWorkspaceState } from '../helpers/UserPersistenceHelpers'
+import { seedLibraryState } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const WORKSPACE_PATH = '/ws/template-selection'
+const LIBRARY_PATH = '/libraries/template-selection'
 const PROMPT_COLLECTION_ID = 'selection-prompts'
 const SECOND_TEMPLATE_COLLECTION_ID = 'selection-templates-second'
 const FIRST_TEMPLATE_COLLECTION_ID = 'selection-templates-first'
@@ -62,8 +62,8 @@ const expectTemplateIndicator = async (
   expect(colors.icon).toBe(colors.expected)
 }
 
-const createTemplateSelectionWorkspace = (): Record<string, string | null> => {
-  const promptWorkspace = createWorkspaceWithCollections(WORKSPACE_PATH, [
+const createTemplateSelectionLibrary = (): Record<string, string | null> => {
+  const promptLibrary = createLibraryWithCollections(LIBRARY_PATH, [
     {
       folderName: 'Prompts',
       displayName: 'Prompts',
@@ -101,7 +101,7 @@ const createTemplateSelectionWorkspace = (): Record<string, string | null> => {
       ]
     }
   ])
-  const templateWorkspace = createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
+  const templateLibrary = createLibraryWithTemplateCollections(LIBRARY_PATH, [
     {
       folderName: 'Second',
       displayName: 'Second Templates',
@@ -163,7 +163,7 @@ const createTemplateSelectionWorkspace = (): Record<string, string | null> => {
       collectionId: EMPTY_TEMPLATE_COLLECTION_ID
     }
   ])
-  return { ...promptWorkspace, ...templateWorkspace }
+  return { ...promptLibrary, ...templateLibrary }
 }
 
 describe('Prompt template selection', () => {
@@ -171,15 +171,15 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    await seedWorkspaceState(electronApp, createDeterministicId(WORKSPACE_PATH), 'collection-order', createDeterministicId(`${WORKSPACE_PATH}:DefaultProject`), {
+    await seedLibraryState(electronApp, createDeterministicId(LIBRARY_PATH), 'collection-order', createDeterministicId(`${LIBRARY_PATH}:DefaultProject`), {
       entries: [SECOND_TEMPLATE_COLLECTION_ID, FIRST_TEMPLATE_COLLECTION_ID, EMPTY_TEMPLATE_COLLECTION_ID, PROMPT_COLLECTION_ID].map((id) => ({ kind: 'collection', id }))
     })
-    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateSelectionLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
     await expect(
       mainWindow.locator('[data-testid="prompt-tree-active-prompt-select-template-prompt"]')
@@ -518,12 +518,12 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateSelectionLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
     await stubClipboard(mainWindow)
 
@@ -651,12 +651,12 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateSelectionLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
     await stubClipboard(mainWindow)
     /** Undecided prompt whose first copy makes the template decision. */
@@ -684,13 +684,13 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateSelectionLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Editor and selector share the persisted prompt used for every choice. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
     await stubClipboard(mainWindow)
     const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))
@@ -724,13 +724,13 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateSelectionLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Editor and selector share the persisted prompt used for every choice. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
     await stubClipboard(mainWindow)
     /** Existing selection is deliberately different from the double-clicked choice. */
@@ -773,8 +773,8 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    const virtualWorkspacePath = '/ws/template-selection-virtual'
-    const promptWorkspace = createWorkspaceWithCollections(virtualWorkspacePath, [
+    const virtualLibraryPath = '/libraries/template-selection-virtual'
+    const promptLibrary = createLibraryWithCollections(virtualLibraryPath, [
       {
         folderName: 'Prompts',
         displayName: 'Prompts',
@@ -788,7 +788,7 @@ describe('Prompt template selection', () => {
         ]
       }
     ])
-    const templateWorkspace = createWorkspaceWithTemplateCollections(virtualWorkspacePath, [
+    const templateLibrary = createLibraryWithTemplateCollections(virtualLibraryPath, [
       {
         folderName: 'Templates',
         displayName: 'Virtual Templates',
@@ -800,15 +800,15 @@ describe('Prompt template selection', () => {
         }))
       }
     ])
-    testSetup.setWorkspaceFixtures({
-      ...promptWorkspace,
-      ...templateWorkspace
+    testSetup.setLibraryFixtures({
+      ...promptLibrary,
+      ...templateLibrary
     })
-    testSetup.selectWorkspaceFixture(virtualWorkspacePath)
+    testSetup.selectLibraryFixture(virtualLibraryPath)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
 
     const promptEditor = mainWindow.locator(promptEditorSelector('virtual-selection-prompt'))
@@ -935,12 +935,12 @@ describe('Prompt template selection', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(createTemplateSelectionWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(createTemplateSelectionLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
 
     const promptEditor = mainWindow.locator(promptEditorSelector('select-template-prompt'))

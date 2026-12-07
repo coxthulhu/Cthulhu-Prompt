@@ -7,7 +7,7 @@ import {
   buildPromptCollectionSnapshot,
   buildPromptSnapshot,
   buildPromptTemplateSnapshot,
-  buildWorkspaceSnapshot
+  buildLibrarySnapshot
 } from '../Data/DataSnapshotHelpers'
 
 /** Builds a present or deleted authoritative snapshot for one registered entity target. */
@@ -25,12 +25,12 @@ const buildMainAuthoritativeSnapshot = (target: DomainTarget): AuthoritativeSnap
           }
         : { entityType: 'systemSettings', id: target.id, deleted: true }
     }
-    case 'workspace': {
-      /** Current workspace entry used by the established snapshot normalizer. */
-      const entry = data.workspace.committedStore.getEntry(target.id)
+    case 'library': {
+      /** Current library entry used by the established snapshot normalizer. */
+      const entry = data.library.committedStore.getEntry(target.id)
       return entry
-        ? { entityType: 'workspace', ...buildWorkspaceSnapshot(entry) }
-        : { entityType: 'workspace', id: target.id, deleted: true }
+        ? { entityType: 'library', ...buildLibrarySnapshot(entry) }
+        : { entityType: 'library', id: target.id, deleted: true }
     }
     case 'promptCollection': {
       /** Current prompt-collection entry used by the established graph filter. */
@@ -68,7 +68,7 @@ const buildMainAuthoritativeSnapshot = (target: DomainTarget): AuthoritativeSnap
     }
     case 'userPersistence':
     case 'attachedNoteUiState':
-    case 'workspaceUiState': {
+    case 'libraryUiState': {
       /** Current SQLite-backed entry selected by its authoritative target ID. */
       const entry = data[target.entityType].committedStore.getEntry(target.id)
       return entry

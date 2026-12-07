@@ -65,7 +65,7 @@ describe('Monaco window resize', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+      library: { scenario: 'height' }
     })
 
     await testHelpers.openPromptCollectionAndWaitForHydrationReady({

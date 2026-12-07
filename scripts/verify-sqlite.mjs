@@ -4,7 +4,7 @@ import process from 'node:process'
 import electron from 'electron'
 
 // SQLite 13 bundles a Node-API binary; rebuilding it unnecessarily requires C++ tools.
-// Check the binary in Electron, the runtime that actually opens workspace databases.
+// Check the binary in Electron, the runtime that actually opens library databases.
 const result = spawnSync(
   electron,
   ['-e', `

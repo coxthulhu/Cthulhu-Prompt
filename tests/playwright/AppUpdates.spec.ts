@@ -1,9 +1,9 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { runSqlStatement, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor } from '../helpers/MonacoHelpers'
-import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { join } from 'node:path'
 import { setAutomaticUpdates, setUpdateChannel } from '../helpers/SettingsHelpers'
 
@@ -199,12 +199,12 @@ describe('App updates', () => {
   })
 
   test('waits for startup restoration and Welcome dismissal before automatically opening', async ({ electronApp, testSetup }) => {
-    /** Restoring a seeded workspace gives startup a real asynchronous loading gate. */
-    const workspacePath = '/ws/update-startup'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, []))
-    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(workspacePath)).path })
+    /** Restoring a seeded library gives startup a real asynchronous loading gate. */
+    const libraryPath = '/libraries/update-startup'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, []))
+    await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(libraryPath)).path })
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
-    await testSetup.pauseIpcChannel('load-workspace-by-path')
+    await testSetup.pauseIpcChannel('load-library-by-path')
     await testSetup.completeStartup()
     /** Access the window before the shared setup helper waits for the overlay to disappear. */
     const mainWindow = await electronApp.firstWindow()
@@ -214,7 +214,7 @@ describe('App updates', () => {
     await controlUpdater(electronApp, { type: 'complete-download' })
     await expect.poll(() => mainWindow.evaluate(() => window.appUpdates.getState().then((state) => state.status))).toBe('ready')
     await expect(mainWindow.getByTestId('app-updates-popup')).toHaveCount(0)
-    await testSetup.resumeIpcChannel('load-workspace-by-path')
+    await testSetup.resumeIpcChannel('load-library-by-path')
     /** The first-launch introduction takes over after restoration. */
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
     await expect(welcome).toBeVisible()
@@ -229,13 +229,13 @@ describe('App updates', () => {
 
   test('waits until the returning-user startup overlay is removed', async ({ electronApp, testSetup }) => {
     /** A returning user has no Welcome dialog to mask overlay gating. */
-    const workspacePath = '/ws/update-overlay'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, []))
-    await seedUserPersistence(electronApp, { lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(workspacePath)).path })
-    await runSqlStatement(electronApp, `UPDATE workspace_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
-                WHERE workspace_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`)
+    const libraryPath = '/libraries/update-overlay'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, []))
+    await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(libraryPath)).path })
+    await runSqlStatement(electronApp, `UPDATE library_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
+                WHERE library_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`)
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
-    await testSetup.pauseIpcChannel('load-workspace-by-path')
+    await testSetup.pauseIpcChannel('load-library-by-path')
     await testSetup.completeStartup()
     const mainWindow = await electronApp.firstWindow()
     await mainWindow.waitForSelector('[data-testid="nav-button-home"]', { state: 'visible' })
@@ -255,7 +255,7 @@ describe('App updates', () => {
         }
       }).observe(document.body, { subtree: true, childList: true })
     })
-    await testSetup.resumeIpcChannel('load-workspace-by-path')
+    await testSetup.resumeIpcChannel('load-library-by-path')
     await expect(mainWindow.getByTestId('app-updates-popup')).toBeVisible()
     expect(await mainWindow.evaluate(() => (window as any).updateOverlayOverlap)).toBe(false)
     await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
@@ -398,7 +398,7 @@ describe('App updates', () => {
 
   test('downloads at startup without blocking, reopens on completion, and restarts only on request', async ({ electronApp, testSetup }) => {
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0', installError: true } })
-    /** Startup downloads without interrupting the workspace. */
+    /** Startup downloads without interrupting the library. */
     const { mainWindow } = await testSetup.setupAndStart()
     /** The same surface shows background progress and the final restart action. */
     const popup = mainWindow.getByTestId('app-updates-popup')
@@ -507,7 +507,7 @@ describe('App updates', () => {
   test('flushes edits and closes the window during a download, cancelling the transfer without installing', async ({ electronApp, testSetup }) => {
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     /** Pending editor writes exercise the ordinary close-time save guard during a download. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     /** Existing prompt keeps this test on the production autosave path. */
     const editor = '[data-testid="prompt-editor-dev-1"]'
@@ -539,8 +539,8 @@ describe('App updates', () => {
   })
 
   test('flushes pending edits, shows 100 percent for a second, and blocks closing until installer handoff', async ({ electronApp, testSetup }) => {
-    /** Start without an update so the fixture can open its workspace and editor normally. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    /** Start without an update so the fixture can open its library and editor normally. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     /** The existing sample editor has real pending autosaves to flush during restart. */
     const editor = '[data-testid="prompt-editor-dev-1"]'
@@ -583,7 +583,7 @@ describe('App updates', () => {
 
   test('continues restarting after a pending prompt save fails', async ({ electronApp, testSetup }) => {
     /** Real editor and mutation machinery provide a failing pending save. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     /** Hold the real IPC save boundary, then return a controlled persistence failure. */
     await electronApp.evaluate(({ app, ipcMain }) => {

@@ -1,11 +1,11 @@
-import { findCollection } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection } from '../helpers/LibraryDatabaseHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { readPromptCollectionEntryIds } from '../helpers/PromptPersistenceTestHelpers'
 import {
   PROMPT_COLLECTION_HOST_SELECTOR,
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 import type { Page } from '@playwright/test'
 
@@ -41,7 +41,7 @@ const waitForMeasuredRows = async (page: Page): Promise<void> => {
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const WORKSPACE_PATH = '/ws/move-reorder-atomicity'
+const LIBRARY_PATH = '/libraries/move-reorder-atomicity'
 const COLLECTION_NAME = 'Move Reorder Atomicity'
 const MOVED_ROW_POSITION_TOLERANCE_PX = 1
 
@@ -50,8 +50,8 @@ type FrameSnapshot = {
   editorIdsByTop: string[]
 }
 
-const buildWorkspace = () => {
-  return createWorkspaceWithCollections(WORKSPACE_PATH, [
+const buildLibrary = () => {
+  return createLibraryWithCollections(LIBRARY_PATH, [
     {
       folderName: COLLECTION_NAME,
       displayName: COLLECTION_NAME,
@@ -182,11 +182,11 @@ describe('Prompt move reorder atomicity', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildWorkspace())
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildLibrary())
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(COLLECTION_NAME)
 
     // Downward moves exercised the optimistic-order bug; upward moves are the control.
@@ -287,7 +287,7 @@ describe('Prompt move reorder atomicity', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories-controls' }
+      library: { scenario: 'categories-controls' }
     })
 
     await testHelpers.navigateToPromptCollections('Controls')

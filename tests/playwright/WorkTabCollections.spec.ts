@@ -1,8 +1,8 @@
 import type { Page } from 'playwright'
 import {
-  createWorkspaceWithCollections,
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithCollections,
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { waitForMonacoEditor, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
@@ -15,14 +15,14 @@ import { readTabSession } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-/** Workspace whose collections open in work tabs. */
-const workspacePath = '/ws/work-tab-collections'
+/** Library whose collections open in work tabs. */
+const libraryPath = '/libraries/work-tab-collections'
 /** Full-screen editor shown while a prompt is open. */
 const SINGLE_PROMPT_SCREEN = '[data-testid="single-prompt-screen"]'
 
 /** Thirty multi-line prompts that scroll, a short task collection, and a template collection. */
-const workspaceFiles = {
-  ...createWorkspaceWithCollections(workspacePath, [
+const libraryFiles = {
+  ...createLibraryWithCollections(libraryPath, [
     {
       folderName: 'LongTasks', displayName: 'Long Tasks', promptCollectionId: 'long-tasks',
       prompts: Array.from({ length: 30 }, (_, index) => ({
@@ -34,7 +34,7 @@ const workspaceFiles = {
       prompts: [{ id: 'short-1', title: 'Short Prompt', promptText: 'Short body.' }]
     }
   ]),
-  ...createWorkspaceWithTemplateCollections(workspacePath, [{
+  ...createLibraryWithTemplateCollections(libraryPath, [{
     folderName: 'Reviews', displayName: 'Reviews', collectionId: 'reviews',
     templates: [{ id: 'review-1', title: 'Review', templateText: 'Review [[PROMPT_TEXT]]' }]
   }])
@@ -43,12 +43,12 @@ const workspaceFiles = {
 /** Work tab body buttons in display order. */
 const getTabs = (page: Page) => page.getByTestId('work-tab').getByRole('tab')
 
-/** Opens the workspace on Home. */
-const startWorkspace = async (testSetup: TestSetup) => {
-  testSetup.setWorkspaceFixtures(workspaceFiles)
-  testSetup.selectWorkspaceFixture(workspacePath)
-  const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await started.testHelpers.setupWorkspaceViaUI()
+/** Opens the library on Home. */
+const startLibrary = async (testSetup: TestSetup) => {
+  testSetup.setLibraryFixtures(libraryFiles)
+  testSetup.selectLibraryFixture(libraryPath)
+  const started = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await started.testHelpers.setupLibraryViaUI()
   return started
 }
 
@@ -63,7 +63,7 @@ describe('Work Tab Collections', () => {
     electronApp,
     testSetup
   }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     const sidebar = mainWindow.getByTestId('app-sidebar')
     const showAllButton = mainWindow.getByTestId('sidebar-show-all-button')
 
@@ -143,7 +143,7 @@ describe('Work Tab Collections', () => {
     // Saved identities reopen the actual collections and keep the selected tab.
     await expect.poll(async () => {
       /** The final selected collection must be committed before reloading. */
-      const saved = (await readTabSession(electronApp, createDeterministicId(workspacePath))).user
+      const saved = (await readTabSession(electronApp, createDeterministicId(libraryPath))).user
       return [saved?.tabs.map((tab) => tab.collectionId), saved?.selectedTabId === saved?.tabs[1]?.id]
     }).toEqual([['long-tasks', 'reviews'], true])
     await mainWindow.reload()
@@ -155,7 +155,7 @@ describe('Work Tab Collections', () => {
   })
 
   test('names its tab after the prompt open in its single-prompt editor and keeps it open across tab switches', async ({ testSetup }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     await openInNewTab(mainWindow, 'long-tasks')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('p0'))
 
@@ -185,7 +185,7 @@ describe('Work Tab Collections', () => {
   })
 
   test('returns work tabs to their New Tab screen when their collection is deleted', async ({ testSetup, electronApp }) => {
-    const { mainWindow } = await startWorkspace(testSetup)
+    const { mainWindow } = await startLibrary(testSetup)
     /** Destructive confirmation for collections with content. */
     const confirmation = mainWindow.getByRole('dialog', { name: 'Delete Collection' })
     /** Deletes the sidebar's collection through its actions menu and confirmation. */
@@ -210,26 +210,26 @@ describe('Work Tab Collections', () => {
     await setMonacoSelections(mainWindow, promptEditorSelector('review-1'), [{ selectionStartLineNumber: 1, selectionStartColumn: 4, positionLineNumber: 1, positionColumn: 4 }])
     await getTabs(mainWindow).nth(1).click()
     /** Unrelated collection state must survive both duplicate-tab cleanup and later deletion. */
-    const workspaceId = createDeterministicId(workspacePath)
-    await expect.poll(async () => (await readTabSession(electronApp, workspaceId)).user?.tabs.map((tab) => tab.collectionId)).toEqual(['short-tasks', 'short-tasks', 'reviews'])
+    const libraryId = createDeterministicId(libraryPath)
+    await expect.poll(async () => (await readTabSession(electronApp, libraryId)).user?.tabs.map((tab) => tab.collectionId)).toEqual(['short-tasks', 'short-tasks', 'reviews'])
     await expect.poll(async () => {
       /** Nonempty editor maps make the deletion and sibling assertions substantive. */
-      const saved = await readTabSession(electronApp, workspaceId)
+      const saved = await readTabSession(electronApp, libraryId)
       return saved.user?.tabs.map((tab) => Object.keys(saved.machine?.tabs[tab.id].view.editorViewStates ?? {}))
     }).toEqual([['short-1'], ['short-1'], ['review-1']])
     /** Sibling view snapshot used to detect destructive session-wide cleanup. */
-    const beforeDeletion = await readTabSession(electronApp, workspaceId)
+    const beforeDeletion = await readTabSession(electronApp, libraryId)
     /** Portable and local state of the unrelated tab. */
     const sibling = { user: beforeDeletion.user!.tabs[2].view, machine: beforeDeletion.machine!.tabs[beforeDeletion.user!.tabs[2].id].view }
     await deleteSidebarCollection()
     await expect(getTabs(mainWindow)).toHaveText(['New Tab', 'New Tab', 'Reviews'])
     await expect.poll(async () => {
       /** Observe actual saved owners in both storage scopes after deletion. */
-      const saved = await readTabSession(electronApp, workspaceId)
+      const saved = await readTabSession(electronApp, libraryId)
       return [saved.user?.tabs.map((tab) => tab.collectionId), saved.user?.lastClosedCollections['short-tasks'], saved.machine?.lastClosedCollections['short-tasks']]
     }).toEqual([[null, null, 'reviews'], undefined, undefined])
     /** Cleared tabs release editor maps while the unrelated collection keeps its choices. */
-    const saved = await readTabSession(electronApp, workspaceId)
+    const saved = await readTabSession(electronApp, libraryId)
     expect(saved.user!.tabs[2].view).toEqual(sibling.user)
     expect(saved.machine!.tabs[saved.user!.tabs[2].id].view).toEqual(sibling.machine)
     for (const tab of saved.user!.tabs.slice(0, 2)) {

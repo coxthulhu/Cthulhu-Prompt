@@ -1,4 +1,4 @@
-import { readRecord, findCollection } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord, findCollection } from '../helpers/LibraryDatabaseHelpers'
 import { setNewPromptFocus } from '../helpers/SettingsHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { resolvePaletteColors } from '../helpers/PaletteHelpers'
@@ -17,7 +17,7 @@ import {
   PROMPT_TITLE_SELECTOR,
   promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { heightTestPrompts } from '../fixtures/TestData'
 import {
   containsPrompt,
@@ -35,14 +35,14 @@ import { readTabSession, runSqlQuery } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const MOVE_SCROLL_WORKSPACE_PATH = '/ws/move-scroll-anchor'
-const FALLBACK_TITLE_WORKSPACE_PATH = '/ws/fallback-title-management'
-const COMPLETED_FALLBACK_GAP_WORKSPACE_PATH = '/ws/completed-fallback-gap'
-const COPY_WORKSPACE_PATH = '/ws/copy-prompt'
-const COMPLETED_MODE_WORKSPACE_PATH = '/ws/completed-mode'
-/** Workspace dedicated to persisted category semantics during cross-status drops. */
-const STATUS_DRAG_CATEGORY_WORKSPACE_PATH = '/ws/status-drag-category'
-const COMPLETED_MODE_WORKSPACE_ID = 'completed-mode-workspace'
+const MOVE_SCROLL_LIBRARY_PATH = '/libraries/move-scroll-anchor'
+const FALLBACK_TITLE_LIBRARY_PATH = '/libraries/fallback-title-management'
+const COMPLETED_FALLBACK_GAP_LIBRARY_PATH = '/libraries/completed-fallback-gap'
+const COPY_LIBRARY_PATH = '/libraries/copy-prompt'
+const COMPLETED_MODE_LIBRARY_PATH = '/libraries/completed-mode'
+/** Library dedicated to persisted category semantics during cross-status drops. */
+const STATUS_DRAG_CATEGORY_LIBRARY_PATH = '/libraries/status-drag-category'
+const COMPLETED_MODE_LIBRARY_ID = 'completed-mode-library'
 const COMPLETED_MODE_COLLECTION_ID = 'completed-mode-collection'
 const NO_COMPLETED_COLLECTION_ID = 'no-completed-collection'
 /** Primary category retained when an Active prompt is completed. */
@@ -252,11 +252,11 @@ const scrollPromptEditorIntoView = async (
   await waitForMonacoEditor(page, editorSelector)
 }
 
-const buildMoveScrollWorkspace = () => {
+const buildMoveScrollLibrary = () => {
   const shortPrompt = heightTestPrompts.singleLine
   const tallPrompt = heightTestPrompts.twoHundredLine
 
-  return createWorkspaceWithCollections(MOVE_SCROLL_WORKSPACE_PATH, [
+  return createLibraryWithCollections(MOVE_SCROLL_LIBRARY_PATH, [
     {
       folderName: MOVE_SCROLL_COLLECTION_NAME,
       displayName: MOVE_SCROLL_COLLECTION_NAME,
@@ -271,8 +271,8 @@ const buildMoveScrollWorkspace = () => {
   ])
 }
 
-const buildFallbackTitleWorkspace = () =>
-  createWorkspaceWithCollections(FALLBACK_TITLE_WORKSPACE_PATH, [
+const buildFallbackTitleLibrary = () =>
+  createLibraryWithCollections(FALLBACK_TITLE_LIBRARY_PATH, [
     {
       folderName: FALLBACK_TITLE_COLLECTION_NAME,
       displayName: FALLBACK_TITLE_COLLECTION_NAME,
@@ -296,7 +296,7 @@ const buildFallbackTitleWorkspace = () =>
     }
   ])
 
-const buildCompletedFallbackGapWorkspace = () => {
+const buildCompletedFallbackGapLibrary = () => {
   const activePrompts = [
     { id: 'fallback-gap-base', fallbackTitle: 'New Task' },
     { id: 'fallback-gap-1', fallbackTitle: 'New Task 1' },
@@ -313,7 +313,7 @@ const buildCompletedFallbackGapWorkspace = () => {
     finalizedAt: '2023-01-03T00:00:00.000Z',
     promptText: 'Completed prompts do not reserve active fallback titles.'
   }
-  const workspace = createWorkspaceWithCollections(COMPLETED_FALLBACK_GAP_WORKSPACE_PATH, [
+  const library = createLibraryWithCollections(COMPLETED_FALLBACK_GAP_LIBRARY_PATH, [
     {
       folderName: COMPLETED_FALLBACK_GAP_COLLECTION_NAME,
       displayName: COMPLETED_FALLBACK_GAP_COLLECTION_NAME,
@@ -325,10 +325,10 @@ const buildCompletedFallbackGapWorkspace = () => {
       })), completedPrompt]
     }
   ])
-  return workspace
+  return library
 }
 
-const buildCompletedModeWorkspace = () => {
+const buildCompletedModeLibrary = () => {
   const folderName = 'Completed Mode'
   const activePrompt = {
     id: 'completed-mode-active',
@@ -381,8 +381,8 @@ const buildCompletedModeWorkspace = () => {
     status: PromptStatus.Archived,
     finalizedAt: '2023-01-07T00:00:00.000Z'
   }
-  const workspace = createWorkspaceWithCollections(
-    COMPLETED_MODE_WORKSPACE_PATH,
+  const library = createLibraryWithCollections(
+    COMPLETED_MODE_LIBRARY_PATH,
     [
       {
         folderName,
@@ -404,16 +404,16 @@ const buildCompletedModeWorkspace = () => {
       }
     ],
     {
-      settings: { workspaceId: COMPLETED_MODE_WORKSPACE_ID }
+      settings: { libraryId: COMPLETED_MODE_LIBRARY_ID }
     }
   )
-  return workspace
+  return library
 }
 
 /** Builds status-tree drag fixtures with persisted prompts in two non-null categories. */
-const buildStatusDragCategoryWorkspace = () => {
-  /** Workspace structure populated with Active and Completed categorized prompts. */
-  const workspace = createWorkspaceWithCollections(STATUS_DRAG_CATEGORY_WORKSPACE_PATH, [
+const buildStatusDragCategoryLibrary = () => {
+  /** Library structure populated with Active and Completed categorized prompts. */
+  const library = createLibraryWithCollections(STATUS_DRAG_CATEGORY_LIBRARY_PATH, [
     {
       promptCollectionId: 'status-drag-root',
       folderName: 'Status Drag Categories',
@@ -447,9 +447,9 @@ const buildStatusDragCategoryWorkspace = () => {
         }
       ]
     }
-  ], { settings: { workspaceId: 'status-drag-workspace' } })
-  workspace[
-    `${STATUS_DRAG_CATEGORY_WORKSPACE_PATH}/DefaultProject/Prompts/Status Drag Categories/Categories/Primary.category.json`
+  ], { settings: { libraryId: 'status-drag-library' } })
+  library[
+    `${STATUS_DRAG_CATEGORY_LIBRARY_PATH}/DefaultProject/Prompts/Status Drag Categories/Categories/Primary.category.json`
   ] = JSON.stringify(
     {
       id: STATUS_DRAG_PRIMARY_CATEGORY_ID,
@@ -460,8 +460,8 @@ const buildStatusDragCategoryWorkspace = () => {
     null,
     2
   )
-  workspace[
-    `${STATUS_DRAG_CATEGORY_WORKSPACE_PATH}/DefaultProject/Prompts/Status Drag Categories/Categories/Secondary.category.json`
+  library[
+    `${STATUS_DRAG_CATEGORY_LIBRARY_PATH}/DefaultProject/Prompts/Status Drag Categories/Categories/Secondary.category.json`
   ] = JSON.stringify(
     {
       id: STATUS_DRAG_SECONDARY_CATEGORY_ID,
@@ -472,18 +472,18 @@ const buildStatusDragCategoryWorkspace = () => {
     null,
     2
   )
-  return workspace
+  return library
 }
 
 describe('Prompt collection prompt management', () => {
   test('names a new untitled prompt with the first available fallback title', async ({
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(buildFallbackTitleWorkspace())
-    testSetup.selectWorkspaceFixture(FALLBACK_TITLE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildFallbackTitleLibrary())
+    testSetup.selectLibraryFixture(FALLBACK_TITLE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(FALLBACK_TITLE_COLLECTION_NAME)
     await waitForMonacoEditor(mainWindow, promptEditorSelector('active-new-prompt'))
 
@@ -506,11 +506,11 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedFallbackGapWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_FALLBACK_GAP_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedFallbackGapLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_FALLBACK_GAP_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(COMPLETED_FALLBACK_GAP_COLLECTION_NAME)
     await waitForMonacoEditor(mainWindow, promptEditorSelector('fallback-gap-2'))
 
@@ -544,11 +544,11 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('regenerates the fallback title when an active title is cleared', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(buildFallbackTitleWorkspace())
-    testSetup.selectWorkspaceFixture(FALLBACK_TITLE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildFallbackTitleLibrary())
+    testSetup.selectLibraryFixture(FALLBACK_TITLE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(FALLBACK_TITLE_COLLECTION_NAME)
     await scrollPromptEditorIntoView(mainWindow, testHelpers, 'clear-title-target')
 
@@ -563,7 +563,7 @@ describe('Prompt collection prompt management', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -609,7 +609,7 @@ describe('Prompt collection prompt management', () => {
 
   test('opens category creation from the sidebar', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -650,7 +650,7 @@ describe('Prompt collection prompt management', () => {
       testSetup
     }) => {
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'virtual' }
+        library: { scenario: 'virtual' }
       })
 
       await setNewPromptFocus(mainWindow, testHelpers, target)
@@ -702,7 +702,7 @@ describe('Prompt collection prompt management', () => {
 
   test('adds a prompt from a divider with minimal scroll and focuses it', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -749,7 +749,7 @@ describe('Prompt collection prompt management', () => {
 
   test('adds prompts from either centered divider separator', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -778,7 +778,7 @@ describe('Prompt collection prompt management', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -916,7 +916,7 @@ describe('Prompt collection prompt management', () => {
 
   test('reorders prompts with keyboard shortcuts and stops at boundaries', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -970,11 +970,11 @@ describe('Prompt collection prompt management', () => {
   test('keeps the focused title stationary when keyboard shortcuts reorder prompts', async ({
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(buildMoveScrollWorkspace())
-    testSetup.selectWorkspaceFixture(MOVE_SCROLL_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildMoveScrollLibrary())
+    testSetup.selectLibraryFixture(MOVE_SCROLL_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(MOVE_SCROLL_COLLECTION_NAME)
     await scrollPromptEditorIntoView(mainWindow, testHelpers, BOUNDARY_2_ID)
 
@@ -1036,7 +1036,7 @@ describe('Prompt collection prompt management', () => {
 
   test('preserves prompt order after navigating away', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -1122,8 +1122,8 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('copies prompt text to clipboard', async ({ testSetup, electronApp }) => {
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithCollections(COPY_WORKSPACE_PATH, [
+    testSetup.setLibraryFixtures(
+      createLibraryWithCollections(COPY_LIBRARY_PATH, [
         {
           folderName: 'Copy Prompt',
           displayName: 'Copy Prompt',
@@ -1138,13 +1138,13 @@ describe('Prompt collection prompt management', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(COPY_WORKSPACE_PATH)
+    testSetup.selectLibraryFixture(COPY_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Copy Prompt')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('copy-source'))
@@ -1207,7 +1207,7 @@ describe('Prompt collection prompt management', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections(COMPLETION_COLLECTION_NAME)
@@ -1262,21 +1262,21 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('rejects manual ordering in a completed location through IPC', async ({ testSetup, electronApp }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedModeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_MODE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
 
     const moveResult = await mainWindow.evaluate(
-      async ({ workspaceId, sourceCollectionId, destinationCollectionId, promptId }) => {
+      async ({ libraryId, sourceCollectionId, destinationCollectionId, promptId }) => {
         const loadCollection = async (promptCollectionId: string) => {
           return await window.electron.ipcRenderer.invoke('load-prompt-collection-initial', {
             requestId: `test-load-${promptCollectionId}-${Date.now()}`,
             clientId: window.ipcClientId,
-            payload: { workspaceId, promptCollectionId }
+            payload: { libraryId, promptCollectionId }
           })
         }
         const sourceLoad = await loadCollection(sourceCollectionId)
@@ -1325,7 +1325,7 @@ describe('Prompt collection prompt management', () => {
         })
       },
       {
-        workspaceId: COMPLETED_MODE_WORKSPACE_ID,
+        libraryId: COMPLETED_MODE_LIBRARY_ID,
         sourceCollectionId: COMPLETED_MODE_COLLECTION_ID,
         destinationCollectionId: NO_COMPLETED_COLLECTION_ID,
         promptId: 'completed-mode-newest'
@@ -1342,13 +1342,13 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('sets prompt statuses from the status control', async ({ testSetup, electronApp }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedModeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_MODE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
 
     await testHelpers.navigateToPromptCollections('Completed Mode')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('completed-mode-active'))
@@ -1691,13 +1691,13 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildStatusDragCategoryWorkspace())
-    testSetup.selectWorkspaceFixture(STATUS_DRAG_CATEGORY_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildStatusDragCategoryLibrary())
+    testSetup.selectLibraryFixture(STATUS_DRAG_CATEGORY_LIBRARY_PATH)
     /** Window and navigation helpers for the categorized workflow fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Status Drag Categories')
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
 
@@ -1735,11 +1735,11 @@ describe('Prompt collection prompt management', () => {
   })
 
   test('sets status and exact placement together and preserves placement for status controls and drags', async ({ testSetup, electronApp }) => {
-    testSetup.setWorkspaceFixtures(buildStatusDragCategoryWorkspace())
-    testSetup.selectWorkspaceFixture(STATUS_DRAG_CATEGORY_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildStatusDragCategoryLibrary())
+    testSetup.selectLibraryFixture(STATUS_DRAG_CATEGORY_LIBRARY_PATH)
     /** Renderer and persistence helpers exercise the real IPC and subsequent UI actions. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     /** Complete destination changes category, predecessor, and status within Active. */
     const location: PromptLocation = {
       promptCollectionId: 'status-drag-root',
@@ -1752,7 +1752,7 @@ describe('Prompt collection prompt management', () => {
       /** Loaded revisions form the exact expectations for this two-entity mutation. */
       const loaded = await window.electron.ipcRenderer.invoke('load-prompt-collection-initial', {
         requestId: 'location-test-load', clientId: window.ipcClientId,
-        payload: { workspaceId: 'status-drag-workspace', promptCollectionId: location.promptCollectionId }
+        payload: { libraryId: 'status-drag-library', promptCollectionId: location.promptCollectionId }
       })
       /** Current owning collection revision. */
       const collection = loaded.promptCollections.find((collection: { id: string }) => collection.id === location.promptCollectionId)
@@ -1808,13 +1808,13 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildStatusDragCategoryWorkspace())
-    testSetup.selectWorkspaceFixture(STATUS_DRAG_CATEGORY_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildStatusDragCategoryLibrary())
+    testSetup.selectLibraryFixture(STATUS_DRAG_CATEGORY_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Status Drag Categories')
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
 
@@ -1875,13 +1875,13 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedModeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_MODE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Completed Mode')
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
     await waitForMonacoEditor(mainWindow, promptEditorSelector('completed-mode-newest'))
@@ -2015,13 +2015,13 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedModeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_MODE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
 
     await testHelpers.navigateToPromptCollections('Completed Mode')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('completed-mode-active'))
@@ -2411,13 +2411,13 @@ describe('Prompt collection prompt management', () => {
     testSetup,
     electronApp
   }) => {
-    testSetup.setWorkspaceFixtures(buildCompletedModeWorkspace())
-    testSetup.selectWorkspaceFixture(COMPLETED_MODE_WORKSPACE_PATH)
+    testSetup.setLibraryFixtures(buildCompletedModeLibrary())
+    testSetup.selectLibraryFixture(COMPLETED_MODE_LIBRARY_PATH)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Completed Mode')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('completed-mode-active'))
 
@@ -2547,21 +2547,21 @@ describe('Prompt collection prompt management', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('dev-1'))
     await waitForMonacoEditor(mainWindow, promptEditorSelector('dev-2'))
-    /** Workspace ID owning the SQLite editor state inserted for delete-handler coverage. */
-    const workspaceId = (
+    /** Library ID owning the SQLite editor state inserted for delete-handler coverage. */
+    const libraryId = (
       await runSqlQuery(
         electronApp,
-        `SELECT workspace_id AS workspaceId FROM workspace_state WHERE state_type = 'tab-session-user' LIMIT 1`
+        `SELECT library_id AS libraryId FROM library_state WHERE state_type = 'tab-session-user' LIMIT 1`
       )
-    ).rows?.[0]?.workspaceId as string
+    ).rows?.[0]?.libraryId as string
     await testHelpers.navigateToHomeScreen()
-    await expect.poll(async () => Object.keys((await readTabSession(electronApp, workspaceId)).machine?.tabs[(await readTabSession(electronApp, workspaceId)).user!.tabs[0].id].view.editorViewStates ?? {}).sort()).toEqual(['dev-1', 'dev-2'])
+    await expect.poll(async () => Object.keys((await readTabSession(electronApp, libraryId)).machine?.tabs[(await readTabSession(electronApp, libraryId)).user!.tabs[0].id].view.editorViewStates ?? {}).sort()).toEqual(['dev-1', 'dev-2'])
     await mainWindow.getByTestId('work-tab').getByRole('tab').first().click()
 
     // Create an empty prompt, then delete it without the confirmation dialog.
@@ -2607,7 +2607,7 @@ describe('Prompt collection prompt management', () => {
     await dialog.locator('button:has-text("Delete")').click()
     await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toHaveCount(0)
     await waitForPromptCount(mainWindow, 1)
-    await expect.poll(async () => Object.keys((await readTabSession(electronApp, workspaceId)).machine?.tabs[(await readTabSession(electronApp, workspaceId)).user!.tabs[0].id].view.editorViewStates ?? {}).sort()).toEqual(['dev-2'])
+    await expect.poll(async () => Object.keys((await readTabSession(electronApp, libraryId)).machine?.tabs[(await readTabSession(electronApp, libraryId)).user!.tabs[0].id].view.editorViewStates ?? {}).sort()).toEqual(['dev-2'])
 
     // Navigate away and back to ensure deletions persist.
     await testHelpers.navigateToHomeScreen()

@@ -5,9 +5,9 @@ import { logStartupFailure } from './logging'
 import { basename, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { setupWorkspaceDialogHandlers } from './workspaceDialog'
-import { createDefaultWorkspaceOnFirstLaunch } from './Workspace/createWorkspace'
-import { setupWorkspaceMutationHandlers } from './Mutations/WorkspaceMutations'
+import { setupLibraryDialogHandlers } from './libraryDialog'
+import { createDefaultLibraryOnFirstLaunch } from './Library/createLibrary'
+import { setupLibraryMutationHandlers } from './Mutations/LibraryMutations'
 import { setupPromptCollectionMutationHandlers } from './Mutations/PromptCollectionMutations'
 import { setupPromptMutationHandlers } from './Mutations/PromptMutations'
 import { setupPromptTemplateMutationHandlers } from './Mutations/PromptTemplateMutations'
@@ -15,7 +15,7 @@ import { setupCategoryMutationHandlers } from './Mutations/CategoryMutations'
 import { setupSystemSettingsMutationHandlers } from './Mutations/SystemSettingsMutations'
 import { setupUserPersistenceMutationHandlers } from './Mutations/UserPersistenceMutations'
 import { setupUiStateMutationHandlers } from './Mutations/UiStateMutations'
-import { setupWorkspaceQueryHandlers } from './Queries/WorkspaceQuery'
+import { setupLibraryQueryHandlers } from './Queries/LibraryQuery'
 import { setupPromptCollectionQueryHandlers } from './Queries/PromptCollectionQuery'
 import { setupSystemSettingsQueryHandlers } from './Queries/SystemSettingsQuery'
 import { setupUserPersistenceQueryHandlers } from './Queries/UserPersistenceQuery'
@@ -362,11 +362,11 @@ export function startupNormally(updateSource?: UpdateSource): void {
       }
     })
 
-    // Setup workspace dialog IPC handlers used by the home screen.
-    setupWorkspaceDialogHandlers()
+    // Setup library dialog IPC handlers used by the home screen.
+    setupLibraryDialogHandlers()
     // Side effect: create/open SQLite DB before renderer or IPC work begins.
     SqliteDataAccess.initializeDatabase()
-    createDefaultWorkspaceOnFirstLaunch()
+    createDefaultLibraryOnFirstLaunch()
     // Import legacy settings before hydrating the SQLite singleton and starting the updater.
     importLegacySystemSettings()
     await systemSettingsData.loadDataFromPersistence(SYSTEM_SETTINGS_ID, {})
@@ -376,8 +376,8 @@ export function startupNormally(updateSource?: UpdateSource): void {
     setupSystemSettingsMutationHandlers()
     setupUserPersistenceMutationHandlers()
     setupUiStateMutationHandlers()
-    setupWorkspaceQueryHandlers()
-    setupWorkspaceMutationHandlers()
+    setupLibraryQueryHandlers()
+    setupLibraryMutationHandlers()
     setupPromptCollectionQueryHandlers()
     setupPromptCollectionMutationHandlers()
     setupProjectMutationHandlers()

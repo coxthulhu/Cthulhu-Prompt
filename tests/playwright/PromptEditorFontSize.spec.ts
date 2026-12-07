@@ -144,11 +144,11 @@ async function getMonacoThemeState(
 
 describe('Prompt editor settings', () => {
   test('uses the dark Monaco theme', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'height' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     const prompt = heightTestPrompts.singleLine
     const rowSelector = promptEditorSelector(prompt.id)
@@ -169,11 +169,11 @@ describe('Prompt editor settings', () => {
   })
 
   test('applies updated font size to Monaco editors', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'height' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     const prompt = heightTestPrompts.singleLine
     const rowSelector = promptEditorSelector(prompt.id)
@@ -217,11 +217,11 @@ describe('Prompt editor settings', () => {
 
   test('keeps updated font size after blur', async ({ testSetup }) => {
     const updatedFontSize = 27
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToSettingsScreen()
     const input = mainWindow.locator('[data-testid="font-size-input"]')
@@ -235,11 +235,11 @@ describe('Prompt editor settings', () => {
   })
 
   test('validates editor line count setting ranges', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToSettingsScreen()
 
@@ -257,11 +257,11 @@ describe('Prompt editor settings', () => {
   })
 
   test('applies maximum line count to Monaco editor height', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'height' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     const prompt = heightTestPrompts.hundredLine
     const rowSelector = promptEditorSelector(prompt.id)
@@ -282,11 +282,11 @@ describe('Prompt editor settings', () => {
   })
 
   test('applies the line number setting to Monaco editors', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'height' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     const prompt = heightTestPrompts.singleLine
     const rowSelector = promptEditorSelector(prompt.id)

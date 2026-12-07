@@ -1,5 +1,5 @@
 import { removeCategoriesFromTabSession } from '@shared/domain/ui-state/TabSession'
-import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import type {
   DomainChange,
   DomainMutationConflict,
@@ -43,7 +43,7 @@ export type SaveCategoriesDomainValue = {
 
 /** Renderer-authored command for atomically saving one collection's category drafts. */
 export type SaveCategoriesDomainCommand = {
-  workspaceId: string
+  libraryId: string
   promptCollectionId: string
   categories: SaveCategoriesDomainValue[]
   modifiedAt: string
@@ -60,7 +60,7 @@ export const parseSaveCategoriesDomainCommand = (
   const modifiedAt = parseIsoSecondTimestamp(record.modifiedAt)
   if (
     Object.keys(record).length !== 4 ||
-    typeof record.workspaceId !== 'string' ||
+    typeof record.libraryId !== 'string' ||
     typeof record.promptCollectionId !== 'string' ||
     !Array.isArray(record.categories) ||
     modifiedAt === null
@@ -93,7 +93,7 @@ export const parseSaveCategoriesDomainCommand = (
     })
   }
   return {
-    workspaceId: record.workspaceId,
+    libraryId: record.libraryId,
     promptCollectionId: record.promptCollectionId,
     categories,
     modifiedAt
@@ -130,7 +130,7 @@ export const parseCreateCategoryDomainCommand = (
 export type DeleteCategoryDomainCommand = {
   categoryId: string
   promptCollectionId: string
-  workspaceId: string
+  libraryId: string
   modifiedAt: string
 }
 
@@ -168,7 +168,7 @@ export const parseDeleteCategoryDomainCommand = (
     Object.keys(record).length !== 4 ||
     typeof record.categoryId !== 'string' ||
     typeof record.promptCollectionId !== 'string' ||
-    typeof record.workspaceId !== 'string' ||
+    typeof record.libraryId !== 'string' ||
     modifiedAt === null
   ) {
     return null
@@ -176,7 +176,7 @@ export const parseDeleteCategoryDomainCommand = (
   return {
     categoryId: record.categoryId,
     promptCollectionId: record.promptCollectionId,
-    workspaceId: record.workspaceId,
+    libraryId: record.libraryId,
     modifiedAt
   }
 }
@@ -388,8 +388,8 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
 > = (state, command) => {
   /** collection whose complete retained category set is being saved. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
-  /** Workspace required for deleted-category navigation cleanup. */
-  const workspace = state.get('workspace', command.workspaceId)
+  /** Library required for deleted-category navigation cleanup. */
+  const library = state.get('library', command.libraryId)
   /** Existing category IDs currently owned by the requested collection. */
   const ownedCategoryIds = promptCollection ? getPromptCollectionCategoryIds(promptCollection) : []
   /** Existing category ID set used to distinguish retained records from new records. */
@@ -407,7 +407,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
   /** Unique authoritative targets returned if ownership or draft validation fails. */
   const conflictTargets: DomainTarget[] = [
     { entityType: 'promptCollection', id: command.promptCollectionId },
-    { entityType: 'workspace', id: command.workspaceId }
+    { entityType: 'library', id: command.libraryId }
   ]
   for (const categoryId of new Set([...ownedCategoryIds, ...retainedCategoryIdSet])) {
     addUniqueTarget(conflictTargets, { entityType: 'category', id: categoryId })
@@ -443,8 +443,8 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
 
   if (
     !promptCollection ||
-    !workspace ||
-    !getWorkspaceCollectionEntries(workspace).some(
+    !library ||
+    !getLibraryCollectionEntries(library).some(
       (entry) => entry.id === command.promptCollectionId
     ) ||
     /[\\/]/.test(promptCollection.folderName) ||
@@ -557,8 +557,8 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
   }
 
   /** Category cleanup updates every independent tab and the last-closed snapshot atomically. */
-  if (deletedCategoryIds.length > 0 && state.get('workspaceUiState', command.workspaceId)) {
-    changes.push({ type: 'update', entityType: 'workspaceUiState', id: command.workspaceId, recipe: (draft) => {
+  if (deletedCategoryIds.length > 0 && state.get('libraryUiState', command.libraryId)) {
+    changes.push({ type: 'update', entityType: 'libraryUiState', id: command.libraryId, recipe: (draft) => {
       removeCategoriesFromTabSession(draft, command.promptCollectionId, deletedCategoryIds)
     } })
   }
@@ -577,11 +577,11 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
     .find((collection) =>
       getPromptCollectionCategoryIds(collection).includes(command.categoryId)
     )
-  /** Workspace that owns the category's prompt collection. */
-  const workspace = state
-    .getAll('workspace')
+  /** Library that owns the category's prompt collection. */
+  const library = state
+    .getAll('library')
     .find((candidate) =>
-      getWorkspaceCollectionEntries(candidate).some((entry) => entry.id === owningCollection?.id)
+      getLibraryCollectionEntries(candidate).some((entry) => entry.id === owningCollection?.id)
     )
   /** Correct target set used by successful planning and invariant conflicts. */
   const targets = collectCategoryDeletionTargets(
@@ -595,8 +595,8 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
     !category ||
     !owningCollection ||
     owningCollection.id !== command.promptCollectionId ||
-    !workspace ||
-    workspace.id !== command.workspaceId
+    !library ||
+    library.id !== command.libraryId
   ) {
     return createConflict('Category ownership conflict', targets)
   }
@@ -660,8 +660,8 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
   }
 
   /** Category cleanup updates every independent tab and the last-closed snapshot atomically. */
-  if (state.get('workspaceUiState', command.workspaceId)) {
-    changes.push({ type: 'update', entityType: 'workspaceUiState', id: command.workspaceId, recipe: (draft) => {
+  if (state.get('libraryUiState', command.libraryId)) {
+    changes.push({ type: 'update', entityType: 'libraryUiState', id: command.libraryId, recipe: (draft) => {
       removeCategoriesFromTabSession(draft, command.promptCollectionId, [command.categoryId])
     } })
   }

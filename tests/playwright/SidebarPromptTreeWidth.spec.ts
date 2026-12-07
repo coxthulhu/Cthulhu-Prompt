@@ -27,7 +27,7 @@ test.describe('Sidebar Prompt Tree Width', () => {
     testSetup
   }) => {
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: null,
+      lastLibraryPath: null,
       appSidebarWidthPx: 260
     })
     await seedWindowPersistence(electronApp, {
@@ -40,7 +40,7 @@ test.describe('Sidebar Prompt Tree Width', () => {
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')

@@ -5,27 +5,27 @@ import {
   planRenamePromptCollectionDomainMutation
 } from '@shared/domain/prompt-collection/PromptCollectionDomainMutations'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 
 export const createPromptCollection = async (
-  workspaceId: string,
+  libraryId: string,
   projectId: string,
   displayName: string,
   previousEntryId: string | null = null,
   kind: PromptCollectionKind = 'prompt'
 ): Promise<string> => {
-  const workspace = workspaceCollection.get(workspaceId)
+  const library = libraryCollection.get(libraryId)
 
-  if (!workspace) {
-    throw new Error('Workspace not loaded')
+  if (!library) {
+    throw new Error('Library not loaded')
   }
 
   /** Stable client-generated collection identity shared by both process projections. */
   const optimisticPromptCollectionId = compactGuid(crypto.randomUUID())
   /** Shared collection creation command projected in both processes. */
   const command = {
-    workspaceId,
+    libraryId,
     projectId,
     promptCollectionId: optimisticPromptCollectionId,
     displayName,

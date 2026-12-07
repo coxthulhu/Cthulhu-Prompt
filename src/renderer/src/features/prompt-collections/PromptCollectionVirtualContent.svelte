@@ -135,7 +135,7 @@
   }
 
   type PromptCollectionVirtualContentProps = {
-    workspaceId: string | null
+    libraryId: string | null
     screenCollectionId: string
     contentKind: PromptCollectionKind
     promptEditorSizingConfig: PromptEditorSizingConfig
@@ -190,7 +190,7 @@
   }
 
   let {
-    workspaceId,
+    libraryId,
     contentKind,
     screenCollectionId,
     promptEditorSizingConfig,
@@ -240,7 +240,7 @@
   const liveCollections = getLiveCollectionsContext()
   /** Stable subscriptions keep note edits and preferences reactive across every virtual row. */
   const noteQuery = liveCollections.notes
-  /** Visibility is independently persisted per workspace and note. */
+  /** Visibility is independently persisted per library and note. */
   const noteVisibilityQuery = liveCollections.attachedNoteUiStates
   /** Session markers survive scrolling and screen navigation. */
   const noteClientStateQuery = liveCollections.noteClientStates
@@ -250,7 +250,7 @@
   const noteById = $derived(Object.fromEntries(noteQuery.data.map((note) => [note.id, note])))
   /** Visibility lookup preserves absent-state hidden defaults. */
   const noteVisibleByKey = $derived(Object.fromEntries(noteVisibilityQuery.data.map((state) =>
-    [createAttachedNoteUiStateKey(state.workspaceId, state.noteId), state.visible])))
+    [createAttachedNoteUiStateKey(state.libraryId, state.noteId), state.visible])))
   /** Independent session flags indexed by note identity. */
   const noteEditedById = $derived(Object.fromEntries(noteClientStateQuery.data.map((state) => [state.id, state.isEdited])))
 
@@ -288,7 +288,7 @@
     /** Content height stands in for the displayed height, which matches it within the reserved lines the prompt sizing uses. */
     const layout = {
       note,
-      visible: noteVisibleByKey[createAttachedNoteUiStateKey(workspaceId!, note.id)] ?? false,
+      visible: noteVisibleByKey[createAttachedNoteUiStateKey(libraryId!, note.id)] ?? false,
       isEdited: noteEditedById[note.id] ?? false,
       editorHeightPx: contentHeightPx
     }
@@ -904,7 +904,7 @@
   <PromptCollectionSectionRow {rowHeightPx} indentLevel={row.indentLevel}>
     <RowEditor
       {contentKind}
-      {workspaceId}
+      {libraryId}
       {screenCollectionId}
       promptCollectionId={screenCollectionId}
       promptId={row.promptId}
@@ -973,7 +973,7 @@
 
 <PromptCopyWorkflow
   bind:this={copyWorkflow}
-  {workspaceId}
+  {libraryId}
   {contentKind}
   {promptDraftById}
   {promptTemplateTextById}

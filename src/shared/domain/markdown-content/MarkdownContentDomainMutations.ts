@@ -1,4 +1,4 @@
-import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { removeContentFromTabSession } from '@shared/domain/ui-state/TabSession'
 import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
@@ -68,7 +68,7 @@ export type CreatePromptTemplateDomainCommand = {
 
 /** Renderer-authored command for deleting one prompt or template and its editor state. */
 export type DeleteMarkdownContentDomainCommand = {
-  workspaceId: string
+  libraryId: string
   promptCollectionId: string
   contentId: string
 }
@@ -82,7 +82,7 @@ export const parseDeleteMarkdownContentDomainCommand = (
   const record = value as Record<string, unknown>
   if (
     Object.keys(record).length !== 3 ||
-    typeof record.workspaceId !== 'string' ||
+    typeof record.libraryId !== 'string' ||
     typeof record.promptCollectionId !== 'string' ||
     typeof record.contentId !== 'string'
   ) {
@@ -496,11 +496,11 @@ const createDeletePlanner = (
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
   /** Requested prompt or template projection. */
   const content = getMarkdownContent(state, kind, command.contentId)
-  /** Workspace expected to own the requested collection. */
-  const workspace = state
-    .getAll('workspace')
+  /** Library expected to own the requested collection. */
+  const library = state
+    .getAll('library')
     .find((candidate) =>
-      getWorkspaceCollectionEntries(candidate).some(
+      getLibraryCollectionEntries(candidate).some(
         (entry) => entry.id === command.promptCollectionId
       )
     )
@@ -516,16 +516,16 @@ const createDeletePlanner = (
     !promptCollection ||
     !content ||
     !getMarkdownContentIds(promptCollection, kind).includes(command.contentId) ||
-    !workspace ||
-    workspace.id !== command.workspaceId
+    !library ||
+    library.id !== command.libraryId
   ) {
     return createConflict('Markdown content deletion conflict', targets)
   }
   /** Category-order reference removed with the deleted content. */
   const entry = createContentEntryRef(kind, command.contentId)
   return [
-    ...(state.get('workspaceUiState', command.workspaceId) ? [{
-      type: 'update' as const, entityType: 'workspaceUiState' as const, id: command.workspaceId,
+    ...(state.get('libraryUiState', command.libraryId) ? [{
+      type: 'update' as const, entityType: 'libraryUiState' as const, id: command.libraryId,
       recipe: (draft) => removeContentFromTabSession(draft, command.promptCollectionId, command.contentId, content.attachedNoteId)
     } satisfies DomainChange] : []),
     {
@@ -544,7 +544,7 @@ const createDeletePlanner = (
     },
     ...(content.attachedNoteId ? [
       { type: 'delete' as const, entityType: 'note' as const, id: content.attachedNoteId },
-      deleteAttachedNoteUiState(command.workspaceId, content.attachedNoteId)
+      deleteAttachedNoteUiState(command.libraryId, content.attachedNoteId)
     ] : []),
     {
       type: 'delete',

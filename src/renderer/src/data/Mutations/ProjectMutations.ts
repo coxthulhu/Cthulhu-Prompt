@@ -1,20 +1,20 @@
 import { compactGuid } from '@shared/utilities/compactGuid'
-import { getProjectInfo, type ProjectInfo } from '@shared/domain/workspace/Project'
-import { planSaveProjects, type SaveProjectsCommand } from '@shared/domain/workspace/ProjectDomainMutations'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { getProjectInfo, type ProjectInfo } from '@shared/domain/library/Project'
+import { planSaveProjects, type SaveProjectsCommand } from '@shared/domain/library/ProjectDomainMutations'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 import { flushAllAutosaves } from '@renderer/data/UiState/autosave/AutosaveFlushes.svelte.ts'
 
 /** Saves the complete ordered draft list, then opens navigateToProjectId when supplied; callers allocate stable draft IDs. */
-export const saveProjects = async (workspaceId: string, projects: ProjectInfo[]): Promise<void> => {
+export const saveProjects = async (libraryId: string, projects: ProjectInfo[]): Promise<void> => {
   await flushAllAutosaves()
   /** Current ownership determines which drafts require empty starter collections. */
-  const workspace = workspaceCollection.get(workspaceId)
-  if (!workspace) throw new Error('Workspace not loaded')
+  const library = libraryCollection.get(libraryId)
+  if (!library) throw new Error('Library not loaded')
   /** Stable starter identities and public metadata are the only draft data sent to main. */
-  const command: SaveProjectsCommand = { workspaceId, projects: projects.map((project) => ({
+  const command: SaveProjectsCommand = { libraryId, projects: projects.map((project) => ({
     project: getProjectInfo(project),
-    starterCollections: workspace.projects.some((existing) => existing.id === project.id) ? null : {
+    starterCollections: library.projects.some((existing) => existing.id === project.id) ? null : {
       promptCollectionId: compactGuid(crypto.randomUUID()), templateCollectionId: compactGuid(crypto.randomUUID()),
       routineCollectionId: compactGuid(crypto.randomUUID())
     }
@@ -32,9 +32,9 @@ export const saveProjects = async (workspaceId: string, projects: ProjectInfo[])
 }
 
 /** Moves one project right after another, or first when previousProjectId is null, keeping the others' order. */
-export const moveProject = async (workspaceId: string, projectId: string, previousProjectId: string | null): Promise<void> => {
+export const moveProject = async (libraryId: string, projectId: string, previousProjectId: string | null): Promise<void> => {
   /** Saved projects in their current order. */
-  const projects = workspaceCollection.get(workspaceId)!.projects
+  const projects = libraryCollection.get(libraryId)!.projects
   /** Every other project, with the moved one inserted after its new predecessor below. */
   const nextProjects = projects.filter((project) => project.id !== projectId)
   nextProjects.splice(
@@ -42,5 +42,5 @@ export const moveProject = async (workspaceId: string, projectId: string, previo
     0,
     projects.find((project) => project.id === projectId)!
   )
-  await saveProjects(workspaceId, nextProjects)
+  await saveProjects(libraryId, nextProjects)
 }

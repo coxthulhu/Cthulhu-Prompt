@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import { attachedNoteUiStateCollection } from '@renderer/data/Collections/AttachedNoteUiStateCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { createAttachedNote } from '@renderer/data/Mutations/NoteMutations'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
@@ -55,7 +55,7 @@ const PROMPT_COLLECTION_ID = 'renderer-domain-prompt-collection'
 /** Template-collection ID establishing template ownership for shared update planning. */
 const TEMPLATE_COLLECTION_ID = 'renderer-domain-template-collection'
 /** Absent prompt-collection UI-state ID used to verify optional renderer deletion. */
-const OPTIONAL_UI_STATE_ID = 'renderer-domain-workspace:absent-category'
+const OPTIONAL_UI_STATE_ID = 'renderer-domain-library:absent-category'
 /** Editor measurement reused for prompt and template autosave assertions. */
 const EDITOR_MEASUREMENT = {
   measuredHeightPx: 100,
@@ -167,8 +167,8 @@ const mutatePacedCategoryDomainMutation = (
 describe('renderer domain mutation framework', () => {
   beforeEach(() => {
     notesCollection.utils.deleteAuthoritative('new-note')
-    attachedNoteUiStateCollection.utils.deleteAuthoritative('note-workspace:new-note')
-    workspaceCollection.utils.deleteAuthoritative('note-workspace')
+    attachedNoteUiStateCollection.utils.deleteAuthoritative('note-library:new-note')
+    libraryCollection.utils.deleteAuthoritative('note-library')
     categoryCollection.utils.deleteAuthoritative(CATEGORY_ID)
     if (promptClientStateCollection.has(CATEGORY_ID)) {
       promptClientStateCollection.delete(CATEGORY_ID)
@@ -220,8 +220,8 @@ describe('renderer domain mutation framework', () => {
         categories: [{ categoryId: null, entries: [{ kind: 'prompt', id: PROMPT_ID }] }]
       } } })
     } })
-    workspaceCollection.utils.upsertAuthoritative({ id: 'note-workspace', revision: 1, data: {
-      id: 'note-workspace', workspacePath: 'C:\\Workspace', workspaceName: 'Workspace',
+    libraryCollection.utils.upsertAuthoritative({ id: 'note-library', revision: 1, data: {
+      id: 'note-library', libraryPath: 'C:\\Library', libraryName: 'Library',
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: PROMPT_COLLECTION_ID }] }]
     } })
@@ -233,11 +233,11 @@ describe('renderer domain mutation framework', () => {
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce())
     expect(promptsCollection.get(PROMPT_ID)?.attachedNoteId).toBe('new-note')
     expect(notesCollection.get('new-note')).toMatchObject({ kind: 'attached', noteText: '' })
-    expect(attachedNoteUiStateCollection.get('note-workspace:new-note')?.visible).toBe(true)
+    expect(attachedNoteUiStateCollection.get('note-library:new-note')?.visible).toBe(true)
     expect(invoke).toHaveBeenCalledWith('create-attached-note', expect.objectContaining({
       payload: expect.objectContaining({ expectations: expect.arrayContaining([
         { entityType: 'note', id: 'new-note', expected: 'absent' },
-        { entityType: 'attachedNoteUiState', id: 'note-workspace:new-note', expected: 'absent' }
+        { entityType: 'attachedNoteUiState', id: 'note-library:new-note', expected: 'absent' }
       ]) })
     }))
     rejectSave(new Error('Creation failed'))
@@ -245,7 +245,7 @@ describe('renderer domain mutation framework', () => {
     expect(promptsCollection.get(PROMPT_ID)).toMatchObject(owner)
     expect(promptsCollection.get(PROMPT_ID)?.attachedNoteId).toBeUndefined()
     expect(notesCollection.has('new-note')).toBe(false)
-    expect(attachedNoteUiStateCollection.has('note-workspace:new-note')).toBe(false)
+    expect(attachedNoteUiStateCollection.has('note-library:new-note')).toBe(false)
   })
 
   it('accepts renderer-only state after success and sends current target revisions', async () => {

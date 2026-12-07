@@ -41,7 +41,7 @@ describe('domain mutation command validation', () => {
   it('accepts collection creation and reorder commands', () => {
     /** Valid collection creation command carrying stable intent only. */
     const createCommand = {
-      workspaceId: 'workspace',
+      libraryId: 'library',
       projectId: 'project',
       promptCollectionId: 'root',
       displayName: 'Root',
@@ -50,7 +50,7 @@ describe('domain mutation command validation', () => {
     }
     /** Valid collection reorder command carrying its requested predecessor. */
     const moveCommand = {
-      workspaceId: 'workspace',
+      libraryId: 'library',
       promptCollectionId: 'root',
       previousEntryId: 'sibling'
     }
@@ -59,11 +59,11 @@ describe('domain mutation command validation', () => {
   })
 
   it('accepts root and markdown deletion commands and rejects legacy entity payloads', () => {
-    /** Valid root deletion command carrying only workspace ownership intent. */
-    const rootCommand = { workspaceId: 'workspace', promptCollectionId: 'root' }
+    /** Valid root deletion command carrying only library ownership intent. */
+    const rootCommand = { libraryId: 'library', promptCollectionId: 'root' }
     /** Valid prompt or template deletion command carrying its exact owner. */
     const contentCommand = {
-      workspaceId: 'workspace',
+      libraryId: 'library',
       promptCollectionId: 'root',
       contentId: 'content'
     }
@@ -72,7 +72,7 @@ describe('domain mutation command validation', () => {
     expect(
       parseDeletePromptCollectionDomainCommand({
         ...rootCommand,
-        workspace: { id: 'legacy', expectedRevision: 1 }
+        library: { id: 'legacy', expectedRevision: 1 }
       })
     ).toBeNull()
     expect(
@@ -111,7 +111,7 @@ describe('domain mutation command validation', () => {
   it('accepts complete category management commands and rejects loose drafts', () => {
     /** Valid atomic retained-set command containing two complete category values. */
     const command = {
-      workspaceId: 'workspace',
+      libraryId: 'library',
       promptCollectionId: 'root',
       categories: [
         {
@@ -335,7 +335,7 @@ describe('domain mutation command validation', () => {
     const command = {
       categoryId: 'category',
       promptCollectionId: 'root',
-      workspaceId: 'workspace',
+      libraryId: 'library',
       modifiedAt: '2026-08-30T12:00:00Z'
     }
     expect(parseDeleteCategoryDomainCommand(command)).toEqual(command)
@@ -347,7 +347,7 @@ describe('domain mutation command validation', () => {
     const command = {
       categoryId: 'category',
       promptCollectionId: 'root',
-      workspaceId: 'workspace',
+      libraryId: 'library',
       modifiedAt: '2026-08-30T12:00:00Z',
       category: { id: 'legacy' }
     }

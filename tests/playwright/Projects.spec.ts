@@ -1,15 +1,15 @@
-import { findProject, readRecord, rows, projectPrompt } from '../helpers/WorkspaceDatabaseHelpers'
+import { findProject, readRecord, rows, projectPrompt } from '../helpers/LibraryDatabaseHelpers'
 import { showCollectionBrowser } from '../helpers/PromptCollectionHelpers'
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
-import { readWorkspaceState, runSqlStatement, seedWorkspaceState, toSqlText } from '../helpers/UserPersistenceHelpers'
+import { readLibraryState, runSqlStatement, seedLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor } from '../helpers/MonacoHelpers'
 import { dragGhostSelector, finishActiveDrag, moveActiveDragToTarget } from '../helpers/PromptDragDropHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 
-/** Real Electron coverage drives Manage Projects and project reordering; controls remain for invalid commands and read-only workspace snapshots. */
+/** Real Electron coverage drives Manage Projects and project reordering; controls remain for invalid commands and read-only library snapshots. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 /** Selector rows in the Manage Projects dialog, one per retained draft. */
@@ -37,7 +37,7 @@ const openProjectSettings = async (page: Page, projectId?: string): Promise<void
   if (!await page.getByTestId('new-tab-screen').isVisible()) await page.getByTestId('new-tab-button').click()
   await (projectId ? page.getByTestId(`new-tab-edit-project-${projectId}`) : page.locator('[data-testid^="new-tab-edit-project-"]').first()).click()
 }
-/** Creates a new project using the workspace browser. */
+/** Creates a new project using the library browser. */
 const openNewProject = async (page: Page): Promise<void> => {
   await showCollectionBrowser(page)
   await page.getByTestId('new-tab-new-project-button').click()
@@ -73,23 +73,23 @@ const beginPointerDrag = async (page: Page, selector: string): Promise<void> => 
 }
 
 /** Both content kinds and a stable task identity expose ownership and migration mistakes. */
-const workspaceFiles = (path: string) => ({
-  ...createWorkspaceWithCollections(path, [{ folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
+const libraryFiles = (path: string) => ({
+  ...createLibraryWithCollections(path, [{ folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
     prompts: [{ id: 'task', title: 'Keep Me', promptText: 'Preserved task body.' }] }]),
-  ...createWorkspaceWithTemplateCollections(path, [{ folderName: 'Templates', displayName: 'Templates', collectionId: 'templates',
+  ...createLibraryWithTemplateCollections(path, [{ folderName: 'Templates', displayName: 'Templates', collectionId: 'templates',
     templates: [{ id: 'wrapper', title: 'Shared Wrapper', templateText: 'Before [[PROMPT_TEXT]] After' }] }])
 })
 
 /** Three projects expose directory swaps and deletion followed by reuse of the same path. */
-const batchWorkspaceFiles = (path: string) => ({
-  ...workspaceFiles(path),
-  ...Object.fromEntries(Object.entries(createWorkspaceWithCollections(path, [{
+const batchLibraryFiles = (path: string) => ({
+  ...libraryFiles(path),
+  ...Object.fromEntries(Object.entries(createLibraryWithCollections(path, [{
     folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'second-tasks',
     prompts: [{ id: 'second-task', title: 'Keep Me', promptText: 'Second project content.' }]
   }])).filter(([file]) => file.startsWith(`${path}/DefaultProject/`))
     .map(([file, bytes]) => [file.replace('/DefaultProject/', '/Second/'), bytes])),
   [`${path}/Second/ProjectInfo.json`]: JSON.stringify({ id: 'second', name: 'Second' }),
-  ...Object.fromEntries(Object.entries(createWorkspaceWithCollections(path, [{
+  ...Object.fromEntries(Object.entries(createLibraryWithCollections(path, [{
     folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'removed-tasks',
     prompts: [{ id: 'removed-task', title: 'Removed Content', promptText: 'Restore this deleted content.' }]
   }])).filter(([file]) => file.startsWith(`${path}/DefaultProject/`))
@@ -99,16 +99,16 @@ const batchWorkspaceFiles = (path: string) => ({
 })
 
 describe('Persisted projects', () => {
-  test('creates a project, isolates collection names, and restores tabs across workspace switches', async ({ testSetup, electronApp }) => {
-    /** Two workspaces exercise both double-click transitions. */
-    const path = '/ws/project-isolation'
-    /** Other workspace must retain its own fresh New Tab. */
+  test('creates a project, isolates collection names, and restores tabs across library switches', async ({ testSetup, electronApp }) => {
+    /** Two libraries exercise both double-click transitions. */
+    const path = '/libraries/project-isolation'
+    /** Other library must retain its own fresh New Tab. */
     const otherPath = `${path}-other`
-    testSetup.setWorkspaceFixtures({ ...workspaceFiles(path), ...workspaceFiles(otherPath) })
-    testSetup.selectWorkspaceFixture(path)
+    testSetup.setLibraryFixtures({ ...libraryFiles(path), ...libraryFiles(otherPath) })
+    testSetup.selectLibraryFixture(path)
     /** Real New Tab controls manage the new project and collection. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Templates')
     await mainWindow.getByTestId('new-tab-button').click()
     await openNewProject(mainWindow)
@@ -128,11 +128,11 @@ describe('Persisted projects', () => {
     await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(0)
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Templates', 'Tasks'])
-    testSetup.selectWorkspaceFixture(otherPath)
-    await testHelpers.setupWorkspaceViaUI()
-    await expect(mainWindow.getByTestId('new-tab-workspace-title')).toHaveText('project-isolation-other')
-    testSetup.selectWorkspaceFixture(path)
-    await testHelpers.setupWorkspaceViaUI()
+    testSetup.selectLibraryFixture(otherPath)
+    await testHelpers.setupLibraryViaUI()
+    await expect(mainWindow.getByTestId('new-tab-library-title')).toHaveText('project-isolation-other')
+    testSetup.selectLibraryFixture(path)
+    await testHelpers.setupLibraryViaUI()
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Templates', 'Tasks'])
     await mainWindow.getByTestId('work-tab').getByRole('tab', { name: 'Tasks' }).click()
@@ -143,16 +143,16 @@ describe('Persisted projects', () => {
 
   test('renames a project from the sidebar gear and deletes the final project after confirmation', async ({ testSetup, electronApp }) => {
     /** Content bytes and filenames must survive the parent-directory rename. */
-    const path = '/ws/project-lifecycle'
+    const path = '/libraries/project-lifecycle'
     /** Fixture identities own the private preference rows. */
-    const workspaceId = createDeterministicId(path)
+    const libraryId = createDeterministicId(path)
     /** Stable identity preserved by renaming and removed by deletion. */
     const projectId = createDeterministicId(`${path}:DefaultProject`)
-    testSetup.setWorkspaceFixtures(workspaceFiles(path))
-    testSetup.selectWorkspaceFixture(path)
+    testSetup.setLibraryFixtures(libraryFiles(path))
+    testSetup.selectLibraryFixture(path)
     /** Real selected editors are mounted while the parent project changes. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
     /** Original bytes include identity and timestamps in front matter. */
@@ -191,13 +191,13 @@ describe('Persisted projects', () => {
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect(projectNames(mainWindow)).toHaveCount(0)
     expect(await findProject(electronApp, 'RenamedProject').then(Boolean)).toBe(false)
-    expect(await rows(electronApp, 'SELECT id FROM content.workspace')).toHaveLength(1)
-    expect(await readWorkspaceState(electronApp, workspaceId, 'collection-order', projectId)).toBeNull()
-    expect(await readWorkspaceState(electronApp, workspaceId, 'collection-favorites', projectId)).toBeNull()
+    expect(await rows(electronApp, 'SELECT id FROM content.library')).toHaveLength(1)
+    expect(await readLibraryState(electronApp, libraryId, 'collection-order', projectId)).toBeNull()
+    expect(await readLibraryState(electronApp, libraryId, 'collection-favorites', projectId)).toBeNull()
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(path)
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.clearLibraryViaUI()
+    testSetup.selectLibraryFixture(path)
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await expect(projectNames(mainWindow)).toHaveCount(0)
     expect(await findProject(electronApp, 'DefaultProject').then(Boolean)).toBe(false)
@@ -205,9 +205,9 @@ describe('Persisted projects', () => {
 
   test('validates the project name in the dialog and retries a draft after a failed SQLite write', async ({ testSetup, electronApp }) => {
     /** The original project remains selectable after each rejected operation. */
-    const path = '/ws/project-validation'
+    const path = '/libraries/project-validation'
     /** Minimal fixture starts with a persisted but empty default project. */
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal', path } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal', path } })
     await openNewProject(mainWindow)
     /** Manage Projects dialog holding one new draft. */
     const dialog = projectDialog(mainWindow)
@@ -228,7 +228,7 @@ describe('Persisted projects', () => {
     await name.fill('Retry Project')
     await expect(dialog.getByTestId('manage-project-name-error')).toHaveCount(0)
     await expect(save).toBeEnabled()
-    await runSqlStatement(electronApp, `CREATE TRIGGER reject_project_create BEFORE INSERT ON workspace_state WHEN NEW.state_type = 'project-order' BEGIN SELECT RAISE(ABORT, 'Project create failure'); END`)
+    await runSqlStatement(electronApp, `CREATE TRIGGER reject_project_create BEFORE INSERT ON library_state WHEN NEW.state_type = 'project-order' BEGIN SELECT RAISE(ABORT, 'Project create failure'); END`)
     // Main failure exercises the production optimistic rollback and staged filesystem cleanup.
     await save.click()
     await expect(dialog.getByTestId('management-dialog-error')).toHaveText('Failed to save project changes. Please try again.')
@@ -244,9 +244,9 @@ describe('Persisted projects', () => {
     await expect(projectNames(mainWindow).last()).toHaveText('Retry Project')
   })
 
-  test('keeps templates workspace-wide and repairs, reorders, and deletes projects independently', async ({ testSetup, electronApp }) => {
+  test('keeps templates library-wide and repairs, reorders, and deletes projects independently', async ({ testSetup, electronApp }) => {
     /** A template-only project makes cross-project availability observable through the real picker. */
-    const path = '/ws/project-order'
+    const path = '/libraries/project-order'
     /** Existing order is preserved before alphabetically appended discoveries. */
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
     /** Disk project identities remain stable across reopening. */
@@ -254,7 +254,7 @@ describe('Persisted projects', () => {
     /** Zeta owns the template collection used by the default project's task. */
     const zetaId = createDeterministicId(`${path}:Zeta`)
     /** Relocate only the template collection; its IDs and content remain unchanged. */
-    const filesystem = Object.fromEntries(Object.entries(workspaceFiles(path)).map(([file, bytes]) => [
+    const filesystem = Object.fromEntries(Object.entries(libraryFiles(path)).map(([file, bytes]) => [
       file.replace(`${path}/DefaultProject/Templates/Templates`, `${path}/Zeta/Templates/Templates`), bytes
     ]))
     filesystem[`${path}/Zeta/Prompts`] = null
@@ -262,12 +262,12 @@ describe('Persisted projects', () => {
     filesystem[`${path}/Alpha/Prompts`] = null
     filesystem[`${path}/Alpha/Templates`] = null
     filesystem[`${path}/Alpha/ProjectInfo.json`] = JSON.stringify({ id: alphaId, name: 'Alpha' })
-    await seedWorkspaceState(electronApp, createDeterministicId(path), 'project-order', null, { ids: ['missing', defaultId, defaultId] })
-    testSetup.setWorkspaceFixtures(filesystem)
-    testSetup.selectWorkspaceFixture(path)
+    await seedLibraryState(electronApp, createDeterministicId(path), 'project-order', null, { ids: ['missing', defaultId, defaultId] })
+    testSetup.setLibraryFixtures(filesystem)
+    testSetup.selectLibraryFixture(path)
     /** Existing rail and template picker provide user-visible evidence of the persisted graph. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await expect(projectNames(mainWindow)).toHaveText(['Default Project', 'Alpha', 'Zeta'])
     await showCollectionBrowser(mainWindow)
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
@@ -288,16 +288,16 @@ describe('Persisted projects', () => {
     await beginPointerDrag(mainWindow, projectButtonSelector('Zeta'))
     await moveActiveDragToTarget(mainWindow, projectButtonSelector('Default Project'))
     await finishActiveDrag(mainWindow)
-    await expect.poll(() => readWorkspaceState(electronApp, createDeterministicId(path), 'project-order', null))
+    await expect.poll(() => readLibraryState(electronApp, createDeterministicId(path), 'project-order', null))
       .toEqual({ ids: [zetaId, defaultId, alphaId, createdId] })
     await expect(projectNames(mainWindow)).toHaveText(['Zeta', 'Default Project', 'Alpha', 'Fresh Project'])
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(path)
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.clearLibraryViaUI()
+    testSetup.selectLibraryFixture(path)
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await expect(projectNames(mainWindow)).toHaveText(['Zeta', 'Default Project', 'Alpha', 'Fresh Project'])
-    expect(await readWorkspaceState(electronApp, createDeterministicId(path), 'project-order', null)).toEqual({ ids: [zetaId, defaultId, alphaId, createdId] })
+    expect(await readLibraryState(electronApp, createDeterministicId(path), 'project-order', null)).toEqual({ ids: [zetaId, defaultId, alphaId, createdId] })
     // Removing the selected project returns Home and removes only its own content.
     await openProjectSettings(mainWindow, zetaId)
     await deleteProject(mainWindow, zetaId)
@@ -313,16 +313,16 @@ describe('Persisted projects', () => {
 
   test('saves mixed project changes, swaps names, and reuses deleted directories without changing selection', async ({ testSetup, electronApp }) => {
     /** Identical relative content paths in different projects expose accidental cross-project deletion. */
-    const path = '/ws/project-batch'
+    const path = '/libraries/project-batch'
     /** Fixture identities own the private preference rows. */
-    const workspaceId = createDeterministicId(path)
+    const libraryId = createDeterministicId(path)
     /** Selected project whose content moves into the Second directory. */
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
-    testSetup.setWorkspaceFixtures(batchWorkspaceFiles(path))
-    testSetup.selectWorkspaceFixture(path)
+    testSetup.setLibraryFixtures(batchLibraryFiles(path))
+    testSetup.selectLibraryFixture(path)
     /** Real selected content stays mounted while its project directory changes. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
     /** Byte-for-byte comparisons verify that project renames do not rewrite content. */
@@ -363,12 +363,12 @@ describe('Persisted projects', () => {
     expect(await rows(electronApp, `SELECT json_extract(data, '$.displayName') AS name FROM content.records
       JOIN content.project_collections ON collection_id = id WHERE kind = 'promptCollection' AND project_id = ${toSqlText(replacementId)} ORDER BY name`))
       .toEqual([{ name: 'My Routines' }, { name: 'My Tasks' }, { name: 'My Templates' }])
-    expect(await readWorkspaceState(electronApp, workspaceId, 'collection-order', 'removed')).toBeNull()
-    expect(await readWorkspaceState(electronApp, workspaceId, 'collection-favorites', defaultId)).toBeNull()
+    expect(await readLibraryState(electronApp, libraryId, 'collection-order', 'removed')).toBeNull()
+    expect(await readLibraryState(electronApp, libraryId, 'collection-favorites', defaultId)).toBeNull()
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.clearWorkspaceViaUI()
-    testSetup.selectWorkspaceFixture(path)
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.clearLibraryViaUI()
+    testSetup.selectLibraryFixture(path)
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await expect(projectNames(mainWindow)).toHaveText(['Second', 'Default Project', 'Removed', 'Extra'])
     await showCollectionBrowser(mainWindow)
@@ -388,16 +388,16 @@ describe('Persisted projects', () => {
 
   test('reorders projects with Manage Projects drag handles without changing the selected draft', async ({ testSetup, electronApp }) => {
     /** Three saved projects give the dragged row more than one destination. */
-    const path = '/ws/project-dialog-reorder'
+    const path = '/libraries/project-dialog-reorder'
     /** Fixture identity owning the private project order. */
-    const workspaceId = createDeterministicId(path)
+    const libraryId = createDeterministicId(path)
     /** Selected project whose editor must stay open while another row moves. */
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
-    testSetup.setWorkspaceFixtures(batchWorkspaceFiles(path))
-    testSetup.selectWorkspaceFixture(path)
+    testSetup.setLibraryFixtures(batchLibraryFiles(path))
+    testSetup.selectLibraryFixture(path)
     /** Real dialog rows are dragged with the mouse. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
     await openProjectSettings(mainWindow, defaultId)
@@ -432,7 +432,7 @@ describe('Persisted projects', () => {
     await expect(dialog).toHaveCount(0)
     await expect(projectNames(mainWindow)).toHaveText(['Second', 'Default Project', 'Removed'])
     await expect(projectNames(mainWindow).filter({ hasText: /Default Project/ })).toBeVisible()
-    await expect.poll(() => readWorkspaceState(electronApp, workspaceId, 'project-order', null))
+    await expect.poll(() => readLibraryState(electronApp, libraryId, 'project-order', null))
       .toEqual({ ids: ['second', defaultId, 'removed'] })
     // Dragging from the handle works too, and closing discards the unsaved reorder.
     await openProjectSettings(mainWindow, defaultId)
@@ -446,24 +446,24 @@ describe('Persisted projects', () => {
     await expect(projectNames(mainWindow)).toHaveText(['Second', 'Default Project', 'Removed'])
     await openProjectSettings(mainWindow, defaultId)
     await expect(dialog.locator(projectSelectorItems)).toHaveText([/Second/, /Default Project/, /Removed/])
-    expect(await readWorkspaceState(electronApp, workspaceId, 'project-order', null)).toEqual({ ids: ['second', defaultId, 'removed'] })
+    expect(await readLibraryState(electronApp, libraryId, 'project-order', null)).toEqual({ ids: ['second', defaultId, 'removed'] })
   })
 
 
 
   test('rejects malformed batch IPC payloads, invalid metadata, and duplicate retained identities without changing projects', async ({ testSetup }) => {
     /** Direct IPC verifies main validation independently of the renderer wrapper. */
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
-    /** Original workspace supplies real owned identities for otherwise malformed commands. */
-    const before = await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getWorkspace()!)
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    /** Original library supplies real owned identities for otherwise malformed commands. */
+    const before = await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getLibrary()!)
     /** Exact public fields accepted for an existing project. */
     const project = { id: before.projects[0].id, name: 'Default Project' }
     for (const command of [
-      { workspaceId: before.id, projects: [], extra: true },
-      { workspaceId: before.id, projects: [{ project }] },
-      { workspaceId: before.id, projects: [{ project: { ...project, folderName: 'Injected' }, starterCollections: null }] },
-      { workspaceId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p' } }] },
-      { workspaceId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p', templateCollectionId: 't', extra: true } }] }
+      { libraryId: before.id, projects: [], extra: true },
+      { libraryId: before.id, projects: [{ project }] },
+      { libraryId: before.id, projects: [{ project: { ...project, folderName: 'Injected' }, starterCollections: null }] },
+      { libraryId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p' } }] },
+      { libraryId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p', templateCollectionId: 't', extra: true } }] }
     ]) {
       /** The real handler must reject the entire command before planning or persisting. */
       const result = await mainWindow.evaluate((command) => window.electron.ipcRenderer.invoke('save-projects', {
@@ -481,26 +481,26 @@ describe('Persisted projects', () => {
       const error = await mainWindow.evaluate(async (projects) => {
         /** Production command API reached only by Playwright for data the dialog cannot submit. */
         const api = window.playwrightTestControls!.projects
-        try { await api.saveProjects(api.getWorkspace()!.id, [...projects]); return null }
+        try { await api.saveProjects(api.getLibrary()!.id, [...projects]); return null }
         catch (error) { return String(error) }
       }, projects)
       expect(error).toContain(expected)
     }
-    expect(await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getWorkspace()!)).toEqual(before)
+    expect(await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getLibrary()!)).toEqual(before)
   })
 
   test('restores every project after a mixed dialog save fails during a database write and can retry', async ({ testSetup, electronApp }) => {
     /** Late failure occurs after existing projects have been renamed and another deleted. */
-    const path = '/ws/project-batch-rollback'
-    testSetup.setWorkspaceFixtures(batchWorkspaceFiles(path))
-    testSetup.selectWorkspaceFixture(path)
+    const path = '/libraries/project-batch-rollback'
+    testSetup.setLibraryFixtures(batchLibraryFiles(path))
+    testSetup.selectLibraryFixture(path)
     /** A selected project verifies optimistic rollback as well as disk restoration. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await showCollectionBrowser(mainWindow)
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
     /** Complete opening renderer graph must be restored on rejection. */
-    const before = await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getWorkspace()!)
+    const before = await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getLibrary()!)
     /** Original content remains owned by its original identity after rollback. */
     const original = await projectPrompt(electronApp, 'DefaultProject', 'Keep Me')
     /** The other swapped directory must also be restored, with different bytes at the same relative path. */
@@ -511,7 +511,7 @@ describe('Persisted projects', () => {
     const metadata = await Promise.all(['DefaultProject', 'Second', 'Removed'].map((folder) =>
       findProject(electronApp, folder)))
     /** Deleted project preferences must survive the failed transaction. */
-    const removedOrder = await readWorkspaceState(electronApp, before.id, 'collection-order', 'removed')
+    const removedOrder = await readLibraryState(electronApp, before.id, 'collection-order', 'removed')
     // Two swaps, one confirmed deletion, and a replacement for the deleted directory are staged together.
     await openProjectSettings(mainWindow, createDeterministicId(`${path}:DefaultProject`))
     /** Manage Projects dialog that keeps its drafts across the failed save. */
@@ -529,7 +529,7 @@ describe('Persisted projects', () => {
     await expect(dialog.getByTestId('management-dialog-error')).toHaveText('Failed to save project changes. Please try again.')
     await expect.poll(() => testSetup.getRendererErrors().some((error) => error.message.includes('Injected project write failure'))).toBe(true)
     testSetup.removeRendererErrorsContaining('Injected project write failure')
-    expect(await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getWorkspace()!)).toEqual(before)
+    expect(await mainWindow.evaluate(() => window.playwrightTestControls!.projects.getLibrary()!)).toEqual(before)
     await expect(projectNames(mainWindow).filter({ hasText: /Default Project/ })).toBeVisible()
     expect(await projectPrompt(electronApp, 'DefaultProject', 'Keep Me')).toEqual(original)
     expect(await projectPrompt(electronApp, 'Second', 'Keep Me')).toEqual(second)
@@ -537,9 +537,9 @@ describe('Persisted projects', () => {
     expect(await projectPrompt(electronApp, 'Removed', 'Removed Content')).toEqual(removed)
     expect(await Promise.all(['DefaultProject', 'Second', 'Removed'].map((folder) =>
       findProject(electronApp, folder)))).toEqual(metadata)
-    expect(await readWorkspaceState(electronApp, before.id, 'collection-order', 'removed')).toEqual(removedOrder)
-    expect(await readWorkspaceState(electronApp, before.id, 'project-order', null)).toEqual({ ids: before.projects.map((project) => project.id) })
-    expect(await readWorkspaceState(electronApp, before.id, 'collection-order', replacementId)).toBeNull()
+    expect(await readLibraryState(electronApp, before.id, 'collection-order', 'removed')).toEqual(removedOrder)
+    expect(await readLibraryState(electronApp, before.id, 'project-order', null)).toEqual({ ids: before.projects.map((project) => project.id) })
+    expect(await readLibraryState(electronApp, before.id, 'collection-order', replacementId)).toBeNull()
     await runSqlStatement(electronApp, 'DROP TRIGGER content.reject_project')
     // The dialog keeps every draft, so saving again retries the same batch.
     await dialog.getByTestId('manage-projects-save-button').click()

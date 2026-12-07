@@ -1,15 +1,17 @@
-import { readOrder, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { PromptStatus } from '../../src/shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
+import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const WORKSPACE_PATH = '/ws/template-mutations'
-const WORKSPACE_ID = '000000000000000000000000b22e429b'
+const LIBRARY_PATH = '/libraries/template-mutations'
+/** The file-backed fixture derives the library ID from its root path. */
+const LIBRARY_ID = createDeterministicId(LIBRARY_PATH)
 const SOURCE_COLLECTION_ID = 'template-source'
 const DESTINATION_COLLECTION_ID = 'template-destination'
 
@@ -18,8 +20,8 @@ describe('Prompt template mutations', () => {
     electronApp,
     testSetup
   }) => {
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [
+    testSetup.setLibraryFixtures(
+      createLibraryWithTemplateCollections(LIBRARY_PATH, [
         {
           folderName: 'Source',
           displayName: 'Source',
@@ -32,11 +34,11 @@ describe('Prompt template mutations', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+    testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
 
     const invoke = async (channel: string, payload: object) =>
       await mainWindow.evaluate(
@@ -50,7 +52,7 @@ describe('Prompt template mutations', () => {
       )
     const loadCollection = async (promptCollectionId: string) =>
       await invoke('load-prompt-collection-initial', {
-        workspaceId: WORKSPACE_ID,
+        libraryId: LIBRARY_ID,
         promptCollectionId
       })
 
@@ -269,15 +271,15 @@ describe('Prompt template mutations', () => {
     })
 
     /** Current session revision participates in atomic editor-state cleanup. */
-    const session = await invoke('load-workspace-ui-state', { workspaceId: WORKSPACE_ID })
+    const session = await invoke('load-library-ui-state', { libraryId: LIBRARY_ID })
     const deleteResult = await invoke('delete-prompt-template', {
       command: {
-        workspaceId: WORKSPACE_ID,
+        libraryId: LIBRARY_ID,
         promptCollectionId: DESTINATION_COLLECTION_ID,
         contentId: templateId
       },
       expectations: [
-        { entityType: 'workspaceUiState', id: WORKSPACE_ID, expected: 'revision', revision: session.workspaceUiState.revision },
+        { entityType: 'libraryUiState', id: LIBRARY_ID, expected: 'revision', revision: session.libraryUiState.revision },
         {
           entityType: 'promptCollection',
           id: DESTINATION_COLLECTION_ID,
@@ -306,7 +308,7 @@ describe('Prompt template mutations', () => {
             })
           }),
           { entityType: 'promptTemplate', id: templateId, deleted: true },
-          expect.objectContaining({ entityType: 'workspaceUiState', id: WORKSPACE_ID })
+          expect.objectContaining({ entityType: 'libraryUiState', id: LIBRARY_ID })
         ])
       }
     })

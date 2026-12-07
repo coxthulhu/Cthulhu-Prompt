@@ -31,9 +31,9 @@ import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-import { workspaceUiStateCollection } from '@renderer/data/Collections/WorkspaceUiStateCollection'
+import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import {
   getRendererRevisionCollection,
   reconcileRendererAuthoritativeSnapshots
@@ -141,8 +141,8 @@ const getRendererDomainEntity = <TEntityType extends DomainEntityType>(
       return notesCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
     case 'systemSettings':
       return systemSettingsCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'workspace':
-      return workspaceCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
+    case 'library':
+      return libraryCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
     case 'promptCollection':
       return promptCollectionsCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
     case 'category':
@@ -163,8 +163,8 @@ const getRendererDomainEntity = <TEntityType extends DomainEntityType>(
     }
     case 'userPersistence':
       return userPersistenceCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'workspaceUiState':
-      return workspaceUiStateCollection.get(id) as
+    case 'libraryUiState':
+      return libraryUiStateCollection.get(id) as
         | DomainPlannerEntityMap[TEntityType]
         | undefined
   }
@@ -183,8 +183,8 @@ const getAllRendererDomainEntities = <TEntityType extends DomainEntityType>(
       return systemSettingsCollection.toArray as unknown as Array<
         DomainPlannerEntityMap[TEntityType]
       >
-    case 'workspace':
-      return workspaceCollection.toArray as unknown as Array<
+    case 'library':
+      return libraryCollection.toArray as unknown as Array<
         DomainPlannerEntityMap[TEntityType]
       >
     case 'promptCollection':
@@ -207,8 +207,8 @@ const getAllRendererDomainEntities = <TEntityType extends DomainEntityType>(
       return userPersistenceCollection.toArray as unknown as Array<
         DomainPlannerEntityMap[TEntityType]
       >
-    case 'workspaceUiState':
-      return workspaceUiStateCollection.toArray as unknown as Array<
+    case 'libraryUiState':
+      return libraryUiStateCollection.toArray as unknown as Array<
         DomainPlannerEntityMap[TEntityType]
       >
   }

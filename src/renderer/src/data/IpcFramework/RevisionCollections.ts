@@ -14,9 +14,9 @@ import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCo
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { systemSettingsClientStateCollection } from '@renderer/data/Collections/SystemSettingsClientStateCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
-import { workspaceUiStateCollection } from '@renderer/data/Collections/WorkspaceUiStateCollection'
+import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 
 export {
   mutatePacedUpdateTransaction,
@@ -28,14 +28,14 @@ export {
 const revisionCollections = {
   userPersistence: userPersistenceCollection,
   systemSettings: systemSettingsCollection,
-  workspace: workspaceCollection,
+  library: libraryCollection,
   promptCollection: promptCollectionsCollection,
   category: categoryCollection,
   note: notesCollection,
   prompt: promptsCollection,
   promptTemplate: promptTemplatesCollection,
   attachedNoteUiState: attachedNoteUiStateCollection,
-  workspaceUiState: workspaceUiStateCollection,
+  libraryUiState: libraryUiStateCollection,
 }
 
 const clientStateCollections = {

@@ -7,13 +7,13 @@ import { notesCollection } from './NotesCollection'
 export const attachedNoteUiStateCollection = createCollection(
   revisionCollectionOptions<AttachedNoteUiState>({
     id: 'attached-note-ui-state',
-    getKey: (state) => createAttachedNoteUiStateKey(state.workspaceId, state.noteId),
+    getKey: (state) => createAttachedNoteUiStateKey(state.libraryId, state.noteId),
     targetPolicy: 'deleteIfPresent'
   })
 )
 
 /** Reads visibility for actions; standalone and missing notes have no visibility setting. */
-export const getAttachedNoteVisible = (workspaceId: string, noteId: string): boolean | undefined =>
+export const getAttachedNoteVisible = (libraryId: string, noteId: string): boolean | undefined =>
   notesCollection.get(noteId)?.kind === 'attached'
-    ? attachedNoteUiStateCollection.get(createAttachedNoteUiStateKey(workspaceId, noteId))?.visible ?? false
+    ? attachedNoteUiStateCollection.get(createAttachedNoteUiStateKey(libraryId, noteId))?.visible ?? false
     : undefined

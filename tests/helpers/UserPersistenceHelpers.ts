@@ -4,7 +4,7 @@ import { createTestRequestId } from './TestRequestId'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 
 /** Seed values for one collection or category view-state entry. */
-export type WorkspacePromptCollectionUiStateSeedEntry = {
+export type LibraryPromptCollectionUiStateSeedEntry = {
   contentOwnerId: string
   selectedEntryId: string
   treeIsExpanded?: boolean
@@ -17,7 +17,7 @@ export type WorkspacePromptCollectionUiStateSeedEntry = {
   shownFinalStatusGroups?: Partial<Record<'completed' | 'archived', boolean>>
 }
 
-/** Seed values for one workspace-scoped accordion instance. */
+/** Seed values for one library-scoped accordion instance. */
 export type AccordionUiStateSeedEntry = {
   persistenceId: string
   sections: Array<{
@@ -27,9 +27,9 @@ export type AccordionUiStateSeedEntry = {
   }>
 }
 
-/** Persisted workspace state read directly from the test SQLite database. */
-export type WorkspaceUiStateSnapshot = {
-  workspaceId: string
+/** Persisted library state read directly from the test SQLite database. */
+export type LibraryUiStateSnapshot = {
+  libraryId: string
   selectedScreen:
     | 'home'
     | 'settings'
@@ -110,52 +110,52 @@ export const migrateSqliteDatabase = async (electronApp: ElectronApplication): P
 }
 
 /** Seeds a JSON state record directly, independently of the production adapters. */
-export const seedWorkspaceState = async (
+export const seedLibraryState = async (
   electronApp: ElectronApplication,
-  workspaceId: string | null,
+  libraryId: string | null,
   stateType: string,
   entityId: string | null,
   data: object,
   storageScope: 'user-specific' | 'machine-specific' = 'user-specific'
 ): Promise<void> => {
-  await runSqlStatement(electronApp, `INSERT INTO workspace_state
-    (workspace_id, state_type, entity_id, storage_scope, data_json)
-    VALUES (${toSqlNullableText(workspaceId)}, ${toSqlText(stateType)}, ${toSqlNullableText(entityId)},
+  await runSqlStatement(electronApp, `INSERT INTO library_state
+    (library_id, state_type, entity_id, storage_scope, data_json)
+    VALUES (${toSqlNullableText(libraryId)}, ${toSqlText(stateType)}, ${toSqlNullableText(entityId)},
       ${toSqlText(storageScope)}, ${toSqlText(JSON.stringify(data))})
     ON CONFLICT DO UPDATE SET data_json = excluded.data_json, storage_scope = excluded.storage_scope`)
 }
 
 /** Reads actual persisted JSON without invoking production reconstruction code. */
-export const readWorkspaceState = async <T = Record<string, unknown>>(
-  electronApp: ElectronApplication, workspaceId: string | null, stateType: string, entityId: string | null
+export const readLibraryState = async <T = Record<string, unknown>>(
+  electronApp: ElectronApplication, libraryId: string | null, stateType: string, entityId: string | null
 ): Promise<T | null> => {
-  /** Full logical key includes nullable application and workspace scopes. */
-  const result = await runSqlQuery(electronApp, `SELECT data_json FROM workspace_state
-    WHERE workspace_id IS ${toSqlNullableText(workspaceId)} AND state_type = ${toSqlText(stateType)}
+  /** Full logical key includes nullable application and library scopes. */
+  const result = await runSqlQuery(electronApp, `SELECT data_json FROM library_state
+    WHERE library_id IS ${toSqlNullableText(libraryId)} AND state_type = ${toSqlText(stateType)}
       AND entity_id IS ${toSqlNullableText(entityId)}`)
   if (!result.success) throw new Error(result.error)
   return result.rows?.[0] ? JSON.parse(String(result.rows[0].data_json)) : null
 }
 
-/** Reads the actual SQLite combined collection order using the workspace's persisted identity. */
-export const readWorkspaceCollectionOrder = async (
+/** Reads the actual SQLite combined collection order using the library's persisted identity. */
+export const readLibraryCollectionOrder = async (
   electronApp: ElectronApplication,
-  workspacePath: string
+  libraryPath: string
 ): Promise<{ entries: Array<{ kind: 'collection'; id: string }> } | null> => {
-  /** These fixtures assign stable IDs to their workspace and default project. */
-  return await readWorkspaceState(electronApp, createDeterministicId(workspacePath), 'collection-order',
-    createDeterministicId(`${workspacePath}:DefaultProject`))
+  /** These fixtures assign stable IDs to their library and default project. */
+  return await readLibraryState(electronApp, createDeterministicId(libraryPath), 'collection-order',
+    createDeterministicId(`${libraryPath}:DefaultProject`))
 }
 
 /** Reads settings from their application-wide user record. */
 export const readSystemSettings = async (electronApp: ElectronApplication) =>
-  (await readWorkspaceState<import('@shared/domain/settings/SystemSettings').SystemSettings>(electronApp, null, 'system-settings', null))!
+  (await readLibraryState<import('@shared/domain/settings/SystemSettings').SystemSettings>(electronApp, null, 'system-settings', null))!
 
 /** Seeds the renderer's machine-local preferences without changing Welcome. */
 export const seedUserPersistence = async (
   electronApp: ElectronApplication,
   data: {
-    lastWorkspaceInfoPath: string | null
+    lastLibraryPath: string | null
     appSidebarWidthPx?: number
     settingsCollapsedSectionIds?: string[]
     settingsScrollTopPx?: number
@@ -165,8 +165,8 @@ export const seedUserPersistence = async (
     selectedTabId?: string | null
   }
 ): Promise<void> => {
-  await seedWorkspaceState(electronApp, null, 'application-machine', null, {
-    lastWorkspaceInfoPath: data.lastWorkspaceInfoPath,
+  await seedLibraryState(electronApp, null, 'application-machine', null, {
+    lastLibraryPath: data.lastLibraryPath,
     appSidebarWidthPx: data.appSidebarWidthPx ?? 275,
     settingsCollapsedSectionIds: data.settingsCollapsedSectionIds ?? [],
     settingsScrollTopPx: data.settingsScrollTopPx ?? 0,
@@ -180,28 +180,28 @@ export const seedWindowPersistence = async (
   electronApp: ElectronApplication,
   data: { x: number | null; y: number | null; width: number | null; height: number | null; isMaximized: boolean | null; isFullScreen: boolean | null }
 ): Promise<void> => {
-  await seedWorkspaceState(electronApp, null, 'window', null, data, 'machine-specific')
+  await seedLibraryState(electronApp, null, 'window', null, data, 'machine-specific')
 }
 
 /** Seeds both halves of collection view state. */
-export const seedCollectionUiState = async (electronApp: ElectronApplication, workspaceId: string, entry: WorkspacePromptCollectionUiStateSeedEntry): Promise<void> => {
-  await seedWorkspaceState(electronApp, workspaceId, 'collection-user', entry.contentOwnerId, {
+export const seedCollectionUiState = async (electronApp: ElectronApplication, libraryId: string, entry: LibraryPromptCollectionUiStateSeedEntry): Promise<void> => {
+  await seedLibraryState(electronApp, libraryId, 'collection-user', entry.contentOwnerId, {
     selectedEntryId: entry.selectedEntryId,
     treeIsExpanded: entry.treeIsExpanded ?? true,
     contentSectionIsExpanded: entry.contentSectionIsExpanded ?? true,
     selectedMode: entry.selectedMode ?? 'active',
     shownFinalStatusGroups: entry.shownFinalStatusGroups ?? {}
   })
-  await seedWorkspaceState(electronApp, workspaceId, 'collection-machine', entry.contentOwnerId, {
+  await seedLibraryState(electronApp, libraryId, 'collection-machine', entry.contentOwnerId, {
     scrollTopByMode: entry.scrollTopByMode ?? {}
   }, 'machine-specific')
 }
 
-/** Seeds workspace navigation and independently classified collection and accordion records. */
-export const seedWorkspaceUiState = async (
+/** Seeds library navigation and independently classified collection and accordion records. */
+export const seedLibraryUiState = async (
   electronApp: ElectronApplication,
   data: {
-    workspaceId: string
+    libraryId: string
     selectedScreen:
       | 'home'
       | 'settings'
@@ -219,23 +219,23 @@ export const seedWorkspaceUiState = async (
           openPromptId?: string | null
         }
     lastCollectionId?: string | null
-    promptCollectionViewEntries: WorkspacePromptCollectionUiStateSeedEntry[]
+    promptCollectionViewEntries: LibraryPromptCollectionUiStateSeedEntry[]
     accordionViewEntries?: AccordionUiStateSeedEntry[]
   }
 ): Promise<void> => {
-  await seedWorkspaceState(electronApp, data.workspaceId, 'workspace-navigation', null, {
+  await seedLibraryState(electronApp, data.libraryId, 'library-navigation', null, {
     selectedScreen: data.selectedScreen,
     selectedScreenData: data.selectedScreenData,
     lastCollectionId: data.lastCollectionId ?? null
   })
-  await runSqlStatement(electronApp, `DELETE FROM workspace_state WHERE workspace_id = ${toSqlText(data.workspaceId)}
+  await runSqlStatement(electronApp, `DELETE FROM library_state WHERE library_id = ${toSqlText(data.libraryId)}
     AND state_type IN ('collection-user', 'collection-machine', 'accordion-user', 'accordion-machine')`)
-  for (const entry of data.promptCollectionViewEntries) await seedCollectionUiState(electronApp, data.workspaceId, entry)
+  for (const entry of data.promptCollectionViewEntries) await seedCollectionUiState(electronApp, data.libraryId, entry)
   for (const entry of data.accordionViewEntries ?? []) {
-    await seedWorkspaceState(electronApp, data.workspaceId, 'accordion-user', entry.persistenceId, {
+    await seedLibraryState(electronApp, data.libraryId, 'accordion-user', entry.persistenceId, {
       sections: entry.sections.map(({ id, isExpanded }) => ({ id, isExpanded }))
     })
-    await seedWorkspaceState(electronApp, data.workspaceId, 'accordion-machine', entry.persistenceId, {
+    await seedLibraryState(electronApp, data.libraryId, 'accordion-machine', entry.persistenceId, {
       heights: Object.fromEntries(entry.sections.map((section) => [section.id, section.configuredExpandedHeightPx]))
     }, 'machine-specific')
   }
@@ -243,18 +243,18 @@ export const seedWorkspaceUiState = async (
 
 /** Reassembles the two renderer records for existing UI assertions. */
 export const readUserPersistence = async (electronApp: ElectronApplication): Promise<{
-  lastWorkspaceInfoPath: string | null; appSidebarWidthPx: number; hasShownWelcome: number
+  lastLibraryPath: string | null; appSidebarWidthPx: number; hasShownWelcome: number
   settingsCollapsedSectionIds: string[]; settingsScrollTopPx: number
 }> => {
   /** Local path, sizing, and settings navigation state. */
-  const machine = await readWorkspaceState<{
-    lastWorkspaceInfoPath: string | null; appSidebarWidthPx: number
+  const machine = await readLibraryState<{
+    lastLibraryPath: string | null; appSidebarWidthPx: number
     settingsCollapsedSectionIds?: string[]; settingsScrollTopPx?: number
   }>(electronApp, null, 'application-machine', null)
   /** Portable Welcome state, exposed numerically for existing assertions. */
-  const user = await readWorkspaceState<{ hasShownWelcome: boolean }>(electronApp, null, 'application-user', null)
+  const user = await readLibraryState<{ hasShownWelcome: boolean }>(electronApp, null, 'application-user', null)
   return {
-    lastWorkspaceInfoPath: machine?.lastWorkspaceInfoPath ?? null,
+    lastLibraryPath: machine?.lastLibraryPath ?? null,
     appSidebarWidthPx: machine?.appSidebarWidthPx ?? 275,
     hasShownWelcome: user?.hasShownWelcome ? 1 : 0,
     settingsCollapsedSectionIds: machine?.settingsCollapsedSectionIds ?? [],
@@ -262,17 +262,17 @@ export const readUserPersistence = async (electronApp: ElectronApplication): Pro
   }
 }
 
-/** Reassembles persisted workspace state independently of the application adapters. */
-export const readWorkspaceUiState = async (electronApp: ElectronApplication, workspaceId: string): Promise<WorkspaceUiStateSnapshot> => {
+/** Reassembles persisted library state independently of the application adapters. */
+export const readLibraryUiState = async (electronApp: ElectronApplication, libraryId: string): Promise<LibraryUiStateSnapshot> => {
   /** All rows are inspected together to avoid mixing snapshots during autosave. */
-  const result = await runSqlQuery(electronApp, `SELECT state_type, entity_id, data_json FROM workspace_state WHERE workspace_id = ${toSqlText(workspaceId)}`)
+  const result = await runSqlQuery(electronApp, `SELECT state_type, entity_id, data_json FROM library_state WHERE library_id = ${toSqlText(libraryId)}`)
   if (!result.success) throw new Error(result.error)
   /** Parsed records used to join accordion heights by their section IDs. */
   const rows = (result.rows ?? []).map((row) => ({ type: row.state_type, id: String(row.entity_id), data: JSON.parse(String(row.data_json)) }))
-  /** Workspace navigation can be absent before the first screen selection. */
-  const navigation = rows.find((row) => row.type === 'workspace-navigation')?.data
+  /** Library navigation can be absent before the first screen selection. */
+  const navigation = rows.find((row) => row.type === 'library-navigation')?.data
   return {
-    workspaceId,
+    libraryId,
     selectedScreen: navigation?.selectedScreen ?? 'home',
     selectedScreenData: navigation?.selectedScreenData ?? null,
     lastCollectionId: navigation?.lastCollectionId ?? Object.values(navigation?.lastCollectionIdByProject ?? {})[0] as string | null ?? null,
@@ -291,9 +291,9 @@ export const readWorkspaceUiState = async (electronApp: ElectronApplication, wor
 }
 
 /** Reads the new session's actual SQLite payloads without calling the production adapter. */
-export const readTabSession = async (electronApp: ElectronApplication, workspaceId: string) => {
+export const readTabSession = async (electronApp: ElectronApplication, libraryId: string) => {
   /** Both storage scopes are fetched together so an autosave cannot split the observation. */
-  const result = await runSqlQuery(electronApp, `SELECT state_type, data_json FROM workspace_state WHERE workspace_id = ${toSqlText(workspaceId)} AND state_type IN ('tab-session-user', 'tab-session-machine')`)
+  const result = await runSqlQuery(electronApp, `SELECT state_type, data_json FROM library_state WHERE library_id = ${toSqlText(libraryId)} AND state_type IN ('tab-session-user', 'tab-session-machine')`)
   if (!result.success) throw new Error(result.error)
   /** Portable navigation and tab identities. */
   const user = JSON.parse(String(result.rows?.find((row) => row.state_type === 'tab-session-user')?.data_json ?? 'null')) as import('../../src/main/Persistence/sqlite/TabSessionPersistence').TabSessionUserState | null
@@ -303,9 +303,9 @@ export const readTabSession = async (electronApp: ElectronApplication, workspace
 }
 
 /** Reads one collection view from an explicitly chosen tab, or its last-closed snapshot. */
-export const readCollectionView = async (electronApp: ElectronApplication, workspaceId: string, collectionId?: string, tabIndex?: number) => {
+export const readCollectionView = async (electronApp: ElectronApplication, libraryId: string, collectionId?: string, tabIndex?: number) => {
   /** Actual persisted session in both storage scopes. */
-  const { user, machine } = await readTabSession(electronApp, workspaceId)
+  const { user, machine } = await readTabSession(electronApp, libraryId)
   /** Selected tab by identity, explicit index, or collection identity for single-view tests. */
   const tab = tabIndex !== undefined ? user?.tabs[tabIndex] : collectionId
     ? user?.tabs.find((candidate) => candidate.collectionId === collectionId && !candidate.openPromptId)

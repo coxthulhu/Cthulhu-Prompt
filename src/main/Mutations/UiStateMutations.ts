@@ -1,13 +1,13 @@
-import { parseSetWorkspaceUiStateDomainCommand, planSetWorkspaceUiStateDomainMutation } from '@shared/domain/ui-state/UiStateDomainMutations'
+import { parseSetLibraryUiStateDomainCommand, planSetLibraryUiStateDomainMutation } from '@shared/domain/ui-state/UiStateDomainMutations'
 import { handleMainDomainMutation } from './DomainMutation'
 
-/** Registers the unified workspace tab session mutation. */
+/** Registers the unified library tab session mutation. */
 export const setupUiStateMutationHandlers = (): void => {
   handleMainDomainMutation({
-    ipc: { channel: 'set-workspace-ui-state' },
+    ipc: { channel: 'set-library-ui-state' },
     mutation: {
-      parseCommand: parseSetWorkspaceUiStateDomainCommand,
-      plan: planSetWorkspaceUiStateDomainMutation
+      parseCommand: parseSetLibraryUiStateDomainCommand,
+      plan: planSetLibraryUiStateDomainMutation
     }
   })
 }

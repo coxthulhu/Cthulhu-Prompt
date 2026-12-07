@@ -112,7 +112,7 @@ export type PromptNavigationContext = {
   promptFocusRequests: ConsumableRequestCoordinator<PromptFocusRequest>
   treeExpansionRequests: ConsumableRequestCoordinator<PromptTreeExpansionRequest>
   treeRevealRequests: ConsumableRequestCoordinator<PromptNavigationTarget>
-  /** Releases workspace selection, highlights, and pending navigation requests. */
+  /** Releases library selection, highlights, and pending navigation requests. */
   clear: () => void
   select: (options: SelectPromptNavigationOptions) => SelectPromptNavigationResult
   /** Registers synchronous cancellation when explicit navigation supersedes a pending reveal. */

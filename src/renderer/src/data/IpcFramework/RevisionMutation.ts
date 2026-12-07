@@ -30,7 +30,7 @@ const enqueueGlobalMutation = <T>(task: QueuedTask<T>): Promise<T> => {
   return queuedTask
 }
 
-/** Waits for queued immediate and submitted paced mutations before workspace teardown. */
+/** Waits for queued immediate and submitted paced mutations before library teardown. */
 export const waitForRevisionMutations = async (): Promise<void> => {
   await mutationQueue
 }

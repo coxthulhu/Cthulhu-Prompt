@@ -1,43 +1,43 @@
 import { ipcMain } from 'electron'
 import {
-  createDefaultWorkspaceUiState,
-  LOAD_WORKSPACE_UI_STATE_CHANNEL,
-  type LoadWorkspaceUiStateResult
+  createDefaultLibraryUiState,
+  LOAD_LIBRARY_UI_STATE_CHANNEL,
+  type LoadLibraryUiStateResult
 } from '@shared/domain/ui-state/UiState'
 import { data } from '../Data/Data'
-import { parseLoadWorkspaceUiStateRequest } from '../IpcFramework/IpcValidation'
+import { parseLoadLibraryUiStateRequest } from '../IpcFramework/IpcValidation'
 import { runQueryIpcRequest } from '../IpcFramework/IpcRequest'
 
-/** Registers the workspace-scoped split UI-state startup query. */
+/** Registers the library-scoped split UI-state startup query. */
 export const setupUiStateQueryHandlers = (): void => {
   ipcMain.handle(
-    LOAD_WORKSPACE_UI_STATE_CHANNEL,
-    async (_, request: unknown): Promise<LoadWorkspaceUiStateResult> =>
+    LOAD_LIBRARY_UI_STATE_CHANNEL,
+    async (_, request: unknown): Promise<LoadLibraryUiStateResult> =>
       await runQueryIpcRequest(
         request,
-        parseLoadWorkspaceUiStateRequest,
+        parseLoadLibraryUiStateRequest,
         async (validatedRequest) => {
           try {
-            /** Workspace whose split UI-state tables are being hydrated. */
-            const workspaceId = validatedRequest.payload.workspaceId
-            await data.workspaceUiState.loadDataFromPersistence(workspaceId, {})
-            if (!data.workspaceUiState.committedStore.getEntry(workspaceId)) {
-              data.workspaceUiState.committedStore.setFromDisk(
-                workspaceId,
-                createDefaultWorkspaceUiState(workspaceId),
+            /** Library whose split UI-state tables are being hydrated. */
+            const libraryId = validatedRequest.payload.libraryId
+            await data.libraryUiState.loadDataFromPersistence(libraryId, {})
+            if (!data.libraryUiState.committedStore.getEntry(libraryId)) {
+              data.libraryUiState.committedStore.setFromDisk(
+                libraryId,
+                createDefaultLibraryUiState(libraryId),
                 {}
               )
             }
 
-            /** Required workspace-level committed entry after default hydration. */
-            const workspaceEntry = data.workspaceUiState.committedStore.getEntry(workspaceId)!
+            /** Required library-level committed entry after default hydration. */
+            const libraryEntry = data.libraryUiState.committedStore.getEntry(libraryId)!
 
             return {
               success: true,
-              workspaceUiState: {
-                id: workspaceId,
-                revision: workspaceEntry.revision,
-                data: workspaceEntry.committed
+              libraryUiState: {
+                id: libraryId,
+                revision: libraryEntry.revision,
+                data: libraryEntry.committed
               },
 
             }

@@ -51,7 +51,7 @@ describe('Test Infrastructure', () => {
   })
 
   describe('Controlled Startup Framework', () => {
-    // Starting without a workspace or explicit filesystem setup must never select the host disk.
+    // Starting without a library or explicit filesystem setup must never select the host disk.
     test('uses an empty in-memory filesystem and persists startup settings in SQLite', async ({
       testSetup,
       electronApp
@@ -168,15 +168,15 @@ describe('Test Infrastructure', () => {
       )
 
       expect(versionResult.success).toBe(true)
-      expect(versionResult.rows?.[0]).toMatchObject({ version: 28 })
+      expect(versionResult.rows?.[0]).toMatchObject({ version: 29 })
 
       /** Only schema metadata and the unified state table remain. */
       const tables = await runSqlQuery(electronApp, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-      expect(tables.rows).toEqual([{ name: 'schema_version' }, { name: 'workspace_state' }])
-      /** Nullable key columns support application-wide and workspace-wide state. */
-      const columns = await runSqlQuery(electronApp, 'PRAGMA table_info(workspace_state)')
+      expect(tables.rows).toEqual([{ name: 'library_state' }, { name: 'schema_version' }])
+      /** Nullable key columns support application-wide and library-wide state. */
+      const columns = await runSqlQuery(electronApp, 'PRAGMA table_info(library_state)')
       expect(columns.rows).toEqual(expect.arrayContaining([
-        expect.objectContaining({ name: 'workspace_id', type: 'TEXT', notnull: 0 }),
+        expect.objectContaining({ name: 'library_id', type: 'TEXT', notnull: 0 }),
         expect.objectContaining({ name: 'entity_id', type: 'TEXT', notnull: 0 }),
         expect.objectContaining({ name: 'state_type', type: 'TEXT', notnull: 1 }),
         expect.objectContaining({ name: 'storage_scope', type: 'TEXT', notnull: 1 }),

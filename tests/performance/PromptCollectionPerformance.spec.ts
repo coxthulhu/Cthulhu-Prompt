@@ -1,11 +1,11 @@
 import type { Locator, Page } from 'playwright'
 import { createCollectionViewState } from '@shared/domain/ui-state/TabSession'
 import { createDeterministicId } from '../fixtures/FixtureIds'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
-import { seedWindowPersistence, seedWorkspaceState } from '../helpers/UserPersistenceHelpers'
+import { seedWindowPersistence, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import {
   installFrameTracker,
   isScenarioSelected,
@@ -32,8 +32,8 @@ const SCROLL_VARIANTS = [
   { name: 'Medium', intervalMs: 40 },
   { name: 'Fast', intervalMs: 20 }
 ]
-/** Identifies the fixture used to seed the run's workspace database. */
-const WORKSPACE_PATH = '/ws/performance'
+/** Identifies the fixture used to seed the run's library database. */
+const LIBRARY_PATH = '/libraries/performance'
 /** Prompts in each collection. */
 const PROMPTS_PER_COLLECTION = 1000
 /** Collections opened by the four seeded work tabs. */
@@ -87,13 +87,13 @@ const createPromptMarkdown = (number: number): string => {
 }
 
 /** Builds the scenario's 1000-prompt collections for the managed database. */
-const createWorkspaceFiles = (collections: typeof COLLECTIONS) =>
-  createWorkspaceWithCollections(WORKSPACE_PATH, collections.map((collection, collectionIndex) => ({
+const createLibraryFiles = (collections: typeof COLLECTIONS) =>
+  createLibraryWithCollections(LIBRARY_PATH, collections.map((collection, collectionIndex) => ({
     folderName: collection.name.replace(' ', ''),
     displayName: collection.name,
     promptCollectionId: collection.id,
     prompts: Array.from({ length: PROMPTS_PER_COLLECTION }, (_, index) => {
-      /** Workspace-wide prompt number keeps every prompt's text distinct. */
+      /** Library-wide prompt number keeps every prompt's text distinct. */
       const number = collectionIndex * PROMPTS_PER_COLLECTION + index + 1
       return { id: `perf-prompt-${number}`, title: `${AREAS[number % AREAS.length]} prompt ${number}`, promptText: createPromptMarkdown(number) }
     })
@@ -160,7 +160,7 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
     /** Scrolling uses one collection per speed. Switching uses all four tabs. */
     const collections = scenario === PROMPT_COLLECTION_SCROLLING ? COLLECTIONS.slice(0, SCROLL_VARIANTS.length) : COLLECTIONS
     /** Source files shared by this scenario's isolated launches. */
-    const workspaceFiles = createWorkspaceFiles(collections)
+    const libraryFiles = createLibraryFiles(collections)
 
     for (const run of PERFORMANCE_RUNS) {
       test(run.name, async ({ electronApp, testSetup }) => {
@@ -171,7 +171,7 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
         })
         await seedWindowPersistence(electronApp, { ...workArea, isMaximized: true, isFullScreen: false })
         // Restored collection tabs stay unloaded on Home until the first click.
-        await seedWorkspaceState(electronApp, createDeterministicId(WORKSPACE_PATH), 'tab-session-user', null, {
+        await seedLibraryState(electronApp, createDeterministicId(LIBRARY_PATH), 'tab-session-user', null, {
           selectedTabId: 'home',
           tabs: collections.map((collection) => ({
             id: `tab-${collection.id}`, collectionId: collection.id, openPromptId: null, lastAccessed: 0, search: '',
@@ -179,10 +179,10 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
           })),
           lastClosedCollections: {}
         })
-        testSetup.setWorkspaceFixtures(workspaceFiles)
-        testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-        await testHelpers.setupWorkspaceViaUI()
+        testSetup.setLibraryFixtures(libraryFiles)
+        testSetup.selectLibraryFixture(LIBRARY_PATH)
+        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+        await testHelpers.setupLibraryViaUI()
 
         /** Seeded work tabs in collection order. */
         const tabs = mainWindow.getByTestId('work-tab').getByRole('tab')

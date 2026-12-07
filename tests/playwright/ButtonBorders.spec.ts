@@ -8,7 +8,7 @@ describe('Button styling', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories-ui' }
+      library: { scenario: 'categories-ui' }
     })
     await testHelpers.navigateToPromptCollections('Hierarchy')
     await testHelpers.clickNavButton('Test Screen')
@@ -253,7 +253,7 @@ describe('Button styling', () => {
   }) => {
     // The component gallery exposes shared primitives without feature-specific color overrides.
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
     await testHelpers.clickNavButton('Test Screen')
 

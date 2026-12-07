@@ -13,8 +13,8 @@ const readSelection = (input: Locator) =>
 
 describe('Dialog focus', () => {
   test('focuses and selects a lone text field and confirms with Enter', async ({ testSetup }) => {
-    /** Sample workspace supplies a collection to rename. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    /** Sample library supplies a collection to rename. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     await mainWindow.getByTestId('prompt-collection-title-edit').click()
     /** Rename dialog whose only field is the collection name. */
@@ -34,7 +34,7 @@ describe('Dialog focus', () => {
   })
 
   test('focuses the first text field without confirming on Enter when other fields follow it', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
 
     // Create Collection's type cards count as fields beside its name.
     await mainWindow.getByTestId('new-tab-button').click()
@@ -53,19 +53,19 @@ describe('Dialog focus', () => {
     await mainWindow.keyboard.press('Escape')
     await expect(collectionDialog).toHaveCount(0)
 
-    // Create Workspace's Add Examples toggle counts as a field beside its name.
+    // Create Library's Add Examples toggle counts as a field beside its name.
     await testHelpers.navigateToHomeScreen()
-    await mainWindow.getByTestId('create-workspace-button').click()
+    await mainWindow.getByTestId('create-library-button').click()
     /** Creation dialog with a name field followed by the examples toggle. */
-    const workspaceDialog = mainWindow.getByRole('dialog', { name: 'Create Workspace' })
-    /** Workspace name that Enter must not submit. */
-    const workspaceName = workspaceDialog.getByTestId('create-workspace-name-input')
-    await expect(workspaceName).toBeFocused()
+    const libraryDialog = mainWindow.getByRole('dialog', { name: 'Create Library' })
+    /** Library name that Enter must not submit. */
+    const libraryName = libraryDialog.getByTestId('create-library-name-input')
+    await expect(libraryName).toBeFocused()
     await mainWindow.keyboard.type('Second Desk')
     await mainWindow.keyboard.press('Enter')
-    await expect(workspaceDialog.getByTestId('create-workspace-submit-button')).toHaveText('Create Workspace')
-    await expect(workspaceName).toBeEnabled()
-    await expect(workspaceName).toBeFocused()
+    await expect(libraryDialog.getByTestId('create-library-submit-button')).toHaveText('Create Library')
+    await expect(libraryName).toBeEnabled()
+    await expect(libraryName).toBeFocused()
   })
 
   test('focuses the confirmation action, or Close without one, when a dialog has no fields', async ({ testSetup }) => {
@@ -83,12 +83,12 @@ describe('Dialog focus', () => {
     // Without a confirmation button, the footer Close takes focus rather than the header X that precedes it.
     await mainWindow.getByRole('button', { name: 'Open ErrorDialog', exact: true }).click()
     /** Error dialog whose only footer action is Close. */
-    const errorDialog = mainWindow.getByRole('dialog', { name: 'Workspace error' })
+    const errorDialog = mainWindow.getByRole('dialog', { name: 'Library error' })
     await expect(errorDialog.getByRole('button', { name: 'Close', exact: true }).last()).toBeFocused()
   })
 
   test('focuses the typed confirmation field and confirms only from the Delete button', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()
     await mainWindow.getByTestId('delete-selected-prompt-collection-menu-item').click()
@@ -117,7 +117,7 @@ describe('Dialog focus', () => {
   })
 
   test('focuses and selects the selected project name when Manage Projects opens to an existing project', async ({ testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await mainWindow.getByTestId('new-tab-button').click()
     await mainWindow.locator('[data-testid^="new-tab-edit-project-"]').first().click()
     /** Management dialog whose selector list precedes the selected project's fields. */

@@ -174,7 +174,7 @@ describe('Monaco editor clicks', () => {
     test(`context menu blocks scrolling over the ${wheelTarget} until dismissed`, async ({ testSetup }) => {
       /** Forty lines make both Monaco and the surrounding collection viewport scrollable. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'height' }
+        library: { scenario: 'height' }
       })
       await testHelpers.navigateToPromptCollections('Forty Line Prompt')
       await waitForMonacoEditor(mainWindow, FORTY_LINE_EDITOR)
@@ -244,11 +244,11 @@ describe('Monaco editor clicks', () => {
     testSetup
   }) => {
     /** Height fixture supplies a prompt that overflows Monaco and the collection viewport. */
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'height' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Forty Line Prompt')
     await waitForMonacoEditor(mainWindow, FORTY_LINE_EDITOR)
@@ -304,7 +304,7 @@ describe('Monaco editor clicks', () => {
   }) => {
     /** Height fixture supplies a prompt that overflows Monaco and the collection viewport. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'height' }
+      library: { scenario: 'height' }
     })
     await testHelpers.navigateToPromptCollections('Forty Line Prompt')
     await waitForMonacoEditor(mainWindow, FORTY_LINE_EDITOR)
@@ -346,7 +346,7 @@ describe('Monaco editor clicks', () => {
 
   test('keeps the editor attached after clicking a word', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -390,11 +390,11 @@ describe('Monaco editor clicks', () => {
   test('does not scroll a partially visible editor back to its previous cursor line when clicked', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual-placeholder' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual-placeholder' }
     })
 
-    expect(workspaceSetupResult?.workspaceReady).toBe(true)
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(TWENTY_LINE_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })

@@ -354,7 +354,7 @@ export const haveSamePromptCollectionSettings = (
 ): boolean => left.collectionDescription === right.collectionDescription
 
 export type LoadPromptCollectionInitialPayload = {
-  workspaceId: string
+  libraryId: string
   promptCollectionId: string
 }
 

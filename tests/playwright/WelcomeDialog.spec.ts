@@ -1,15 +1,15 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { seedLegacyWorkspaceVersion } from '../helpers/WorkspaceDatabaseHelpers'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { seedLegacyLibraryVersion } from '../helpers/LibraryDatabaseHelpers'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import {
   readUserPersistence,
   readTabSession,
   runSqlQuery,
   runSqlStatement,
   seedUserPersistence,
-  seedWorkspaceUiState,
+  seedLibraryUiState,
   toSqlText
 } from '../helpers/UserPersistenceHelpers'
 
@@ -17,7 +17,7 @@ import {
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Welcome Dialog', () => {
-  test('opens the seeded Default Workspace on first launch and records Welcome before dismissal', async ({
+  test('opens the seeded Default Library on first launch and records Welcome before dismissal', async ({
     electronApp,
     testSetup
   }) => {
@@ -31,20 +31,20 @@ describe('Welcome Dialog', () => {
     expect((await runSqlQuery(electronApp, "SELECT COUNT(*) AS count FROM content.records WHERE kind = 'promptTemplate'")).rows)
       .toEqual([{ count: 3 }])
     await expect(welcome.getByRole('heading', { level: 2 })).toHaveText([
-      'Make the workspace yours',
+      'Make the library yours',
       'Build a prompt template',
       'Add a task',
       'Pick a template. Copy and go.'
     ])
     await expect(welcome.getByRole('button', { name: 'Open My Tasks' })).toBeVisible()
-    await expect(welcome.getByRole('button', { name: /workspace/i })).toHaveCount(0)
+    await expect(welcome.getByRole('button', { name: /library/i })).toHaveCount(0)
     await expect(welcome.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-      'Your first prompt, from workspace to clipboard.'
+      'Your first prompt, from library to clipboard.'
     )
     /** Walkthrough steps point first-time users to the controls and tabs they will see. */
     const steps = welcome.getByRole('listitem')
     await expect(steps).toHaveCount(4)
-    await expect(steps.nth(0)).toContainText('rename the default workspace on Home, and rename its project and collections')
+    await expect(steps.nth(0)).toContainText('rename the default library on Home, and rename its project and collections')
     await expect(steps.nth(0)).toContainText('tabs at the top to switch between open collections')
     await expect(steps.nth(0)).toContainText('open another collection, click + (New Tab)')
     await expect(steps.nth(1)).toContainText('Optional')
@@ -56,48 +56,48 @@ describe('Welcome Dialog', () => {
     await expect(steps.nth(3).locator('svg').first()).toContainClass('lucide-copy-layers')
     await expect.poll(async () => (await readUserPersistence(electronApp)).hasShownWelcome).toBe(1)
     await expect(welcome).toBeVisible()
-    /** Real profile path verifies the default went into the managed workspace folder. */
+    /** Real profile path verifies the default went into the managed library folder. */
     const profile = await electronApp.evaluate(({ app }) => app.getPath('userData'))
-    expect((await readUserPersistence(electronApp)).lastWorkspaceInfoPath).toBe(join(profile, 'Workspaces', 'DefaultWorkspace.cthulhuprompt'))
+    expect((await readUserPersistence(electronApp)).lastLibraryPath).toBe(join(profile, 'Libraries', 'DefaultLibrary.cthulhuprompt'))
     await welcome.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(welcome).toHaveCount(0)
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Templates'])
     await expect(mainWindow.getByRole('tab', { name: 'My Tasks', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(3)
     await mainWindow.getByTestId('prompt-title').first().fill('My first edit')
-    // Leaving the workspace flushes pending edits; opening it again checks persistence.
+    // Leaving the library flushes pending edits; opening it again checks persistence.
     await mainWindow.getByTestId('nav-button-home').click()
-    await expect(mainWindow.getByTestId('home-primary-card')).toContainText('Default Workspace')
-    await mainWindow.getByTestId('close-workspace-button').click()
-    await expect(mainWindow.getByTestId('close-workspace-button')).toBeDisabled()
-    await expect.poll(async () => (await readUserPersistence(electronApp)).lastWorkspaceInfoPath).toBeNull()
+    await expect(mainWindow.getByTestId('home-primary-card')).toContainText('Default Library')
+    await mainWindow.getByTestId('close-library-button').click()
+    await expect(mainWindow.getByTestId('close-library-button')).toBeDisabled()
+    await expect.poll(async () => (await readUserPersistence(electronApp)).lastLibraryPath).toBeNull()
     await mainWindow.reload()
     await expect(mainWindow.locator('[data-testid="home-screen"]')).toBeVisible()
     await expect(mainWindow.locator('[data-testid="startup-loading-overlay"]')).toHaveCount(0)
     await expect(welcome).toHaveCount(0)
-    await mainWindow.getByTestId('open-workspace-button').click()
-    await mainWindow.getByTestId('open-workspace-option').getByText('Default Workspace', { exact: true }).click()
+    await mainWindow.getByTestId('open-library-button').click()
+    await mainWindow.getByTestId('open-library-option').getByText('Default Library', { exact: true }).click()
     await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('My first edit')
   })
 
-  test('shows Welcome over the remembered workspace screen and preserves it on Cancel', async ({
+  test('shows Welcome over the remembered library screen and preserves it on Cancel', async ({
     electronApp,
     testSetup
   }) => {
-    /** Existing workspace with a previously selected non-Home screen. */
-    const workspacePath = '/ws/welcome-existing'
-    /** Disk fixture supplies the same workspace ID used by SQLite screen persistence. */
-    const filesystem = createWorkspaceWithCollections(workspacePath, [])
-    /** Workspace identity read from its on-disk metadata. */
-    const { id: workspaceId } = JSON.parse(filesystem[`${workspacePath}/workspace.json`]!)
-    testSetup.setWorkspaceFixtures(filesystem)
+    /** Existing library with a previously selected non-Home screen. */
+    const libraryPath = '/libraries/welcome-existing'
+    /** Disk fixture supplies the same library ID used by SQLite screen persistence. */
+    const filesystem = createLibraryWithCollections(libraryPath, [])
+    /** Library identity read from its on-disk metadata. */
+    const { id: libraryId } = JSON.parse(filesystem[`${libraryPath}/library.json`]!)
+    testSetup.setLibraryFixtures(filesystem)
     await seedUserPersistence(electronApp, {
-      lastWorkspaceInfoPath: (await testSetup.prepareWorkspaceFixture(workspacePath)).path,
+      lastLibraryPath: (await testSetup.prepareLibraryFixture(libraryPath)).path,
       appSidebarWidthPx: 290
     })
-    await seedWorkspaceUiState(electronApp, {
-      workspaceId,
+    await seedLibraryUiState(electronApp, {
+      libraryId,
       selectedScreen: 'settings',
       selectedScreenData: null,
       promptCollectionViewEntries: []
@@ -108,11 +108,11 @@ describe('Welcome Dialog', () => {
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
     await expect(welcome).toBeVisible()
     await expect(mainWindow.getByTestId('settings-screen')).toBeVisible()
-    /** Only the remembered workspace should be present after startup. */
+    /** Only the remembered library should be present after startup. */
     const profile = await electronApp.evaluate(({ app }) => app.getPath('userData'))
-    expect((await readdir(join(profile, 'Workspaces'))).filter((file) => file.endsWith('.cthulhuprompt'))).toEqual(['welcome-existing.cthulhuprompt'])
+    expect((await readdir(join(profile, 'Libraries'))).filter((file) => file.endsWith('.cthulhuprompt'))).toEqual(['welcome-existing.cthulhuprompt'])
     await expect.poll(async () => await readUserPersistence(electronApp)).toEqual({
-      lastWorkspaceInfoPath: join(profile, 'Workspaces', 'welcome-existing.cthulhuprompt'),
+      lastLibraryPath: join(profile, 'Libraries', 'welcome-existing.cthulhuprompt'),
       appSidebarWidthPx: 290,
       hasShownWelcome: 1,
       settingsCollapsedSectionIds: [],
@@ -120,7 +120,7 @@ describe('Welcome Dialog', () => {
     })
     await welcome.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(mainWindow.getByTestId('settings-screen')).toBeVisible()
-    await expect.poll(async () => (await readTabSession(electronApp, workspaceId)).user?.selectedTabId).toBe('settings')
+    await expect.poll(async () => (await readTabSession(electronApp, libraryId)).user?.selectedTabId).toBe('settings')
     await mainWindow.reload()
     await expect(mainWindow.locator('[data-testid="settings-screen"]')).toBeVisible()
     await expect(mainWindow.locator('[data-testid="startup-loading-overlay"]')).toHaveCount(0)
@@ -128,7 +128,7 @@ describe('Welcome Dialog', () => {
   })
 
   test('reopens from Home, ignores outside clicks, and closes with Escape', async ({ testSetup }) => {
-    /** Returning user can reopen the introduction without a workspace. */
+    /** Returning user can reopen the introduction without a library. */
     const { mainWindow } = await testSetup.setupAndStart()
     await mainWindow.locator('[data-testid="show-welcome-button"]').click()
     /** Dialog whose default dismissal behavior should match other application dialogs. */
@@ -139,9 +139,9 @@ describe('Welcome Dialog', () => {
     await mainWindow.keyboard.press('Escape')
     await expect(welcome).toHaveCount(0)
     // A returning profile with an empty catalog stays empty on a real application launch.
-    await mainWindow.getByTestId('open-workspace-button').click()
-    await expect(mainWindow.getByTestId('open-workspace-empty')).toContainText('No workspaces yet')
-    await expect(mainWindow.getByTestId('open-workspace-empty')).toContainText('Create a workspace to see it here.')
+    await mainWindow.getByTestId('open-library-button').click()
+    await expect(mainWindow.getByTestId('open-library-empty')).toContainText('No libraries yet')
+    await expect(mainWindow.getByTestId('open-library-empty')).toContainText('Create a library to see it here.')
   })
 
   test('opens My Tasks from Home and reopens its collection when the tab was closed', async ({ testSetup }) => {
@@ -167,40 +167,40 @@ describe('Welcome Dialog', () => {
   })
 
   test('leaves a populated catalog alone and opens a New Tab if My Tasks is absent', async ({ testSetup, electronApp }) => {
-    /** An existing managed workspace with no remembered selection. */
-    const workspacePath = '/ws/welcome-open'
+    /** An existing managed library with no remembered selection. */
+    const libraryPath = '/libraries/welcome-open'
     // A template collection already owns the target name in this project.
-    testSetup.setWorkspaceFixtures({
-      ...createWorkspaceWithTemplateCollections(workspacePath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
-      ...createWorkspaceWithCollections(workspacePath, [{
+    testSetup.setLibraryFixtures({
+      ...createLibraryWithTemplateCollections(libraryPath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
+      ...createLibraryWithCollections(libraryPath, [{
         folderName: 'MyPrompts', displayName: 'My Prompts',
         prompts: [{ id: 'existing-task', title: '', fallbackTitle: 'New Prompt 2', promptText: 'Existing task text' }]
       }])
     })
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     /** The existing managed database still uses the previous task naming defaults. */
-    const { name, path } = await testSetup.prepareWorkspaceFixture()
+    const { name, path } = await testSetup.prepareLibraryFixture()
     await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(path)} AS fixture`)
-    await seedLegacyWorkspaceVersion(electronApp, 2)
+    await seedLegacyLibraryVersion(electronApp, 2)
     await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-    /** Welcome can still be read with no workspace open. */
+    /** Welcome can still be read with no library open. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ firstLaunch: true })
     /** Dialog shared by startup and Home. */
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
     await expect(welcome).toBeVisible()
     await expect(welcome.getByTestId('welcome-open-tab-button')).toHaveCount(0)
     await welcome.getByRole('button', { name: 'Cancel' }).click()
-    expect((await readUserPersistence(electronApp)).lastWorkspaceInfoPath).toBeNull()
-    await mainWindow.getByTestId('open-workspace-button').click()
+    expect((await readUserPersistence(electronApp)).lastLibraryPath).toBeNull()
+    await mainWindow.getByTestId('open-library-button').click()
     /** The fixture must be visible before checking the populated catalog for an unwanted default. */
-    const picker = mainWindow.getByRole('dialog', { name: 'Open Workspace' })
+    const picker = mainWindow.getByRole('dialog', { name: 'Open Library' })
     await expect(picker.getByText(name, { exact: true })).toBeVisible()
-    await expect(picker.getByRole('button', { name: 'Default Workspace' })).toHaveCount(0)
+    await expect(picker.getByRole('button', { name: 'Default Library' })).toHaveCount(0)
     await picker.getByText(name, { exact: true }).click()
     await expect(mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })).toHaveCount(0)
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await testHelpers.navigateToHomeScreen()
-    await expect(mainWindow.locator('[data-testid="workspace-ready-path"]')).toContainText(workspacePath.split('/').at(-1)! + '.cthulhuprompt')
+    await expect(mainWindow.locator('[data-testid="library-ready-path"]')).toContainText(libraryPath.split('/').at(-1)! + '.cthulhuprompt')
     await mainWindow.locator('[data-testid="show-welcome-button"]').click()
     await welcome.getByRole('button', { name: 'Open New Tab' }).click()
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()

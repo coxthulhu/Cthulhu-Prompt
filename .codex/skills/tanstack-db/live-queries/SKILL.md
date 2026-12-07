@@ -50,7 +50,7 @@ const promptById = $derived.by(() => {
 
 Keep these operations in Svelte-derived code when they depend on application structure rather than relational filtering:
 
-- Preserve workspace and prompt-collection entry order.
+- Preserve library and prompt-collection entry order.
 - Traverse categories and their ordered prompts within each prompt collection.
 - Merge authoritative entities with local client-state records.
 - Build status, title, completion, and owner lookup objects.
@@ -93,7 +93,7 @@ An imperative collection read is not reactive. Do not use it as the sole source 
 
 ## Loading and Errors
 
-Revision collections install their sync bridge before feature data loads. Track workspace and prompt-collection loading/error state in the owning Svelte controller or component, as the current renderer does. Do not assume `query.isLoading` represents an IPC request made outside the collection sync callback.
+Revision collections install their sync bridge before feature data loads. Track library and prompt-collection loading/error state in the owning Svelte controller or component, as the current renderer does. Do not assume `query.isLoading` represents an IPC request made outside the collection sync callback.
 
 ## Performance Guidance
 

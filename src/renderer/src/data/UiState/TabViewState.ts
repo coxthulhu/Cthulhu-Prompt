@@ -8,7 +8,7 @@ export const lookupPromptCollectionScrollTop = (view: CollectionViewState, _coll
 export const setPromptCollectionScrollTopWithAutosave = (view: CollectionViewState, _collectionId: string, mode: PromptStatusFolderId, offset: number): void => { view.scrollTopByMode[mode] = offset }
 
 /** Reads the selected row retained by this tab. */
-export const lookupWorkspacePersistedPromptCollectionSelection = (view: CollectionViewState, _collectionId: string) =>
+export const lookupLibraryPersistedPromptCollectionSelection = (view: CollectionViewState, _collectionId: string) =>
   view.contentOwnerId ? { contentOwnerId: view.contentOwnerId, selectedEntryId: view.selectedEntryId } : null
 
 /** Saves row selection without touching another tab's collection view. */
@@ -18,7 +18,7 @@ export const setPromptCollectionSelectedEntryIdWithAutosave = (view: CollectionV
 }
 
 /** Reads one category's expansion choice in this tab. */
-export const lookupWorkspacePersistedCategoryTreeExpandedState = (view: CollectionViewState, ownerId: string): boolean | null => view.owners[ownerId]?.treeIsExpanded ?? null
+export const lookupLibraryPersistedCategoryTreeExpandedState = (view: CollectionViewState, ownerId: string): boolean | null => view.owners[ownerId]?.treeIsExpanded ?? null
 
 /** Saves category expansion in this tab. */
 export const setCategoryTreeExpandedStateWithAutosave = (view: CollectionViewState, ownerId: string, expanded: boolean): void => {
@@ -27,7 +27,7 @@ export const setCategoryTreeExpandedStateWithAutosave = (view: CollectionViewSta
 }
 
 /** Reads one content section's expansion choice in this tab. */
-export const lookupWorkspacePersistedPromptCollectionContentSectionExpandedState = (view: CollectionViewState, ownerId: string): boolean | null => view.owners[ownerId]?.contentSectionIsExpanded ?? null
+export const lookupLibraryPersistedPromptCollectionContentSectionExpandedState = (view: CollectionViewState, ownerId: string): boolean | null => view.owners[ownerId]?.contentSectionIsExpanded ?? null
 
 /** Saves content expansion in this tab. */
 export const setPromptCollectionContentSectionExpandedStateWithAutosave = (view: CollectionViewState, ownerId: string, expanded: boolean): void => {

@@ -13,9 +13,9 @@ describe('Separator DPI scaling', () => {
   test('renders horizontal separator borders as one device pixel', async ({
     testSetup
   }) => {
-    // The empty-workspace home card exposes a normal horizontal Separator.
+    // The empty-library home card exposes a normal horizontal Separator.
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
     // The first card divider provides the horizontal border under test.
     const horizontalSeparator = mainWindow
@@ -55,7 +55,7 @@ for (const scale of [1, 1.25, 1.5, 2, 4]) {
     }, testInfo) => {
       // The Empty collection provides an empty body whose title can switch Delete to Archive.
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'virtual' }
+        library: { scenario: 'virtual' }
       })
       await testHelpers.clickNavButton('Test Screen')
       // The gallery retains accent coverage alongside the editor's danger and success actions.

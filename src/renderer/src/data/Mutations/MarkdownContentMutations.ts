@@ -1,4 +1,4 @@
-import { getWorkspaceCollectionEntries } from '@shared/domain/workspace/Project'
+import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { produce, type Draft } from 'immer'
 import {
   planPromptDelete,
@@ -10,7 +10,7 @@ import type { DomainPlanner } from '@shared/domain/DomainChanges'
 import { type MarkdownContentPersisted } from '@shared/domain/markdown-content/MarkdownContent'
 import { getCollectionContentKind, type PromptCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import {
   mutatePacedRendererDomainMutation,
   runImmediateRendererDomainMutation
@@ -147,13 +147,13 @@ export const createMarkdownContentRendererMutations = <
     if (!promptCollection || getCollectionContentKind(promptCollection.kind) !== config.kind || !content) {
       throw new Error(`${config.label} not loaded`)
     }
-    /** Workspace that owns the deleted content's collection. */
-    const workspace = workspaceCollection.toArray.find((candidate) =>
-      getWorkspaceCollectionEntries(candidate).some((entry) => entry.id === promptCollectionId)
+    /** Library that owns the deleted content's collection. */
+    const library = libraryCollection.toArray.find((candidate) =>
+      getLibraryCollectionEntries(candidate).some((entry) => entry.id === promptCollectionId)
     )
-    if (!workspace) throw new Error(`${config.label} workspace not loaded`)
+    if (!library) throw new Error(`${config.label} library not loaded`)
     /** Shared deletion command projected by renderer and main process. */
-    const command = { workspaceId: workspace.id, promptCollectionId, contentId }
+    const command = { libraryId: library.id, promptCollectionId, contentId }
     await runImmediateRendererDomainMutation({
       mutation: {
         command,

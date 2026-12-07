@@ -5,15 +5,15 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import { createPageHelpers, type PageHelpers } from './PageHelpers'
 import { createRendererErrorTracker } from './RendererErrors'
 import { createTestRequestId } from './TestRequestId'
-import { buildWorkspaceFixture } from '../fixtures/WorkspaceDatabaseFixture'
-import type { WorkspaceListEntry } from '@shared/domain/workspace/Workspace'
+import { buildLibraryFixture } from '../fixtures/LibraryDatabaseFixture'
+import type { LibraryListEntry } from '@shared/domain/library/Library'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
-import { readWorkspaceState, seedWorkspaceState, runSqlStatement } from './UserPersistenceHelpers'
+import { readLibraryState, seedLibraryState, runSqlStatement } from './UserPersistenceHelpers'
 import {
-  setupWorkspaceScenario,
-  type WorkspaceScenario,
-  getWorkspacePath
-} from '../fixtures/WorkspaceFixtures'
+  setupLibraryScenario,
+  type LibraryScenario,
+  getLibraryPath
+} from '../fixtures/LibraryFixtures'
 
 /** Per-suite overrides for the shared Electron launch configuration. */
 export interface PlaywrightTestOptions {
@@ -22,12 +22,12 @@ export interface PlaywrightTestOptions {
   electronArgs?: string[]
 }
 
-/** Startup and optional workspace preparation requested by one test. */
+/** Startup and optional library preparation requested by one test. */
 export interface TestSetupOptions {
   /** Preserves the SQLite Welcome default when testing the first-launch experience. */
   firstLaunch?: boolean
-  workspace?: {
-    scenario: WorkspaceScenario | 'none'
+  library?: {
+    scenario: LibraryScenario | 'none'
     path?: string
     autoSetup?: boolean
     modifiedAtById?: Record<string, string>
@@ -44,7 +44,7 @@ export interface PlaywrightTestFixtures {
 export interface StartedTest {
   mainWindow: Page
   testHelpers: PageHelpers
-  workspaceSetupResult: Awaited<ReturnType<PageHelpers['setupWorkspaceViaUI']>> | undefined
+  librarySetupResult: Awaited<ReturnType<PageHelpers['setupLibraryViaUI']>> | undefined
 }
 
 /** Typed controls available before and after Electron startup. */
@@ -52,11 +52,11 @@ export interface TestSetup {
   getRendererErrors: ReturnType<typeof createRendererErrorTracker>['getRendererErrors']
   removeRendererErrorsContaining: (messagePart: string) => void
   setupFilesystem: (filesystem: Record<string, string | null>) => Promise<void>
-  setWorkspaceFixtures: (records: Record<string, string | null>, modifiedAtById?: Record<string, string>) => void
-  /** Selects the workspace fixture for the Open dialog. */
-  selectWorkspaceFixture: (path: string) => void
+  setLibraryFixtures: (records: Record<string, string | null>, modifiedAtById?: Record<string, string>) => void
+  /** Selects the library fixture for the Open dialog. */
+  selectLibraryFixture: (path: string) => void
   /** Creates the fixture database once and returns its catalog entry. */
-  prepareWorkspaceFixture: (key?: string) => Promise<WorkspaceListEntry>
+  prepareLibraryFixture: (key?: string) => Promise<LibraryListEntry>
   setupFileDialog: (results: string[]) => Promise<void>
   pauseIpcChannel: (channel: string) => Promise<void>
   resumeIpcChannel: (channel: string) => Promise<void>
@@ -145,27 +145,27 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
         )
       }
 
-      let workspaceFixturePath = ''
+      let libraryFixturePath = ''
       let fixtureFiles: Record<string, string | null> = {}
       let fixtureTimes: Record<string, string> = {}
-      const prepared = new Map<string, WorkspaceListEntry>()
+      const prepared = new Map<string, LibraryListEntry>()
       const setupUtils: TestSetup = {
-        setWorkspaceFixtures: (records, modifiedAtById = {}) => {
+        setLibraryFixtures: (records, modifiedAtById = {}) => {
           fixtureFiles = records
           fixtureTimes = modifiedAtById
         },
-        selectWorkspaceFixture: (path) => { workspaceFixturePath = path },
-        prepareWorkspaceFixture: async (key = workspaceFixturePath) => {
+        selectLibraryFixture: (path) => { libraryFixturePath = path },
+        prepareLibraryFixture: async (key = libraryFixturePath) => {
           const existing = prepared.get(key)
           if (existing) return existing
-          const source = buildWorkspaceFixture(fixtureFiles, key, fixtureTimes)
+          const source = buildLibraryFixture(fixtureFiles, key, fixtureTimes)
           const path = await electronApp.evaluate(({ app }, source) => new Promise<string>((ready) =>
-            app.emit('test-prepare-workspace', source, ready)), source)
+            app.emit('test-prepare-library', source, ready)), source)
           for (const project of source.projects) {
-            const order = await readWorkspaceState<{ entries: CollectionEntryRef[] }>(electronApp, source.id, 'collection-order', project.id)
+            const order = await readLibraryState<{ entries: CollectionEntryRef[] }>(electronApp, source.id, 'collection-order', project.id)
             const entries = order?.entries ?? []
             const positioned = new Set(entries.map(({ id }) => id))
-            await seedWorkspaceState(electronApp, source.id, 'collection-order', project.id, {
+            await seedLibraryState(electronApp, source.id, 'collection-order', project.id, {
               entries: [...entries, ...project.collectionEntries.filter(({ id }) => !positioned.has(id))]
             })
           }
@@ -248,18 +248,18 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
           if (!options.firstLaunch) {
             await runSqlStatement(
               electronApp,
-              `UPDATE workspace_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
-                WHERE workspace_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`
+              `UPDATE library_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
+                WHERE library_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`
             )
           }
-          // Handle workspace setup if provided
-          if (options.workspace && options.workspace.scenario !== 'none') {
-            const workspacePath =
-              options.workspace.path ||
-              getWorkspacePath(options.workspace.scenario)
+          // Handle library setup if provided
+          if (options.library && options.library.scenario !== 'none') {
+            const libraryPath =
+              options.library.path ||
+              getLibraryPath(options.library.scenario)
 
-            setupUtils.setWorkspaceFixtures(setupWorkspaceScenario(workspacePath, options.workspace.scenario), options.workspace.modifiedAtById)
-            setupUtils.selectWorkspaceFixture(workspacePath)
+            setupUtils.setLibraryFixtures(setupLibraryScenario(libraryPath, options.library.scenario), options.library.modifiedAtById)
+            setupUtils.selectLibraryFixture(libraryPath)
           }
 
           await setupUtils.completeStartup()
@@ -277,21 +277,21 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
           // Create bound test helpers
           const testHelpers = createPageHelpers(mainWindow, setupUtils)
 
-          // Automatically set up workspace if requested
-          let workspaceSetupResult: StartedTest['workspaceSetupResult'] = undefined
+          // Automatically set up library if requested
+          let librarySetupResult: StartedTest['librarySetupResult'] = undefined
           if (
-            options.workspace &&
-            options.workspace.scenario !== 'none' &&
-            options.workspace.autoSetup !== false
+            options.library &&
+            options.library.scenario !== 'none' &&
+            options.library.autoSetup !== false
           ) {
-            workspaceSetupResult =
-              options.workspace.scenario === 'empty'
-                ? await testHelpers.createWorkspaceViaUI()
-                : await testHelpers.setupWorkspaceViaUI()
+            librarySetupResult =
+              options.library.scenario === 'empty'
+                ? await testHelpers.createLibraryViaUI()
+                : await testHelpers.setupLibraryViaUI()
           }
 
-          // Return window, helpers, and workspace setup result
-          return { mainWindow, testHelpers, workspaceSetupResult }
+          // Return window, helpers, and library setup result
+          return { mainWindow, testHelpers, librarySetupResult }
         }
       }
 

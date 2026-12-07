@@ -6,7 +6,7 @@ import {
   getMonacoCursorPosition,
   isMonacoEditorFocused
 } from '../helpers/MonacoHelpers'
-import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -16,7 +16,7 @@ const DEVELOPMENT_EDITOR = '[data-testid="prompt-editor-dev-1"]'
 describe('Prompt Collections Autosave (Svelte)', () => {
   test('keeps the Monaco editor focused after autosave completes', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -55,7 +55,7 @@ describe('Prompt Collections Autosave (Svelte)', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -97,7 +97,7 @@ describe('Prompt Collections Autosave (Svelte)', () => {
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -125,12 +125,12 @@ describe('Prompt Collections Autosave (Svelte)', () => {
       .toContain(marker)
   })
 
-  test('flushes pending prompt autosave before closing the workspace', async ({
+  test('flushes pending prompt autosave before closing the library', async ({
     testSetup,
     electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -142,8 +142,8 @@ describe('Prompt Collections Autosave (Svelte)', () => {
     await expect.poll(() => getMonacoEditorText(mainWindow, DEVELOPMENT_EDITOR)).toContain(marker)
 
     await testHelpers.navigateToHomeScreen()
-    await testHelpers.clearWorkspaceViaUI()
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.clearLibraryViaUI()
+    await testHelpers.setupLibraryViaUI()
 
     const persistedPrompt = await readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)
     expect(persistedPrompt).toContain(marker)

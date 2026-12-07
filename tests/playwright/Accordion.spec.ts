@@ -56,7 +56,7 @@ describe('Accordion', () => {
     }) => {
       /** Real sidebar starts with only Active and Backlog registered. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'sample' }
+        library: { scenario: 'sample' }
       })
       await testHelpers.navigateToPromptCollections('Development')
 
@@ -146,7 +146,7 @@ describe('Accordion', () => {
   }) => {
     /** Running Test Screen with the accordion demo mounted. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+      library: { scenario: 'minimal' }
     })
     await testHelpers.clickNavButton('Test Screen')
 
@@ -333,7 +333,7 @@ describe('Accordion', () => {
     testSetup
   }) => {
     /** Standalone gallery starts with local section defaults. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await testHelpers.clickNavButton('Test Screen')
     // Constrain the stack so expansion exhausts Completed before taking height from Active.
     await mainWindow.locator('.accordion-demo-shell').evaluate((element: HTMLElement) => { element.style.height = '420px' })
@@ -471,7 +471,7 @@ describe('Accordion', () => {
     testSetup
   }) => {
     /** Standalone gallery retains interactions locally while mounted. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await testHelpers.clickNavButton('Test Screen')
 
     /** Research section that grows during a downward active-sash drag. */

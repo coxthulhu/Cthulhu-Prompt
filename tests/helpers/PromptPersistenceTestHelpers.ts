@@ -1,7 +1,7 @@
 import type { EventEmitter } from 'node:events'
 import { expect, type ElectronApplication } from '@playwright/test'
 import { createTestRequestId } from './TestRequestId'
-import { findCollection, readRecord } from './WorkspaceDatabaseHelpers'
+import { findCollection, readRecord } from './LibraryDatabaseHelpers'
 import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
 

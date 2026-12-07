@@ -10,7 +10,7 @@
   export type RowTrailingLayout = 'single' | 'grouped'
 
   type Props = {
-    variant?: 'default' | 'dialog-heading' | 'workspace'
+    variant?: 'default' | 'dialog-heading' | 'library'
     icon?: LucideIcon
     label: string
     detail?: string
@@ -62,7 +62,7 @@
     <IconCell
       icon={Icon}
       {iconClass}
-      variant={variant === 'workspace' ? 'large' : variant === 'dialog-heading' ? 'title' : 'standard'}
+      variant={variant === 'library' ? 'large' : variant === 'dialog-heading' ? 'title' : 'standard'}
       data-testid={iconTestId}
     />
   {/if}
@@ -70,7 +70,7 @@
   {#snippet rowTitle()}
     <Title
       title={label}
-      variant={variant === 'workspace' ? 'workspace' : variant === 'dialog-heading' ? 'dialog' : 'row'}
+      variant={variant === 'library' ? 'library' : variant === 'dialog-heading' ? 'dialog' : 'row'}
       tooltip={labelTitle}
       data-testid={labelTestId}
     />

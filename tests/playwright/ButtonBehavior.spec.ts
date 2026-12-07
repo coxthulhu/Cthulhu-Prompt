@@ -7,7 +7,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 describe('Shared button behavior', () => {
   test('preserves button dimensions and keyboard focus feedback', async ({ testSetup }) => {
     /** The gallery exposes the public components without feature-specific sizing overrides. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Palette foreground and focus colors remain the same after sharing the CSS. */
     const gallery = mainWindow.getByTestId('test-screen')
@@ -65,7 +65,7 @@ describe('Shared button behavior', () => {
 
   test('disables activation and tab access, then restores buttons and links reactively', async ({ testSetup }) => {
     /** Live props are changed through the gallery rather than modifying the DOM under test. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Consecutive controls make skipped keyboard tab stops observable. */
     const samples = mainWindow.getByTestId('test-screen-button-interaction')
@@ -119,7 +119,7 @@ describe('Shared button behavior', () => {
 
   test('disables only the split button options trigger when requested', async ({ testSetup }) => {
     /** Gallery sample keeps its main action enabled while its options trigger is disabled. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Main action of the options-disabled split button. */
     const mainButton = mainWindow.getByTestId('test-screen-split-options-disabled')
@@ -137,7 +137,7 @@ describe('Shared button behavior', () => {
 
   test('preserves pressed and hover icons without changing toolbar geometry', async ({ testSetup }) => {
     /** Controlled gallery toggle reproduces the icon-swap states used by toolbar actions. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Pressed toggle starts with Check, changes to X on interaction, and returns to Plus when off. */
     const button = mainWindow.getByTestId('test-screen-toggle-icon-text-button')

@@ -1,26 +1,26 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { focusMonacoEditor, isMonacoEditorFocused, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 
 /** Real editor coverage for shortcut ownership and retained editing selections. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace shared by the prompt and template variants. */
-const WORKSPACE_PATH = '/ws/editor-move-shortcuts'
+/** Isolated library shared by the prompt and template variants. */
+const LIBRARY_PATH = '/libraries/editor-move-shortcuts'
 
 /** Builds three short entries so both directions and collection boundaries are visible. */
-const createMoveWorkspace = (kind: 'prompt' | 'template') => {
+const createMoveLibrary = (kind: 'prompt' | 'template') => {
   /** Stable identities and multiline bodies expose accidental Monaco editing commands. */
   const entries = ['first', 'second', 'third'].map((id) => ({
     id, title: `${id} title`, text: 'First line\nSecond line\nThird line'
   }))
   return kind === 'template'
-    ? createWorkspaceWithTemplateCollections(WORKSPACE_PATH, [{
+    ? createLibraryWithTemplateCollections(LIBRARY_PATH, [{
         folderName: 'Content', displayName: 'Content',
         templates: entries.map(({ id, title, text }) => ({ id, title, templateText: text }))
       }])
-    : createWorkspaceWithCollections(WORKSPACE_PATH, [{
+    : createLibraryWithCollections(LIBRARY_PATH, [{
         folderName: 'Content', displayName: 'Content',
         prompts: entries.map(({ id, title, text }) => ({ id, title, promptText: text }))
       }])
@@ -31,11 +31,11 @@ describe('Editor move shortcuts', () => {
   for (const kind of ['prompt', 'template'] as const) {
     for (const field of ['title', 'body', 'note'] as const) {
       test(`moves the focused ${kind} from its ${field} without changing selection or text`, async ({ testSetup }) => {
-        testSetup.setWorkspaceFixtures(createMoveWorkspace(kind))
-        testSetup.selectWorkspaceFixture(WORKSPACE_PATH)
+        testSetup.setLibraryFixtures(createMoveLibrary(kind))
+        testSetup.selectLibraryFixture(LIBRARY_PATH)
         /** Window and navigation helpers for the selected editor kind. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-        await testHelpers.setupWorkspaceViaUI()
+        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+        await testHelpers.setupLibraryViaUI()
         await testHelpers.navigateToPromptCollections('Content')
         /** Second editor moves independently of the tree's initially selected first entry. */
         const selector = promptEditorSelector('second')
@@ -98,7 +98,7 @@ describe('Editor move shortcuts', () => {
 
   test('ignores Find, toolbar, and dialog focus and yields to an open dropdown', async ({ testSetup }) => {
     /** Sample editors expose the production Find, category dialog, and collection dropdown. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
     await focusMonacoEditor(mainWindow, promptEditorSelector('dev-2'))
     /** Order must stay unchanged while other controls own the keyboard. */

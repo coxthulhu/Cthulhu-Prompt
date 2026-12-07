@@ -14,9 +14,9 @@ import type { Page } from '@playwright/test'
 export async function isButtonVisible(page: Page, buttonText: string): Promise<boolean> {
   // Map common button text to their data-testid
   const buttonMap: Record<string, string> = {
-    'Open Workspace': 'open-workspace-button',
-    'Create Workspace': 'create-workspace-button',
-    'Close Workspace': 'close-workspace-button'
+    'Open Library': 'open-library-button',
+    'Create Library': 'create-library-button',
+    'Close Library': 'close-library-button'
   }
 
   const testId = buttonMap[buttonText]

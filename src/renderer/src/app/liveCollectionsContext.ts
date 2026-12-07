@@ -19,12 +19,12 @@ import {
   type PromptTemplateClientStateRecord
 } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import type { Category } from '@shared/domain/category/Category'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { Prompt } from '@shared/domain/prompt/Prompt'
 import type { PromptTemplate } from '@shared/domain/prompt-template/PromptTemplate'
-import type { Workspace } from '@shared/domain/workspace/Workspace'
+import type { Library } from '@shared/domain/library/Library'
 
 const LIVE_COLLECTIONS_CONTEXT = Symbol('live-collections')
 
@@ -34,7 +34,7 @@ const LIVE_COLLECTIONS_CONTEXT = Symbol('live-collections')
  * Must be called during component initialization, since each live query registers a subscription effect.
  */
 export const createLiveCollections = () => ({
-  workspaces: useLiveQuery(workspaceCollection) as { data: Workspace[] },
+  libraries: useLiveQuery(libraryCollection) as { data: Library[] },
   promptCollections: useLiveQuery(promptCollectionsCollection) as { data: PromptCollection[] },
   prompts: useLiveQuery(promptsCollection) as { data: Prompt[] },
   promptTemplates: useLiveQuery(promptTemplatesCollection) as { data: PromptTemplate[] },

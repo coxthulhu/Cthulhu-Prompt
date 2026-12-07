@@ -4,11 +4,11 @@ import * as path from 'path'
 import { getFs } from '../../fs-provider'
 import { isPlaywrightEnvironment } from '../../appEnvironment'
 import { DEFAULT_USER_PERSISTENCE } from '@shared/domain/user-persistence/UserPersistence'
-import { migrateWorkspaceState } from './WorkspaceStateMigration'
+import { migrateLibraryState, migrateLibraryTerminology } from './LibraryStateMigration'
 
 const SQLITE_FILENAME = 'CthulhuPrompt.sqlite3'
 const INITIAL_SCHEMA_VERSION = 1
-const LATEST_SCHEMA_VERSION = 28
+const LATEST_SCHEMA_VERSION = 29
 
 let database: Database.Database | null = null
 let inMemoryDatabase = false
@@ -69,7 +69,7 @@ const migrateSchemaV1ToV2 = (db: Database.Database): void => {
       ON CONFLICT(id) DO NOTHING
       `
     ).run(
-      DEFAULT_USER_PERSISTENCE.lastWorkspaceInfoPath,
+      DEFAULT_USER_PERSISTENCE.lastLibraryPath,
       DEFAULT_USER_PERSISTENCE.appSidebarWidthPx
     )
 
@@ -204,18 +204,18 @@ const migrateSchemaV5ToV6 = (db: Database.Database): void => {
 
 const migrateSchemaV6ToV7 = (db: Database.Database): void => {
   const migrate = db.transaction(() => {
-    const workspaceUiStateRows = db
+    const libraryUiStateRows = db
       .prepare(
         `
         SELECT
-          workspace_id AS workspaceId,
+          workspace_id AS libraryId,
           selected_screen AS selectedScreen,
           selected_prompt_folder_id AS selectedPromptFolderId
         FROM workspace_ui_state
         `
       )
       .all() as Array<{
-      workspaceId: string
+      libraryId: string
       selectedScreen: string
       selectedPromptFolderId: string | null
     }>
@@ -228,7 +228,7 @@ const migrateSchemaV6ToV7 = (db: Database.Database): void => {
       );
     `)
 
-    const insertWorkspaceUiState = db.prepare(
+    const insertLibraryUiState = db.prepare(
       `
       INSERT INTO workspace_ui_state_new (
         workspace_id,
@@ -239,13 +239,13 @@ const migrateSchemaV6ToV7 = (db: Database.Database): void => {
       `
     )
 
-    for (const row of workspaceUiStateRows) {
+    for (const row of libraryUiStateRows) {
       const selectedScreenDataJson =
         row.selectedScreen === 'prompt-folders'
           ? JSON.stringify({ promptFolderId: row.selectedPromptFolderId })
           : null
 
-      insertWorkspaceUiState.run(row.workspaceId, row.selectedScreen, selectedScreenDataJson)
+      insertLibraryUiState.run(row.libraryId, row.selectedScreen, selectedScreenDataJson)
     }
 
     db.exec('DROP TABLE workspace_ui_state;')
@@ -429,7 +429,7 @@ const migrateSchemaV14ToV15 = (db: Database.Database): void => {
   migrate()
 }
 
-/** Replaces obsolete category workspace view-state tables without migrating their data. */
+/** Replaces obsolete category library view-state tables without migrating their data. */
 const migrateSchemaV15ToV16 = (db: Database.Database): void => {
   const migrate = db.transaction(() => {
     db.exec(`
@@ -460,7 +460,7 @@ const migrateSchemaV15ToV16 = (db: Database.Database): void => {
   migrate()
 }
 
-/** Adds workspace-scoped expansion persistence for reusable accordion instances. */
+/** Adds library-scoped expansion persistence for reusable accordion instances. */
 const migrateSchemaV16ToV17 = (db: Database.Database): void => {
   /** Atomic schema update for accordion view state. */
   const migrate = db.transaction(() => {
@@ -502,7 +502,7 @@ const migrateSchemaV17ToV18 = (db: Database.Database): void => {
 
 /** Splits last-root persistence and discards the retired combined folder activity. */
 const migrateSchemaV18ToV19 = (db: Database.Database): void => {
-  /** Atomic workspace UI-state replacement for the split folder activities. */
+  /** Atomic library UI-state replacement for the split folder activities. */
   const migrate = db.transaction(() => {
     db.exec(`
       CREATE TABLE workspace_ui_state_new (
@@ -538,7 +538,7 @@ const migrateSchemaV18ToV19 = (db: Database.Database): void => {
   migrate()
 }
 
-/** Removes obsolete inline category-editor state from workspace persistence. */
+/** Removes obsolete inline category-editor state from library persistence. */
 const migrateSchemaV19ToV20 = (db: Database.Database): void => {
   /** Atomic schema update preserving the remaining prompt-folder view state. */
   const migrate = db.transaction(() => {
@@ -784,7 +784,7 @@ const applyStartupMigrations = (db: Database.Database): void => {
     }
 
     if (schemaVersion === 26) {
-      migrateWorkspaceState(db)
+      migrateLibraryState(db)
       schemaVersion = 27
       continue
     }
@@ -806,6 +806,12 @@ const applyStartupMigrations = (db: Database.Database): void => {
         db.prepare('UPDATE schema_version SET version = ?').run(28)
       })()
       schemaVersion = 28
+      continue
+    }
+
+    if (schemaVersion === 28) {
+      migrateLibraryTerminology(db)
+      schemaVersion = 29
       continue
     }
 
@@ -833,7 +839,7 @@ export class SqliteDataAccess {
 
     const sqlitePath = resolveDatabasePath()
     const fileDb = new Database(sqlitePath)
-    // A rollback journal allows SQLite to commit machine state and attached workspace content atomically.
+    // A rollback journal allows SQLite to commit machine state and attached library content atomically.
     fileDb.pragma('journal_mode = DELETE')
     applyStartupMigrations(fileDb)
 

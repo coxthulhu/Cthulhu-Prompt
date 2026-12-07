@@ -10,7 +10,7 @@
 
   /** Row style: 'tile' is a bordered card for grids, such as the New Tab screen's collections. */
   export type SelectorButtonVariant = 'default' | 'tile'
-  /** 'large' rows, such as the Open Workspace list, use larger type, padding, and icon, and lay their details out as a
+  /** 'large' rows, such as the Open Library list, use larger type, padding, and icon, and lay their details out as a
       stat line separated by spacing. */
   export type SelectorButtonSize = 'default' | 'large'
   /** 'dropdown' marks a popup trigger and reports its expanded state; 'navigate' points to a destination; and

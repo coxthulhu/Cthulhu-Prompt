@@ -10,7 +10,7 @@ import {
   isMonacoEditorFocused,
   waitForMonacoEditor
 } from '../helpers/MonacoHelpers'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import {
   VIRTUAL_FIND_FIRST_PROMPT_ID,
@@ -202,11 +202,11 @@ const getMonacoSelectionState = async (
 }
 
 /** Isolates search parity cases in either a native title or a Monaco body. */
-const buildFindParityWorkspace = (
-  workspacePath: string,
+const buildFindParityLibrary = (
+  libraryPath: string,
   section: 'title' | 'body',
   text: string
-): Record<string, string | null> => createWorkspaceWithCollections(workspacePath, [{
+): Record<string, string | null> => createLibraryWithCollections(libraryPath, [{
   folderName: 'Find Parity',
   displayName: 'Find Parity',
   promptCollectionId: 'find-parity-collection',
@@ -218,10 +218,10 @@ const buildFindParityWorkspace = (
 }])
 
 /** Three short prompts expose reordered, removed, and passive results in either editable section. */
-const buildFindScopeWorkspace = (
-  workspacePath: string,
+const buildFindScopeLibrary = (
+  libraryPath: string,
   section: 'title' | 'body'
-): Record<string, string | null> => createWorkspaceWithCollections(workspacePath, [{
+): Record<string, string | null> => createLibraryWithCollections(libraryPath, [{
   folderName: 'Find Scope',
   displayName: 'Find Scope',
   promptCollectionId: 'find-scope-collection',
@@ -232,7 +232,7 @@ const buildFindScopeWorkspace = (
   }))
 }])
 
-const buildVirtualFindLoopWorkspace = (workspacePath: string): Record<string, string | null> => {
+const buildVirtualFindLoopLibrary = (libraryPath: string): Record<string, string | null> => {
   const promptIdsWithMatches = new Set(LOOP_MATCH_PROMPT_IDS)
   const basePromptBody = '\n'.repeat(80)
   const prompts = Array.from({ length: 1200 }, (_, index) => {
@@ -246,7 +246,7 @@ const buildVirtualFindLoopWorkspace = (workspacePath: string): Record<string, st
     }
   })
 
-  const filesystem = createWorkspaceWithCollections(workspacePath, [
+  const filesystem = createLibraryWithCollections(libraryPath, [
     {
       folderName: 'Long',
       displayName: 'Long',
@@ -255,13 +255,13 @@ const buildVirtualFindLoopWorkspace = (workspacePath: string): Record<string, st
     }
   ])
 
-  const collectionDescriptionPath = `${workspacePath}/DefaultProject/Prompts/Long/_CollectionInfo/Description.md`
+  const collectionDescriptionPath = `${libraryPath}/DefaultProject/Prompts/Long/_CollectionInfo/Description.md`
   filesystem[collectionDescriptionPath] = `Find marker in collection description: ${LOOP_REGRESSION_QUERY}`
 
   return filesystem
 }
 
-const buildVirtualFindRapidWorkspace = (workspacePath: string): Record<string, string | null> => {
+const buildVirtualFindRapidLibrary = (libraryPath: string): Record<string, string | null> => {
   const promptMatchCounts = new Map<string, number>([
     ['rapid-loop-2', 2],
     ['rapid-loop-300', 7],
@@ -283,7 +283,7 @@ const buildVirtualFindRapidWorkspace = (workspacePath: string): Record<string, s
     }
   })
 
-  const filesystem = createWorkspaceWithCollections(workspacePath, [
+  const filesystem = createLibraryWithCollections(libraryPath, [
     {
       folderName: 'Long',
       displayName: 'Long',
@@ -292,15 +292,15 @@ const buildVirtualFindRapidWorkspace = (workspacePath: string): Record<string, s
     }
   ])
 
-  const collectionDescriptionPath = `${workspacePath}/DefaultProject/Prompts/Long/_CollectionInfo/Description.md`
+  const collectionDescriptionPath = `${libraryPath}/DefaultProject/Prompts/Long/_CollectionInfo/Description.md`
   filesystem[collectionDescriptionPath] = `Rapid loop marker in collection description: ${RAPID_LOOP_QUERY}`
 
   return filesystem
 }
 
 /** Builds a virtualized collection with one title match on a configured height-changing row. */
-const buildCenteredRowHydrationWorkspace = (
-  workspacePath: string,
+const buildCenteredRowHydrationLibrary = (
+  libraryPath: string,
   trackingCase: CenterTrackingCase
 ): Record<string, string | null> => {
   /** Prompts surrounding the target so centered placement is not document-boundary clamped. */
@@ -318,7 +318,7 @@ const buildCenteredRowHydrationWorkspace = (
     }
   })
 
-  return createWorkspaceWithCollections(workspacePath, [
+  return createLibraryWithCollections(libraryPath, [
     {
       folderName: `Center Tracking ${trackingCase.key}`,
       displayName: `Center Tracking ${trackingCase.key}`,
@@ -328,8 +328,8 @@ const buildCenteredRowHydrationWorkspace = (
   ])
 }
 
-const buildTypingAnchorWorkspace = (workspacePath: string): Record<string, string | null> => {
-  return createWorkspaceWithCollections(workspacePath, [
+const buildTypingAnchorLibrary = (libraryPath: string): Record<string, string | null> => {
+  return createLibraryWithCollections(libraryPath, [
     {
       folderName: 'Anchor',
       displayName: 'Anchor',
@@ -349,8 +349,8 @@ hello third marker`
 }
 
 /** Builds a long prompt tree with one incrementally searchable title near its middle. */
-const buildSmallSidebarFindWorkspace = (
-  workspacePath: string
+const buildSmallSidebarFindLibrary = (
+  libraryPath: string
 ): Record<string, string | null> => {
   /** Prompts surrounding the target prevent virtual-scroll boundary clamping. */
   const prompts = Array.from({ length: 60 }, (_, index) => {
@@ -366,7 +366,7 @@ const buildSmallSidebarFindWorkspace = (
     }
   })
 
-  return createWorkspaceWithCollections(workspacePath, [
+  return createLibraryWithCollections(libraryPath, [
     {
       folderName: 'Small Sidebar',
       displayName: 'Small Sidebar',
@@ -377,10 +377,10 @@ const buildSmallSidebarFindWorkspace = (
 }
 
 /** Builds separated matches with blank-line anchors for persisted-query reopen coverage. */
-const buildPersistedQueryReopenWorkspace = (
-  workspacePath: string
+const buildPersistedQueryReopenLibrary = (
+  libraryPath: string
 ): Record<string, string | null> => {
-  return createWorkspaceWithCollections(workspacePath, [
+  return createLibraryWithCollections(libraryPath, [
     {
       folderName: 'Reopen',
       displayName: 'Reopen',
@@ -400,8 +400,8 @@ hello third marker`
   ])
 }
 
-const buildConfiguredWordWorkspace = (workspacePath: string): Record<string, string | null> => {
-  return createWorkspaceWithCollections(workspacePath, [
+const buildConfiguredWordLibrary = (libraryPath: string): Record<string, string | null> => {
+  return createLibraryWithCollections(libraryPath, [
     {
       folderName: 'Boundaries',
       displayName: 'Boundaries',
@@ -424,13 +424,13 @@ describe('Prompt collection find dialog', () => {
     for (const shortcut of ['F3', 'Shift+F3'] as const) {
       /** Native selection boundaries determine the expected neighboring occurrence. */
       test(`seeds empty find from ${seed} with ${shortcut}`, async ({ testSetup }) => {
-        /** Isolated workspace contains three matches separated by a nonmatching line. */
-        const workspacePath = `/ws/find-seed-${seed.replace(' ', '-')}-${shortcut}`
-        testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-        testSetup.selectWorkspaceFixture(workspacePath)
+        /** Isolated library contains three matches separated by a nonmatching line. */
+        const libraryPath = `/libraries/find-seed-${seed.replace(' ', '-')}-${shortcut}`
+        testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+        testSetup.selectLibraryFixture(libraryPath)
         /** Real editor events exercise selection tracking and focus restoration. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-        await testHelpers.setupWorkspaceViaUI()
+        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+        await testHelpers.setupLibraryViaUI()
         await testHelpers.navigateToPromptCollections('Anchor')
         /** Body containing the initial selection and both navigation destinations. */
         const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -483,12 +483,12 @@ describe('Prompt collection find dialog', () => {
   // Keyboard navigation must retain widget focus and reopen only the previously entered query.
   test('navigates with F3 in the widget and reopens the previous query', async ({ testSetup }) => {
     /** Three body occurrences provide distinct forward, backward, and wrap destinations. */
-    const workspacePath = '/ws/find-f3-widget'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-f3-widget'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
     /** Application and helpers exercise native keyboard events. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Anchor')
     /** Body focus must survive opening Find without an existing query. */
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -531,8 +531,8 @@ describe('Prompt collection find dialog', () => {
   // Focus and selection must follow results through title fields and virtualized body editors.
   test('moves F3 focus across virtualized editors and keeps current matches yellow', async ({ testSetup }) => {
     /** Distant results require real row mounting and Monaco hydration. */
-    const workspacePath = '/ws/find-f3-editor'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
+    const libraryPath = '/libraries/find-f3-editor'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, [{
       folderName: 'Keyboard Find', displayName: 'Keyboard Find', promptCollectionId: 'keyboard-find-collection',
       prompts: [
         { id: 'keyboard-find-first', title: 'First', promptText: 'needle needle' },
@@ -542,10 +542,10 @@ describe('Prompt collection find dialog', () => {
         { id: 'keyboard-find-last', title: 'Last needle', promptText: 'needle' }
       ]
     }]))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     /** Application and helpers drive the actual editor selection behavior. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Keyboard Find')
     /** First and last rows span an unmounted portion of the virtual window. */
     const firstEditor = promptEditorSelector('keyboard-find-first')
@@ -629,13 +629,13 @@ describe('Prompt collection find dialog', () => {
   for (const section of ['body', 'title'] as const) {
     /** Scope rescans must retain the chosen occurrence and its closing focus target. */
     test(`preserves the active ${section} result when prompts are reordered`, async ({ testSetup }) => {
-      /** Isolated three-result workspace for this section. */
-      const workspacePath = `/ws/find-reorder-${section}`
-      testSetup.setWorkspaceFixtures(buildFindScopeWorkspace(workspacePath, section))
-      testSetup.selectWorkspaceFixture(workspacePath)
+      /** Isolated three-result library for this section. */
+      const libraryPath = `/libraries/find-reorder-${section}`
+      testSetup.setLibraryFixtures(buildFindScopeLibrary(libraryPath, section))
+      testSetup.selectLibraryFixture(libraryPath)
       /** Window and navigation helpers for real reorder shortcuts. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Find Scope')
       /** Initial editor supplies a predictable anchor for the first Enter, before the first result. */
       const firstEditor = promptEditorSelector('find-scope-1')
@@ -703,13 +703,13 @@ describe('Prompt collection find dialog', () => {
 
     /** Passive rescans update numbering without selecting or revealing another occurrence. */
     test(`preserves a passive ${section} anchor when prompts are reordered`, async ({ testSetup }) => {
-      /** Separate workspace keeps the passive opening independent of active navigation. */
-      const workspacePath = `/ws/find-passive-reorder-${section}`
-      testSetup.setWorkspaceFixtures(buildFindScopeWorkspace(workspacePath, section))
-      testSetup.selectWorkspaceFixture(workspacePath)
+      /** Separate library keeps the passive opening independent of active navigation. */
+      const libraryPath = `/libraries/find-passive-reorder-${section}`
+      testSetup.setLibraryFixtures(buildFindScopeLibrary(libraryPath, section))
+      testSetup.selectLibraryFixture(libraryPath)
       /** Window and helpers for an actual selected-word opening. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Find Scope')
       /** Selected word in the second prompt anchors passive numbering. */
       const secondEditor = promptEditorSelector('find-scope-2')
@@ -752,12 +752,12 @@ describe('Prompt collection find dialog', () => {
   /** Removing preceding and current prompts must keep the counter and return focus synchronized. */
   test('preserves a surviving result and selects a successor when matching prompts are deleted', async ({ testSetup }) => {
     /** Three body matches exercise both kinds of deletion in one real dialog flow. */
-    const workspacePath = '/ws/find-scope-delete'
-    testSetup.setWorkspaceFixtures(buildFindScopeWorkspace(workspacePath, 'body'))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-scope-delete'
+    testSetup.setLibraryFixtures(buildFindScopeLibrary(libraryPath, 'body'))
+    testSetup.selectLibraryFixture(libraryPath)
     /** Window and helpers for find navigation and confirmed prompt deletion. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Find Scope')
     await focusMonacoEditor(mainWindow, promptEditorSelector('find-scope-1'))
     await mainWindow.keyboard.press('Control+Home')
@@ -791,13 +791,13 @@ describe('Prompt collection find dialog', () => {
 
   for (const escapeKey of ['Escape', 'Shift+Escape']) {
     test(`dismisses Monaco suggestions before closing find with ${escapeKey}`, async ({ testSetup }) => {
-      const workspacePath = '/ws/find-suggestion-escape'
-      testSetup.setWorkspaceFixtures(buildFindParityWorkspace(
-        workspacePath, 'body', `${SCOPE_CHANGE_QUERY}\n\n${SCOPE_CHANGE_QUERY}`
+      const libraryPath = '/libraries/find-suggestion-escape'
+      testSetup.setLibraryFixtures(buildFindParityLibrary(
+        libraryPath, 'body', `${SCOPE_CHANGE_QUERY}\n\n${SCOPE_CHANGE_QUERY}`
       ))
-      testSetup.selectWorkspaceFixture(workspacePath)
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      testSetup.selectLibraryFixture(libraryPath)
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Find Parity')
       const editorSelector = promptEditorSelector('find-parity-prompt')
       await focusMonacoEditor(mainWindow, editorSelector)
@@ -848,12 +848,12 @@ describe('Prompt collection find dialog', () => {
     /** Query edits leave a backward selection in place, and Enter navigates from its end like Monaco. */
     test(`navigates query edits from the end of a backward ${section} selection`, async ({ testSetup }) => {
       /** Repeated suffix distinguishes the selection's start from its end. */
-      const workspacePath = `/ws/find-backward-query-${section}`
-      testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, 'alpha beta / beta'))
-      testSetup.selectWorkspaceFixture(workspacePath)
+      const libraryPath = `/libraries/find-backward-query-${section}`
+      testSetup.setLibraryFixtures(buildFindParityLibrary(libraryPath, section, 'alpha beta / beta'))
+      testSetup.selectLibraryFixture(libraryPath)
       /** Application and navigation helpers for the isolated selection fixture. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Find Parity')
       /** Row whose title or body supplies the search anchor. */
       const editorSelector = promptEditorSelector('find-parity-prompt')
@@ -917,12 +917,12 @@ describe('Prompt collection find dialog', () => {
     /** A case-only query change must re-search so Enter navigates with the new query. */
     test(`navigates after a case-only query edit from the ${section} selection`, async ({ testSetup }) => {
       /** Two occurrences distinguish a collapsed caret from the end of a forward selection. */
-      const workspacePath = `/ws/find-case-only-query-${section}`
-      testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, 'foo foo'))
-      testSetup.selectWorkspaceFixture(workspacePath)
+      const libraryPath = `/libraries/find-case-only-query-${section}`
+      testSetup.setLibraryFixtures(buildFindParityLibrary(libraryPath, section, 'foo foo'))
+      testSetup.selectLibraryFixture(libraryPath)
       /** Application and navigation helpers for case-only edits. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-      await testHelpers.setupWorkspaceViaUI()
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Find Parity')
       /** Row containing the repeated query. */
       const editorSelector = promptEditorSelector('find-parity-prompt')
@@ -973,12 +973,12 @@ describe('Prompt collection find dialog', () => {
       /** Navigation and close must use the same original-text ranges as the highlights. */
       test(`preserves ${unicodeCase.name} match ranges in the ${section}`, async ({ testSetup }) => {
         /** Unicode fixture contains two matches and a cursor at the first match's end. */
-        const workspacePath = `/ws/find-unicode-${unicodeCase.name}-${section}`
-        testSetup.setWorkspaceFixtures(buildFindParityWorkspace(workspacePath, section, unicodeCase.text))
-        testSetup.selectWorkspaceFixture(workspacePath)
+        const libraryPath = `/libraries/find-unicode-${unicodeCase.name}-${section}`
+        testSetup.setLibraryFixtures(buildFindParityLibrary(libraryPath, section, unicodeCase.text))
+        testSetup.selectLibraryFixture(libraryPath)
         /** Application and navigation helpers for Unicode matching. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-        await testHelpers.setupWorkspaceViaUI()
+        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+        await testHelpers.setupLibraryViaUI()
         await testHelpers.navigateToPromptCollections('Find Parity')
         /** Prompt whose offsets must remain in the original text. */
         const editorSelector = promptEditorSelector('find-parity-prompt')
@@ -1044,14 +1044,14 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     /** Isolated prompt with three matches for forward and backward navigation. */
-    const workspacePath = '/ws/find-match-colors'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-match-colors'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
     /** Window and helpers for opening the search fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Anchor')
     /** Editor containing the current and remaining matches. */
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -1092,17 +1092,17 @@ describe('Prompt collection find dialog', () => {
   // Keep title decorations, editor decorations, and focus synchronized across find navigation.
   test('highlights title occurrences while find retains focus and clears stale matches', async ({ testSetup }) => {
     /** Fixture includes two title matches and a body match to exercise section transitions. */
-    const workspacePath = '/ws/find-title-colors'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
+    const libraryPath = '/libraries/find-title-colors'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, [{
       folderName: 'Title Highlights',
       displayName: 'Title Highlights',
       promptCollectionId: 'title-highlights-collection',
       prompts: [{ id: 'title-highlights-prompt', title: 'needle and NEEDLE', promptText: 'needle body' }]
     }]))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     /** App window and navigation helpers for the title fixture. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Title Highlights')
     /** Prompt containing both title and Monaco matches. */
     const row = mainWindow.locator(promptEditorSelector('title-highlights-prompt'))
@@ -1171,18 +1171,18 @@ describe('Prompt collection find dialog', () => {
   test('reveals long title matches horizontally without focusing or selecting the title', async ({ testSetup }) => {
     /** Wide spacing forces the second occurrence outside the native input viewport. */
     const titleText = `needle ${'wide spacing '.repeat(40)}NEEDLE`
-    /** Workspace dedicated to horizontal title navigation. */
-    const workspacePath = '/ws/find-title-overflow'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
+    /** Library dedicated to horizontal title navigation. */
+    const libraryPath = '/libraries/find-title-overflow'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, [{
       folderName: 'Long Titles',
       displayName: 'Long Titles',
       promptCollectionId: 'long-titles-collection',
       prompts: [{ id: 'long-title-prompt', title: titleText, promptText: 'No body matches.' }]
     }]))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     /** Window and helpers used to open the long-title fixture. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Long Titles')
     /** Native title and its highlight mirror share a viewport. */
     const row = mainWindow.locator(promptEditorSelector('long-title-prompt'))
@@ -1256,7 +1256,7 @@ describe('Prompt collection find dialog', () => {
 
   test('opens with Ctrl+F and closes with Escape or the close button', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     // Open a prompt collection so the find dialog is available.
@@ -1283,7 +1283,7 @@ describe('Prompt collection find dialog', () => {
 
   test('toggles from the title bar find button', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -1306,7 +1306,7 @@ describe('Prompt collection find dialog', () => {
 
   test('reveals a root prompt match without a root settings row', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -1325,9 +1325,9 @@ describe('Prompt collection find dialog', () => {
   test('updates the match count while editing Monaco content and a prompt title', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-live-counts'
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithCollections(workspacePath, [
+    const libraryPath = '/libraries/find-live-counts'
+    testSetup.setLibraryFixtures(
+      createLibraryWithCollections(libraryPath, [
         {
           folderName: 'Live Counts',
           displayName: 'Live Counts',
@@ -1342,13 +1342,13 @@ describe('Prompt collection find dialog', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Live Counts')
     const editorSelector = promptEditorSelector('find-live-counts-prompt')
@@ -1372,9 +1372,9 @@ describe('Prompt collection find dialog', () => {
   test('moves the current position to a matching word typed in a later prompt', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-live-position'
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithCollections(workspacePath, [
+    const libraryPath = '/libraries/find-live-position'
+    testSetup.setLibraryFixtures(
+      createLibraryWithCollections(libraryPath, [
         {
           folderName: 'Live Position',
           displayName: 'Live Position',
@@ -1394,13 +1394,13 @@ describe('Prompt collection find dialog', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Live Position')
     const firstEditorSelector = promptEditorSelector('find-live-position-first')
@@ -1450,7 +1450,7 @@ describe('Prompt collection find dialog', () => {
 
   test('keeps a newly created prompt focused while find is open', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -1501,7 +1501,7 @@ describe('Prompt collection find dialog', () => {
 
   test('reopens with previous query and selection', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     const longQuery = 'nonmatching-0123456789-abcdefghijklmnopqrstuvwxyz-unique-query'
@@ -1548,7 +1548,7 @@ describe('Prompt collection find dialog', () => {
 
   test('seeds find input from selected Monaco text on Ctrl+F', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -1575,9 +1575,9 @@ describe('Prompt collection find dialog', () => {
   // Fresh Ctrl+F searches adopt the navigated result without losing title close selections.
   for (const section of ['body', 'title'] as const) {
     test(`seeds repeated Ctrl+F from the navigated ${section} result`, async ({ testSetup }) => {
-      /** Isolated workspace for the section whose search selection is retained. */
-      const workspacePath = `/ws/find-fresh-anchor-${section}`
-      testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
+      /** Isolated library for the section whose search selection is retained. */
+      const libraryPath = `/libraries/find-fresh-anchor-${section}`
+      testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, [{
         folderName: 'Fresh Anchor',
         displayName: 'Fresh Anchor',
         promptCollectionId: 'fresh-anchor-collection',
@@ -1587,12 +1587,12 @@ describe('Prompt collection find dialog', () => {
           promptText: section === 'body' ? 'alpha beta beta beta' : 'Unrelated text'
         }]
       }]))
-      testSetup.selectWorkspaceFixture(workspacePath)
+      testSetup.selectLibraryFixture(libraryPath)
       /** Application and navigation helpers for this section's fixture. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Fresh Anchor')
       /** Prompt containing the seed and three navigable matches. */
       const editorSelector = promptEditorSelector('fresh-anchor-prompt')
@@ -1652,15 +1652,15 @@ describe('Prompt collection find dialog', () => {
   // Enter after a query edit navigates from the actual cursor, including prefixes and suffixes of its word.
   test('navigates changed queries from the cursor without expanding its word', async ({ testSetup }) => {
     /** Repeated prefixes and suffixes distinguish cursor-based lookup from wrapping. */
-    const workspacePath = '/ws/find-query-cursor-boundary'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
+    const libraryPath = '/libraries/find-query-cursor-boundary'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, [{
       folderName: 'Query Cursor', displayName: 'Query Cursor', promptCollectionId: 'query-cursor-collection',
       prompts: [{ id: 'query-cursor-prompt', title: 'Search Target', promptText: 'foobar foo bar' }]
     }]))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     /** Application and navigation helpers for the cursor fixture. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Query Cursor')
     /** Editor whose first word must not move the query's search anchor. */
     const editorSelector = promptEditorSelector('query-cursor-prompt')
@@ -1690,18 +1690,18 @@ describe('Prompt collection find dialog', () => {
   // Previous excludes a match containing the cursor, but includes one ending exactly there.
   test('navigates previous by match end across cursor boundaries and prompts', async ({ testSetup }) => {
     /** Two prompts make backward wrap distinguishable from the current prompt's first match. */
-    const workspacePath = '/ws/find-previous-cursor-boundary'
-    testSetup.setWorkspaceFixtures(createWorkspaceWithCollections(workspacePath, [{
+    const libraryPath = '/libraries/find-previous-cursor-boundary'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, [{
       folderName: 'Previous Cursor', displayName: 'Previous Cursor', promptCollectionId: 'previous-cursor-collection',
       prompts: [
         { id: 'previous-cursor-first', title: 'First', promptText: 'foo foo' },
         { id: 'previous-cursor-last', title: 'Last', promptText: 'foo' }
       ]
     }]))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
     /** Application and navigation helpers for backward navigation. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-    await testHelpers.setupWorkspaceViaUI()
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Previous Cursor')
     /** First editor contains the match whose start, interior, and end are exercised. */
     const firstEditor = promptEditorSelector('previous-cursor-first')
@@ -1744,14 +1744,14 @@ describe('Prompt collection find dialog', () => {
   // Navigation must follow a manually moved cursor even after find has selected a result.
   test('navigates from a manually moved cursor while find stays open', async ({ testSetup }) => {
     /** Isolated collection with three body matches on separate lines. */
-    const workspacePath = '/ws/find-manual-navigation-anchor'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
-    /** Application window and navigation helpers for the regression workspace. */
+    const libraryPath = '/libraries/find-manual-navigation-anchor'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
+    /** Application window and navigation helpers for the regression library. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    await testHelpers.setupWorkspaceViaUI()
+    await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Anchor')
     /** Editor containing all three navigation targets. */
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -1796,15 +1796,15 @@ describe('Prompt collection find dialog', () => {
   // Reinvoking find must preserve both cursor positions and selection direction.
   for (const selectionCase of ['same-word', 'different-word', 'backward-selection'] as const) {
     test(`preserves ${selectionCase} on Ctrl+F while find stays open`, async ({ testSetup }) => {
-      /** Separate persisted workspace for each selection scenario. */
-      const workspacePath = `/ws/find-open-${selectionCase}`
-      testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-      testSetup.selectWorkspaceFixture(workspacePath)
+      /** Separate persisted library for each selection scenario. */
+      const libraryPath = `/libraries/find-open-${selectionCase}`
+      testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+      testSetup.selectLibraryFixture(libraryPath)
       /** Application window and navigation helpers for this scenario. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Anchor')
       /** Editor whose cursor or selection supplies the next query. */
       const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -1869,15 +1869,15 @@ describe('Prompt collection find dialog', () => {
   test('preserves a backward selected Monaco match when opening and closing find', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-selection-start-match'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-selection-start-match'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Anchor')
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -1922,15 +1922,15 @@ describe('Prompt collection find dialog', () => {
   test('starts on the selected match when reopening find with the same persisted query', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-selection-start-match-reopen'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-selection-start-match-reopen'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Anchor')
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -1969,18 +1969,18 @@ describe('Prompt collection find dialog', () => {
   test('preserves a nonmatching cursor and navigates from it when reopening a persisted query', async ({
     testSetup
   }) => {
-    /** Isolated workspace containing matches on both sides of blank cursor anchors. */
-    const workspacePath = '/ws/find-persisted-query-reopen'
-    testSetup.setWorkspaceFixtures(buildPersistedQueryReopenWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    /** Isolated library containing matches on both sides of blank cursor anchors. */
+    const libraryPath = '/libraries/find-persisted-query-reopen'
+    testSetup.setLibraryFixtures(buildPersistedQueryReopenLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
-    /** Started application and helpers for the isolated reopen workspace. */
+    /** Started application and helpers for the isolated reopen library. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    /** Workspace setup result confirms the prompt collection is available for navigation. */
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    /** Library setup result confirms the prompt collection is available for navigation. */
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Reopen')
     /** Prompt body whose blank lines provide nonmatching persisted-query anchors. */
@@ -2056,15 +2056,15 @@ describe('Prompt collection find dialog', () => {
   test('preserves a collapsed Monaco cursor when opening find from its word', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-clicked-word-start-match'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-clicked-word-start-match'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Anchor')
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -2109,7 +2109,7 @@ describe('Prompt collection find dialog', () => {
 
   test('seeds find input from Monaco word at cursor on Ctrl+F', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -2132,15 +2132,15 @@ describe('Prompt collection find dialog', () => {
   test('seeds find input from Monaco configured word at numeric boundaries', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-configured-word-boundary'
-    testSetup.setWorkspaceFixtures(buildConfiguredWordWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-configured-word-boundary'
+    testSetup.setLibraryFixtures(buildConfiguredWordLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Boundaries')
     const editorSelector = promptEditorSelector('configured-word-1')
@@ -2162,7 +2162,7 @@ describe('Prompt collection find dialog', () => {
 
   test('seeds find input from selected title text on Ctrl+F', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -2191,14 +2191,14 @@ describe('Prompt collection find dialog', () => {
   // Like Monaco with cursorMoveOnType off, typing only previews results; Enter performs the first reveal.
   test('keeps the collection still while typing until Enter reveals a match', async ({ testSetup }) => {
     /** Sixty prompts place the only match far below the initial viewport. */
-    const workspacePath = '/ws/find-typing-stays-still'
-    testSetup.setWorkspaceFixtures(buildSmallSidebarFindWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-typing-stays-still'
+    testSetup.setLibraryFixtures(buildSmallSidebarFindLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
     /** Running application and navigation helpers for the distant-match collection. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Small Sidebar')
     /** Sidebar tree viewport that a find reveal would scroll to the target prompt. */
     const treeSelector = '[data-testid="prompt-tree-active-virtual-window"]'
@@ -2253,18 +2253,18 @@ describe('Prompt collection find dialog', () => {
   test('centers repeated find reveals in a sidebar section too small for the scroll band', async ({
     testSetup
   }) => {
-    /** Isolated workspace path for the constrained sidebar find geometry. */
-    const workspacePath = '/ws/find-small-sidebar'
-    testSetup.setWorkspaceFixtures(buildSmallSidebarFindWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    /** Isolated library path for the constrained sidebar find geometry. */
+    const libraryPath = '/libraries/find-small-sidebar'
+    testSetup.setLibraryFixtures(buildSmallSidebarFindLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     /** Running application and navigation helpers for the real prompt-collection sidebar. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    /** UI setup result confirming that the generated workspace opened. */
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    /** UI setup result confirming that the generated library opened. */
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Small Sidebar')
 
     /** Active tree viewport constrained below the shared 200px scroll-band requirement. */
@@ -2340,15 +2340,15 @@ describe('Prompt collection find dialog', () => {
   test('navigates from the last result after the query is changed, cleared, and retyped', async ({
     testSetup
   }) => {
-    const workspacePath = '/ws/find-typing-anchor-reset'
-    testSetup.setWorkspaceFixtures(buildTypingAnchorWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/find-typing-anchor-reset'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Anchor')
     const editorSelector = promptEditorSelector('typing-anchor-1')
@@ -2410,7 +2410,7 @@ describe('Prompt collection find dialog', () => {
 
   test('focuses the current match after closing the find widget', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -2523,9 +2523,9 @@ describe('Prompt collection find dialog', () => {
   })
 
   test('restores an unmatched Monaco cursor when closing find', async ({ testSetup }) => {
-    const workspacePath = '/ws/find-empty-query-focus-return'
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithCollections(workspacePath, [
+    const libraryPath = '/libraries/find-empty-query-focus-return'
+    testSetup.setLibraryFixtures(
+      createLibraryWithCollections(libraryPath, [
         {
           folderName: 'Focus Return',
           displayName: 'Focus Return',
@@ -2540,13 +2540,13 @@ describe('Prompt collection find dialog', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(workspacePath)
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Focus Return')
     const editorSelector = promptEditorSelector('find-focus-return-prompt')
@@ -2586,7 +2586,7 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')
@@ -2661,17 +2661,17 @@ describe('Prompt collection find dialog', () => {
 
   CENTER_TRACKING_CASES.forEach((trackingCase) => {
     test(trackingCase.testName, async ({ testSetup }) => {
-      /** Isolated workspace path for this centered-row hydration geometry. */
-      const workspacePath = `/ws/find-centered-row-${trackingCase.key}`
-      testSetup.setWorkspaceFixtures(
-        buildCenteredRowHydrationWorkspace(workspacePath, trackingCase)
+      /** Isolated library path for this centered-row hydration geometry. */
+      const libraryPath = `/libraries/find-centered-row-${trackingCase.key}`
+      testSetup.setLibraryFixtures(
+        buildCenteredRowHydrationLibrary(libraryPath, trackingCase)
       )
-      testSetup.selectWorkspaceFixture(workspacePath)
+      testSetup.selectLibraryFixture(libraryPath)
 
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        workspace: { scenario: 'none' }
+        library: { scenario: 'none' }
       })
-      expect((await testHelpers.setupWorkspaceViaUI()).workspaceReady).toBe(true)
+      expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
 
       await mainWindow.waitForFunction(() => Boolean(window.svelteVirtualWindowTestControls))
       await mainWindow.evaluate(() => {
@@ -2747,7 +2747,7 @@ describe('Prompt collection find dialog', () => {
 
   test('scrolls to a virtualized match and highlights it immediately', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Long')
@@ -2880,7 +2880,7 @@ describe('Prompt collection find dialog', () => {
   }) => {
     /** Application window and helpers for the long virtualized prompt fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+      library: { scenario: 'virtual' }
     })
 
     await testHelpers.navigateToPromptCollections('Long')
@@ -3029,15 +3029,15 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     test.setTimeout(180000)
-    const workspacePath = '/ws/virtual-find-loop'
-    testSetup.setWorkspaceFixtures(buildVirtualFindLoopWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/virtual-find-loop'
+    testSetup.setLibraryFixtures(buildVirtualFindLoopLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Long')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -3082,15 +3082,15 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     test.setTimeout(180000)
-    const workspacePath = '/ws/virtual-find-rapid-loop'
-    testSetup.setWorkspaceFixtures(buildVirtualFindRapidWorkspace(workspacePath))
-    testSetup.selectWorkspaceFixture(workspacePath)
+    const libraryPath = '/libraries/virtual-find-rapid-loop'
+    testSetup.setLibraryFixtures(buildVirtualFindRapidLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Long')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
@@ -3203,7 +3203,7 @@ describe('Prompt collection find dialog', () => {
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await testHelpers.navigateToPromptCollections('Development')

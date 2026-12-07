@@ -6,10 +6,10 @@
   import PromptCollectionNameDialog from './PromptCollectionNameDialog.svelte'
 
   let {
-    isWorkspaceReady,
+    isLibraryReady,
     promptCollections
   } = $props<{
-    isWorkspaceReady: boolean
+    isLibraryReady: boolean
     /** Collections in the project that owns the rename target. */
     promptCollections: PromptCollection[]
   }>()
@@ -48,7 +48,7 @@
 
 <PromptCollectionNameDialog
   bind:this={promptCollectionNameDialog}
-  {isWorkspaceReady}
+  {isLibraryReady}
   {promptCollections}
   isPromptCollectionListLoading={false}
   icon={Pencil}

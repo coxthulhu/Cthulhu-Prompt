@@ -1,4 +1,4 @@
-import { findCollection, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { findCollection, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
@@ -6,11 +6,11 @@ import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import type { ConsoleMessage, Page } from 'playwright'
 import {
-  createWorkspaceWithTemplateCollections
-} from '../fixtures/WorkspaceFixtures'
+  createLibraryWithTemplateCollections
+} from '../fixtures/LibraryFixtures'
 import { readPromptNavigationHighlightAnimation } from '../helpers/PromptNavigationHighlightHelpers'
 import { typeInMonacoEditor } from '../helpers/MonacoHelpers'
-import { readWorkspaceCollectionOrder } from '../helpers/UserPersistenceHelpers'
+import { readLibraryCollectionOrder } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
@@ -28,16 +28,16 @@ const SHORT_EDITOR_50 = '[data-testid="prompt-editor-short-50"]'
 const PROMPT_TREE_HOST = '[data-testid="prompt-tree-active-virtual-window"]'
 const SIDEBAR_COLLECTION_OVERVIEW_BUTTON = '[data-testid="sidebar-collection-overview-button"]'
 const PROMPT_COLLECTION_HOST = '[data-testid="prompt-collection-virtual-window"]'
-const SAMPLE_WORKSPACE_PATH = '/ws/sample'
-const CATEGORIES_WORKSPACE_PATH = '/ws/categories'
-const TEMPLATE_WORKSPACE_PATH = '/ws/templates'
+const SAMPLE_LIBRARY_PATH = '/libraries/sample'
+const CATEGORIES_LIBRARY_PATH = '/libraries/categories'
+const TEMPLATE_LIBRARY_PATH = '/libraries/templates'
 
 
 describe('Prompt Collection Navigation (non-virtual)', () => {
 
   test('opens template collections and renders template-specific controls', async ({ testSetup }) => {
-    testSetup.setWorkspaceFixtures(
-      createWorkspaceWithTemplateCollections(TEMPLATE_WORKSPACE_PATH, [
+    testSetup.setLibraryFixtures(
+      createLibraryWithTemplateCollections(TEMPLATE_LIBRARY_PATH, [
         {
           folderName: 'CodeReview',
           displayName: 'Code Review Templates',
@@ -67,13 +67,13 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
         }
       ])
     )
-    testSetup.selectWorkspaceFixture(TEMPLATE_WORKSPACE_PATH)
+    testSetup.selectLibraryFixture(TEMPLATE_LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      workspace: { scenario: 'none' }
+      library: { scenario: 'none' }
     })
 
-    const workspaceSetupResult = await testHelpers.setupWorkspaceViaUI()
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    const librarySetupResult = await testHelpers.setupLibraryViaUI()
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await showCollectionBrowser(mainWindow)
     await expect(
       mainWindow
@@ -219,11 +219,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('renders prompts when opening Examples', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Examples')
     await mainWindow.waitForSelector(EXAMPLES_PROMPT_ROW, { state: 'attached' })
@@ -239,11 +239,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   test('loads and renders category entries in the prompt collection screen', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Main')
     await mainWindow.waitForSelector('[data-testid="prompt-editor-base-before"]', {
@@ -260,7 +260,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
     ).toBeVisible()
     // Stable category identity connects the flattened fixture to its category row.
-    const categoryId = createDeterministicId(`${CATEGORIES_WORKSPACE_PATH}:Main/Category`)
+    const categoryId = createDeterministicId(`${CATEGORIES_LIBRARY_PATH}:Main/Category`)
     await expect(
       mainWindow.locator(`[data-testid="category-editor-${categoryId}"]`)
     ).toContainText('Category')
@@ -269,20 +269,20 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   test('tracks and navigates the category breadcrumb from the padded viewport edge', async ({
     testSetup
   }) => {
-    /** Running category workspace and its browser helpers. */
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories-ui' }
+    /** Running category library and its browser helpers. */
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories-ui' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Hierarchy')
 
     /** Path used to derive both stable category identities in the hierarchy fixture. */
-    const categoryWorkspacePath = '/ws/categories-ui'
+    const categoryLibraryPath = '/libraries/categories-ui'
     /** Primary category identity used for the first breadcrumb transition. */
-    const categoryId = createDeterministicId(`${categoryWorkspacePath}:Hierarchy/Primary`)
+    const categoryId = createDeterministicId(`${categoryLibraryPath}:Hierarchy/Primary`)
     /** Empty category identity used for the following breadcrumb transition. */
-    const emptyCategoryId = createDeterministicId(`${categoryWorkspacePath}:Hierarchy/Empty`)
+    const emptyCategoryId = createDeterministicId(`${categoryLibraryPath}:Hierarchy/Empty`)
     /** Primary category row whose measured position drives the breadcrumb transition. */
     const categorySelector = `[data-testid="category-editor-${categoryId}"]`
     /** Next category row used to verify ownership across the inter-category separator. */
@@ -411,11 +411,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('restores prompt content when revisiting collections', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Examples')
     await mainWindow.waitForSelector(EXAMPLES_PROMPT_ROW, { state: 'attached' })
@@ -460,11 +460,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
   // Coverage merged from ScreenNavigationTests.spec.ts.
   test('navigates between prompt collections and renders expected prompts', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Examples')
 
@@ -505,11 +505,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
 
   test('shows only the selected collection prompt rows in the prompt tree', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Examples')
     await expect(mainWindow.locator(EXAMPLES_PROMPT_ROW)).toBeVisible()
@@ -527,11 +527,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   test('collapses and expands all categories from the sidebar action', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'categories' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'categories' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Main')
 
     await expect(mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON)).toBeEnabled()
@@ -579,11 +579,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('opens prompt collection deletion from the sidebar actions', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Development')
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 500)
@@ -645,11 +645,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
 
   test('root title rename button does not hide prompts', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Development')
     const pencilButton = mainWindow.locator('[data-testid="prompt-collection-title-edit"]')
@@ -663,11 +663,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
 
   test('creates and navigates to a new collection', async ({ electronApp, testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'minimal' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'minimal' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await openCollectionCreation(mainWindow)
 
@@ -769,7 +769,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     testSetup
   }) => {
     const { mainWindow } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+      library: { scenario: 'sample' }
     })
 
     await showCollectionBrowser(mainWindow)
@@ -803,7 +803,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     const templateCollection = (await findCollection(electronApp, 'Snippets', 'template'))!
     expect(templateCollection.displayName).toBe('Snippets')
     expect(templateCollection.statusFolders.active.categoryOrder.categories).toEqual([{ categoryId: null, entries: [] }])
-    expect((await readWorkspaceCollectionOrder(electronApp, SAMPLE_WORKSPACE_PATH))?.entries[0].id).toBe(templateCollection.id)
+    expect((await readLibraryCollectionOrder(electronApp, SAMPLE_LIBRARY_PATH))?.entries[0].id).toBe(templateCollection.id)
     await showCollectionBrowser(mainWindow)
     await openCollectionCreation(mainWindow, 'template')
     await mainWindow.locator('[data-testid="create-prompt-collection-name-input"]').fill('Snippets')
@@ -817,12 +817,12 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     electronApp,
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
-    const developmentCollectionId = createDeterministicId(`${SAMPLE_WORKSPACE_PATH}:Development`)
+    const developmentCollectionId = createDeterministicId(`${SAMPLE_LIBRARY_PATH}:Development`)
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Development')
     const rootHeader = mainWindow.locator('[data-testid="prompt-collection-header"]')
@@ -977,11 +977,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('jumps to a prompt when clicking a prompt tree prompt row', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Short')
     await testHelpers.scrollVirtualWindowTo(PROMPT_TREE_HOST, 1700)
@@ -1002,11 +1002,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   test('highlights the first prompt at the top and opens the collection delete action', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Short')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
@@ -1036,11 +1036,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('maps prompt header navigation to the collection root target', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Short')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
@@ -1065,11 +1065,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   test('recycles virtualized Monaco editors without stale tokenization errors', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     /** Captured DOM identity remains inspectable after its Monaco instance is disposed. */
     let originalEditor: import('@playwright/test').ElementHandle<HTMLElement | SVGElement> | null = null
@@ -1133,11 +1133,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     }
     electronApp.on('window', captureWindowWarnings)
 
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'sample' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Development')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
@@ -1165,11 +1165,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('collection breadcrumb scrolls to top', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Short')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
@@ -1183,11 +1183,11 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
   })
 
   test('sidebar collection root button scrolls to top', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, workspaceSetupResult } = await testSetup.setupAndStart({
-      workspace: { scenario: 'virtual' }
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'virtual' }
     })
 
-    expect(workspaceSetupResult!.workspaceReady).toBe(true)
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Short')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })

@@ -1,32 +1,32 @@
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { focusMonacoEditor, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 
 /** Auto-sized prompt editors follow the lines that folding leaves visible. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-const PATH = '/ws/prompt-editor-folding'
+const PATH = '/libraries/prompt-editor-folding'
 const EDITOR = promptEditorSelector('folding')
 /** Line of the list item whose nested items fold under both Markdown and indentation folding. */
 const PARENT_LINE = 3
-const files = createWorkspaceWithCollections(PATH, [{
+const files = createLibraryWithCollections(PATH, [{
   folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
   prompts: [{
     id: 'folding',
     title: 'Folding',
     promptText: 'Intro\n\n- Parent item\n  - Child one\n  - Child two\n  - Child three\n\nOutro'
   }]
-}], { settings: { workspaceId: 'prompt-editor-folding-workspace' } })
+}], { settings: { libraryId: 'prompt-editor-folding-library' } })
 
 type EditorHeights = { editorHeight: number; contentHeight: number; sectionHeight: number }
 
 /** Opens the fixture collection with the folding prompt's editor hydrated. */
 const start = async (testSetup: PlaywrightTestFixtures['testSetup']): Promise<Page> => {
-  testSetup.setWorkspaceFixtures(files)
-  testSetup.selectWorkspaceFixture(PATH)
-  const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await testHelpers.setupWorkspaceViaUI()
+  testSetup.setLibraryFixtures(files)
+  testSetup.selectLibraryFixture(PATH)
+  const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await testHelpers.setupLibraryViaUI()
   await mainWindow.getByTestId('new-tab-collection-tasks').click()
   await waitForMonacoEditor(mainWindow, EDITOR)
   // Folding ranges arrive asynchronously after the editor hydrates.

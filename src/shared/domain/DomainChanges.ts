@@ -6,10 +6,10 @@ import type { PromptPersisted, PromptSummaryData } from '@shared/domain/prompt/P
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { PromptTemplatePersisted, PromptTemplateSummaryData } from '@shared/domain/prompt-template/PromptTemplate'
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
-import type { Workspace } from '@shared/domain/workspace/Workspace'
+import type { Library } from '@shared/domain/library/Library'
 import type { UserPersistence } from '@shared/domain/user-persistence/UserPersistence'
 import type {
-  WorkspaceUiState
+  LibraryUiState
 } from '@shared/domain/ui-state/UiState'
 import type { AuthoritativeSnapshotPayload } from '@shared/ipc/AuthoritativeSnapshot'
 
@@ -19,7 +19,7 @@ export type DomainTargetPolicy = 'requirePresent' | 'deleteIfPresent'
 /** Authoritative entity records supported by the shared domain-planning framework. */
 export type DomainEntityMap = {
   systemSettings: SystemSettings
-  workspace: Workspace
+  library: Library
   promptCollection: PromptCollection
   category: Category
   prompt: PromptPersisted
@@ -29,7 +29,7 @@ export type DomainEntityMap = {
   userPersistence: UserPersistence
   /** User-specific visibility independent of note content. */
   attachedNoteUiState: AttachedNoteUiState
-  workspaceUiState: WorkspaceUiState
+  libraryUiState: LibraryUiState
 }
 export type DomainEntityType = keyof DomainEntityMap
 

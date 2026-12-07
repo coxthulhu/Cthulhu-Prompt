@@ -1,20 +1,20 @@
-import { readRecord } from '../helpers/WorkspaceDatabaseHelpers'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import type { Page } from '@playwright/test'
 import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createWorkspaceWithCollections, createWorkspaceWithTemplateCollections } from '../fixtures/WorkspaceFixtures'
+import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { focusMonacoEditor, getEditorScrollTop, isMonacoEditorFocused, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR } from '../helpers/PromptCollectionSelectors'
-import { readWorkspaceState } from '../helpers/UserPersistenceHelpers'
+import { readLibraryState } from '../helpers/UserPersistenceHelpers'
 import { measureEditorCardGeometry } from '../helpers/CardGeometryHelpers'
 
-/** Production controls, Monaco, SQLite, and workspace files are exercised together. */
+/** Production controls, Monaco, SQLite, and library files are exercised together. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace identity shared by the two collection kinds. */
-const WORKSPACE = '/ws/attached-note-ui'
-/** Workspace-scoped visibility key used for persistence assertions. */
-const WORKSPACE_ID = createDeterministicId(WORKSPACE)
+/** Isolated library identity shared by the two collection kinds. */
+const LIBRARY = '/libraries/attached-note-ui'
+/** Library-scoped visibility key used for persistence assertions. */
+const LIBRARY_ID = createDeterministicId(LIBRARY)
 /** Owner card and separate editor regions avoid ambiguous Monaco lookups. */
 const OWNER = '[data-testid="prompt-editor-owner"]'
 /** Main text editor excludes the attached note. */
@@ -29,24 +29,24 @@ type CountedEditor = NonNullable<Window['__cthulhuMonacoEditors']>[number]['edit
 const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', text = 'Owner text') => {
   /** Equivalent fixtures expose the same shared editor behavior. */
   const files = kind === 'prompt'
-    ? createWorkspaceWithCollections(WORKSPACE, [{ folderName: 'Content', displayName: 'Content', prompts: [
+    ? createLibraryWithCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', prompts: [
         { id: 'owner', title: 'Owner', promptText: text }, { id: 'neighbor', title: 'Neighbor', promptText: 'Neighbor text' }
       ] }])
-    : createWorkspaceWithTemplateCollections(WORKSPACE, [{ folderName: 'Content', displayName: 'Content', templates: [
+    : createLibraryWithTemplateCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', templates: [
         { id: 'owner', title: 'Owner', templateText: text }, { id: 'neighbor', title: 'Neighbor', templateText: 'Neighbor text' }
       ] }])
-  testSetup.setWorkspaceFixtures(files)
-  testSetup.selectWorkspaceFixture(WORKSPACE)
+  testSetup.setLibraryFixtures(files)
+  testSetup.selectLibraryFixture(LIBRARY)
   /** Real application and navigation helpers for this fixture. */
-  const started = await testSetup.setupAndStart({ workspace: { scenario: 'none' } })
-  await started.testHelpers.setupWorkspaceViaUI()
+  const started = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+  await started.testHelpers.setupLibraryViaUI()
   /** Reused navigation remounts the screen without resetting session markers. */
   const openCollection = () => kind === 'prompt'
     ? started.testHelpers.navigateToPromptCollections('Content')
     : started.testHelpers.navigateToPromptCollections('Content')
   await openCollection()
   await waitForMonacoEditor(started.mainWindow, BODY)
-  return { ...started, openCollection, active: `${WORKSPACE}/DefaultProject/${kind === 'prompt' ? 'Prompts' : 'Templates'}/Content/Active` }
+  return { ...started, openCollection, active: `${LIBRARY}/DefaultProject/${kind === 'prompt' ? 'Prompts' : 'Templates'}/Content/Active` }
 }
 
 /** Reads committed settings independently of the editable settings form. */
@@ -266,7 +266,7 @@ describe('Attached note editors', () => {
       /** Every creation path reveals the note and persists that choice atomically. */
       const neighborId = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.createAttachedNote(kind, 'neighbor'), kind)
       await expect(mainWindow.getByTestId('prompt-editor-neighbor').getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'true')
-      expect(await readWorkspaceState(electronApp, WORKSPACE_ID, 'attached-note', neighborId)).toEqual({ visible: true })
+      expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', neighborId)).toEqual({ visible: true })
 
       await owner.getByTestId('attached-note-button').click()
       await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
@@ -297,29 +297,29 @@ describe('Attached note editors', () => {
       // Monaco's Windows text model retains CRLF in the Markdown body.
       await expect.poll(async () => (await readRecord(electronApp, 'note', noteId))?.noteText).toContain('Remember this note\r\nSecond line')
       expect(await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.getOwner(kind, 'owner'), kind)).toEqual(ownerBefore)
-      expect(await readWorkspaceState(electronApp, WORKSPACE_ID, 'attached-note', noteId)).toEqual({ visible: true })
+      expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', noteId)).toEqual({ visible: true })
       await testHelpers.navigateToHomeScreen()
       await openCollection()
       await expect(owner.getByTestId('attached-note-indicator')).toHaveAttribute('data-edited', 'true')
       await expectCardFits(mainWindow)
 
-      // Leaving the editor and closing the workspace must preserve text and SQLite visibility.
+      // Leaving the editor and closing the library must preserve text and SQLite visibility.
       await focusMonacoEditor(mainWindow, NOTE)
       await mainWindow.keyboard.press('Control+End')
       await mainWindow.keyboard.insertText(' saved on close')
       await testHelpers.navigateToHomeScreen()
-      await testHelpers.clearWorkspaceViaUI()
-      testSetup.selectWorkspaceFixture(WORKSPACE)
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.clearLibraryViaUI()
+      testSetup.selectLibraryFixture(LIBRARY)
+      await testHelpers.setupLibraryViaUI()
       await openCollection()
       await waitForMonacoEditor(mainWindow, NOTE)
       await expect(owner.getByTestId('attached-note-indicator')).toHaveAttribute('data-edited', 'false')
       expect((await readRecord(electronApp, 'note', noteId))?.noteText).toContain('Second line saved on close')
       await owner.getByTestId('attached-note-header').click()
       await testHelpers.navigateToHomeScreen()
-      await testHelpers.clearWorkspaceViaUI()
-      testSetup.selectWorkspaceFixture(WORKSPACE)
-      await testHelpers.setupWorkspaceViaUI()
+      await testHelpers.clearLibraryViaUI()
+      testSetup.selectLibraryFixture(LIBRARY)
+      await testHelpers.setupLibraryViaUI()
       await openCollection()
       await expect(owner.getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'false')
 
@@ -333,7 +333,7 @@ describe('Attached note editors', () => {
       await expect(owner.getByTestId('attached-note-header')).toHaveCount(0)
       await mainWindow.evaluate(() => window.playwrightTestControls!.waitForMutations())
       expect(await readRecord(electronApp, 'note', noteId)).toBeNull()
-      expect(await readWorkspaceState(electronApp, WORKSPACE_ID, 'attached-note', noteId)).toBeNull()
+      expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', noteId)).toBeNull()
       await expect(owner.getByTestId('attached-note-button')).toHaveAttribute('aria-label', 'Add attached note')
       // The header only collapses a blank note; the toolbar button deletes it without confirmation.
       await owner.getByTestId('attached-note-button').click()

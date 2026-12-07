@@ -40,7 +40,7 @@ const expectOffset = async (trigger: Locator, menu: Locator, offset: { x: number
 describe('Dropdown tracking', () => {
   test('status menu follows layout movement and window resizing with right-aligned placement', async ({ testSetup, electronApp }) => {
     /** Virtual prompts reproduce status controls inside transformed rows. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'virtual' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'virtual' } })
     await testHelpers.navigateToPromptCollections('Short')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))
     /** Status selector wrapper is the dropdown's actual anchor. */
@@ -95,7 +95,7 @@ describe('Dropdown tracking', () => {
 
   test('below-trigger menu follows trigger dimensions and a live device scale change', async ({ testSetup }) => {
     /** Options menus follow the right edge and grow to at least the trigger's width. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Actual split-button options anchor. */
     const trigger = mainWindow.getByTestId('icon-button-more-options-chevron')
@@ -154,7 +154,7 @@ describe('Dropdown tracking', () => {
 
   test('category context menu closes when its own row is left-clicked', async ({ testSetup }) => {
     /** Categories start expanded, so the left click below collapses this one. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'categories' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories' } })
     await testHelpers.navigateToPromptCollections('Main')
     /** The toggle button covers the whole category row that anchors the context menu. */
     const toggle = mainWindow.locator(promptTreeCategorySelector('Category'))
@@ -170,7 +170,7 @@ describe('Dropdown tracking', () => {
 
   test('category context menu retains its cursor gap while the category row moves', async ({ testSetup }) => {
     /** Category rows open the shared dropdown through an explicit right-click. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'categories' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories' } })
     await testHelpers.navigateToPromptCollections('Main')
     /** The entire category row owns the context-menu anchor. */
     const trigger = mainWindow.locator(promptTreeCategorySelector('Category')).locator('xpath=ancestor::div[contains(@class,"sidebarPromptTreeRow")][1]')
@@ -215,7 +215,7 @@ describe('Dropdown tracking', () => {
 
   test('menus retain edge clamping as the trigger and menu dimensions change', async ({ testSetup }) => {
     /** The real collection selector supplies a resizable below-trigger menu. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.clickNavButton('Test Screen')
     /** Move the real trigger into an unclipped geometry fixture without replacing its handlers. */
     const trigger = mainWindow.getByTestId('icon-button-more-options-chevron')
@@ -259,7 +259,7 @@ describe('Dropdown tracking', () => {
 
   test('closes when a virtual viewport fully clips the trigger and releases wheel blocking', async ({ testSetup }) => {
     /** Short prompts provide both partial and full virtual-viewport clipping. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'virtual' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'virtual' } })
     await testHelpers.navigateToPromptCollections('Short')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))
     /** Status anchor moves with the first transformed virtual row. */
@@ -283,7 +283,7 @@ describe('Dropdown tracking', () => {
 
   test('blocks background virtual scrolling and lets the first scrollbar press close and drag', async ({ testSetup }) => {
     /** Both virtual windows have enough content to detect unintended wheel movement. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'virtual' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'virtual' } })
     await testHelpers.navigateToPromptCollections('Short')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))
     /** Opening the status menu should block both independent background viewports. */
@@ -318,7 +318,7 @@ describe('Dropdown tracking', () => {
   })
 
   test('allows menu scrolling while blocking native background scrolling and restores it on close', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ workspace: { scenario: 'minimal' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await testHelpers.clickNavButton('Test Screen')
     await mainWindow.getByTestId('icon-button-more-options-chevron').scrollIntoViewIfNeeded()
     // The collection screen scrolls virtually, so cover it with a native scroller beside the sidebar selector.

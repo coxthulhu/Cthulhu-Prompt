@@ -12,7 +12,7 @@ import { promptClientStateCollection } from '@renderer/data/Collections/PromptCl
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
-import { workspaceCollection } from '@renderer/data/Collections/WorkspaceCollection'
+import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 
 /** Shared revision mutation mock exposes the deletion transaction contract. */
 const runRevisionMutation = vi.hoisted(() => vi.fn())
@@ -39,8 +39,8 @@ const ROOT_COLLECTION_ID = 'category-delete-root'
 const PROMPT_ID = 'category-delete-prompt'
 /** Stable template ID affected by deletion. */
 const TEMPLATE_ID = 'category-delete-template'
-/** Stable workspace ID owning the category root. */
-const WORKSPACE_ID = 'category-delete-workspace'
+/** Stable library ID owning the category root. */
+const LIBRARY_ID = 'category-delete-library'
 
 describe('category mutations', () => {
   beforeEach(() => {
@@ -52,7 +52,7 @@ describe('category mutations', () => {
     promptCollectionsCollection.utils.deleteAuthoritative(ROOT_COLLECTION_ID)
     promptsCollection.utils.deleteAuthoritative(PROMPT_ID)
     promptTemplatesCollection.utils.deleteAuthoritative(TEMPLATE_ID)
-    workspaceCollection.utils.deleteAuthoritative(WORKSPACE_ID)
+    libraryCollection.utils.deleteAuthoritative(LIBRARY_ID)
     if (promptClientStateCollection.has(PROMPT_ID)) promptClientStateCollection.delete(PROMPT_ID)
     if (promptTemplateClientStateCollection.has(TEMPLATE_ID)) {
       promptTemplateClientStateCollection.delete(TEMPLATE_ID)
@@ -99,13 +99,13 @@ describe('category mutations', () => {
         settings: { collectionDescription: null }
       }
     })
-    workspaceCollection.utils.upsertAuthoritative({
-      id: WORKSPACE_ID,
+    libraryCollection.utils.upsertAuthoritative({
+      id: LIBRARY_ID,
       revision: 1,
       data: {
-        id: WORKSPACE_ID,
-        workspacePath: 'C:\\Workspace',
-        workspaceName: 'Workspace',
+        id: LIBRARY_ID,
+        libraryPath: 'C:\\Library',
+        libraryName: 'Library',
         /** Existing fixtures start without user favorites. */
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: ROOT_COLLECTION_ID }] }]
@@ -140,7 +140,7 @@ describe('category mutations', () => {
   })
 
   it('sends one atomic request for all retained category values', async () => {
-    await saveCategories(WORKSPACE_ID, ROOT_COLLECTION_ID, [
+    await saveCategories(LIBRARY_ID, ROOT_COLLECTION_ID, [
       {
         id: CATEGORY_ID,
         displayName: ' Updated ',
@@ -163,7 +163,7 @@ describe('category mutations', () => {
     expect(invoke).toHaveBeenCalledWith('save-categories', {
       payload: {
         command: {
-          workspaceId: WORKSPACE_ID,
+          libraryId: LIBRARY_ID,
           promptCollectionId: ROOT_COLLECTION_ID,
           categories: [
             {
@@ -425,7 +425,7 @@ describe('category mutations', () => {
         command: {
           categoryId: CATEGORY_ID,
           promptCollectionId: ROOT_COLLECTION_ID,
-          workspaceId: WORKSPACE_ID,
+          libraryId: LIBRARY_ID,
           modifiedAt: promptState.modifiedAt
         },
         expectations: [

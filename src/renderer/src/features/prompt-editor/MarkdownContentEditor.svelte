@@ -78,7 +78,7 @@
     attachment,
     promptCollectionId,
     screenCollectionId,
-    workspaceId,
+    libraryId,
     promptDraftRecord,
     contentKind = 'prompt',
     isNote = false,
@@ -131,7 +131,7 @@
     attachment?: AttachedNoteLayout
     promptCollectionId: string
     screenCollectionId: string
-    workspaceId: string | null
+    libraryId: string | null
     promptDraftRecord: {
       title: string
       fallbackTitle: string
@@ -315,7 +315,7 @@
     if (!attachment) return
     onInteraction?.()
     const { note, visible } = attachment
-    void runIpcBestEffort(() => setAttachedNoteVisible(workspaceId!, note.id, !visible))
+    void runIpcBestEffort(() => setAttachedNoteVisible(libraryId!, note.id, !visible))
   }
 
   /** Converts the attachment into a standalone note after this owner, then reveals the new note. */
@@ -869,7 +869,7 @@
         findRowHandlers.requestImmediateHydration = request
       }}
       onViewStateCapture={(viewStateJson) => {
-        if (!workspaceId || (!promptsCollection.has(promptId) && !promptTemplatesCollection.has(promptId) && !notesCollection.has(promptId))) return
+        if (!libraryId || (!promptsCollection.has(promptId) && !promptTemplatesCollection.has(promptId) && !notesCollection.has(promptId))) return
         if (editorViewStates && viewStateJson) editorViewStates[promptId] = viewStateJson
       }}
       onHydrationChange={handleHydrationChange}

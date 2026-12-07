@@ -62,7 +62,7 @@ const parseDomainRevisionExpectation: Parser<DomainRevisionExpectation> = (value
   /** Runtime-validated domain entity type. */
   const entityType =
     record.entityType === 'systemSettings' ||
-    record.entityType === 'workspace' ||
+    record.entityType === 'library' ||
     record.entityType === 'promptCollection' ||
     record.entityType === 'category' ||
     record.entityType === 'note' ||
@@ -70,7 +70,7 @@ const parseDomainRevisionExpectation: Parser<DomainRevisionExpectation> = (value
     record.entityType === 'promptTemplate' ||
     record.entityType === 'userPersistence' ||
     record.entityType === 'attachedNoteUiState' ||
-    record.entityType === 'workspaceUiState'
+    record.entityType === 'libraryUiState'
       ? record.entityType
       : null
   /** Runtime-validated target ID. */

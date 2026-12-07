@@ -18,7 +18,7 @@ import { markdownContentQueryAdapters } from './MarkdownContentQueryAdapters'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 
 export const loadPromptCollectionInitial = async (
-  workspaceId: string,
+  libraryId: string,
   promptCollectionId: string
 ): Promise<void> => {
   const previousGraph = collectPromptCollectionGraphIds([promptCollectionId])
@@ -27,7 +27,7 @@ export const loadPromptCollectionInitial = async (
     ipcInvokeWithPayload<LoadPromptCollectionInitialResult, LoadPromptCollectionInitialPayload>(
       'load-prompt-collection-initial',
       {
-        workspaceId,
+        libraryId,
         promptCollectionId
       }
     )
@@ -39,7 +39,7 @@ export const loadPromptCollectionInitial = async (
   const loadedNoteIds = new Set([...previousGraph.noteIds, ...result.notes.map((note) => note.id)])
   attachedNoteUiStateCollection.utils.deleteManyAuthoritative([...loadedNoteIds]
     .filter((id) => !result.attachedNoteUiStates.some((snapshot) => snapshot.data.noteId === id))
-    .map((id) => createAttachedNoteUiStateKey(workspaceId, id)))
+    .map((id) => createAttachedNoteUiStateKey(libraryId, id)))
   for (const adapter of markdownContentQueryAdapters) adapter.applyCollectionResult(result)
   categoryCollection.utils.upsertManyAuthoritative(result.categories)
   promptCollectionsCollection.utils.upsertManyAuthoritative(result.promptCollections)

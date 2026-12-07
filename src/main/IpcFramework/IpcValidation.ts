@@ -1,12 +1,12 @@
 import type { LoadPromptCollectionInitialPayload } from '@shared/domain/prompt-collection/PromptCollection'
 import type { IpcRequestContext, IpcRequestWithPayload } from '@shared/ipc/IpcRequest'
-import type { LoadWorkspaceUiStateRequest } from '@shared/domain/ui-state/UiState'
+import type { LoadLibraryUiStateRequest } from '@shared/domain/ui-state/UiState'
 import type {
-  CloseWorkspacePayload,
-  CreateWorkspacePayload,
-  LoadWorkspaceByPathRequest,
-  RenameWorkspacePayload
-} from '@shared/domain/workspace/Workspace'
+  CloseLibraryPayload,
+  CreateLibraryPayload,
+  LoadLibraryByPathRequest,
+  RenameLibraryPayload
+} from '@shared/domain/library/Library'
 
 export type Parser<T> = (value: unknown) => T | null
 
@@ -145,39 +145,39 @@ export const createRequestParser = <TRequest>(requestParser: Parser<TRequest>) =
   }
 }
 
-const parseCreateWorkspacePayload = parseObject<CreateWorkspacePayload>({
-  workspaceName: parseString,
+const parseCreateLibraryPayload = parseObject<CreateLibraryPayload>({
+  libraryName: parseString,
   includeExamplePrompts: parseBoolean
 })
 
-const parseCreateWorkspaceWireRequest: Parser<IpcRequestWithPayload<CreateWorkspacePayload>> =
-  parseWireRequestWithPayload<CreateWorkspacePayload>(parseCreateWorkspacePayload)
+const parseCreateLibraryWireRequest: Parser<IpcRequestWithPayload<CreateLibraryPayload>> =
+  parseWireRequestWithPayload<CreateLibraryPayload>(parseCreateLibraryPayload)
 
-const parseCloseWorkspacePayload = parseObject<CloseWorkspacePayload>({})
+const parseCloseLibraryPayload = parseObject<CloseLibraryPayload>({})
 
-const parseCloseWorkspaceWireRequest: Parser<IpcRequestWithPayload<CloseWorkspacePayload>> =
-  parseWireRequestWithPayload<CloseWorkspacePayload>(parseCloseWorkspacePayload)
+const parseCloseLibraryWireRequest: Parser<IpcRequestWithPayload<CloseLibraryPayload>> =
+  parseWireRequestWithPayload<CloseLibraryPayload>(parseCloseLibraryPayload)
 
-const parseLoadWorkspaceByPathPayload = parseObject<LoadWorkspaceByPathRequest>({
-  workspaceInfoPath: parseString
+const parseLoadLibraryByPathPayload = parseObject<LoadLibraryByPathRequest>({
+  libraryPath: parseString
 })
 
-const parseLoadWorkspaceByPathWireRequest: Parser<
-  IpcRequestWithPayload<LoadWorkspaceByPathRequest>
-> = parseWireRequestWithPayload<LoadWorkspaceByPathRequest>(parseLoadWorkspaceByPathPayload)
+const parseLoadLibraryByPathWireRequest: Parser<
+  IpcRequestWithPayload<LoadLibraryByPathRequest>
+> = parseWireRequestWithPayload<LoadLibraryByPathRequest>(parseLoadLibraryByPathPayload)
 
-const parseLoadWorkspaceUiStatePayload = parseObject<LoadWorkspaceUiStateRequest>({
-  workspaceId: parseString
+const parseLoadLibraryUiStatePayload = parseObject<LoadLibraryUiStateRequest>({
+  libraryId: parseString
 })
 
-const parseLoadWorkspaceUiStateWireRequest: Parser<
-  IpcRequestWithPayload<LoadWorkspaceUiStateRequest>
-> = parseWireRequestWithPayload<LoadWorkspaceUiStateRequest>(
-  parseLoadWorkspaceUiStatePayload
+const parseLoadLibraryUiStateWireRequest: Parser<
+  IpcRequestWithPayload<LoadLibraryUiStateRequest>
+> = parseWireRequestWithPayload<LoadLibraryUiStateRequest>(
+  parseLoadLibraryUiStatePayload
 )
 
 const parseLoadPromptCollectionInitialPayload = parseObject<LoadPromptCollectionInitialPayload>({
-  workspaceId: parseString,
+  libraryId: parseString,
   promptCollectionId: parseString
 })
 
@@ -185,21 +185,21 @@ const parseLoadPromptCollectionInitialWireRequest: Parser<
   IpcRequestWithPayload<LoadPromptCollectionInitialPayload>
 > = parseWireRequestWithPayload<LoadPromptCollectionInitialPayload>(parseLoadPromptCollectionInitialPayload)
 
-export const parseCreateWorkspaceRequest = createRequestParser(parseCreateWorkspaceWireRequest)
+export const parseCreateLibraryRequest = createRequestParser(parseCreateLibraryWireRequest)
 
-/** A rename accepts only the active workspace ID and a proposed display name. */
-export const parseRenameWorkspaceRequest = createRequestParser(parseWireRequestWithPayload(
-  parseObject<RenameWorkspacePayload>({ workspaceId: parseClientId, workspaceName: parseString })
+/** A rename accepts only the active library ID and a proposed display name. */
+export const parseRenameLibraryRequest = createRequestParser(parseWireRequestWithPayload(
+  parseObject<RenameLibraryPayload>({ libraryId: parseClientId, libraryName: parseString })
 ))
 
-export const parseCloseWorkspaceRequest = createRequestParser(parseCloseWorkspaceWireRequest)
+export const parseCloseLibraryRequest = createRequestParser(parseCloseLibraryWireRequest)
 
-export const parseLoadWorkspaceByPathRequest = createRequestParser(
-  parseLoadWorkspaceByPathWireRequest
+export const parseLoadLibraryByPathRequest = createRequestParser(
+  parseLoadLibraryByPathWireRequest
 )
 
-export const parseLoadWorkspaceUiStateRequest = createRequestParser(
-  parseLoadWorkspaceUiStateWireRequest
+export const parseLoadLibraryUiStateRequest = createRequestParser(
+  parseLoadLibraryUiStateWireRequest
 )
 
 export const parseLoadPromptCollectionInitialRequest = createRequestParser(
