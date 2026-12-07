@@ -479,7 +479,7 @@ describe('Home Screen', () => {
       await categoryToggles.nth(1).click()
       await expect(mainWindow.locator('[data-testid^="prompt-tree-active-prompt-"]')).toHaveCount(0)
 
-      // The default project lists its starter libraries in tab order.
+      // The default project lists its starter collections in tab order.
       await mainWindow.locator('[data-testid="sidebar-show-all-button"]').click()
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]')
@@ -547,7 +547,7 @@ describe('Home Screen', () => {
       expect(screenInfo.hasPromptEditors).toBe(false)
       expect(screenInfo.promptCount).toBe(0)
 
-      // The default project lists its starter libraries in tab order.
+      // The default project lists its starter collections in tab order.
       await mainWindow.locator('[data-testid="sidebar-show-all-button"]').click()
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]')

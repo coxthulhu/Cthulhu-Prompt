@@ -57,9 +57,9 @@ export const createWorkspace = (workspaceName: string, examples: boolean, firstL
   const source = emptyContents(newId(), workspaceName)
   /** Give all bundled content the same creation and modification time. */
   const now = getCurrentIsoSecondTimestamp()
-  /** Starter libraries and tabs use the same order. */
+  /** Starter collections and tabs use the same order. */
   const collections = STARTER_COLLECTION_KINDS.map((kind) => createStarterCollection(newId(), kind))
-  /** Each library receives its own example content. */
+  /** Each collection receives its own example content. */
   const [prompts, routines, templates] = collections
   source.promptCollection = collections
   source.projects.push({ id: newId(), name: 'Default Project', folderName: 'DefaultProject',

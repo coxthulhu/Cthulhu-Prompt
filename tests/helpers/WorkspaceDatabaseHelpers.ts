@@ -51,7 +51,7 @@ export const readRecord = <K extends Kind>(app: ElectronApplication, kind: K, id
 export const findRecord = <K extends Kind>(app: ElectronApplication, kind: K, field: 'title' | 'displayName' | 'folderName', value: string) =>
   record<DomainEntityMap[K]>(app, `SELECT data FROM content.records WHERE kind=${toSqlText(kind)} AND json_extract(data, '$.${field}')=${toSqlText(value)} COLLATE NOCASE`)
 
-/** Resolves a collection in tests that select their library by name. */
+/** Resolves a collection in tests that select it by folder name. */
 export const findCollection = (app: ElectronApplication, folder: string, kind: PromptCollectionKind = 'prompt') =>
   record<DomainEntityMap['promptCollection']>(app, `SELECT data FROM content.records WHERE kind='promptCollection'
     AND json_extract(data, '$.folderName')=${toSqlText(folder)} AND json_extract(data, '$.kind')=${toSqlText(kind)}`)

@@ -3327,7 +3327,7 @@
         </div>
 
         <div class="base-template-tree-label">
-          <span class="text-base">Template Library</span>
+          <span class="text-base">Template Collections</span>
         </div>
         {@render Separator()}
 

@@ -128,7 +128,7 @@ describe('Template archive', () => {
     await editor.getByTestId('prompt-copy-button').click()
     await expect.poll(() => mainWindow.evaluate(() => navigator.clipboard.readText())).toBe('Body')
     await mainWindow.locator(promptEditorSelector('archive-quick-task')).getByTestId('prompt-copy-with-template-button').click()
-    /** Quick selection shares the Active-only library restriction. */
+    /** Quick selection shares the Active-only template restriction. */
     const quickDialog = mainWindow.getByRole('dialog', { name: 'Copy with Template' })
     await expect(quickDialog.getByTestId(`prompt-tree-template-prompt-${TEMPLATE_ID}`)).toHaveCount(0)
     await quickDialog.getByTestId('prompt-tree-template-prompt-archive-predecessor').click()

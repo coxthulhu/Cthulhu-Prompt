@@ -47,7 +47,7 @@ export type UpdateNoteCommand = NoteCommand & {
 export type SetNoteLocationCommand = NoteCommand & {
   /** Claimed source used to reject stale ownership. */
   sourcePromptCollectionId: string
-  /** Destination constrained to the source library's workflow. */
+  /** Destination constrained to the source collection's workflow. */
   location: PromptLocation
 }
 

@@ -93,7 +93,7 @@
   const collection = $derived(collectionQuery.data.find((candidate) => candidate.id === collectionId) ?? null)
   /** Drives editor labels, copy behavior, and the workflow shown for this tab. */
   const contentKind = $derived(collection?.kind ?? 'prompt')
-  /** Template libraries read the template entity and editor model. */
+  /** Template collections read the template entity and editor model. */
   const isTemplateCollection = $derived(contentKind === 'template')
   /** Standalone note open in this screen, absent for prompts and templates. */
   const note = $derived(

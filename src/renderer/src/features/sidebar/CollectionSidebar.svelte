@@ -178,7 +178,7 @@
   )
   /** The selected collection determines the sidebar icon, names, and visible status groups. */
   const collectionKind = $derived(screenCollection?.kind ?? 'prompt')
-  /** Selects template records only for template libraries. */
+  /** Selects template records only for template collections. */
   const isTemplateCollection = $derived(collectionKind === 'template')
   /** Exact group counts shown in the accordion headers, including standalone notes. */
   const selectedPromptStatusCounts = $derived(getPromptStatusGroupCounts(screenCollection, [

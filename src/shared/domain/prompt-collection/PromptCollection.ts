@@ -13,7 +13,7 @@ import {
 /** The collection owns the workflow, independently of the stored editor record. */
 export type PromptCollectionKind = 'prompt' | 'template' | 'routine'
 
-/** Starter libraries in their initial project and tab order. */
+/** Starter collections in their initial project and tab order. */
 export const STARTER_COLLECTION_KINDS = ['prompt', 'routine', 'template'] as const
 
 /** Routines share task prompt records and template references. */
@@ -336,7 +336,7 @@ export const createEmptyPromptCollectionSettings = (): PromptCollectionSettings 
   collectionDescription: null
 })
 
-/** Creates a project's starter library with a stable ID. */
+/** Creates a project's starter collection with a stable ID. */
 export const createStarterCollection = (id: string, kind: PromptCollectionKind): PromptCollection => {
   /** Display and directory names follow the standard per-project naming rules. */
   const displayName = `My ${collectionItemLabel[kind]}s`

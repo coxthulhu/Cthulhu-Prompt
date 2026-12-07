@@ -15,7 +15,7 @@ export type PromptTemplateSummary = {
   fallbackTitle: string
   modifiedAt: string
   category?: string
-  /** Availability within the template library. */
+  /** Availability within its template collection. */
   status?: PromptTemplateStatus
   /** Time this template entered Archived. */
   finalizedAt?: string
@@ -32,7 +32,7 @@ export type PromptTemplateFull = {
   modifiedAt: string
   category?: string
   templateText: string
-  /** Availability within the template library. */
+  /** Availability within its template collection. */
   status?: PromptTemplateStatus
   /** Time this template entered Archived. */
   finalizedAt?: string

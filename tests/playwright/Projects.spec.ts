@@ -251,7 +251,7 @@ describe('Persisted projects', () => {
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
     /** Disk project identities remain stable across reopening. */
     const alphaId = createDeterministicId(`${path}:Alpha`)
-    /** Zeta owns the template library used by the default project's task. */
+    /** Zeta owns the template collection used by the default project's task. */
     const zetaId = createDeterministicId(`${path}:Zeta`)
     /** Relocate only the template collection; its IDs and content remain unchanged. */
     const filesystem = Object.fromEntries(Object.entries(workspaceFiles(path)).map(([file, bytes]) => [

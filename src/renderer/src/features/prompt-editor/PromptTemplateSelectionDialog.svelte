@@ -130,10 +130,10 @@
   /** Archived references retained invisibly until an explicit choice replaces them. */
   const hasArchivedSelection = $derived((selectedTemplates ?? []).some((reference) =>
     promptTemplateQuery.data.some((template) => template.id === reference.id && template.status === PromptTemplateStatus.Archived)))
-  // Calculated virtual row extent lets short template libraries size the dialog to their content.
+  // Calculated virtual row extent lets short template collections size the dialog to their content.
   let templateTreeContentHeightPx = $state(0)
 
-  // Workspace currently supplying the template library.
+  // Workspace currently supplying the template collections.
   const selectedWorkspace = $derived(
     workspaceQuery.data.find((workspace) => workspace.id === workspaceId) ?? null
   )
@@ -212,7 +212,7 @@
     return normalizedIds
   }
 
-  // Staged selection projected against the templates currently available in the library.
+  // Staged selection projected against the templates currently available in the template collections.
   const normalizedStagedTemplateIds = $derived(normalizeTemplateIds(stagedTemplateIds))
   // The no-template row is the active choice only while setting a template with nothing staged.
   const isNoTemplateActive = $derived(
@@ -452,7 +452,7 @@
     </div>
 
     <div class="prompt-template-tree-label">
-      <span class="text-base">Template Library</span>
+      <span class="text-base">Template Collections</span>
     </div>
     <Separator class="mb-2" />
 

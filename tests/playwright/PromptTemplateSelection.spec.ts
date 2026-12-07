@@ -322,7 +322,7 @@ describe('Prompt template selection', () => {
         '[data-testid="prompt-tree-template-prompt-template-first"] .prompt-tree-selection-control[data-control="radio"]'
       )
     ).toBeVisible()
-    await expect(dialog.locator('.prompt-template-tree-label')).toHaveText('Template Library')
+    await expect(dialog.locator('.prompt-template-tree-label')).toHaveText('Template Collections')
 
     const templateTree = dialog.locator('[data-testid="prompt-template-selection-tree"]')
     const templateTreeSpacer = dialog.locator(
@@ -769,7 +769,7 @@ describe('Prompt template selection', () => {
     }
   })
 
-  test('virtualizes the complete template library collection cards', async ({
+  test('virtualizes the complete template collection cards', async ({
     electronApp,
     testSetup
   }) => {
@@ -783,7 +783,7 @@ describe('Prompt template selection', () => {
           {
             id: 'virtual-selection-prompt',
             title: 'Virtual Selection',
-            promptText: 'Choose from a long template library.'
+            promptText: 'Choose from a long template collection.'
           }
         ]
       }

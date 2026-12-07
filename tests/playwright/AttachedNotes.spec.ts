@@ -11,7 +11,7 @@ import { measureEditorCardGeometry } from '../helpers/CardGeometryHelpers'
 
 /** Production controls, Monaco, SQLite, and workspace files are exercised together. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated workspace identity shared by the two library variants. */
+/** Isolated workspace identity shared by the two collection kinds. */
 const WORKSPACE = '/ws/attached-note-ui'
 /** Workspace-scoped visibility key used for persistence assertions. */
 const WORKSPACE_ID = createDeterministicId(WORKSPACE)
@@ -25,7 +25,7 @@ const NOTE = `${OWNER} [data-testid="attached-note-editor"]`
 /** Registered Monaco editor tagged with the number of public layout calls a test observed. */
 type CountedEditor = NonNullable<Window['__cthulhuMonacoEditors']>[number]['editor'] & { layoutCount: number }
 
-/** Starts two owners in either library, optionally with an overflowing main document. */
+/** Starts two owners in either collection kind, optionally with an overflowing main document. */
 const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', text = 'Owner text') => {
   /** Equivalent fixtures expose the same shared editor behavior. */
   const files = kind === 'prompt'

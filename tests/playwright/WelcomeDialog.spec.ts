@@ -169,7 +169,7 @@ describe('Welcome Dialog', () => {
   test('leaves a populated catalog alone and opens a New Tab if My Tasks is absent', async ({ testSetup, electronApp }) => {
     /** An existing managed workspace with no remembered selection. */
     const workspacePath = '/ws/welcome-open'
-    // The template library already owns the target name in this project.
+    // A template collection already owns the target name in this project.
     testSetup.setWorkspaceFixtures({
       ...createWorkspaceWithTemplateCollections(workspacePath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
       ...createWorkspaceWithCollections(workspacePath, [{

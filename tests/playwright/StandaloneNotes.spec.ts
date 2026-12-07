@@ -10,18 +10,18 @@ import { readOrder, readRecord } from '../helpers/WorkspaceDatabaseHelpers'
 const { test, describe, expect } = createPlaywrightTestSuite()
 /** Isolated workspace shared by every standalone-note scenario. */
 const WORKSPACE = '/ws/standalone-notes'
-/** Stable collection IDs let persisted order assertions read the library directly. */
+/** Stable collection IDs let persisted order assertions read the collection directly. */
 const COLLECTION_ID = { prompt: 'notes-prompts', template: 'notes-templates' } as const
 /** Owner card whose attachment is separated. */
 const OWNER = promptEditorSelector('owner')
 /** Full-screen editor used by the single-prompt scenario. */
 const SCREEN = '[data-testid="single-prompt-screen"]'
 
-/** Starts a library with optional filler entries above the owner and one neighbor below it. */
+/** Starts a collection with optional filler entries above the owner and one neighbor below it. */
 const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', fillerCount = 0) => {
   /** Leading entries give the owner room to sit at the bottom of the viewport. */
   const fillers = Array.from({ length: fillerCount }, (_, index) => ({ id: `filler-${index}`, title: `Filler ${index}`, text: `Filler ${index}\nSecond line\nThird line` }))
-  /** Ordered entries shared by both library kinds. */
+  /** Ordered entries shared by both collection kinds. */
   const entries = [...fillers, { id: 'owner', title: 'Owner', text: 'Owner text' }, { id: 'neighbor', title: 'Neighbor', text: 'Neighbor text' }]
   testSetup.setWorkspaceFixtures(kind === 'prompt'
     ? createWorkspaceWithCollections(WORKSPACE, [{ folderName: 'Content', displayName: 'Content', promptCollectionId: COLLECTION_ID.prompt,
@@ -116,7 +116,7 @@ describe('Standalone notes', () => {
         await expect(card.getByTestId(absent)).toHaveCount(0)
       }
 
-      /** Tree row selected for the new note in the library's active tree. */
+      /** Tree row selected for the new note in the collection's active tree. */
       const treeRow = mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'template'))
       await expect(treeRow).toHaveAttribute('aria-current', 'true')
       await expect(treeRow.locator('.prompt-tree-prompt-label')).toHaveCSS('font-style', 'italic')
@@ -274,8 +274,8 @@ describe('Standalone notes', () => {
     await expect.poll(async () => (await readRecord(electronApp, 'note', noteId)) ?? null).toBeNull()
   })
 
-  // Template libraries archive and restore notes like templates.
-  test('archives and restores a standalone note in a template library', async ({ testSetup, electronApp }) => {
+  // Template collections archive and restore notes like templates.
+  test('archives and restores a standalone note in a template collection', async ({ testSetup, electronApp }) => {
     const { mainWindow } = await startNotes(testSetup, 'template')
     const noteId = await separateNote(mainWindow)
     /** Note card that stays addressable across both status changes. */

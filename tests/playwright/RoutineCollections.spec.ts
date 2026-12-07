@@ -11,7 +11,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Routine collections', () => {
   test('copies active and archived routines with templates and restores them after fullscreen archiving', async ({ testSetup, electronApp }) => {
-    /** First launch supplies the bundled routine and workspace-wide template library. */
+    /** First launch supplies the bundled routine and the starter template collection. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
     await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
     await mainWindow.getByRole('tab', { name: 'My Routines' }).click()
