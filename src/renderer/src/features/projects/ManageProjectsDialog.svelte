@@ -9,7 +9,7 @@
   import ManagementDialog from '@renderer/common/cthulhu-ui/dialogs/ManagementDialog.svelte'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { saveProjects } from '@renderer/data/Mutations/ProjectMutations'
-  import ManagementDescriptionField from '../management/ManagementDescriptionField.svelte'
+  import ManagementMarkdownField from '../management/ManagementMarkdownField.svelte'
   import ManagementEditor from '../management/ManagementEditor.svelte'
   import ManagementTextField from '../management/ManagementTextField.svelte'
 
@@ -250,8 +250,9 @@
           bind:value={selectedDraft.shortDescription}
           disabled={isSubmitting}
         />
-        <ManagementDescriptionField
+        <ManagementMarkdownField
           id="manage-project-full-description-input"
+          title="Full Description"
           help="Describe what this project covers and how its collections are used."
           modelKey={`${modelOwnerId}-${editorSessionId}-${selectedDraft.id}`}
           bind:value={selectedDraft.description}

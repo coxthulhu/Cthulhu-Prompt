@@ -58,7 +58,7 @@ describe('Measured Find Scrolling', () => {
       ]
     }])
     filesystem[`${path}/DefaultProject/Prompts/Measured/Categories/Hidden.category.json`] = JSON.stringify({
-      id: 'measured-category', displayName: 'Hidden', shortDescription: null, description: null
+      id: 'measured-category', displayName: 'Hidden', shortDescription: null, initialPromptText: ''
     })
     testSetup.setLibraryFixtures(filesystem)
     testSetup.selectLibraryFixture(path)

@@ -121,7 +121,7 @@ const createSuccessResponse = (revision: number, displayName: string) => ({
         entityType: 'category' as const,
         id: CATEGORY_ID,
         revision,
-        data: { id: CATEGORY_ID, displayName, shortDescription: null, description: null }
+        data: { id: CATEGORY_ID, displayName, shortDescription: null, initialPromptText: '' }
       }
     ]
   }
@@ -196,7 +196,7 @@ describe('renderer domain mutation framework', () => {
         id: CATEGORY_ID,
         displayName: 'Initial',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       }
     })
     promptClientStateCollection.insert({ id: CATEGORY_ID, isEdited: false })

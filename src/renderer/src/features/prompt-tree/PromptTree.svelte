@@ -80,8 +80,8 @@
     createPromptTreePromptDragController,
     resolvePromptTreePromptMove
   } from './promptTreeDrag'
-  import { createBlankPromptInCollection } from '../prompt-collections/createBlankPromptInCollection'
-  import { createBlankPromptTemplateInCollection } from '../prompt-collections/createBlankPromptTemplateInCollection'
+  import { createPromptInCollection } from '../prompt-collections/createPromptInCollection'
+  import { createPromptTemplateInCollection } from '../prompt-collections/createPromptTemplateInCollection'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '../prompt-collections/promptCollectionScrollOffsets'
 
   type CollectionListState = 'no-library' | 'loading' | 'empty' | 'ready'
@@ -570,8 +570,8 @@
     /** Optimistic creation and its matching persistence promise. */
     const creation =
       collection.kind === 'template'
-        ? createBlankPromptTemplateInCollection(collection.id, null, categoryId)
-        : createBlankPromptInCollection(collection.id, null, categoryId, screenMode)
+        ? createPromptTemplateInCollection(collection.id, null, categoryId)
+        : createPromptInCollection(collection.id, null, categoryId, screenMode)
     /** Stable ID generated for the new prompt or template. */
     const contentId = 'templateId' in creation ? creation.templateId : creation.promptId
     /** Navigation row that selects the new content. */

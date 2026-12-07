@@ -73,7 +73,7 @@ describe('domain persistence planning', () => {
       id: 'category',
       displayName: 'Before',
       shortDescription: null,
-      description: null
+      initialPromptText: ''
     }
     mockDomainData.seed('category', category.id, category, {
       libraryId: 'library',

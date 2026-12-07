@@ -43,7 +43,7 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template') => 
   testSetup.setLibraryFixtures({
     ...prompts, ...templates,
     [`${LIBRARY}/DefaultProject/Prompts/Source/Categories/Category.category.json`]: JSON.stringify({
-      id: 'prompt-category', displayName: 'Category', shortDescription: null, description: null
+      id: 'prompt-category', displayName: 'Category', shortDescription: null, initialPromptText: ''
     }),
     [`${active}/Owner.note.json`]: JSON.stringify({
       id: 'blocker', kind: 'standalone', title: 'Blocker', fallbackTitle: '', createdAt: ORIGINAL_TIME,

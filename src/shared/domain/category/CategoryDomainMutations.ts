@@ -30,22 +30,15 @@ export type CreateCategoryDomainCommand = {
   promptCollectionId: string
   displayName: string
   shortDescription: string | null
-  description: string | null
-}
-
-/** Complete retained category value submitted by the management dialog. */
-export type SaveCategoriesDomainValue = {
-  id: string
-  displayName: string
-  shortDescription: string | null
-  description: string | null
+  /** Body copied into each new entry in this category. */
+  initialPromptText: string
 }
 
 /** Renderer-authored command for atomically saving one collection's category drafts. */
 export type SaveCategoriesDomainCommand = {
   libraryId: string
   promptCollectionId: string
-  categories: SaveCategoriesDomainValue[]
+  categories: Category[]
   modifiedAt: string
 }
 
@@ -68,7 +61,7 @@ export const parseSaveCategoriesDomainCommand = (
     return null
   }
   /** Strictly validated complete retained category values. */
-  const categories: SaveCategoriesDomainValue[] = []
+  const categories: Category[] = []
   for (const category of record.categories) {
     if (typeof category !== 'object' || category === null || Array.isArray(category)) {
       return null
@@ -81,7 +74,7 @@ export const parseSaveCategoriesDomainCommand = (
       typeof categoryRecord.displayName !== 'string' ||
       (categoryRecord.shortDescription !== null &&
         typeof categoryRecord.shortDescription !== 'string') ||
-      (categoryRecord.description !== null && typeof categoryRecord.description !== 'string')
+      typeof categoryRecord.initialPromptText !== 'string'
     ) {
       return null
     }
@@ -89,7 +82,7 @@ export const parseSaveCategoriesDomainCommand = (
       id: categoryRecord.id,
       displayName: categoryRecord.displayName,
       shortDescription: categoryRecord.shortDescription,
-      description: categoryRecord.description
+      initialPromptText: categoryRecord.initialPromptText
     })
   }
   return {
@@ -113,7 +106,7 @@ export const parseCreateCategoryDomainCommand = (
     typeof record.promptCollectionId !== 'string' ||
     typeof record.displayName !== 'string' ||
     (record.shortDescription !== null && typeof record.shortDescription !== 'string') ||
-    (record.description !== null && typeof record.description !== 'string')
+    typeof record.initialPromptText !== 'string'
   ) {
     return null
   }
@@ -122,7 +115,7 @@ export const parseCreateCategoryDomainCommand = (
     promptCollectionId: record.promptCollectionId,
     displayName: record.displayName,
     shortDescription: record.shortDescription,
-    description: record.description
+    initialPromptText: record.initialPromptText
   }
 }
 
@@ -139,12 +132,6 @@ export type UpdateCategoryDetailsDomainCommand = {
   categoryId: string
   displayName: string
   shortDescription: string | null
-}
-
-/** Renderer-authored command for replacing one category description. */
-export type SetCategoryDescriptionDomainCommand = {
-  categoryId: string
-  description: string | null
 }
 
 /** Renderer-authored command for reordering one category group. */
@@ -203,23 +190,6 @@ export const parseUpdateCategoryDetailsDomainCommand = (
   }
 }
 
-/** Strict runtime parser for category-description replacement commands. */
-export const parseSetCategoryDescriptionDomainCommand = (
-  value: unknown
-): SetCategoryDescriptionDomainCommand | null => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  /** Raw command fields validated without allowing additional properties. */
-  const record = value as Record<string, unknown>
-  if (
-    Object.keys(record).length !== 2 ||
-    typeof record.categoryId !== 'string' ||
-    (record.description !== null && typeof record.description !== 'string')
-  ) {
-    return null
-  }
-  return { categoryId: record.categoryId, description: record.description }
-}
-
 /** Strict runtime parser for category reorder commands. */
 export const parseMoveCategoryDomainCommand = (
   value: unknown
@@ -271,8 +241,6 @@ export const planCreateCategoryDomainMutation: DomainPlanner<
   const displayName = normalizeCategoryDisplayName(command.displayName)
   /** Normalized optional summary persisted beside the category display name. */
   const shortDescription = normalizeCategoryShortDescription(command.shortDescription)
-  /** Optional Markdown description, represented as absent when it contains only whitespace. */
-  const description = command.description?.trim() ? command.description : null
   /** Authoritative collection and category targets returned for any conflict. */
   const targets: DomainTarget[] = [
     { entityType: 'promptCollection', id: command.promptCollectionId },
@@ -302,7 +270,7 @@ export const planCreateCategoryDomainMutation: DomainPlanner<
     id: command.categoryId,
     displayName,
     shortDescription,
-    description
+    initialPromptText: command.initialPromptText
   }
   return [
     {
@@ -428,7 +396,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
     id: category.id,
     displayName: normalizeCategoryDisplayName(category.displayName),
     shortDescription: normalizeCategoryShortDescription(category.shortDescription),
-    description: category.description?.trim() ? category.description : null
+    initialPromptText: category.initialPromptText
   }))
   /** Case-insensitive retained names checked for collection-local uniqueness. */
   const normalizedNames = normalizedCategories.map((category) =>
@@ -499,7 +467,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
     if (
       existing.displayName === category.displayName &&
       existing.shortDescription === category.shortDescription &&
-      existing.description === category.description
+      existing.initialPromptText === category.initialPromptText
     ) {
       continue
     }
@@ -510,7 +478,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
       recipe: (draft) => {
         draft.displayName = category.displayName
         draft.shortDescription = category.shortDescription
-        draft.description = category.description
+        draft.initialPromptText = category.initialPromptText
       }
     })
   }
@@ -710,28 +678,6 @@ export const planUpdateCategoryDetailsDomainMutation: DomainPlanner<
       recipe: (draft) => {
         draft.displayName = displayName
         draft.shortDescription = shortDescription
-      }
-    }
-  ]
-}
-
-/** Plans one category-description replacement as a single paced target update. */
-export const planSetCategoryDescriptionDomainMutation: DomainPlanner<
-  SetCategoryDescriptionDomainCommand
-> = (state, command) => {
-  /** Category selected by the description command. */
-  const category = state.get('category', command.categoryId)
-  /** Stable target returned when the category is unavailable. */
-  const targets: DomainTarget[] = [{ entityType: 'category', id: command.categoryId }]
-  if (!category) return createConflict('Category description conflict', targets)
-
-  return [
-    {
-      type: 'update',
-      entityType: 'category',
-      id: command.categoryId,
-      recipe: (draft) => {
-        draft.description = command.description
       }
     }
   ]

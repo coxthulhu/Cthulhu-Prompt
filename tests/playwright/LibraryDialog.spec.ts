@@ -118,13 +118,34 @@ describe('Managed library databases', () => {
     expect(await readRecord(electronApp, 'prompt', 'taken')).toMatchObject({ fallbackTitle: 'New Task' })
     expect(await readRecord(electronApp, 'prompt', 'named')).toMatchObject({ title: 'New Prompt' })
     expect(await readRecord(electronApp, 'prompt', 'archived')).toMatchObject({ fallbackTitle: 'New Task 4' })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 6 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 7 }])
     // A later user rename must survive another open after the upgrade has committed.
     await waitForRendererPersistence(mainWindow)
     await runSqlStatement(electronApp, `UPDATE content.records SET data = json_set(data, '$.displayName', 'My Prompts', '$.folderName', 'MyPrompts')
       WHERE kind = 'promptCollection' AND id = 'tasks'`)
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
+  })
+
+  test('clears old category descriptions when a version 6 library opens', async ({ testSetup, electronApp }) => {
+    /** Library from the release immediately before Initial Prompt Text. */
+    const path = '/libraries/category-migration'
+    testSetup.setLibraryFixtures(fixture(path, 'Category Migration', 'library'))
+    testSetup.selectLibraryFixture(path)
+    /** Seed the old category shape before opening the library through Home. */
+    const { path: databasePath } = await testSetup.prepareLibraryFixture()
+    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
+    await runSqlStatement(electronApp, `INSERT INTO fixture.records VALUES ('category', 'review',
+      '{"id":"review","displayName":"Review","shortDescription":"Code reviews","description":"Category guidance."}')`)
+    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 6')
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+    /** The migrated record retains its metadata and starts with an empty prompt body. */
+    const { testHelpers } = await testSetup.setupAndStart()
+    await testHelpers.setupLibraryViaUI()
+    expect(await readRecord(electronApp, 'category', 'review')).toEqual({
+      id: 'review', displayName: 'Review', shortDescription: 'Code reviews', initialPromptText: ''
+    })
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 7 }])
   })
 
   test('removes stored project abbreviations when a version 4 library opens', async ({ testSetup, electronApp }) => {
@@ -146,7 +167,7 @@ describe('Managed library databases', () => {
       id: expect.any(String), name: 'Default Project', folderName: 'DefaultProject',
       shortDescription: 'Summary', description: 'Full description'
     })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 6 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 7 }])
   })
 
   test('renames the default library file and restores its content and tabs at the new path', async ({ testSetup, electronApp }) => {

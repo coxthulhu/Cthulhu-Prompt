@@ -1,4 +1,4 @@
-import { findCollection, findRecord, readRecord } from '../helpers/LibraryDatabaseHelpers'
+import { findCollection, findRecord, readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { expectPointerCapture, interruptPointerDrag, recordPointerId } from '../helpers/PointerCaptureHelpers'
@@ -9,7 +9,8 @@ import {
   createLibraryWithTemplateCollections
 } from '../fixtures/LibraryFixtures'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
-import { focusMonacoEditor } from '../helpers/MonacoHelpers'
+import { focusMonacoEditor, isMonacoEditorFocused } from '../helpers/MonacoHelpers'
+import { setNewPromptFocus } from '../helpers/SettingsHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import {
   readCollectionView,
@@ -94,7 +95,7 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
       id: PROMPT_CATEGORY_ID,
       displayName: 'Code Review',
       shortDescription: null,
-      description: null
+      initialPromptText: ''
     },
     null,
     2
@@ -104,7 +105,7 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
       id: TEMPLATE_CATEGORY_ID,
       displayName: 'Writing',
       shortDescription: null,
-      description: null
+      initialPromptText: ''
     },
     null,
     2
@@ -162,7 +163,7 @@ const addSecondPromptCategory = (filesystem: Record<string, string | null>): str
       id: SECOND_PROMPT_CATEGORY_ID,
       displayName: 'Second',
       shortDescription: null,
-      description: null
+      initialPromptText: ''
     },
     null,
     2
@@ -187,6 +188,53 @@ const startCategoryLibrary = async (
 }
 
 describe('Prompt categories', () => {
+  // Each collection kind copies the category body through the sidebar and the divider.
+  for (const [collection, item, focus] of [
+    ['Prompts', 'task', 'editor'], ['My Routines', 'routine', 'title'], ['Templates', 'template', 'editor']
+  ] as const) {
+    test(`appends at the end of the initial text for each new ${item}`, async ({ testSetup, electronApp }) => {
+      /** The fixture supplies all three collection kinds and their real creation controls. */
+      const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, createCategorizedLibrary())
+      if (focus === 'title') await setNewPromptFocus(mainWindow, testHelpers, focus)
+      await testHelpers.navigateToPromptCollections(collection)
+      await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
+      await mainWindow.getByTestId('manage-categories-new-button').click()
+      await mainWindow.getByTestId('manage-category-name-input').fill('Review')
+      /** Multiline starter ends with an empty line where the next keystroke belongs. */
+      const initialText = '# Review\r\n  Instructions\r\n\r\n'
+      await focusMonacoEditor(mainWindow, '[data-testid="manage-category-initial-prompt-text-input"]')
+      await mainWindow.keyboard.insertText(initialText)
+      await mainWindow.getByTestId('manage-categories-save-button').click()
+      await expect(mainWindow.getByRole('dialog', { name: 'Manage Categories' })).toBeHidden()
+      /** Saved identity ties each new record to the category edited above. */
+      const category = (await findRecord(electronApp, 'category', 'displayName', 'Review'))!
+      /** The stored category order identifies new entries even when other editors scroll out of view. */
+      const owner = (await findCollection(electronApp, collection.replaceAll(' ', ''), item === 'task' ? 'prompt' : item))!
+      /** Reads the newly created category's entries in insertion order. */
+      const categoryEntries = async () => (await readOrder(electronApp, owner.id)).categories
+        .find((group) => group.categoryId === category.id)!.entries
+      /** The second creation inserts after the edited first entry in the same category. */
+      let action = mainWindow.getByTestId(`prompt-tree-${item === 'template' ? 'template' : 'active'}-category-empty-action-Review`)
+      for (const [index, suffix] of ['First entry', 'Second entry'].entries()) {
+        await action.click()
+        await expect.poll(categoryEntries).toHaveLength(index + 1)
+        /** The new editor and persisted record share this generated identity. */
+        const { id } = (await categoryEntries())[index]
+        /** Editor selector scopes the focus assertion to this particular creation. */
+        const editor = promptEditorSelector(id)
+        if (focus === 'title') {
+          await expect(mainWindow.locator(editor).getByTestId('prompt-title')).toBeFocused()
+          await mainWindow.keyboard.press('Enter')
+        }
+        await expect.poll(() => isMonacoEditorFocused(mainWindow, editor)).toBe(true)
+        await mainWindow.keyboard.type(suffix)
+        await expect.poll(() => readRecord(electronApp, item === 'template' ? 'promptTemplate' : 'prompt', id))
+          .toMatchObject({ category: category.id, [item === 'template' ? 'templateText' : 'promptText']: initialText + suffix })
+        action = mainWindow.getByTestId(`prompt-divider-add-after-${id}`)
+      }
+    })
+  }
+
   // Each editable workflow reveals all add buttons only while that workflow is empty.
   for (const workflow of ['active', 'backlog', 'template'] as const) {
     test(`reveals empty ${workflow} dividers and retains hover and focus colors`, async ({ testSetup }) => {
@@ -833,7 +881,7 @@ describe('Prompt categories', () => {
         id: PROMPT_CATEGORY_ID,
         displayName: 'Code Review',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       },
       null,
       2
@@ -923,7 +971,7 @@ describe('Prompt categories', () => {
           id: EXISTING_CATEGORY_ID,
           displayName: 'Existing',
           shortDescription: null,
-          description: null
+          initialPromptText: ''
         },
         null,
         2
@@ -964,12 +1012,12 @@ describe('Prompt categories', () => {
     const shortDescriptionInput = categoryDialog.locator(
       '[data-testid="manage-category-short-description-input"]'
     )
-    /** Fixed-height Monaco host for the optional full description. */
-    const fullDescriptionInput = categoryDialog.locator(
-      '[data-testid="manage-category-full-description-input"]'
+    /** Fixed-height Monaco host for the optional initial prompt text. */
+    const initialPromptTextInput = categoryDialog.locator(
+      '[data-testid="manage-category-initial-prompt-text-input"]'
     )
     /** Multiline Markdown exceeds 176px at normal autosizing thresholds. */
-    const fullDescription = [
+    const initialPromptText = [
       '# Code Review',
       '',
       ...Array.from(
@@ -978,23 +1026,23 @@ describe('Prompt categories', () => {
       )
     ].join('\n')
     /** Monaco persists multiline content with Windows-native line endings. */
-    const persistedFullDescription = fullDescription.replaceAll('\n', '\r\n')
+    const persistedInitialPromptText = initialPromptText.replaceAll('\n', '\r\n')
     await expect(categoryDialog).toBeVisible()
     await expect(categoryDialog).toHaveText(/Required\. Names must be unique in this collection\./)
     await expect(categoryDialog).toHaveText(
       /A brief summary to help you recognize this category\./
     )
     await expect(categoryDialog).toHaveText(
-      /Describe what belongs here and how to use these tasks\./
+      /New tasks in this category start with this text\./
     )
     /** Rendered dialog width matches the requested desktop design. */
     const dialogWidthPx = await categoryDialog.locator('.cthulhuUiPopupSurface').evaluate(
       (element) => element.getBoundingClientRect().width
     )
     expect(Math.abs(dialogWidthPx - 1040)).toBeLessThanOrEqual(1)
-    await expect(fullDescriptionInput.locator('.monaco-editor')).toBeVisible()
+    await expect(initialPromptTextInput.locator('.monaco-editor')).toBeVisible()
     /** Monaco content area remains fixed instead of growing with its Markdown. */
-    const editorHeightPx = await fullDescriptionInput
+    const editorHeightPx = await initialPromptTextInput
       .locator('.monaco-editor')
       .evaluate((element) => element.getBoundingClientRect().height)
     expect(Math.abs(editorHeightPx - 176)).toBeLessThanOrEqual(1)
@@ -1007,10 +1055,10 @@ describe('Prompt categories', () => {
     await categoryInput.press('Enter')
     await expect(categoryDialog).toBeVisible()
     await shortDescriptionInput.fill('  Prompts for reviewing implementation changes.  ')
-    await focusMonacoEditor(mainWindow, '[data-testid="manage-category-full-description-input"]')
-    await mainWindow.keyboard.insertText(fullDescription)
+    await focusMonacoEditor(mainWindow, '[data-testid="manage-category-initial-prompt-text-input"]')
+    await mainWindow.keyboard.insertText(initialPromptText)
     /** Fixed-height override remains active after content exceeds the normal editor height. */
-    const populatedEditorHeightPx = await fullDescriptionInput
+    const populatedEditorHeightPx = await initialPromptTextInput
       .locator('.monaco-editor')
       .evaluate((element) => element.getBoundingClientRect().height)
     expect(Math.abs(populatedEditorHeightPx - 176)).toBeLessThanOrEqual(1)
@@ -1021,12 +1069,12 @@ describe('Prompt categories', () => {
       id: string
       displayName: string
       shortDescription: string | null
-      description: string | null
+      initialPromptText: string
     }
     expect(createdCategory).toMatchObject({
       displayName: 'Code Review',
       shortDescription: 'Prompts for reviewing implementation changes.',
-      description: persistedFullDescription
+      initialPromptText: persistedInitialPromptText
     })
     expect(createdCategory.id).toMatch(/^[0-9a-f]{32}$/)
     expect(
@@ -1043,11 +1091,11 @@ describe('Prompt categories', () => {
       JSON.stringify(await findRecord(electronApp, 'category', 'displayName', 'Name Only'))
     ) as {
       shortDescription: string | null
-      description: string | null
+      initialPromptText: string
     }
     expect(nameOnlyCategory).toMatchObject({
       shortDescription: null,
-      description: null
+      initialPromptText: ''
     })
 
     await mainWindow.locator('[data-testid="prompt-collection-manage-categories-button"]').click()
@@ -1107,7 +1155,7 @@ describe('Prompt categories', () => {
           id: PROMPT_CATEGORY_ID,
           displayName: 'Code Review',
           shortDescription: null,
-          description: null
+          initialPromptText: ''
         },
         null,
         2
@@ -1119,7 +1167,7 @@ describe('Prompt categories', () => {
           id: SECOND_PROMPT_CATEGORY_ID,
           displayName: 'Second',
           shortDescription: null,
-          description: null
+          initialPromptText: ''
         },
         null,
         2

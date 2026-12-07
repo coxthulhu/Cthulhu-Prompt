@@ -39,7 +39,7 @@ const createSelectionLibrary = (kind: 'prompt' | 'template', categorized = false
   }])
   if (categorized) {
     structure[`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Categories/Category.category.json`] = JSON.stringify({
-      id: 'category', displayName: 'Category', shortDescription: null, description: ''
+      id: 'category', displayName: 'Category', shortDescription: null, initialPromptText: ''
     })
   }
   return structure

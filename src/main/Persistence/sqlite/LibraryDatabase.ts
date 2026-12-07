@@ -34,8 +34,8 @@ export interface LibraryContents {
 /** Kinds stored independently from the project membership and identity tables. */
 export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptTemplate', 'note']
 
-/** Version 6 stores the portable identity in the library table. */
-const libraryDatabaseVersion = 6
+/** Version 7 replaces category descriptions with empty initial prompt text. */
+const libraryDatabaseVersion = 7
 
 /** Initial records for a new library. */
 export const emptyContents = (id: string, name: string): LibraryContents => ({
@@ -173,7 +173,9 @@ export const attachLibrary = (path: string): { id: string; name: string } => {
     if (version < 4) upgradeFinalizedEntries(db)
     if (version === 2) upgradeTaskNames(db)
     if (version < 5) db.exec("UPDATE content.projects SET data = json_remove(data, '$.abbreviation') WHERE json_type(data, '$.abbreviation') IS NOT NULL")
-    db.exec('ALTER TABLE content.workspace RENAME TO library')
+    if (version < 6) db.exec('ALTER TABLE content.workspace RENAME TO library')
+    if (version < 7) db.exec(`UPDATE content.records SET data = json_set(json_remove(data, '$.description'), '$.initialPromptText', '')
+      WHERE kind = 'category'`)
     db.pragma(`content.user_version = ${libraryDatabaseVersion}`)
   })
   return db.prepare('SELECT id, name FROM content.library').get() as { id: string; name: string }

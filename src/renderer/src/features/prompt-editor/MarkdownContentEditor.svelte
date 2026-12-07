@@ -688,6 +688,12 @@
         }
       }
 
+      if (!isNote) {
+        /** Typing continues after the initial text, including when Enter moves focus from the title. */
+        const end = editorInstance!.getModel()!.getFullModelRange().getEndPosition()
+        editorInstance!.setPosition(end)
+        editorInstance!.revealPosition(end)
+      }
       if (systemSettings.newPromptFocus === 'title') {
         titleInputRef!.focus({ preventScroll: true })
       } else {

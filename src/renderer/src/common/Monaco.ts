@@ -73,9 +73,9 @@ export const createPromptTemplateEditorModelUri = (templateId: string): monaco.U
 export const createNoteEditorModelUri = (noteId: string): monaco.Uri =>
   monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/notes/${noteId}.md`)
 
-/** Creates the Monaco model URI for one management-dialog full-description draft. */
-export const createDescriptionDraftModelUri = (draftKey: string): monaco.Uri =>
-  monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/description-drafts/${draftKey}.md`)
+/** Creates the Monaco model URI for one management-dialog Markdown draft. */
+export const createManagementDraftModelUri = (draftKey: string): monaco.Uri =>
+  monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/management-drafts/${draftKey}.md`)
 
 /** Markdown using the constructs prompts commonly contain, so the grammar warmup compiles the rules they reach. */
 const GRAMMAR_WARMUP_MARKDOWN = [

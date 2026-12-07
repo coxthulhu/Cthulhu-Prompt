@@ -5,7 +5,6 @@ import {
   parseDeleteCategoryDomainCommand,
   parseMoveCategoryDomainCommand,
   parseSaveCategoriesDomainCommand,
-  parseSetCategoryDescriptionDomainCommand,
   parseUpdateCategoryDetailsDomainCommand
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
@@ -90,12 +89,12 @@ describe('domain mutation command validation', () => {
       promptCollectionId: 'root',
       displayName: 'Category',
       shortDescription: null,
-      description: 'Category guidance.'
+      initialPromptText: 'Category guidance.'
     }
     expect(parseCreateCategoryDomainCommand(command)).toEqual(command)
-    expect(parseCreateCategoryDomainCommand({ ...command, description: null })).toEqual({
+    expect(parseCreateCategoryDomainCommand({ ...command, initialPromptText: '' })).toEqual({
       ...command,
-      description: null
+      initialPromptText: ''
     })
     expect(
       parseCreateCategoryDomainCommand({
@@ -105,7 +104,7 @@ describe('domain mutation command validation', () => {
         shortDescription: null
       })
     ).toBeNull()
-    expect(parseCreateCategoryDomainCommand({ ...command, description: 1 })).toBeNull()
+    expect(parseCreateCategoryDomainCommand({ ...command, initialPromptText: 1 })).toBeNull()
   })
 
   it('accepts complete category management commands and rejects loose drafts', () => {
@@ -118,13 +117,13 @@ describe('domain mutation command validation', () => {
           id: 'category-a',
           displayName: 'Category A',
           shortDescription: null,
-          description: 'Guidance.'
+          initialPromptText: 'Guidance.'
         },
         {
           id: 'category-b',
           displayName: 'Category B',
           shortDescription: 'Summary.',
-          description: null
+          initialPromptText: ''
         }
       ],
       modifiedAt: '2026-09-11T00:00:00Z'
@@ -156,15 +155,6 @@ describe('domain mutation command validation', () => {
     }
     expect(parseUpdateCategoryDetailsDomainCommand(detailsCommand)).toEqual(detailsCommand)
     expect(parseMoveCategoryDomainCommand(moveCommand)).toEqual(moveCommand)
-  })
-
-  it('accepts nullable category-description commands and rejects legacy entities', () => {
-    /** Valid category-description removal command. */
-    const command = { categoryId: 'category', description: null }
-    expect(parseSetCategoryDescriptionDomainCommand(command)).toEqual(command)
-    expect(
-      parseSetCategoryDescriptionDomainCommand({ ...command, category: { id: 'legacy' } })
-    ).toBeNull()
   })
 
   it('accepts prompt and template creation commands with exact timestamps', () => {

@@ -9,11 +9,11 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 /** Shared category modal used to reproduce the reported overlap with Find. */
 const CATEGORY_DIALOG = '[role="dialog"][aria-label="Manage Categories"]'
 /** Monaco host inside category management, separate from the covered prompt editors. */
-const CATEGORY_DESCRIPTION = '[data-testid="manage-category-full-description-input"]'
+const INITIAL_PROMPT_TEXT = '[data-testid="manage-category-initial-prompt-text-input"]'
 
 describe('Keyboard routing', () => {
   // Both native fields and Monaco must yield the same dialog-level dismissal behavior.
-  for (const focusTarget of ['name', 'description'] as const) {
+  for (const focusTarget of ['name', 'initial prompt text'] as const) {
     test(`dismisses category management before Find with ${focusTarget} focused`, async ({ testSetup }) => {
       /** Sample collection provides stable searchable content and the actual management entry point. */
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -36,7 +36,7 @@ describe('Keyboard routing', () => {
       /** Foreground modal must receive Escape even when Find has an active result. */
       const dialog = mainWindow.locator(CATEGORY_DIALOG)
       await dialog.getByTestId('manage-categories-new-button').click()
-      if (focusTarget === 'description') await focusMonacoEditor(mainWindow, CATEGORY_DESCRIPTION)
+      if (focusTarget === 'initial prompt text') await focusMonacoEditor(mainWindow, INITIAL_PROMPT_TEXT)
       else await expect(dialog.getByTestId('manage-category-name-input')).toBeFocused()
       await expect(dialog.locator(':focus')).toHaveCount(1)
       await mainWindow.keyboard.press('Control+F')

@@ -96,8 +96,8 @@ import {
   PromptCollectionScreenMode
 } from './promptCollectionScreenMode'
 import { getPromptStatusGroupCounts } from './promptStatusGroups'
-import { createBlankPromptInCollection } from './createBlankPromptInCollection'
-import { createBlankPromptTemplateInCollection } from './createBlankPromptTemplateInCollection'
+import { createPromptInCollection } from './createPromptInCollection'
+import { createPromptTemplateInCollection } from './createPromptTemplateInCollection'
 import { createStandaloneNote } from '@renderer/data/Mutations/NoteMutations'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import {
@@ -1061,7 +1061,7 @@ export const createPromptCollectionScreenController = ({
       selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, noteId)
       await runIpcBestEffort(() => persistence)
     } else if (isTemplateCollection) {
-      const creation = createBlankPromptTemplateInCollection(
+      const creation = createPromptTemplateInCollection(
         rowOwnerCollection.id,
         target.previousEntryId,
         target.categoryId
@@ -1069,7 +1069,7 @@ export const createPromptCollectionScreenController = ({
       selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, creation.templateId)
       await runIpcBestEffort(() => creation.persistence)
     } else {
-      const creation = createBlankPromptInCollection(
+      const creation = createPromptInCollection(
         rowOwnerCollection.id,
         target.previousEntryId,
         target.categoryId,

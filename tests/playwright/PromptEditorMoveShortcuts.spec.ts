@@ -121,7 +121,7 @@ describe('Editor move shortcuts', () => {
     await mainWindow.getByTestId('manage-categories-new-button').click()
     await expect(mainWindow.getByTestId('manage-category-name-input')).toBeFocused()
     await pressMoveShortcuts()
-    await focusMonacoEditor(mainWindow, '[data-testid="manage-category-full-description-input"]')
+    await focusMonacoEditor(mainWindow, '[data-testid="manage-category-initial-prompt-text-input"]')
     await pressMoveShortcuts()
     await mainWindow.getByTestId('manage-categories-close-button').click()
     await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()

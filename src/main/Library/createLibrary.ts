@@ -87,7 +87,7 @@ export const createLibrary = (libraryName: string, examples: boolean, firstLaunc
     for (const displayName of BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES) {
       /** Each example category is shared by Active and Backlog. */
       const id = newId()
-      source.category.push({ id, displayName, shortDescription: null, description: null })
+      source.category.push({ id, displayName, shortDescription: null, initialPromptText: '' })
       for (const layout of [prompts.statusFolders.active, prompts.statusFolders.backlog]) {
         layout.categoryOrder.categories.push({ categoryId: id, entries: [] })
       }

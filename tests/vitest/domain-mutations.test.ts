@@ -15,7 +15,6 @@ import {
   planDeleteCategoryDomainMutation,
   planMoveCategoryDomainMutation,
   planSaveCategoriesDomainMutation,
-  planSetCategoryDescriptionDomainMutation,
   planUpdateCategoryDetailsDomainMutation
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
@@ -311,7 +310,7 @@ describe('shared domain mutation planners', () => {
         promptCollectionId: collection.id,
         displayName: '  Created  ',
         shortDescription: '  New category summary.  ',
-        description: '  # Created\n\nCategory guidance.  '
+        initialPromptText: '  # Created\n\nCategory guidance.  '
       }
     )
     expect(Array.isArray(plan)).toBe(true)
@@ -329,24 +328,24 @@ describe('shared domain mutation planners', () => {
         id: 'created',
         displayName: 'Created',
         shortDescription: 'New category summary.',
-        description: '  # Created\n\nCategory guidance.  '
+        initialPromptText: '  # Created\n\nCategory guidance.  '
       }
     })
 
-    /** Separate creation plan verifies whitespace-only Markdown is represented as absent. */
-    const whitespaceDescriptionPlan = planCreateCategoryDomainMutation(
+    /** Separate creation plan verifies whitespace-only initial text is preserved. */
+    const whitespacePlan = planCreateCategoryDomainMutation(
       createDomainState({ promptCollection: [collection] }),
       {
-        categoryId: 'whitespace-description',
+        categoryId: 'whitespace',
         promptCollectionId: collection.id,
-        displayName: 'Whitespace Description',
+        displayName: 'Whitespace',
         shortDescription: null,
-        description: '  \n  '
+        initialPromptText: '  \n  '
       }
     )
-    expect(Array.isArray(whitespaceDescriptionPlan)).toBe(true)
-    if (!Array.isArray(whitespaceDescriptionPlan)) return
-    expect((whitespaceDescriptionPlan[1] as Extract<DomainChangeFor<'category'>, { type: 'insert' }> | undefined)?.data).toMatchObject({ description: null })
+    expect(Array.isArray(whitespacePlan)).toBe(true)
+    if (!Array.isArray(whitespacePlan)) return
+    expect((whitespacePlan[1] as Extract<DomainChangeFor<'category'>, { type: 'insert' }> | undefined)?.data).toMatchObject({ initialPromptText: '  \n  ' })
   })
 
   it('plans category deletion from summary projections with one renderer timestamp', () => {
@@ -366,7 +365,7 @@ describe('shared domain mutation planners', () => {
       library: [library],
       promptCollection: [collection],
       category: [
-        { id: 'category', displayName: 'Shared', shortDescription: null, description: null }
+        { id: 'category', displayName: 'Shared', shortDescription: null, initialPromptText: '' }
       ],
       prompt: [
         {
@@ -436,13 +435,13 @@ describe('shared domain mutation planners', () => {
         id: 'category-a',
         displayName: 'Category A',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       },
       {
         id: 'category-b',
         displayName: 'Category B',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       }
     ]
     /** Summary prompts exercising retained ordering and deleted-reference cleanup. */
@@ -480,19 +479,19 @@ describe('shared domain mutation planners', () => {
           id: 'category-a',
           displayName: ' Renamed A ',
           shortDescription: ' Summary. ',
-          description: null
+          initialPromptText: ''
         },
         {
           id: 'new-one',
           displayName: ' New One ',
           shortDescription: null,
-          description: null
+          initialPromptText: ''
         },
         {
           id: 'new-two',
           displayName: 'New Two',
           shortDescription: null,
-          description: null
+          initialPromptText: ''
         }
       ],
       modifiedAt: 'renderer-time'
@@ -565,7 +564,7 @@ describe('shared domain mutation planners', () => {
     /** Category deletion plan includes the session cleanup. */
     const plan = planDeleteCategoryDomainMutation(createDomainState({
       library: [library], promptCollection: [collection],
-      category: [{ id: 'category', displayName: 'Category', shortDescription: null, description: null }],
+      category: [{ id: 'category', displayName: 'Category', shortDescription: null, initialPromptText: '' }],
       libraryUiState: [session]
     }), { categoryId: 'category', promptCollectionId: collection.id, libraryId: library.id, modifiedAt: 'renderer-time' })
     expect(Array.isArray(plan)).toBe(true)
@@ -588,12 +587,12 @@ describe('shared domain mutation planners', () => {
     })
     /** Categories participating in details collision validation. */
     const categories = [
-      { id: 'category-a', displayName: 'A', shortDescription: null, description: null },
+      { id: 'category-a', displayName: 'A', shortDescription: null, initialPromptText: '' },
       {
         id: 'category-b',
         displayName: 'B',
         shortDescription: null,
-        description: 'Existing full description.'
+        initialPromptText: 'Existing initial text.'
       }
     ]
     /** Shared category-details plan. */
@@ -611,7 +610,7 @@ describe('shared domain mutation planners', () => {
       id: 'category-b',
       displayName: 'Renamed',
       shortDescription: 'Updated summary.',
-      description: 'Existing full description.'
+      initialPromptText: 'Existing initial text.'
     })
 
     /** Shared category reorder plan moving B before A. */
@@ -657,14 +656,7 @@ describe('shared domain mutation planners', () => {
     ).toEqual([null, 'category-b', 'category-a'])
   })
 
-  it('plans category descriptions and normalized system settings as single targets', () => {
-    /** Category receiving a paced description replacement. */
-    const category = {
-      id: 'category',
-      displayName: 'Category',
-      shortDescription: null,
-      description: null
-    }
+  it('plans normalized system settings as a single target', () => {
     /** Loaded singleton settings receiving a paced replacement. */
     const settings = {
       promptFontSize: 16,
@@ -678,16 +670,6 @@ describe('shared domain mutation planners', () => {
       automaticUpdates: true,
       updateChannel: 'stable' as const
     }
-    /** Single-category description plan. */
-    const categoryPlan = planSetCategoryDescriptionDomainMutation(
-      createDomainState({ category: [category] }),
-      { categoryId: category.id, description: 'Updated description.' }
-    )
-    expect(Array.isArray(categoryPlan)).toBe(true)
-    if (!Array.isArray(categoryPlan)) return
-    expect(categoryPlan).toHaveLength(1)
-    expect(produce(category, getUpdateRecipe<'category'>(categoryPlan[0]!)).description).toBe('Updated description.')
-
     /** Single-settings plan normalized through the shared bounds. */
     const settingsPlan = planSetSystemSettingsDomainMutation(
       createDomainState({ systemSettings: [settings] }),

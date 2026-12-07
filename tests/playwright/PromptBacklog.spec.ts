@@ -34,7 +34,7 @@ const createBacklogLibrary = () => {
   }])
   for (const categoryId of ['alpha', 'beta']) {
     filesystem[`${ROOT_PATH}/Categories/${categoryId}.category.json`] = JSON.stringify({
-      id: categoryId, displayName: categoryId, shortDescription: null, description: null
+      id: categoryId, displayName: categoryId, shortDescription: null, initialPromptText: ''
     })
   }
   filesystem[`${ROOT_PATH}/Active/_CategoryOrder.json`] = JSON.stringify({

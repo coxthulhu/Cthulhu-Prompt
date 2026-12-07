@@ -59,8 +59,8 @@ describe('Prompt collection overview selection', () => {
             ...createLibraryWithCollections(LIBRARY_PATH, [{ folderName: 'Content', displayName: 'Content', promptCollectionId: 'content', prompts: [
               { id: 'later', title: 'Later', promptText: 'Later prompt.', category: 'second' }
             ] }]),
-            [`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Categories/First.category.json`]: JSON.stringify({ id: 'first', displayName: 'First', shortDescription: null, description: '' }),
-            [`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Categories/Second.category.json`]: JSON.stringify({ id: 'second', displayName: 'Second', shortDescription: null, description: '' }),
+            [`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Categories/First.category.json`]: JSON.stringify({ id: 'first', displayName: 'First', shortDescription: null, initialPromptText: '' }),
+            [`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Categories/Second.category.json`]: JSON.stringify({ id: 'second', displayName: 'Second', shortDescription: null, initialPromptText: '' }),
             [`${LIBRARY_PATH}/DefaultProject/Prompts/Content/Active/_CategoryOrder.json`]: JSON.stringify({ categories: [{ categoryId: null, entries: [] }, { categoryId: 'first', entries: [] }, { categoryId: 'second', entries: [{ kind: 'prompt', id: 'later' }] }] })
           })
       testSetup.selectLibraryFixture(LIBRARY_PATH)

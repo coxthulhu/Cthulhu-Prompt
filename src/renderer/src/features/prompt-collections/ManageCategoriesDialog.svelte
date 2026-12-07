@@ -1,12 +1,4 @@
 <script module lang="ts">
-  /** One complete retained category value submitted by the management dialog. */
-  export type ManagedCategoryInput = {
-    id: string
-    displayName: string
-    shortDescription: string | null
-    description: string | null
-  }
-
   /** Options supported by category-specific management entry points. */
   export type ManageCategoriesDialogOpenOptions = {
     categoryId?: string
@@ -27,7 +19,7 @@
   import { collectionItemLabel, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
   import ManagementDialog from '@renderer/common/cthulhu-ui/dialogs/ManagementDialog.svelte'
   import type { ManagementSelectorPanelItem } from '@renderer/common/cthulhu-ui/selectors/ManagementSelectorPanel.svelte'
-  import ManagementDescriptionField from '../management/ManagementDescriptionField.svelte'
+  import ManagementMarkdownField from '../management/ManagementMarkdownField.svelte'
   import ManagementEditor from '../management/ManagementEditor.svelte'
   import ManagementTextField from '../management/ManagementTextField.svelte'
 
@@ -36,7 +28,8 @@
     id: string
     displayName: string
     shortDescription: string
-    description: string
+    /** Text to copy into new entries, including any trailing whitespace. */
+    initialPromptText: string
     hasInteracted: boolean
   }
 
@@ -46,7 +39,7 @@
     collectionDisplayName: string
     contentKind: PromptCollectionKind
     isLibraryReady: boolean
-    onsubmit: (categories: ManagedCategoryInput[]) => Promise<boolean>
+    onsubmit: (categories: Category[]) => Promise<boolean>
   }
 
   /** Reactive collection inputs supplied by the sidebar or prompt-collection screen. */
@@ -144,27 +137,27 @@
     })
   )
   /** Normalized retained categories ready for atomic persistence. */
-  const normalizedDrafts = $derived<ManagedCategoryInput[]>(
+  const normalizedDrafts = $derived<Category[]>(
     drafts.map((draft) => ({
       id: draft.id,
       displayName: normalizeCategoryDisplayName(draft.displayName),
       shortDescription: normalizeCategoryShortDescription(draft.shortDescription),
-      description: draft.description.trim().length > 0 ? draft.description : null
+      initialPromptText: draft.initialPromptText
     }))
   )
   /** Normalized opening snapshot used to disable no-op saves. */
-  const normalizedOriginalCategories = $derived<ManagedCategoryInput[]>(
+  const normalizedOriginalCategories = $derived<Category[]>(
     originalCategories.map((category) => ({
       id: category.id,
       displayName: normalizeCategoryDisplayName(category.displayName),
       shortDescription: normalizeCategoryShortDescription(category.shortDescription),
-      description: category.description?.trim().length ? category.description : null
+      initialPromptText: category.initialPromptText
     }))
   )
   /** Whether retained drafts differ from the opening category snapshot, ignoring blank new drafts. */
   const hasChanges = $derived(
     JSON.stringify(
-      normalizedDrafts.filter((draft) => draft.displayName || draft.shortDescription || draft.description)
+      normalizedDrafts.filter((draft) => draft.displayName || draft.shortDescription || draft.initialPromptText)
     ) !== JSON.stringify(normalizedOriginalCategories)
   )
   /** Submission availability after library, change, and draft validation. */
@@ -179,7 +172,7 @@
       id: category.id,
       displayName: category.displayName,
       shortDescription: category.shortDescription ?? '',
-      description: category.description ?? '',
+      initialPromptText: category.initialPromptText,
       hasInteracted: false
     }))
     submissionError = null
@@ -228,7 +221,7 @@
       id: categoryId,
       displayName: '',
       shortDescription: '',
-      description: '',
+      initialPromptText: '',
       hasInteracted: false
     })
     selectedId = categoryId
@@ -319,11 +312,12 @@
           bind:value={selectedDraft.shortDescription}
           disabled={isSubmitting}
         />
-        <ManagementDescriptionField
-          id="manage-category-full-description-input"
-          help={`Describe what belongs here and how to use these ${contentName}s.`}
+        <ManagementMarkdownField
+          id="manage-category-initial-prompt-text-input"
+          title="Initial Prompt Text"
+          help={`New ${contentName}s in this category start with this text.`}
           modelKey={`${modelOwnerId}-${editorSessionId}-${selectedDraft.id}`}
-          bind:value={selectedDraft.description}
+          bind:value={selectedDraft.initialPromptText}
         />
       </ManagementEditor>
     {/key}

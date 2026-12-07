@@ -4,7 +4,8 @@ export type Category = {
   displayName: string
   /** Optional single-sentence summary stored beside the display name. */
   shortDescription: string | null
-  description: string | null
+  /** Body copied verbatim when creating a task, routine, or template in this category. */
+  initialPromptText: string
 }
 
 /** Trims a category display name before validation or persistence. */

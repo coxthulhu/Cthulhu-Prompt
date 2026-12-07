@@ -36,7 +36,7 @@ const category = (id: string): Category => ({
   id,
   displayName: id,
   shortDescription: null,
-  description: null
+  initialPromptText: ''
 })
 
 /** Projects a collection with selected collapsed category IDs. */

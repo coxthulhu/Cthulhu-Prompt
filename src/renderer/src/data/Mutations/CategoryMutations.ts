@@ -1,13 +1,12 @@
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
+import type { Category } from '@shared/domain/category/Category'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import {
   planCreateCategoryDomainMutation,
   planDeleteCategoryDomainMutation,
   planMoveCategoryDomainMutation,
   planSaveCategoriesDomainMutation,
-  planSetCategoryDescriptionDomainMutation,
-  planUpdateCategoryDetailsDomainMutation,
-  type SaveCategoriesDomainValue
+  planUpdateCategoryDetailsDomainMutation
 } from '@shared/domain/category/CategoryDomainMutations'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
@@ -15,16 +14,13 @@ import { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
-import {
-  mutatePacedRendererDomainMutation,
-  runImmediateRendererDomainMutation
-} from '@renderer/data/IpcFramework/RendererDomainMutation'
+import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 
 /** Atomically persists every retained category draft for one collection. */
 export const saveCategories = async (
   libraryId: string,
   promptCollectionId: string,
-  categories: SaveCategoriesDomainValue[]
+  categories: Category[]
 ): Promise<void> => {
   /** Shared complete-set command projected optimistically and persisted atomically. */
   const command = {
@@ -40,32 +36,12 @@ export const saveCategories = async (
   })
 }
 
-/** Queues a debounced category-description update using the latest optimistic value. */
-export const setCategoryDescriptionWithAutosave = (
-  categoryId: string,
-  description: string | null,
-  debounceMs: number
-): void => {
-  mutatePacedRendererDomainMutation({
-    mutation: {
-      command: { categoryId, description },
-      plan: planSetCategoryDescriptionDomainMutation
-    },
-    ipc: { channel: 'set-category-description' },
-    renderer: {},
-    pacing: {
-      target: { entityType: 'category', id: categoryId },
-      debounceMs
-    }
-  })
-}
-
 /** Creates a collection-owned category and returns its stable client-generated ID. */
 export const createCategory = async (
   promptCollectionId: string,
   displayName: string,
   shortDescription: string | null = null,
-  description: string | null = null
+  initialPromptText = ''
 ): Promise<string> => {
   const promptCollection = promptCollectionsCollection.get(promptCollectionId)
   if (!promptCollection) throw new Error('prompt collection not loaded')
@@ -77,7 +53,7 @@ export const createCategory = async (
     promptCollectionId,
     displayName,
     shortDescription,
-    description
+    initialPromptText
   }
 
   await runImmediateRendererDomainMutation({

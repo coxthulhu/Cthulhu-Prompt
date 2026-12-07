@@ -12,13 +12,13 @@ const categories: Category[] = [
     id: 'category-1',
     displayName: 'Code Review',
     shortDescription: null,
-    description: null
+    initialPromptText: ''
   },
   {
     id: 'category-2',
     displayName: 'Testing',
     shortDescription: 'Testing prompts.',
-    description: ''
+    initialPromptText: ''
   }
 ]
 

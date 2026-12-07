@@ -65,7 +65,7 @@ describe('category mutations', () => {
         id: CATEGORY_ID,
         displayName: 'Shared',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       }
     })
     categoryCollection.utils.upsertAuthoritative({
@@ -75,7 +75,7 @@ describe('category mutations', () => {
         id: SIBLING_CATEGORY_ID,
         displayName: 'Sibling',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       }
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
@@ -145,13 +145,13 @@ describe('category mutations', () => {
         id: CATEGORY_ID,
         displayName: ' Updated ',
         shortDescription: ' Summary. ',
-        description: 'Guidance.'
+        initialPromptText: 'Guidance.'
       },
       {
         id: NEW_CATEGORY_ID,
         displayName: 'New',
         shortDescription: null,
-        description: null
+        initialPromptText: ''
       }
     ])
 
@@ -170,13 +170,13 @@ describe('category mutations', () => {
               id: CATEGORY_ID,
               displayName: ' Updated ',
               shortDescription: ' Summary. ',
-              description: 'Guidance.'
+              initialPromptText: 'Guidance.'
             },
             {
               id: NEW_CATEGORY_ID,
               displayName: 'New',
               shortDescription: null,
-              description: null
+              initialPromptText: ''
             }
           ],
           modifiedAt: expect.any(String)
@@ -237,7 +237,7 @@ describe('category mutations', () => {
       id: categoryId,
       displayName: 'Created',
       shortDescription: 'Created category summary.',
-      description: '# Created\n\nCategory guidance.'
+      initialPromptText: '# Created\n\nCategory guidance.'
     })
 
     /** IPC invocation spy used to inspect the generic domain request. */
@@ -250,7 +250,7 @@ describe('category mutations', () => {
           promptCollectionId: ROOT_COLLECTION_ID,
           displayName: 'Created',
           shortDescription: '  Created category summary.  ',
-          description: '# Created\n\nCategory guidance.'
+          initialPromptText: '# Created\n\nCategory guidance.'
         },
         expectations: [
           {
@@ -294,7 +294,7 @@ describe('category mutations', () => {
             id: categoryId,
             displayName: 'Created',
             shortDescription: 'Created category summary.',
-            description: '# Created\n\nCategory guidance.'
+            initialPromptText: '# Created\n\nCategory guidance.'
           }
         }
       ]
@@ -303,7 +303,7 @@ describe('category mutations', () => {
     expect(upsertCategory).toHaveBeenCalledOnce()
   })
 
-  it('updates category title metadata together and preserves the full description', async () => {
+  it('updates category title metadata together and preserves the initial prompt text', async () => {
     categoryCollection.utils.upsertAuthoritative({
       id: CATEGORY_ID,
       revision: 3,
@@ -311,7 +311,7 @@ describe('category mutations', () => {
         id: CATEGORY_ID,
         displayName: 'Shared',
         shortDescription: 'Previous summary.',
-        description: 'Existing full description.'
+        initialPromptText: 'Existing initial text.'
       }
     })
 
@@ -335,7 +335,7 @@ describe('category mutations', () => {
       id: CATEGORY_ID,
       displayName: 'Updated',
       shortDescription: null,
-      description: 'Existing full description.'
+      initialPromptText: 'Existing initial text.'
     })
 
     /** IPC invocation spy used to inspect the atomic details request. */

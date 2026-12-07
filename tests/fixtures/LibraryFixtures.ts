@@ -104,7 +104,8 @@ export interface PromptTemplateCategoryConfig {
   categoryName: string
   displayName: string
   categoryId?: string
-  description?: string
+  /** Body assigned to new templates in this fixture category. */
+  initialPromptText?: string
   templates?: PromptTemplateFixture[]
 }
 
@@ -352,7 +353,7 @@ export function createLibraryWithTemplateCollections(
         category.categoryId ??
         createDeterministicId(`${libraryPath}:template:${folderPath}/${category.categoryName}`),
       displayName: category.displayName,
-      description: category.description ?? null,
+      initialPromptText: category.initialPromptText ?? '',
       templates: category.templates ?? []
     }))
 
@@ -373,7 +374,7 @@ export function createLibraryWithTemplateCollections(
           id: categoryFixture.categoryId,
           displayName: categoryFixture.displayName,
           shortDescription: null,
-          description: categoryFixture.description
+          initialPromptText: categoryFixture.initialPromptText
         },
         null,
         2
@@ -491,7 +492,7 @@ export function setupLibraryScenario(
         }
       ])
       structure[`${libraryPath}/DefaultProject/Prompts/Main/Categories/Category.category.json`] = JSON.stringify(
-        { id: categoryId, displayName: 'Category', shortDescription: null, description: '' },
+        { id: categoryId, displayName: 'Category', shortDescription: null, initialPromptText: '' },
         null,
         2
       )
@@ -566,14 +567,14 @@ export function setupLibraryScenario(
             id: primaryCategoryId,
             displayName: 'Primary',
             shortDescription: null,
-            description: 'Primary category description.'
+            initialPromptText: ''
           },
           null,
           2
         )
       structure[`${libraryPath}/DefaultProject/Prompts/Hierarchy/Categories/Empty.category.json`] =
         JSON.stringify(
-          { id: emptyCategoryId, displayName: 'Empty', shortDescription: null, description: null },
+          { id: emptyCategoryId, displayName: 'Empty', shortDescription: null, initialPromptText: '' },
           null,
           2
         )
@@ -614,7 +615,7 @@ export function setupLibraryScenario(
       ])
       structure[`${libraryPath}/DefaultProject/Prompts/${rootName}/Categories/Category.category.json`] =
         JSON.stringify(
-          { id: categoryId, displayName: 'Category', shortDescription: null, description: null },
+          { id: categoryId, displayName: 'Category', shortDescription: null, initialPromptText: '' },
           null,
           2
         )
@@ -659,13 +660,13 @@ export function setupLibraryScenario(
       ])
       structure[`${libraryPath}/DefaultProject/Prompts/Controls/Categories/Primary.category.json`] =
         JSON.stringify(
-          { id: primaryCategoryId, displayName: 'Primary', shortDescription: null, description: null },
+          { id: primaryCategoryId, displayName: 'Primary', shortDescription: null, initialPromptText: '' },
           null,
           2
         )
       structure[`${libraryPath}/DefaultProject/Prompts/Controls/Categories/Secondary.category.json`] =
         JSON.stringify(
-          { id: secondaryCategoryId, displayName: 'Secondary', shortDescription: null, description: null },
+          { id: secondaryCategoryId, displayName: 'Secondary', shortDescription: null, initialPromptText: '' },
           null,
           2
         )

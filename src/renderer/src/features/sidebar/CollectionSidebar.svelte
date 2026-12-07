@@ -49,7 +49,6 @@
   import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
   import { saveCategories } from '@renderer/data/Mutations/CategoryMutations'
   import ManageCategoriesDialog, {
-    type ManagedCategoryInput,
     type ManageCategoriesDialogOpenOptions
   } from '../prompt-collections/ManageCategoriesDialog.svelte'
   import RenamePromptCollectionDialog from '../prompt-collections/RenamePromptCollectionDialog.svelte'
@@ -291,7 +290,7 @@
 
   /** Persists every retained category draft through one atomic mutation. */
   const handleSaveCategories = async (
-    categories: ManagedCategoryInput[]
+    categories: Category[]
   ): Promise<boolean> => {
     const promptCollection = screenCollection
     const libraryId = selectedLibrary?.id

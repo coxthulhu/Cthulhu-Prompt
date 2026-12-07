@@ -3,13 +3,11 @@ import {
   parseDeleteCategoryDomainCommand,
   parseMoveCategoryDomainCommand,
   parseSaveCategoriesDomainCommand,
-  parseSetCategoryDescriptionDomainCommand,
   parseUpdateCategoryDetailsDomainCommand,
   planCreateCategoryDomainMutation,
   planDeleteCategoryDomainMutation,
   planMoveCategoryDomainMutation,
   planSaveCategoriesDomainMutation,
-  planSetCategoryDescriptionDomainMutation,
   planUpdateCategoryDetailsDomainMutation
 } from '@shared/domain/category/CategoryDomainMutations'
 import { handleMainDomainMutation } from './DomainMutation'
@@ -45,14 +43,6 @@ export const setupCategoryMutationHandlers = (): void => {
     mutation: {
       parseCommand: parseUpdateCategoryDetailsDomainCommand,
       plan: planUpdateCategoryDetailsDomainMutation
-    }
-  })
-
-  handleMainDomainMutation({
-    ipc: { channel: 'set-category-description' },
-    mutation: {
-      parseCommand: parseSetCategoryDescriptionDomainCommand,
-      plan: planSetCategoryDescriptionDomainMutation
     }
   })
 
