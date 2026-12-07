@@ -4,9 +4,9 @@ import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import { submitPacedUpdateTransactionAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
-import type { PromptLocation } from '@shared/domain/prompt/Prompt'
+import type { PromptLocation, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import {
-  planCreateAttachedNote, planUpdateNote, planDeleteNote, planDetachNote, planSetNoteLocation,
+  planCreateAttachedNote, planCreateStandaloneNote, planUpdateNote, planDeleteNote, planDetachNote, planSetNoteLocation,
   type UpdateNoteCommand
 } from '@shared/domain/note/NoteDomainMutations'
 import {
@@ -37,6 +37,23 @@ export const createAttachedNote = async (
     ipc: { channel: 'create-attached-note' }, renderer: {}
   })
   return noteId
+}
+
+/** Creates one empty standalone note after previousEntryId in an ordered folder and category of a collection. */
+export const createStandaloneNote = async (
+  promptCollectionId: string,
+  statusFolderId: PromptStatusFolderId,
+  categoryId: string | null,
+  previousEntryId: string | null,
+  noteId: string
+): Promise<void> => {
+  await runImmediateRendererDomainMutation({
+    mutation: {
+      command: { noteId, modifiedAt: getCurrentIsoSecondTimestamp(), promptCollectionId, statusFolderId, categoryId, previousEntryId },
+      plan: planCreateStandaloneNote
+    },
+    ipc: { channel: 'create-standalone-note' }, renderer: {}
+  })
 }
 
 /** Persists a complete note edit; title is supplied only for standalone title changes. */

@@ -834,7 +834,8 @@ describe('Prompt collection prompt management', () => {
     await expect(dividerActions).toHaveCSS('transition-timing-function', 'ease')
     await expect(dividerRow.locator('.cthulhuUiSeparator')).toHaveCount(2)
     await expect(dividerButton).toHaveText('Add Task')
-    await expect(dividerActions.getByRole('button')).toHaveCount(1)
+    // The add button shares the centered actions only with its menu chevron.
+    await expect(dividerActions.getByRole('button')).toHaveCount(2)
     expect(dividerButtonBoxBefore).not.toBeNull()
     expect(dividerButtonIconBox).not.toBeNull()
     expect(dividerRowBox).not.toBeNull()

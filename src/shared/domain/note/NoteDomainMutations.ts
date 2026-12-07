@@ -6,7 +6,10 @@ import {
   placeMarkdownContentInCategoryOrder,
   planCollectionEntryMove
 } from '@shared/domain/markdown-content/MarkdownContent'
-import { getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, type PromptLocation } from '@shared/domain/prompt/Prompt'
+import {
+  getContentStatusFolderEntryStatus, getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, isPromptStatusFolderId,
+  type PromptLocation, type PromptStatusFolderId
+} from '@shared/domain/prompt/Prompt'
 import { isPromptTemplateStatus, PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
 import { removeCategoryOrderEntry } from '@shared/domain/prompt-collection/PromptCollection'
 import { removeEntry } from '@shared/domain/OrderContainer'
@@ -33,6 +36,18 @@ export type NoteCommand = {
   noteId: string
   /** Timestamp for changed metadata. */
   modifiedAt: string
+}
+
+/** Renderer-generated identity, timestamp, and manual placement for a new empty standalone note. */
+export type CreateStandaloneNoteCommand = NoteCommand & {
+  /** Collection receiving the note. */
+  promptCollectionId: string
+  /** Manually ordered workflow folder whose entry status the note takes. */
+  statusFolderId: PromptStatusFolderId
+  /** Destination category, or null for Uncategorized. */
+  categoryId: string | null
+  /** Entry the note follows, or null for the start of its category. */
+  previousEntryId: string | null
 }
 
 /** Replacement text, with an optional standalone title change. */
@@ -67,6 +82,16 @@ export const parseCreateAttachedNoteCommand = (value: unknown): CreateAttachedNo
   const record = commandRecord(value, ['ownerKind', 'ownerId', 'noteId', 'modifiedAt'])
   return record && (record.ownerKind === 'prompt' || record.ownerKind === 'template') && typeof record.ownerId === 'string'
     ? record as CreateAttachedNoteCommand : null
+}
+
+/** Parses the exact new-standalone-note request. */
+export const parseCreateStandaloneNoteCommand = (value: unknown): CreateStandaloneNoteCommand | null => {
+  /** Validated command field set. */
+  const record = commandRecord(value, ['noteId', 'modifiedAt', 'promptCollectionId', 'statusFolderId', 'categoryId', 'previousEntryId'])
+  return record && typeof record.promptCollectionId === 'string' && isPromptStatusFolderId(record.statusFolderId) &&
+    (record.categoryId === null || typeof record.categoryId === 'string') &&
+    (record.previousEntryId === null || typeof record.previousEntryId === 'string')
+    ? record as CreateStandaloneNoteCommand : null
 }
 
 /** Parses the exact detach/delete request. */
@@ -149,6 +174,39 @@ export const planCreateAttachedNote: DomainPlanner<CreateAttachedNoteCommand> = 
     { type: 'insert', entityType: 'attachedNoteUiState', id,
       data: { libraryId: library.id, noteId: command.noteId, visible: true } }
   ]
+}
+
+/** Inserts an empty standalone note at a manual placement, taking the folder's entry status. */
+export const planCreateStandaloneNote: DomainPlanner<CreateStandaloneNoteCommand> = (state, command) => {
+  /** Collection whose ordered folder receives the note. */
+  const collection = state.get('promptCollection', command.promptCollectionId)
+  /** Final folders order by timestamp and reject manual placement. */
+  const layout = collection?.statusFolders[command.statusFolderId]
+  /** Required targets reconcile stale creation attempts. */
+  const targets: DomainTarget[] = [{ entityType: 'promptCollection', id: command.promptCollectionId }, { entityType: 'note', id: command.noteId }]
+  if (!collection || layout?.ordering !== 'category' || state.get('note', command.noteId)) return { status: 'conflict', reason: 'Note creation conflict', targets }
+  try {
+    /** Throws for folders the collection's workflow does not use, such as a template Backlog. */
+    const status = getContentStatusFolderEntryStatus(collection.kind, command.statusFolderId)
+    /** Empty note whose fallback title avoids its folder siblings. */
+    const note: StandaloneNote = {
+      id: command.noteId, kind: 'standalone', noteText: '', modifiedAt: command.modifiedAt, title: '',
+      fallbackTitle: resolveAvailablePromptFallbackTitle(siblingNotes(state, collection.id, status), command.noteId, DEFAULT_NOTE_FALLBACK_TITLE),
+      createdAt: command.modifiedAt, status
+    }
+    /** Category order and category metadata for the requested placement. */
+    const placement = placeMarkdownContentInCategoryOrder(layout.categoryOrder, note, { kind: 'note', id: note.id }, command.categoryId, command.previousEntryId)
+    return [
+      { type: 'update', entityType: 'promptCollection', id: collection.id, recipe: (draft) => {
+        /** Ordered draft layout guaranteed by the folder check above. */
+        const draftLayout = draft.statusFolders[command.statusFolderId]
+        if (draftLayout.ordering === 'category') draftLayout.categoryOrder = placement.categoryOrder
+      } },
+      { type: 'insert', entityType: 'note', id: note.id, data: placement.content }
+    ]
+  } catch {
+    return { status: 'conflict', reason: 'Note creation conflict', targets }
+  }
 }
 
 /** Edits only the note, preserving owner timestamps and standalone ordering metadata. */

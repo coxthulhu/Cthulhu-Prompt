@@ -155,7 +155,8 @@
     contentSectionExpandedByOwnerId: Record<string, boolean>
     initialScrollTopPx: number
     scrollToWithinWindowBandForRows: ScrollToWithinWindowBand
-    onAddPrompt: (target: PromptCollectionDividerTarget) => void
+    /** Creates the collection's content kind, or a standalone note, at a divider. */
+    onAddPrompt: (target: PromptCollectionDividerTarget, entryKind: 'content' | 'note') => void
     /** Reveals and focuses a note separated from the attachment of an editor owned by contentOwnerId. */
     onSeparateNote: (contentOwnerId: string, noteId: string) => void
     /** Holds sidebar selection after an editor edit or control activation. */
@@ -795,7 +796,7 @@
         {#if targetState.isOver}
           <PromptDivider
             mode="add"
-            contentLabel={collectionItemLabel[contentKind]}
+            {contentKind}
             indicatorState={targetState}
             testId={`category-collapsed-drop-indicator-${row.categoryId}`}
           />
@@ -832,7 +833,7 @@
     {#key row.nextCategoryId}
       <PromptDivider
         mode="separator"
-        contentLabel={collectionItemLabel[contentKind]}
+        {contentKind}
         getCategoryDropOptions={() =>
           getCategoryDividerDropOptions(rowId, row.nextCategoryId)}
         testId={`category-divider-drop-${row.categoryId}`}
@@ -858,8 +859,9 @@
       disabled={isCreatingPrompt}
       revealed={orderedPromptCount === 0}
       mode={showsActions ? 'add' : 'separator'}
-      contentLabel={collectionItemLabel[contentKind]}
-      onAddPrompt={showsActions ? () => onAddPrompt(target) : undefined}
+      {contentKind}
+      onAddPrompt={showsActions ? () => onAddPrompt(target, 'content') : undefined}
+      onAddNote={showsActions ? () => onAddPrompt(target, 'note') : undefined}
       getDropOptions={!showsActions
         ? undefined
         : () => getPromptDividerDropOptions(rowId, row.categoryId, row.previousEntryId)}

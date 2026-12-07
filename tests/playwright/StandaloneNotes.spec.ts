@@ -133,6 +133,89 @@ describe('Standalone notes', () => {
     })
   }
 
+  for (const kind of ['prompt', 'template'] as const) {
+    // Right-clicking Add Task offers Add Note, which creates an empty focused note at that divider with the view's status.
+    test(`${kind} adds a standalone note from the divider's right-click menu`, async ({ testSetup, electronApp }) => {
+      const { mainWindow } = await startNotes(testSetup, kind)
+      /** Add button on the divider between the owner and its neighbor. */
+      const addButton = mainWindow.getByTestId('prompt-divider-add-after-owner')
+      /** Separator lines whose border color shows the divider highlight. */
+      const separators = addButton.locator('xpath=ancestor::div[contains(@class, "promptDividerContent")]').locator('.cthulhuUiSeparator')
+      /** Accent separator color resolved through the palette. */
+      const accentColor = await mainWindow.evaluate(() => {
+        /** Temporary element converts the palette variable into the computed color format. */
+        const reference = document.createElement('span')
+        reference.style.color = 'var(--ui-accent-normal-border)'
+        document.body.append(reference)
+        /** Computed accent color in the browser's color format. */
+        const color = getComputedStyle(reference).color
+        reference.remove()
+        return color
+      })
+      await addButton.click({ button: 'right' })
+      /** Menu portalled out of the divider. */
+      const menu = mainWindow.getByTestId('prompt-divider-add-after-owner-menu')
+      await expect(menu.getByRole('menuitem')).toHaveText([kind === 'prompt' ? 'Add Task' : 'Add Template', 'Add Note'])
+      /** Note item; hovering it leaves the divider, which must stay highlighted while its menu is open. */
+      const noteItem = mainWindow.getByTestId('prompt-divider-add-after-owner-menu-note')
+      await noteItem.hover()
+      // Let any hover-exit border transition settle so only the open-menu state can keep the accent.
+      await separators.evaluateAll((elements) => Promise.all(elements.flatMap((element) => element.getAnimations()).map((animation) => animation.finished)))
+      expect(await separators.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).borderTopColor))).toEqual([accentColor, accentColor])
+      await noteItem.click()
+      await expect(menu).toHaveCount(0)
+
+      await expect.poll(async () => (await getPromptEditorIds(mainWindow)).length).toBe(3)
+      /** Generated ID of the note created between the owner and its neighbor. */
+      const noteId = (await getPromptEditorIds(mainWindow))[1]!
+      expect(await getPromptEditorIds(mainWindow)).toEqual(['owner', noteId, 'neighbor'])
+      /** Standalone note card that receives focus like a newly added task. */
+      const noteSelector = promptEditorSelector(noteId)
+      await expect(mainWindow.locator(noteSelector).getByTestId('prompt-note-label')).toHaveText('Note')
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, noteSelector)).toBe(true)
+      await expect(mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'template'))).toHaveAttribute('aria-current', 'true')
+      await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({
+        kind: 'standalone',
+        noteText: '',
+        title: '',
+        fallbackTitle: 'New Note',
+        status: kind === 'prompt' ? 'Todo' : 'Active'
+      })
+      await expect.poll(() => readEntries(electronApp, kind)).toEqual([`${kind}:owner`, `note:${noteId}`, `${kind}:neighbor`])
+    })
+  }
+
+  // Only the divider's clickable targets open its menu, and the chevron offers the same menu on left-click.
+  test('opens the divider menu from a separator and the chevron', async ({ testSetup, electronApp }) => {
+    const { mainWindow } = await startNotes(testSetup, 'prompt')
+    /** Menu belonging to the divider between the owner and its neighbor. */
+    const menu = mainWindow.getByTestId('prompt-divider-add-after-owner-menu')
+    // The row's top-left corner lies above the centered separator hit area.
+    await mainWindow.getByTestId('prompt-divider-add-after-owner').locator('xpath=ancestor::div[contains(@class, "promptDividerContent")]')
+      .click({ button: 'right', position: { x: 2, y: 2 } })
+    await expect(menu).toHaveCount(0)
+    await mainWindow.getByTestId('prompt-divider-add-after-owner-separator-left').click({ button: 'right' })
+    await mainWindow.getByTestId('prompt-divider-add-after-owner-menu-content').click()
+    await expect(menu).toHaveCount(0)
+    await expect.poll(async () => (await getPromptEditorIds(mainWindow)).length).toBe(3)
+    /** Task created at the separator's divider. */
+    const taskId = (await getPromptEditorIds(mainWindow))[1]!
+    await expect(mainWindow.locator(promptEditorSelector(taskId)).getByTestId('prompt-note-label')).toHaveCount(0)
+    await expect.poll(() => readEntries(electronApp, 'prompt')).toEqual(['prompt:owner', `prompt:${taskId}`, 'prompt:neighbor'])
+
+    /** Menu belonging to the final divider. */
+    const lastMenu = mainWindow.getByTestId('prompt-divider-add-after-neighbor-menu')
+    await mainWindow.getByTestId('prompt-divider-add-after-neighbor-menu-button').click()
+    await expect(lastMenu.getByRole('menuitem')).toHaveText(['Add Task', 'Add Note'])
+    // Choosing the add button instead of a menu item closes the chevron's menu.
+    await mainWindow.getByTestId('prompt-divider-add-after-neighbor').click()
+    await expect(lastMenu).toHaveCount(0)
+    await expect.poll(async () => (await getPromptEditorIds(mainWindow)).length).toBe(4)
+    /** Task added after the neighbor by the add button. */
+    const lastTaskId = (await getPromptEditorIds(mainWindow))[3]!
+    await expect.poll(() => readEntries(electronApp, 'prompt')).toEqual(['prompt:owner', `prompt:${taskId}`, 'prompt:neighbor', `prompt:${lastTaskId}`])
+  })
+
   // The new card starts below the viewport, so the separation must reveal it like a newly added prompt.
   test('minimally scrolls a separated note into view', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await startNotes(testSetup, 'prompt', 12)

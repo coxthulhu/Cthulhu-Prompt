@@ -1,6 +1,15 @@
 <script lang="ts">
-  import { Plus } from '@lucide/svelte'
+  import { ChevronDown, NotebookPen, Plus } from '@lucide/svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
+  import DropdownPopupSimple, {
+    type DropdownPopupItem
+  } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupSimple.svelte'
+  import type { DropdownPopupTriggerContext } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupCore.svelte'
+  import {
+    collectionItemLabel,
+    type PromptCollectionKind
+  } from '@shared/domain/prompt-collection/PromptCollection'
+  import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
   import DropTarget, {
     type DropTargetState
   } from '@renderer/common/drag-drop/DropTarget.svelte'
@@ -19,8 +28,9 @@
 
   let {
     onAddPrompt,
+    onAddNote,
     mode = 'add',
-    contentLabel = 'Task',
+    contentKind,
     disabled = false,
     revealed = false,
     testId,
@@ -29,8 +39,11 @@
     indicatorState
   }: {
     onAddPrompt?: () => void
+    /** Creates a standalone note at this divider from its add menu. */
+    onAddNote?: () => void
     mode?: 'add' | 'separator'
-    contentLabel?: 'Task' | 'Template' | 'Routine'
+    /** Collection kind supplying the add label and its menu icon. */
+    contentKind: PromptCollectionKind
     disabled?: boolean
     /** Keeps the add button visible while retaining hover and focus colors. */
     revealed?: boolean
@@ -40,10 +53,42 @@
     getCategoryDropOptions?: () => DroppableOptions<CategoryDragPayload, CategoryDropPayload>
     indicatorState?: DroppableState
   } = $props()
+
+  /** Label shared by the add button, the separator tooltips, and the first menu item. */
+  const dividerText = $derived(`Add ${collectionItemLabel[contentKind]}`)
+  /** Tooltip pointing mouse users at the right-click menu. */
+  const dividerTitle = $derived(`${dividerText} (right-click for more options)`)
+  /** Entries the divider's menu can add at this position. */
+  const addMenuItems = $derived<DropdownPopupItem[]>([
+    {
+      id: 'content',
+      label: dividerText,
+      icon: collectionIcons[contentKind],
+      testId: testId ? `${testId}-menu-content` : undefined
+    },
+    {
+      id: 'note',
+      label: 'Add Note',
+      icon: NotebookPen,
+      testId: testId ? `${testId}-menu-note` : undefined
+    }
+  ])
+
+  /** Adds the collection's content kind, closing a menu the chevron left open on this divider. */
+  const addFromDivider = (dropdown: DropdownPopupTriggerContext): void => {
+    if (dropdown.open) dropdown.toggle()
+    onAddPrompt?.()
+  }
+
+  // Replaces the native context menu with the add menu for mouse right-clicks on the divider's clickable targets.
+  const handleContextMenu = (event: MouseEvent, openAt: (event: MouseEvent) => void): void => {
+    event.preventDefault()
+    if (event.button !== 2 || disabled || !(event.target as Element).closest('button')) return
+    openAt(event)
+  }
 </script>
 
 {#snippet dividerContent({ isOver = false, isBlocked = false } = {})}
-  {@const dividerText = `Add ${contentLabel}`}
   <div
     class="promptDividerRow grid w-full items-center"
     data-revealed={revealed}
@@ -59,54 +104,78 @@
         <Separator />
       </div>
     {:else}
-      <div class="promptDividerContent grid h-full items-center">
-        <!-- The centered line buttons limit separator clicks without moving the visible lines. -->
-        <!-- Both separator buttons skip Tab navigation so the add action has one Tab stop. -->
-        <button
-          class="promptDividerSeparatorButton"
-          type="button"
-          tabindex="-1"
-          aria-label={`Add ${contentLabel} from left separator`}
-          title={dividerText}
-          {disabled}
-          data-testid={testId ? `${testId}-separator-left` : undefined}
-          onclick={() => {
-            onAddPrompt?.()
-          }}
-        >
-          <Separator />
-        </button>
-        <div class="promptDividerActions">
-          <button
-            class="promptDividerActionButton text-xs leading-4"
-            type="button"
-            aria-label={dividerText}
-            title={dividerText}
-            {disabled}
-            data-testid={testId}
-            onclick={() => {
-              onAddPrompt?.()
-            }}
+      <DropdownPopupSimple
+        label="Add options"
+        items={addMenuItems}
+        testId={testId ? `${testId}-menu` : undefined}
+        onselect={(item) => (item.id === 'note' ? onAddNote : onAddPrompt)?.()}
+      >
+        {#snippet trigger(dropdown)}
+          <!-- The whole content anchors the menu; only its buttons open it, matching left-click. -->
+          <div
+            use:dropdown.triggerAction
+            role="group"
+            class="promptDividerContent grid h-full items-center"
+            data-menu-open={dropdown.open}
+            oncontextmenu={(event) => handleContextMenu(event, dropdown.openAt)}
           >
-            <Plus size={13} aria-hidden="true" />
-            <span>{dividerText}</span>
-          </button>
-        </div>
-        <button
-          class="promptDividerSeparatorButton"
-          type="button"
-          tabindex="-1"
-          aria-label={`Add ${contentLabel} from right separator`}
-          title={dividerText}
-          {disabled}
-          data-testid={testId ? `${testId}-separator-right` : undefined}
-          onclick={() => {
-            onAddPrompt?.()
-          }}
-        >
-          <Separator />
-        </button>
-      </div>
+            <!-- The centered line buttons limit separator clicks without moving the visible lines. -->
+            <!-- Separator and chevron buttons skip Tab navigation so the add action has one Tab stop. -->
+            <button
+              class="promptDividerSeparatorButton"
+              type="button"
+              tabindex="-1"
+              aria-label={`${dividerText} from left separator`}
+              title={dividerTitle}
+              {disabled}
+              data-testid={testId ? `${testId}-separator-left` : undefined}
+              onclick={() => addFromDivider(dropdown)}
+            >
+              <Separator />
+            </button>
+            <div class="promptDividerActions">
+              <button
+                class="promptDividerActionButton text-xs leading-4"
+                type="button"
+                aria-label={dividerText}
+                title={dividerTitle}
+                {disabled}
+                data-testid={testId}
+                onclick={() => addFromDivider(dropdown)}
+              >
+                <Plus size={13} aria-hidden="true" />
+                <span>{dividerText}</span>
+              </button>
+              <button
+                class="promptDividerMenuButton"
+                type="button"
+                tabindex="-1"
+                aria-label={`${dividerText} options`}
+                aria-haspopup={dropdown.ariaHaspopup}
+                aria-expanded={dropdown.ariaExpanded}
+                title="More options"
+                {disabled}
+                data-testid={testId ? `${testId}-menu-button` : undefined}
+                onclick={dropdown.toggle}
+              >
+                <ChevronDown size={13} aria-hidden="true" />
+              </button>
+            </div>
+            <button
+              class="promptDividerSeparatorButton"
+              type="button"
+              tabindex="-1"
+              aria-label={`${dividerText} from right separator`}
+              title={dividerTitle}
+              {disabled}
+              data-testid={testId ? `${testId}-separator-right` : undefined}
+              onclick={() => addFromDivider(dropdown)}
+            >
+              <Separator />
+            </button>
+          </div>
+        {/snippet}
+      </DropdownPopupSimple>
     {/if}
   </div>
 {/snippet}
@@ -170,7 +239,7 @@
   .promptDividerActions {
     align-items: center;
     display: inline-flex;
-    gap: 20px;
+    gap: 2px;
     height: 100%;
     min-width: 0;
     opacity: 0;
@@ -188,24 +257,41 @@
     white-space: nowrap;
   }
 
-  .promptDividerActionButton:disabled {
+  /* The chevron opens the same menu as right-clicking, so it follows the add button's colors. */
+  .promptDividerMenuButton {
+    align-items: center;
+    color: var(--ui-muted-text);
+    cursor: pointer;
+    display: inline-flex;
+    height: 100%;
+    padding: 0 4px;
+    transition: color var(--ui-animation-duration-standard) ease;
+  }
+
+  .promptDividerActionButton:disabled,
+  .promptDividerMenuButton:disabled {
     cursor: default;
   }
 
+  /* An open menu keeps its divider revealed after the cursor moves into the menu. */
   .promptDividerRow[data-revealed='true'] .promptDividerActions,
   .promptDividerRow:hover .promptDividerActions,
-  .promptDividerRow:focus-within .promptDividerActions {
+  .promptDividerRow:focus-within .promptDividerActions,
+  .promptDividerContent[data-menu-open='true'] .promptDividerActions {
     opacity: 1;
   }
 
-  .promptDividerRow:hover .promptDividerActionButton,
-  .promptDividerRow:focus-within .promptDividerActionButton {
+  .promptDividerRow:hover :is(.promptDividerActionButton, .promptDividerMenuButton),
+  .promptDividerRow:focus-within :is(.promptDividerActionButton, .promptDividerMenuButton),
+  .promptDividerContent[data-menu-open='true'] :is(.promptDividerActionButton, .promptDividerMenuButton) {
     color: var(--ui-accent-normal-text);
   }
 
+  .promptDividerContent[data-menu-open='true'] .promptDividerSeparatorButton :global(.cthulhuUiSeparator),
   .promptDividerContent:has(
       .promptDividerSeparatorButton:hover,
-      .promptDividerActionButton:hover
+      .promptDividerActionButton:hover,
+      .promptDividerMenuButton:hover
     )
     .promptDividerSeparatorButton
     :global(.cthulhuUiSeparator),

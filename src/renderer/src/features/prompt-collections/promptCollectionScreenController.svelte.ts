@@ -98,6 +98,8 @@ import {
 import { getPromptStatusGroupCounts } from './promptStatusGroups'
 import { createBlankPromptInCollection } from './createBlankPromptInCollection'
 import { createBlankPromptTemplateInCollection } from './createBlankPromptTemplateInCollection'
+import { createStandaloneNote } from '@renderer/data/Mutations/NoteMutations'
+import { compactGuid } from '@shared/utilities/compactGuid'
 import {
   buildPromptCollectionScreenRows,
   type PromptCollectionDividerTarget,
@@ -1043,7 +1045,8 @@ export const createPromptCollectionScreenController = ({
     )
   })
 
-  const handleAddPrompt = async (target: PromptCollectionDividerTarget) => {
+  /** Creates the collection's content kind, or an empty standalone note, at a divider and selects it. */
+  const handleAddPrompt = async (target: PromptCollectionDividerTarget, entryKind: 'content' | 'note') => {
     const rowOwnerCollection = promptCollectionsCollection.get(screenCollectionId)
     if (!rowOwnerCollection || isCreatingPrompt) {
       return
@@ -1051,7 +1054,13 @@ export const createPromptCollectionScreenController = ({
 
     isCreatingPrompt = true
 
-    if (isTemplateCollection) {
+    if (entryKind === 'note') {
+      /** Identity generated before the synchronous optimistic insert so selection can target it. */
+      const noteId = compactGuid(window.crypto.randomUUID())
+      const persistence = createStandaloneNote(rowOwnerCollection.id, screenMode, target.categoryId, target.previousEntryId, noteId)
+      selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, noteId)
+      await runIpcBestEffort(() => persistence)
+    } else if (isTemplateCollection) {
       const creation = createBlankPromptTemplateInCollection(
         rowOwnerCollection.id,
         target.previousEntryId,

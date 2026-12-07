@@ -214,8 +214,8 @@ describe('Prompt categories', () => {
       const actions = mainWindow.locator('.promptDividerActions')
       await expect(actions).toHaveCount(2)
       for (const action of await actions.all()) await expect(action).toHaveCSS('opacity', '1')
-      /** Initial button retains its muted resting color and existing interaction colors. */
-      const button = actions.first().getByRole('button')
+      /** Initial add button, beside its menu chevron, retains its muted resting color and existing interaction colors. */
+      const button = actions.first().getByTestId('prompt-divider-add-initial')
       /** Resolve palette colors through CSS so assertions use the browser's color format. */
       const colors = await button.evaluate((element: HTMLElement) => {
         /** Temporary child inherits the same palette as the button. */
