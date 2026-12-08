@@ -1,18 +1,17 @@
 <script lang="ts">
   import type { Action } from 'svelte/action'
   import {
-    AlertCircle,
     Archive,
     ArrowUpToLine,
     Bug,
     Check,
     ChevronsDownUp,
+    ChevronsUpDown,
     Download,
     EyeOff,
     FileText,
     Folder,
     FolderPlus,
-    GripVertical,
     Home,
     Layers,
     LayoutGrid,
@@ -22,16 +21,38 @@
     PanelLeftOpen,
     PanelsTopLeft,
     Plus,
+    Repeat,
     Search,
     Settings,
     X,
     type LucideIcon
   } from '@lucide/svelte'
   import appIcon from '@renderer/assets/cutethulhu.png'
+  import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
+  import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
+  import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
+  import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
+  import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
+  import DraggableTitle from '@renderer/common/cthulhu-ui/layout/DraggableTitle.svelte'
+  import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import ResizeSash from '@renderer/common/cthulhu-ui/layout/ResizeSash.svelte'
+  import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
+  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
+  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
+  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import OptionCardSelector, {
+    type OptionCardSelectorItem
+  } from '@renderer/common/cthulhu-ui/selectors/OptionCardSelector.svelte'
+  import SelectorButton from '@renderer/common/cthulhu-ui/selectors/SelectorButton.svelte'
 
-  /** A task collection holds prompts; a template collection holds templates. */
-  type CollectionKind = 'prompt' | 'template'
+  // Visual baseline of a work tab's New Tab screen inside the app chrome: the title bar with its work tabs, the Tab
+  // Collection and Settings sidebars, and the Create Collection dialog. Controls and dialogs are composed from the shared
+  // cthulhu-ui components, as the live ones are. The title bar, sidebar header and button bar, drop indicators, and drag
+  // ghost are feature components outside cthulhu-ui, so they are recreated locally; the library data, the shell's tab
+  // workflows, and drag reordering are simulated with sample data. No preload, IPC, shell, domain, or feature imports.
+
+  /** A task collection holds tasks, a routine collection holds routines, and a template collection holds templates. */
+  type CollectionKind = 'prompt' | 'routine' | 'template'
 
   type MockCollection = {
     id: string
@@ -98,6 +119,9 @@
     onDrop: (id: string, previousId: string | null) => void
   }
 
+  /** Project and collection a tile's drag action reorders. */
+  type TileDragParameter = { projectId: string; item: MockCollection }
+
   const fixedScreens: FixedScreen[] = [
     { id: 'home', label: 'Home', icon: Home, screenLabel: 'Home Screen' },
     { id: 'settings', label: 'System Settings', icon: Settings, screenLabel: 'Settings Screen' },
@@ -105,7 +129,12 @@
     { id: 'test-screen', label: 'Test Screen', icon: Bug, screenLabel: 'Test Screen' }
   ]
 
-  const workspaceName = 'Lantern Studio Prompts'
+  /** Collection identity shared by the work tabs, tiles, sidebar title, type picker, and drag ghost. */
+  const collectionIcons: Record<CollectionKind, LucideIcon> = { prompt: FileText, template: Layers, routine: Repeat }
+  /** Singular noun for each collection's content, used by tile counts and sidebar actions. */
+  const collectionItemLabel: Record<CollectionKind, string> = { prompt: 'Task', template: 'Template', routine: 'Routine' }
+
+  const libraryName = 'Lantern Studio Prompts'
 
   const collection = (
     id: string,
@@ -123,6 +152,7 @@
       collections: [
         collection('bug-triage', 'Bug Triage', 'prompt', 12, 0),
         collection('code-review', 'Code Review', 'template', 8, 1),
+        collection('release-checklist', 'Release Checklist', 'routine', 4, 6),
         collection('ui-polish', 'UI Polish', 'prompt', 5, 3),
         collection('accessibility-audit', 'Accessibility Audit', 'prompt', 7, 9),
         collection('component-library', 'Component Library Conventions and Patterns', 'template', 14, 18),
@@ -135,6 +165,7 @@
       collections: [
         collection('schema-migrations', 'Schema Migrations', 'prompt', 9, 2),
         collection('release-notes', 'Release Notes', 'template', 4, 8),
+        collection('on-call-handoff', 'On-Call Handoff', 'routine', 3, 12),
         collection('endpoint-hardening', 'Endpoint Hardening', 'prompt', 6, 0),
         collection('load-testing', 'Load Testing', 'prompt', 1, 41)
       ]
@@ -145,6 +176,7 @@
       collections: [
         collection('query-tuning', 'Query Tuning', 'prompt', 11, 5),
         collection('dashboard-specs', 'Dashboard Specs', 'template', 1, 23),
+        collection('weekly-metrics-review', 'Weekly Metrics Review', 'routine', 2, 7),
         collection('etl-backfill', 'ETL Backfill', 'prompt', 0, null)
       ]
     },
@@ -164,12 +196,13 @@
     view: { search, scrollTop: 0 }
   })
 
-  /** The last tab keeps a "test" search, which shows hidden collection cards and the hidden project count. */
+  /** One tab per collection kind is open, and the last tab keeps a "test" search, which shows hidden collection cards
+      and the hidden project count. */
   let workTabs = $state<WorkTab[]>([
     createWorkTab('tab-1', 'bug-triage'),
     createWorkTab('tab-2', 'code-review'),
-    createWorkTab('tab-3', 'schema-migrations'),
-    createWorkTab('tab-4', 'release-notes'),
+    createWorkTab('tab-3', 'release-checklist'),
+    createWorkTab('tab-4', 'schema-migrations'),
     createWorkTab('tab-5', null),
     createWorkTab('tab-6', null, 'test')
   ])
@@ -200,12 +233,10 @@
   /** Tooltip and accessible name describing the sidebar action. */
   const sidebarLabel = $derived(isAppSidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar')
 
-  const getCollectionIcon = (kind: CollectionKind): LucideIcon => (kind === 'template' ? Layers : FileText)
-
   /** A collection tab is named after its collection and shows its kind icon; other tabs are New Tab. */
   const getTabDisplay = (tab: WorkTab): { title: string; icon: LucideIcon } => {
     const shown = tab.collectionId ? collectionById.get(tab.collectionId) : undefined
-    return shown ? { title: shown.name, icon: getCollectionIcon(shown.kind) } : { title: 'New Tab', icon: LayoutGrid }
+    return shown ? { title: shown.name, icon: collectionIcons[shown.kind] } : { title: 'New Tab', icon: LayoutGrid }
   }
 
   /** Capitalized relative time, matching the live collection details. */
@@ -223,9 +254,9 @@
     return years === 1 ? 'Last year' : `${years} years ago`
   }
 
-  /** Count with its content noun, then the relative modification time when the collection has content. */
+  /** Count with its capitalized content noun, then the relative modification time when the collection has content. */
   const getDetailParts = (item: MockCollection): string[] => {
-    const countText = `${item.count} ${item.kind === 'template' ? 'template' : 'prompt'}${item.count === 1 ? '' : 's'}`
+    const countText = `${item.count} ${collectionItemLabel[item.kind]}${item.count === 1 ? '' : 's'}`
     return item.modifiedDaysAgo === null ? [countText] : [countText, formatModified(item.modifiedDaysAgo)]
   }
 
@@ -474,9 +505,19 @@
 
   // ---- Sidebar ----
 
-  /** Sidebar width follows the live app's 240–400px resize range. */
-  let sidebarWidth = $state(280)
+  /** Sidebar width starts at the live app's 275px default and follows its 240–400px resize range. */
+  let sidebarWidth = $state(275)
   let isResizingSidebar = $state(false)
+  /** Button bar toggles; the prompt and settings trees they drive are placeholders in this preview. */
+  let areAllCategoriesCollapsed = $state(false)
+  let areAllSettingsSectionsCollapsed = $state(false)
+  let shownFinalGroups = $state({ completed: false, archived: false })
+
+  /** Finalized status groups a collection's sidebar can show: Completed for task collections, then Archived. */
+  const getFinalGroupToggles = (kind: CollectionKind) => [
+    ...(kind === 'prompt' ? [{ id: 'completed' as const, label: 'Completed', icon: Check }] : []),
+    { id: 'archived' as const, label: 'Archived', icon: Archive }
+  ]
 
   const startSidebarResize = (event: PointerEvent) => {
     const sash = event.currentTarget as HTMLElement
@@ -516,21 +557,40 @@
 
   // ---- Create Collection dialog, mirroring CreatePromptCollectionDialog and PromptCollectionNameDialog ----
 
-  /** Collection types offered by the dialog's picker, with the icons their tiles use. */
-  const collectionTypeOptions: { id: CollectionKind; label: string; description: string; icon: LucideIcon }[] = [
+  /** Collection types offered by the dialog's side-by-side picker, with their tile icons and bullet points. */
+  const collectionTypeOptions: OptionCardSelectorItem<CollectionKind>[] = [
     {
       id: 'prompt',
-      label: 'Task Collection',
-      description:
-        'A task describes one piece of work. Refine it with the AI, run it, and mark it complete. Apply a template to add instructions for how the work should be done.',
-      icon: FileText
+      label: 'Task Prompts',
+      bullets: [
+        'Describes one piece of work',
+        'Refine it with the AI, then run it',
+        "Mark it complete when it's done",
+        'Apply a template to guide the work'
+      ],
+      icon: collectionIcons.prompt
+    },
+    {
+      id: 'routine',
+      label: 'Routine Prompts',
+      bullets: [
+        'Save work you do repeatedly',
+        'Copy a routine whenever you need it',
+        'Apply a template to guide the work',
+        'Archive it when you stop using it'
+      ],
+      icon: collectionIcons.routine
     },
     {
       id: 'template',
-      label: 'Template Collection',
-      description:
-        'A template wraps a task to describe how the AI should do the work and respond to you, such as steps to follow or response rules like "be concise".',
-      icon: Layers
+      label: 'Template Prompts',
+      bullets: [
+        'Wraps a task when applied to it',
+        'Guides how the AI does the work',
+        'Lists steps for the AI to follow',
+        'Sets response rules, like "be concise"'
+      ],
+      icon: collectionIcons.template
     }
   ]
 
@@ -538,30 +598,22 @@
   // eslint-disable-next-line no-control-regex
   const illegalNameCharacters = /[<>:"/\\|?*\x00-\x1f]/
   /** Windows device names a collection's folder cannot use. */
-  const reservedNames = new Set([
-    'CON',
-    'PRN',
-    'AUX',
-    'NUL',
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((digit) => [`COM${digit}`, `LPT${digit}`])
-  ])
+  const reservedNames = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i
 
   /** Folder name a collection saves under: its name without whitespace. */
   const getFolderName = (name: string): string => name.replace(/\s+/g, '')
 
-  /** First rule a name breaks, worded like the live validation, including a folder name clash with another collection of
-      the same type in the project; null when the name is valid. */
-  const getCollectionNameError = (name: string, projectId: string, kind: CollectionKind): string | null => {
+  /** First rule a name breaks, worded like the live validation, including a folder name clash with any other collection
+      in the project; null when the name is valid. */
+  const getCollectionNameError = (name: string, projectId: string): string | null => {
     if (!name.trim()) return 'Collection name cannot be empty'
     if (name.length > 100) return 'Collection name must be 100 characters or less'
     if (illegalNameCharacters.test(name)) return 'Collection name contains illegal characters: < > : " / \\ | ? *'
     const folderName = getFolderName(name).toLowerCase()
-    if (reservedNames.has(folderName.toUpperCase())) return 'This is a reserved system name and cannot be used'
+    if (reservedNames.test(folderName)) return 'This is a reserved system name and cannot be used'
     if (name.startsWith('.') || name.endsWith('.')) return 'Collection name cannot start or end with dots'
     const project = projects.find((candidate) => candidate.id === projectId)
-    const hasConflict = project?.collections.some(
-      (item) => item.kind === kind && getFolderName(item.name).toLowerCase() === folderName
-    )
+    const hasConflict = project?.collections.some((item) => getFolderName(item.name).toLowerCase() === folderName)
     return hasConflict ? 'A collection with this name already exists' : null
   }
 
@@ -577,10 +629,10 @@
 
   /** Current name's validation error, which also disables the submit button. */
   const createCollectionError = $derived(
-    createCollectionProjectId
-      ? getCollectionNameError(createCollectionName, createCollectionProjectId, createCollectionKind)
-      : null
+    createCollectionProjectId ? getCollectionNameError(createCollectionName, createCollectionProjectId) : null
   )
+  /** The inline error waits until the name has been edited. */
+  const displayedCollectionNameError = $derived(hasEditedCollectionName ? createCollectionError : null)
 
   /** Opens collection creation for one project with the Task type selected and an empty name. */
   const openCreateCollectionDialog = (projectId: string) => {
@@ -594,29 +646,22 @@
     createCollectionProjectId = null
   }
 
-  /** Adds the trimmed name to the end of its project's collections, like the live create mutation, and closes. */
+  /** Adds the trimmed name to the end of its project's collections, like the live create mutation, then opens the new
+      collection in this tab. */
   const submitCreateCollection = () => {
     if (createCollectionError || !createCollectionProjectId) return
     const project = projects.find((candidate) => candidate.id === createCollectionProjectId)!
     createdCollectionCount += 1
-    project.collections.push(
-      collection(`created-${createdCollectionCount}`, createCollectionName.trim(), createCollectionKind, 0, null)
+    const created = collection(
+      `created-${createdCollectionCount}`,
+      createCollectionName.trim(),
+      createCollectionKind,
+      0,
+      null
     )
+    project.collections.push(created)
     closeCreateCollectionDialog()
-  }
-
-  /** Side effect: shows the dialog as a native modal, which makes the screen behind it inert, focuses the name field,
-      and returns focus to the opening button when the dialog unmounts. */
-  const showModalDialog: Action<HTMLDialogElement> = (node) => {
-    const opener = document.activeElement as HTMLElement | null
-    node.showModal()
-    node.querySelector('input')?.focus()
-    return {
-      destroy() {
-        node.close()
-        opener?.focus({ preventScroll: true })
-      }
-    }
+    openCollection(created.id)
   }
 
   // ---- Drag reordering ----
@@ -753,7 +798,7 @@
       id: item.id,
       projectId,
       title: item.name,
-      icon: getCollectionIcon(item.kind),
+      icon: collectionIcons[item.kind],
       owner: grid,
       getIds: () => getVisibleTiles().map((tile) => tile.id),
       getDropTarget: (clientX, clientY) => {
@@ -803,13 +848,40 @@
       }
     })
   }
+
+  /** Side effect: starts a tile drag from the shared tile button's pointer presses, which SelectorButton exposes only
+      through its button action. */
+  const tileDragAction: Action<HTMLButtonElement, unknown> = (node, parameter) => {
+    let current = parameter as TileDragParameter
+    const handlePointerDown = (event: PointerEvent) => startTileDrag(event, current.projectId, current.item)
+    node.addEventListener('pointerdown', handlePointerDown)
+    return {
+      update: (next) => {
+        current = next as TileDragParameter
+      },
+      destroy: () => node.removeEventListener('pointerdown', handlePointerDown)
+    }
+  }
 </script>
 
-<!-- Dim borderless 36px sidebar button-bar action. -->
-{#snippet barButton(label: string, Icon: LucideIcon)}
-  <button type="button" class="mockIconButton" aria-label={label} title={label}>
-    <Icon size={20} aria-hidden="true" />
-  </button>
+<!-- Borderless dim sidebar button-bar action whose label is also its tooltip, like the live SidebarButtonBarButton. -->
+{#snippet barButton(label: string, icon: LucideIcon, active?: boolean, onclick?: () => void)}
+  <IconButton {icon} {label} title={label} borderless baseVariant="dim" {active} {onclick} />
+{/snippet}
+
+<!-- Sidebar title row and the separator beneath it, like the live SidebarHeader. -->
+{#snippet sidebarHeader(title: string, icon: LucideIcon, showAll?: () => void)}
+  {@const HeaderIcon = icon}
+  <header class="sidebarHeader">
+    <div class="sidebarHeaderTitleGroup text-sm leading-4.5">
+      <HeaderIcon size={16} class="sidebarHeaderIcon" aria-hidden="true" />
+      <h2 class="sidebarHeaderTitle min-w-0 truncate">{title}</h2>
+    </div>
+    {#if showAll}
+      <Button text="Show All" appearance="outline" borderless icon={LayoutGrid} class="sidebarShowAll" onclick={showAll} />
+    {/if}
+  </header>
+  <Separator />
 {/snippet}
 
 <div class="newTabMockup" data-reordering={reorderDrag ? 'true' : 'false'}>
@@ -968,41 +1040,50 @@
     {#if isAppSidebarExpanded}
       <aside class="appSidebar" style:flex-basis={`${sidebarWidth}px`}>
         {#if selectedCollection}
-          {@const KindIcon = getCollectionIcon(selectedCollection.kind)}
+          {@const kind = selectedCollection.kind}
           <!-- Tab Collection Sidebar: the collection's title and Show All, then the prompt tree's button bar. -->
-          <header class="sidebarHeader" data-screen-header="true">
-            <div class="sidebarHeaderTitleGroup text-sm leading-4.5">
-              <KindIcon size={16} class="sidebarHeaderIcon" aria-hidden="true" />
-              <h2 class="sidebarHeaderTitle">{selectedCollection.name}</h2>
-            </div>
-            <button
-              type="button"
-              class="mockButton mockButton--showAll text-sm leading-5"
-              onclick={() => {
-                if (selectedWorkTab) selectedWorkTab.collectionId = null
-              }}
-            >
-              <LayoutGrid size={16} aria-hidden="true" />
-              <span class="mockButtonLabel">Show All</span>
-            </button>
-          </header>
-          <div class="sidebarSeparator" aria-hidden="true"></div>
+          {@render sidebarHeader(selectedCollection.name, collectionIcons[kind], () => {
+            if (selectedWorkTab) selectedWorkTab.collectionId = null
+          })}
           <div class="sidebarButtonBar">
             {@render barButton('Go to Top', ArrowUpToLine)}
-            {#if selectedCollection.kind === 'prompt'}
-              {@render barButton('Show Completed Prompts', Check)}
-            {/if}
-            {@render barButton(`Show Archived ${selectedCollection.kind === 'template' ? 'Templates' : 'Prompts'}`, Archive)}
-            {@render barButton('Collapse All Categories', ChevronsDownUp)}
-            {@render barButton('Selected Collection Actions', MoreHorizontal)}
+            {@render barButton(
+              areAllCategoriesCollapsed ? 'Expand All Categories' : 'Collapse All Categories',
+              areAllCategoriesCollapsed ? ChevronsUpDown : ChevronsDownUp,
+              undefined,
+              () => {
+                areAllCategoriesCollapsed = !areAllCategoriesCollapsed
+              }
+            )}
+            {#each getFinalGroupToggles(kind) as group (group.id)}
+              {@render barButton(
+                `Show ${group.label} ${collectionItemLabel[kind]}s`,
+                group.icon,
+                shownFinalGroups[group.id],
+                () => {
+                  shownFinalGroups[group.id] = !shownFinalGroups[group.id]
+                }
+              )}
+            {/each}
+            {@render barButton('Selected Collection Actions', MoreHorizontal, false)}
           </div>
           <div class="placeholder text-sm leading-5">Prompt Tree</div>
         {:else}
-          <header class="sidebarHeader">
-            <div class="sidebarHeaderTitleGroup text-sm leading-4.5">
-              <h2 class="sidebarHeaderTitle">System Settings</h2>
-            </div>
-          </header>
+          <!-- Settings Sidebar: the gear matches the title bar's Settings button icon. -->
+          {@render sidebarHeader('System Settings', Settings)}
+          <div class="sidebarButtonBar">
+            {@render barButton('Go to Top', ArrowUpToLine)}
+            {@render barButton(
+              areAllSettingsSectionsCollapsed ? 'Expand All Sections' : 'Collapse All Sections',
+              areAllSettingsSectionsCollapsed ? ChevronsUpDown : ChevronsDownUp,
+              undefined,
+              () => {
+                areAllSettingsSectionsCollapsed = !areAllSettingsSectionsCollapsed
+              }
+            )}
+          </div>
+          <!-- Stands in for the top border the collection sidebar's first accordion header draws. -->
+          <Separator />
           <div class="placeholder text-sm leading-5">Settings Tree</div>
         {/if}
         <ResizeSash
@@ -1022,38 +1103,33 @@
           <!-- Content is top aligned and the scrollbar's space is always reserved, so search results changing its
                height never move the search bar or shift the content sideways. -->
           <main
-            class="newTabScreen"
+            class="newTabScreen flex min-w-0 flex-1 flex-col overflow-y-auto"
             use:restoreScroll={tab.view}
             onscroll={(event) => {
               tab.view.scrollTop = event.currentTarget.scrollTop
             }}
           >
-            <div class="newTabContent">
-              <div class="workspaceTitle text-2xl leading-8" title={workspaceName}>{workspaceName}</div>
+            <div class="mx-auto flex w-full max-w-[880px] flex-col px-6 py-8">
+              <Title title={libraryName} tooltip={libraryName} variant="library" class="mb-4" />
 
-              <div class="searchRow">
-                <!-- The 38px left padding starts the text after the 16px icon and an 8px gap. -->
-                <span class="searchField">
-                  <input
-                    class="textInput text-sm leading-5"
-                    type="text"
-                    value={tab.view.search}
-                    aria-label="Search projects and collections"
-                    placeholder="Search projects and collections"
-                    spellcheck="false"
-                    oninput={(event) => {
-                      tab.view.search = event.currentTarget.value
-                    }}
-                  />
-                  <Search class="searchIcon" size={16} aria-hidden="true" />
-                </span>
-                <button type="button" class="mockButton mockButton--action text-sm leading-5">
-                  <Plus size={16} aria-hidden="true" />
-                  <span class="mockButtonLabel">New Project</span>
-                </button>
+              <div class="flex items-center gap-2.5">
+                <TextInput
+                  icon={Search}
+                  class="flex-1"
+                  bind:value={tab.view.search}
+                  aria-label="Search projects and collections"
+                  placeholder="Search projects and collections"
+                  spellcheck="false"
+                />
+                <Button
+                  icon={Plus}
+                  text="New Project"
+                  appearance="outline"
+                  onclick={() => { /* Manage Projects is outside this self-contained preview. */ }}
+                />
               </div>
 
-              <p class="newTabHint text-xs leading-4">
+              <p class="newTabHint mt-2.5 flex items-center gap-1 pl-1 text-xs leading-4">
                 <Move size={14} aria-hidden="true" />
                 Drag to reorder projects and collections
               </p>
@@ -1061,88 +1137,73 @@
               <div data-project-list>
                 {#each visibleProjects as project (project.id)}
                   {@const { hiddenCollectionCount } = project}
-                  {@const projectDragging = reorderDrag?.kind === 'project' && reorderDrag.id === project.id}
-                  <section class="projectSection" aria-label={project.name} data-project-id={project.id}>
+                  {@const tileDragActive = reorderDrag?.kind === 'collection' && reorderDrag.projectId === project.id}
+                  <section class="relative mt-[22px]" aria-label={project.name} data-project-id={project.id}>
                     {#if reorderDrag?.kind === 'project' && reorderDrag.target?.id === project.id}
-                      <!-- The indicator overlays the middle of the 22px gap above the section, or the same spot below the last one. -->
-                      <div class="moveHere" data-after={reorderDrag.target.after} data-blocked={isReorderBlocked} aria-hidden="true">
-                        {#if isReorderBlocked}
-                          <div class="moveHereBar"></div>
-                        {:else}
-                          <div class="moveHereBar"></div>
-                          <div class="moveHereLabel text-sm leading-5">Move Here</div>
-                          <div class="moveHereBar"></div>
-                        {/if}
+                      <!-- The indicator overlays the middle of the 22px gap above the section, or the same spot below
+                           the last one: blue bars around Move Here, or one gray bar when the drop changes nothing. -->
+                      <div
+                        class={`absolute inset-x-0 ${reorderDrag.target.after ? 'bottom-[-11px] translate-y-1/2' : 'top-[-11px] -translate-y-1/2'}`}
+                        aria-hidden="true"
+                      >
+                        <div class="moveHere grid items-center" data-blocked={isReorderBlocked ? 'true' : undefined}>
+                          {#if isReorderBlocked}
+                            <Separator class="moveHereBar !h-2.5 rounded-full !border-0" />
+                          {:else}
+                            <Separator class="moveHereBar !h-2.5 rounded-full !border-0" />
+                            <div class="moveHereLabel text-sm"><span>Move Here</span></div>
+                            <Separator class="moveHereBar !h-2.5 rounded-full !border-0" />
+                          {/if}
+                        </div>
                       </div>
                     {/if}
 
-                    <div class="projectHeader text-lg leading-7">
-                      <!-- One drag handle covers the grip and the title; the -9px margin keeps the grip glyph 5px
-                           outside the content edge inside its 26px cell. -->
-                      <button
-                        type="button"
-                        class="draggableTitle"
-                        aria-label={`Reorder ${project.name}`}
-                        title="Drag to reorder"
-                        data-dragging={projectDragging}
+                    <div class="mb-2 flex h-10 items-center gap-2.5 text-lg leading-7">
+                      <!-- The -9px margin keeps the grip glyph 5px outside the content edge inside its 26px cell. -->
+                      <DraggableTitle
+                        title={project.name}
+                        class="-ml-[9px]"
+                        dragging={reorderDrag?.kind === 'project' && reorderDrag.id === project.id}
                         onpointerdown={(event) => startProjectDrag(event, project)}
-                      >
-                        <span class="draggableTitleGrip">
-                          <GripVertical size={18} aria-hidden="true" />
-                        </span>
-                        <span class="projectTitle text-lg leading-7" title={project.name}>{project.name}</span>
-                      </button>
-                      <!-- The 40px outline icon button matches the New Collection button beside it. -->
-                      <button type="button" class="mockButton mockButton--icon" aria-label="Edit Project" title="Edit Project">
-                        <Settings size={20} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        class="mockButton mockButton--action text-sm leading-5"
+                      />
+                      <!-- The large size matches the 40px New Collection button beside it. -->
+                      <IconButton
+                        icon={Settings}
+                        label="Edit Project"
+                        title="Edit Project"
+                        size="large"
+                        appearance="outline"
+                        class="ml-auto"
+                        onclick={() => { /* Manage Projects is outside this self-contained preview. */ }}
+                      />
+                      <Button
+                        icon={Plus}
+                        text="New Collection"
+                        appearance="outline"
                         onclick={() => openCreateCollectionDialog(project.id)}
-                      >
-                        <Plus size={16} aria-hidden="true" />
-                        <span class="mockButtonLabel">New Collection</span>
-                      </button>
+                      />
                     </div>
 
                     <!-- Equal rows keep the hidden-collections card as tall as a tile, even alone in its own row. -->
-                    <div class="tileGrid" data-tile-grid>
+                    <div class="grid auto-rows-fr grid-cols-3 gap-2" data-tile-grid>
                       {#each project.collections as item (item.id)}
-                        {@const TileIcon = getCollectionIcon(item.kind)}
-                        {@const detailParts = getDetailParts(item)}
-                        {@const isOpen = openCollectionIds.includes(item.id)}
-                        <div class="tileSlot" data-tile-slot>
-                          <button
-                            type="button"
-                            class="tile"
-                            data-open-in-tab={isOpen}
-                            data-dragging={reorderDrag?.kind === 'collection' && reorderDrag.id === item.id}
-                            onpointerdown={(event) => startTileDrag(event, project.id, item)}
+                        <div class="relative min-w-0" data-tile-slot>
+                          <!-- The accent selection variant gives a dragged tile its dragged-row fill and border. -->
+                          <SelectorButton
+                            variant="tile"
+                            icon={collectionIcons[item.kind]}
+                            text={item.name}
+                            title={item.name}
+                            detailParts={getDetailParts(item)}
+                            openInTab={openCollectionIds.includes(item.id)}
+                            rowState={tileDragActive ? (reorderDrag?.id === item.id ? 'dragging' : 'drag-idle') : 'idle'}
+                            selectionVariant="accent"
+                            chevron="navigate-on-hover"
+                            buttonAction={tileDragAction}
+                            buttonActionParameter={{ projectId: project.id, item }}
                             onclick={() => openCollection(item.id)}
-                          >
-                            <span class="tileIconCell">
-                              <TileIcon size={20} aria-hidden="true" />
-                            </span>
-                            <span class="tileTextStack">
-                              <span class="tileName text-sm leading-5">{item.name}</span>
-                              <span class="tileDetail text-xs leading-4.5" title={detailParts.join(' · ')}>
-                                {#each detailParts as part, index (index)}
-                                  {#if index > 0}
-                                    <span class="separatorDot" aria-hidden="true"></span>
-                                  {/if}
-                                  <span class="tileDetailText">{part}</span>
-                                {/each}
-                              </span>
-                            </span>
-                            {#if isOpen}
-                              <span class="openIndicator text-xs leading-4" title="Open in another tab">
-                                <span class="openIndicatorDot" aria-hidden="true"></span>
-                                Open
-                              </span>
-                            {/if}
-                          </button>
-                          {#if reorderDrag?.kind === 'collection' && reorderDrag.projectId === project.id && reorderDrag.target?.id === item.id}
+                          />
+                          {#if tileDragActive && reorderDrag?.target?.id === item.id}
                             <!-- The tile-high line starts at the tile's top and centers in the 8px gap on its left; the
                                  grid's end line centers in the gap after the last tile. -->
                             <div
@@ -1163,11 +1224,9 @@
                         <!-- A non-interactive placeholder in the cell after the last tile, where the grid's end drop
                              target already places a dropped tile after the last visible one. Its padding and gap line
                              its icon and text up with a tile's. -->
-                        <div class="hiddenCollections">
-                          <span class="hiddenCollectionsIcon">
-                            <EyeOff size={20} aria-hidden="true" />
-                          </span>
-                          <span class="hiddenCollectionsText text-sm leading-5">
+                        <div class="hiddenCollections flex min-w-0 items-center gap-2 p-2">
+                          <IconCell icon={EyeOff} variant="compact" />
+                          <span class="min-w-0 truncate text-sm leading-5">
                             {hiddenCollectionCount} {hiddenCollectionCount === 1 ? 'Collection' : 'Collections'} Hidden
                           </span>
                         </div>
@@ -1178,9 +1237,9 @@
               </div>
 
               {#if normalizedQuery && visibleProjects.length === 0}
-                <p class="newTabNoResults text-sm leading-5">No projects or collections match your search.</p>
+                <p class="newTabNoResults mt-[22px] text-sm leading-5">No projects or collections match your search.</p>
               {:else if hiddenProjectCount > 0}
-                <p class="newTabHiddenProjects text-sm leading-5">
+                <p class="newTabHiddenProjects mt-[22px] text-sm leading-5">
                   {hiddenProjectCount} {hiddenProjectCount === 1 ? 'Project' : 'Projects'} Hidden
                 </p>
               {/if}
@@ -1196,129 +1255,63 @@
   </div>
 
   {#if createCollectionProjectId}
-    {@const nameError = hasEditedCollectionName ? createCollectionError : null}
-    <!-- Create Collection dialog: a native modal card centered over a dimmed backdrop. Escape and the Close and Cancel
-         buttons dismiss it; backdrop presses do not. -->
-    <dialog
-      class="dialogLayer"
-      aria-label="Create Collection"
-      use:showModalDialog
-      oncancel={(event) => {
-        event.preventDefault()
-        closeCreateCollectionDialog()
-      }}
+    <!-- Create Collection dialog: the name field above the side-by-side collection type cards. -->
+    <Dialog
+      open
+      class="w-full max-w-[960px]"
+      icon={FolderPlus}
+      title="Create Collection"
+      subtitle="Choose a name and type for the new collection."
+      submitText="Create Collection"
+      submitDisabled={Boolean(createCollectionError)}
+      submitVariant="accent"
+      oncancel={closeCreateCollectionDialog}
+      onsubmit={submitCreateCollection}
     >
-      <div class="dialogSurface">
-        <div class="dialogHeader">
-          <span class="dialogHeaderIcon">
-            <FolderPlus size={24} aria-hidden="true" />
-          </span>
-          <div class="dialogHeaderText">
-            <div class="dialogTitle text-lg leading-7">Create Collection</div>
-            <span class="dialogSubtitle text-sm leading-5">Choose a type and name for the new collection.</span>
-          </div>
-          <button
-            type="button"
-            class="mockButton mockButton--close"
-            aria-label="Close"
-            onclick={closeCreateCollectionDialog}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
+      <div class="grid min-w-0 gap-[17px] overflow-visible px-4 py-4">
+        <div>
+          <TitleSubtitleStack class="mb-[7px]">
+            <div class="flex items-center gap-1">
+              <Title title="Collection Name" variant="small" />
+              <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
+            </div>
+            <Subtitle id="new-tab-mockup-name-help" text="Required. Names must be unique within this project." />
+          </TitleSubtitleStack>
+          <FloatingValidationMessage message={displayedCollectionNameError}>
+            <TextInput
+              id="new-tab-mockup-name-input"
+              class="w-full"
+              placeholder="Name..."
+              bind:value={createCollectionName}
+              aria-label="Collection Name"
+              aria-invalid={displayedCollectionNameError ? 'true' : undefined}
+              aria-describedby="new-tab-mockup-name-help"
+              oninput={() => {
+                hasEditedCollectionName = true
+              }}
+            />
+          </FloatingValidationMessage>
         </div>
-
-        <div class="dialogSeparator" aria-hidden="true"></div>
-
-        <div class="dialogFields">
-          <div>
-            <div class="fieldHeading">
-              <div class="fieldTitle text-sm leading-5">Collection Type</div>
-              <span id="new-tab-mockup-type-help" class="fieldHelp text-sm leading-5">
-                Choose what the collection holds. The type can't be changed later.
-              </span>
-            </div>
-            <!-- Stacked single-choice cards; each card carries its pressed state and the radio mark is decorative. -->
-            <div class="optionCards" role="group" aria-label="Collection Type" aria-describedby="new-tab-mockup-type-help">
-              {#each collectionTypeOptions as option (option.id)}
-                {@const OptionIcon = option.icon}
-                <button
-                  type="button"
-                  class="optionCard"
-                  aria-pressed={createCollectionKind === option.id}
-                  onclick={() => {
-                    createCollectionKind = option.id
-                  }}
-                >
-                  <OptionIcon class="optionCardIcon" size={18} aria-hidden="true" />
-                  <span class="optionCardText">
-                    <span class="optionCardLabel text-sm leading-5">{option.label}</span>
-                    <span class="optionCardDescription text-sm leading-5">{option.description}</span>
-                  </span>
-                  <span class="optionCardRadio" aria-hidden="true"></span>
-                </button>
-              {/each}
-            </div>
-          </div>
-
-          <div>
-            <div class="fieldHeading">
-              <div class="fieldTitleRow">
-                <div class="fieldTitle text-sm leading-5">Collection Name</div>
-                <span class="fieldHelp text-sm leading-5">*</span>
-              </div>
-              <span id="new-tab-mockup-name-help" class="fieldHelp text-sm leading-5">
-                Required. Names must be unique among collections of the same type.
-              </span>
-            </div>
-            <!-- The validation message floats below the field, outside the dialog's layout flow. -->
-            <div class="validationAnchor">
-              <input
-                class="textInput text-sm leading-5"
-                type="text"
-                placeholder="Name..."
-                value={createCollectionName}
-                aria-label="Collection Name"
-                aria-invalid={nameError ? 'true' : undefined}
-                aria-describedby="new-tab-mockup-name-help"
-                oninput={(event) => {
-                  createCollectionName = event.currentTarget.value
-                  hasEditedCollectionName = true
-                }}
-                onkeydown={(event) => {
-                  if (event.key === 'Enter') submitCreateCollection()
-                }}
-              />
-              {#if nameError}
-                <div class="validationMessage text-sm leading-5">
-                  <AlertCircle class="validationMessageIcon" size={16} aria-hidden="true" />
-                  {nameError}
-                </div>
-              {/if}
-            </div>
-          </div>
-        </div>
-
-        <div class="dialogSeparator" aria-hidden="true"></div>
-
-        <div class="dialogFooter">
-          <button
-            type="button"
-            class="mockButton mockButton--action mockButton--filled text-sm leading-5"
-            onclick={closeCreateCollectionDialog}
-          >
-            <span class="mockButtonLabel">Cancel</span>
-          </button>
-          <button
-            type="button"
-            class="mockButton mockButton--action mockButton--filled mockButton--accent text-sm leading-5"
-            disabled={Boolean(createCollectionError)}
-            onclick={submitCreateCollection}
-          >
-            <span class="mockButtonLabel">Create Collection</span>
-          </button>
+        <div>
+          <TitleSubtitleStack class="mb-[7px]">
+            <Title title="Collection Type" variant="small" />
+            <Subtitle
+              id="new-tab-mockup-type-help"
+              text="Choose what the collection holds. The type can't be changed later."
+            />
+          </TitleSubtitleStack>
+          <OptionCardSelector
+            label="Collection Type"
+            items={collectionTypeOptions}
+            selectedId={createCollectionKind}
+            ariaDescribedby="new-tab-mockup-type-help"
+            onselect={(kind) => {
+              createCollectionKind = kind
+            }}
+          />
         </div>
       </div>
-    </dialog>
+    </Dialog>
   {/if}
 
   {#if reorderDrag}
@@ -1758,22 +1751,19 @@
     color: var(--ui-muted-text);
   }
 
-  /* ---- Sidebar header and button bar ---- */
+  /* ---- Sidebar header and button bar, copied from SidebarHeader and SidebarButtonBar ---- */
 
-  /* The 2px left margin is the live sidebar's content inset; the separator below spans the sidebar. */
+  /* 35px lines the separator up with the bottom border of the collection screen header bar beside the sidebar; every
+     sidebar mode shares this height. The 2px left margin is the live sidebar's content inset, while the separator
+     below spans the sidebar. */
   .sidebarHeader {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: 6px;
-    min-height: 40px;
+    min-height: 35px;
     margin-left: 2px;
     padding: 0 4px 0 10px;
-  }
-
-  /* A collection title lines up with the 36px collection screen header bar beside the sidebar. */
-  .sidebarHeader[data-screen-header='true'] {
-    min-height: 35px;
   }
 
   .sidebarHeaderTitleGroup {
@@ -1785,32 +1775,25 @@
     font-weight: var(--font-weight-semibold);
   }
 
+  .sidebarHeaderTitle {
+    color: var(--ui-normal-text);
+  }
+
+  /* With the group's 4px gap, the margin gives the 8px icon-to-title spacing of work tabs and tree rows. */
   .sidebarHeaderTitleGroup :global(.sidebarHeaderIcon) {
     flex: none;
     margin-right: 4px;
     color: var(--ui-hoverable-icon-glyph);
   }
 
-  .sidebarHeaderTitle {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--ui-secondary-text);
-  }
-
-  .sidebarHeader[data-screen-header='true'] .sidebarHeaderTitle {
-    color: var(--ui-normal-text);
-  }
-
-  .sidebarSeparator {
-    flex: none;
-    border-top: 1px solid var(--ui-neutral-muted-border);
+  .sidebarHeader :global(.sidebarShowAll) {
+    height: 32px;
+    padding: 0 8px;
   }
 
   .sidebarButtonBar {
     display: flex;
-    flex: none;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     gap: 2px;
@@ -1819,246 +1802,15 @@
     padding: 4px 8px;
   }
 
-  /* Borderless dim icon button: a secondary glyph that brightens over the neutral action fill. */
-  .mockIconButton {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--cthulhu-ui-radius-control);
-    background: var(--ui-ghost-surface);
-    color: var(--ui-secondary-icon-glyph);
-    cursor: pointer;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-  }
-
-  .mockIconButton:is(:hover, :focus-visible) {
-    background: var(--ui-neutral-action-fill);
-    color: var(--ui-normal-text);
-  }
-
-  /* Dim icon buttons take the shared focus outline like every other control. */
-  .mockIconButton:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  /* ---- Outline buttons ---- */
-
-  .mockButton {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    min-width: 0;
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    background-color: var(--ui-ghost-surface);
-    color: var(--ui-hoverable-text);
-    cursor: pointer;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-  }
-
-  .mockButton:is(:hover, :focus-visible) {
-    background-color: var(--ui-neutral-subtle-action-hover-fill);
-    border-color: var(--ui-neutral-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  .mockButton:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  .mockButton :global(svg) {
-    flex: 0 0 auto;
-  }
-
-  .mockButton:disabled {
-    cursor: default;
-    opacity: 0.5;
-    pointer-events: none;
-  }
-
-  /* Filled actions keep a white foreground in both idle and interacted states. */
-  .mockButton--filled {
-    background-color: var(--ui-neutral-action-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .mockButton--filled:is(:hover, :focus-visible) {
-    background-color: var(--ui-neutral-action-hover-fill);
-  }
-
-  .mockButton--accent {
-    background-color: var(--ui-accent-action-fill);
-    border-color: var(--ui-accent-muted-border);
-  }
-
-  .mockButton--accent:is(:hover, :focus-visible) {
-    background-color: var(--ui-accent-action-hover-fill);
-    border-color: var(--ui-accent-muted-hover-border);
-  }
-
-  /* The dialog's 36px ghost close button keeps the stronger icon-button hover fill. */
-  .mockButton--close {
-    align-self: flex-start;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .mockButton--close:is(:hover, :focus-visible) {
-    background-color: var(--ui-neutral-action-fill);
-  }
-
-  .mockButton--action {
-    gap: 4px;
-    height: 40px;
-    max-width: 14rem;
-    padding: 0 14px;
-    overflow: hidden;
-    white-space: nowrap;
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .mockButton--icon {
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .mockButton--showAll {
-    gap: 4px;
-    height: 32px;
-    padding: 0 8px;
-    border: 0;
-    white-space: nowrap;
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .mockButtonLabel {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* ---- New Tab screen ---- */
+  /* ---- New Tab screen, copied from NewTabScreen and NewTabCollectionGrid ---- */
 
   .newTabScreen {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    overflow-y: auto;
     scrollbar-gutter: stable;
   }
 
-  .newTabContent {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 880px;
-    margin: 0 auto;
-    padding: 32px 24px;
-  }
-
-  .workspaceTitle {
-    min-width: 0;
-    margin-bottom: 16px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    letter-spacing: -0.03em;
-    font-weight: var(--font-weight-semibold);
-    color: var(--ui-normal-text);
-  }
-
-  .searchRow {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .searchField {
-    position: relative;
-    display: flex;
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* Text field shared by the search bar and the Create Collection name field. */
-  .textInput {
-    width: 100%;
-    min-width: 0;
-    height: 40px;
-    padding: 4px 14px;
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    background-color: var(--ui-neutral-field-surface);
-    color: var(--ui-normal-text);
-    font-weight: var(--font-weight-semibold);
-    transition:
-      color var(--ui-animation-duration-standard),
-      background-color var(--ui-animation-duration-standard),
-      border-color var(--ui-animation-duration-standard);
-  }
-
-  .textInput::placeholder {
-    color: var(--ui-muted-text);
-  }
-
-  .textInput::selection {
-    background-color: var(--ui-neutral-selection-surface);
-    color: var(--ui-normal-text);
-  }
-
-  /* Focus takes the shared outline; the danger border alone marks an invalid value. */
-  .textInput:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  .textInput[aria-invalid='true'] {
-    border-color: var(--ui-danger-strong-border);
-  }
-
-  /* The search text starts after the 16px icon and an 8px gap. */
-  .searchField .textInput {
-    padding-left: 38px;
-  }
-
-  /* The icon sits at the text's usual 14px inset past the 1px border, and brightens while the field has focus. */
-  .searchField :global(.searchIcon) {
-    position: absolute;
-    top: 50%;
-    left: 15px;
-    transform: translateY(-50%);
-    pointer-events: none;
-    color: var(--ui-muted-icon-glyph);
-    transition: color var(--ui-animation-duration-standard) ease;
-  }
-
-  .searchField:focus-within :global(.searchIcon) {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .newTabHint {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-top: 10px;
-    padding-left: 4px;
+  .newTabHint,
+  .newTabNoResults,
+  .newTabHiddenProjects {
     color: var(--ui-muted-text);
   }
 
@@ -2067,287 +1819,50 @@
     color: var(--ui-muted-icon-glyph);
   }
 
-  .newTabNoResults,
-  .newTabHiddenProjects {
-    margin-top: 22px;
+  .hiddenCollections {
+    border: 1px dashed var(--ui-neutral-muted-border);
+    border-radius: var(--cthulhu-ui-radius-card);
     color: var(--ui-muted-text);
   }
 
-  .projectSection {
-    position: relative;
-    margin-top: 22px;
-  }
-
-  .projectHeader {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 40px;
-    margin-bottom: 8px;
-  }
-
-  /* The 3px vertical padding gives the title line a ghost highlight 6px taller than the text; the -9px margin keeps
-     the grip glyph 5px outside the content edge. */
-  .draggableTitle {
-    display: flex;
-    align-items: baseline;
-    min-width: 0;
-    margin-right: auto;
-    margin-left: -9px;
-    padding: 3px 8px 3px 0;
-    border-radius: var(--cthulhu-ui-radius-control);
-    background-color: var(--ui-ghost-surface);
-    text-align: left;
-    cursor: grab;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      box-shadow var(--ui-animation-duration-standard) ease;
-  }
-
-  .draggableTitle:is(:hover, :focus-visible) {
-    background-color: var(--ui-neutral-normal-surface);
-  }
-
-  /* A dragged title shares the dragged-row fill and border; the inset border keeps the handle's size. */
-  .draggableTitle[data-dragging='true'] {
-    background-color: var(--ui-info-normal-surface);
-    box-shadow: inset 0 0 0 1px var(--ui-info-muted-border);
-  }
-
-  .draggableTitle:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  .draggableTitleGrip {
-    display: flex;
-    flex: none;
-    align-self: center;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 28px;
+  .hiddenCollections :global(.cthulhuUiIconCell) {
     color: var(--ui-muted-icon-glyph);
-    transition: color var(--ui-animation-duration-standard) ease;
   }
 
-  .draggableTitle:is(:hover, :focus-visible, [data-dragging='true']) .draggableTitleGrip {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .projectTitle {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: var(--font-weight-semibold);
-    color: var(--ui-normal-text);
-  }
-
-  /* ---- Project drop indicator: blue bars around Move Here, or one gray bar when the drop changes nothing ---- */
+  /* ---- Project drop indicator, copied from MoveHereIndicator ---- */
 
   .moveHere {
-    position: absolute;
-    right: 0;
-    left: 0;
-    top: -11px;
-    display: grid;
     grid-template-columns: minmax(24px, 1fr) auto minmax(24px, 1fr);
-    align-items: center;
-    transform: translateY(-50%);
-  }
-
-  .moveHere[data-after='true'] {
-    top: auto;
-    bottom: -11px;
-    transform: translateY(50%);
   }
 
   .moveHere[data-blocked='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .moveHereBar {
-    height: 10px;
-    border-radius: 999px;
+  .moveHere :global(.moveHereBar) {
     background: var(--ui-info-strong-border);
   }
 
-  .moveHere[data-blocked='true'] .moveHereBar {
+  .moveHere[data-blocked='true'] :global(.moveHereBar) {
     background: var(--ui-muted-icon-glyph);
   }
 
   .moveHereLabel {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
     height: 26px;
     min-width: 96px;
     padding: 0 10px;
+    border-radius: var(--cthulhu-ui-radius-control);
     white-space: nowrap;
     font-weight: var(--font-weight-semibold);
     color: var(--ui-normal-text);
   }
 
-  /* ---- Collection tiles ---- */
-
-  .tileGrid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .tileSlot {
-    position: relative;
-    min-width: 0;
-  }
-
-  /* Bordered card on a raised surface that brightens with its icon on hover and focus. */
-  .tile {
-    display: grid;
-    grid-template-columns: 34px 8px minmax(0, 1fr);
-    align-items: center;
-    width: 100%;
-    min-width: 0;
-    padding: 8px;
-    border: 1px solid var(--ui-neutral-muted-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    background-color: var(--ui-neutral-normal-surface);
-    color: var(--ui-hoverable-text);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-  }
-
-  /* The open indicator takes a trailing column sized to its label. */
-  .tile[data-open-in-tab='true'] {
-    grid-template-columns: 34px 8px minmax(0, 1fr) auto;
-  }
-
-  .tile:is(:hover, :focus-visible) {
-    background-color: var(--ui-neutral-action-fill);
-    border-color: var(--ui-neutral-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  /* A dragged tile takes the accent selection variant's dragged-row fill and border. */
-  .tile[data-dragging='true'] {
-    background-color: var(--ui-info-normal-surface);
-    border-color: var(--ui-info-muted-border);
-    color: var(--ui-normal-text);
-  }
-
-  .tileIconCell {
-    display: flex;
-    grid-column: 1;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    color: var(--ui-secondary-icon-glyph);
-    transition: color var(--ui-animation-duration-standard) ease;
-  }
-
-  .tile:is(:hover, :focus-visible, [data-dragging='true']) .tileIconCell {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .tileTextStack {
-    display: flex;
-    grid-column: 3;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .tileName {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .tileDetail {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--ui-muted-text);
-  }
-
-  .tileDetailText {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .separatorDot {
-    display: inline-block;
-    flex: 0 0 auto;
-    width: 3px;
-    height: 3px;
-    border-radius: 999px;
-    background: currentColor;
-  }
-
-  /* Green dot and label marking a collection that a work tab already shows. */
-  .openIndicator {
-    display: flex;
-    grid-column: 4;
-    align-items: center;
-    gap: 5px;
-    padding-left: 8px;
-    white-space: nowrap;
-    color: var(--ui-secondary-text);
-  }
-
-  .openIndicatorDot {
-    flex: none;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--ui-success-normal-text);
-  }
-
-  /* Dashed placeholder counting the collections a search hides; its border, padding, and 34px icon cell match a
-     tile's. */
-  .hiddenCollections {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 8px;
-    border: 1px dashed var(--ui-neutral-muted-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    color: var(--ui-muted-text);
-  }
-
-  .hiddenCollectionsIcon {
-    display: flex;
-    flex: 0 0 34px;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    color: var(--ui-muted-icon-glyph);
-  }
-
-  .hiddenCollectionsText {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* ---- Tile drop indicator: a tile-high chevron line centered in the 8px gap left of a tile or after the last ---- */
+  /* ---- Tile drop indicator, copied from DropIndicator: a tile-high chevron line centered in the 8px gap left of a
+     tile or after the last ---- */
 
   .tileDropIndicator {
     position: absolute;
@@ -2383,255 +1898,7 @@
     stroke: var(--ui-muted-icon-glyph);
   }
 
-  /* ---- Create Collection dialog, copied from Popup, Dialog, OptionCardSelector, and FloatingValidationMessage ---- */
-
-  /* Full-window native modal layer that centers the card 16px inside the viewport. */
-  .dialogLayer {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-modal);
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    margin: 0;
-    padding: 16px;
-    border: 0;
-    background: var(--ui-ghost-surface);
-    color: var(--ui-normal-text);
-  }
-
-  .dialogLayer[open] {
-    display: flex;
-  }
-
-  .dialogLayer::backdrop {
-    background: var(--ui-card-normal-shadow);
-  }
-
-  /* Overlay card: header, separator, fields, separator, and footer. The 18px top padding is for a header with a
-     subtitle. */
-  .dialogSurface {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 660px;
-    min-width: 0;
-    max-height: calc(100vh - 32px);
-    padding: 18px 0 16px;
-    border: 1px solid var(--ui-card-normal-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    background: var(--ui-card-overlay-surface);
-    box-shadow: 0 8px 12px var(--ui-card-normal-shadow);
-  }
-
-  /* A 40px icon cell beside the title and its wrapping subtitle, with the close button at the top right. */
-  .dialogHeader {
-    display: flex;
-    align-items: center;
-    column-gap: 12px;
-    min-width: 0;
-    padding: 0 20px 16px;
-  }
-
-  .dialogHeaderIcon {
-    display: flex;
-    flex: 0 0 40px;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .dialogHeaderText,
-  .fieldHeading {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .dialogTitle {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .dialogSubtitle,
-  .fieldHelp {
-    overflow-wrap: anywhere;
-    color: var(--ui-muted-text);
-  }
-
-  .dialogSeparator {
-    flex: none;
-    border-top: 1px solid var(--ui-neutral-muted-border);
-  }
-
-  /* Fields sit 32px from the card's sides: the dialog body's 16px inset plus the fields' own 16px padding. */
-  .dialogFields {
-    display: grid;
-    gap: 17px;
-    min-width: 0;
-    padding: 16px 32px;
-  }
-
-  .fieldHeading {
-    margin-bottom: 7px;
-  }
-
-  .fieldTitleRow {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .fieldTitle {
-    font-weight: var(--font-weight-semibold);
-    color: var(--ui-normal-text);
-  }
-
-  .dialogFooter {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
-    padding: 16px 16px 0;
-  }
-
-  /* Stacked single-choice cards: icon, text stack, and radio mark in one row, aligned with the label's line. */
-  .optionCards {
-    display: grid;
-    gap: 8px;
-  }
-
-  .optionCard {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) 17px;
-    align-items: start;
-    column-gap: 12px;
-    min-width: 0;
-    padding: 11px 14px 12px 12px;
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    color: var(--ui-hoverable-text);
-    text-align: left;
-    transition:
-      background-color var(--ui-animation-duration-fast) ease-out,
-      border-color var(--ui-animation-duration-fast) ease-out,
-      color var(--ui-animation-duration-fast) ease-out;
-  }
-
-  .optionCard:is(:hover, :focus-visible) {
-    background: var(--ui-neutral-subtle-action-hover-fill);
-    border-color: var(--ui-neutral-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  .optionCard:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  /* Choosing the selected option again does nothing, so it keeps the brighter accent colors while hovered. */
-  .optionCard[aria-pressed='true'] {
-    background: var(--ui-accent-action-hover-fill);
-    border-color: var(--ui-accent-muted-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  .optionCard :global(.optionCardIcon) {
-    margin-top: 1px;
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .optionCard:is(:hover, :focus-visible, [aria-pressed='true']) :global(.optionCardIcon) {
-    color: var(--ui-normal-text);
-  }
-
-  .optionCardText {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .optionCardLabel {
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .optionCardDescription {
-    color: var(--ui-secondary-text);
-    /* Avoids leaving a single word on a description's last line. */
-    text-wrap: pretty;
-    transition: color var(--ui-animation-duration-fast) ease-out;
-  }
-
-  .optionCard:is(:hover, :focus-visible, [aria-pressed='true']) .optionCardDescription {
-    color: var(--ui-hoverable-text);
-  }
-
-  /* Decorative 17px radio mark whose white center shows on the selected card. */
-  .optionCardRadio {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 17px;
-    height: 17px;
-    margin-top: 2px;
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: 50%;
-  }
-
-  .optionCardRadio::after {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    content: '';
-  }
-
-  .optionCard[aria-pressed='true'] .optionCardRadio {
-    border-color: var(--ui-accent-normal-border);
-  }
-
-  .optionCard[aria-pressed='true'] .optionCardRadio::after {
-    background: var(--ui-normal-text);
-  }
-
-  .validationAnchor {
-    position: relative;
-  }
-
-  /* Danger row floating 2px below the field, tinted toward the danger border. */
-  .validationMessage {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    z-index: var(--z-overlay);
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    margin-top: 2px;
-    padding: 0 12px;
-    border-radius: var(--cthulhu-ui-radius-control);
-    background: color-mix(in oklch, var(--ui-card-solid-surface) 76%, var(--ui-danger-strong-border));
-    box-shadow: 0 8px 18px var(--ui-card-normal-shadow);
-    white-space: nowrap;
-    color: var(--ui-normal-text);
-  }
-
-  .validationMessage :global(.validationMessageIcon) {
-    flex: none;
-    color: var(--ui-danger-icon-glyph);
-  }
-
-  /* ---- Drag ghost ---- */
+  /* ---- Drag ghost, copied from PromptDragGhost ---- */
 
   .dragGhost {
     position: fixed;
