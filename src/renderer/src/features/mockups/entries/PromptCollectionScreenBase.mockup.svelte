@@ -1,74 +1,93 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte'
+  import type { Action } from 'svelte/action'
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import {
-    AlertCircle,
-    Ban,
-    Check,
     Archive,
     ArrowRight,
     ArrowUpToLine,
-    Clock,
+    Ban,
+    Check,
     ChevronDown,
     ChevronRight,
-    ChevronUp,
     ChevronsDownUp,
     ChevronsUpDown,
     CircleCheckBig,
     CircleDashed,
-    ClipboardCheck,
+    Clock,
     Copy,
-    Eye,
-    EyeOff,
+    CopyMinus,
     FileText,
     Folder,
     FolderCog,
     FolderOpen,
     GripVertical,
-    Icon as CustomIcon,
     Layers,
     LayoutGrid,
     ListTodo,
     Maximize2,
     MoreHorizontal,
+    Notebook,
     NotebookPen,
     Pencil,
     Play,
     Plus,
+    Scissors,
     Search,
     Settings,
     Trash2,
-    Zap,
-    X,
-    type LucideIcon,
-    type LucideIconData
+    type LucideIcon
   } from '@lucide/svelte'
   import * as monaco from 'monaco-editor'
   import { estimateTokenCount } from 'tokenx'
+  import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
+  import ButtonBar from '@renderer/common/cthulhu-ui/buttons/ButtonBar.svelte'
+  import CopyButton from '@renderer/common/cthulhu-ui/buttons/CopyButton.svelte'
+  import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
+  import IconButtonBar from '@renderer/common/cthulhu-ui/buttons/IconButtonBar.svelte'
+  import InlineTextButton from '@renderer/common/cthulhu-ui/buttons/InlineTextButton.svelte'
+  import SplitIconButton from '@renderer/common/cthulhu-ui/buttons/SplitIconButton.svelte'
+  import ToolbarButton from '@renderer/common/cthulhu-ui/buttons/ToolbarButton.svelte'
+  import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
+  import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
+  import ManagementDialog from '@renderer/common/cthulhu-ui/dialogs/ManagementDialog.svelte'
+  import DropdownPopupSimple, {
+    type DropdownPopupItem
+  } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupSimple.svelte'
+  import type { DropdownPopupMoreOptionsItem } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupMoreOptions.svelte'
+  import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
+  import SelectionIndicator from '@renderer/common/cthulhu-ui/forms/SelectionIndicator.svelte'
+  import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
+  import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
+  import IndentGuideGutter from '@renderer/common/cthulhu-ui/layout/IndentGuideGutter.svelte'
+  import PageHeader from '@renderer/common/cthulhu-ui/layout/PageHeader.svelte'
   import ResizeSash from '@renderer/common/cthulhu-ui/layout/ResizeSash.svelte'
+  import RotatingChevron from '@renderer/common/cthulhu-ui/layout/RotatingChevron.svelte'
+  import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
+  import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
+  import SeparatorDot from '@renderer/common/cthulhu-ui/layout/SeparatorDot.svelte'
+  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
+  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
+  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import ButtonBarSelector from '@renderer/common/cthulhu-ui/selectors/ButtonBarSelector.svelte'
+  import type { ManagementSelectorPanelItem } from '@renderer/common/cthulhu-ui/selectors/ManagementSelectorPanel.svelte'
+  import type { SimpleSelectorButtonItem } from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButton.svelte'
+  import SimpleSelectorButtonWithIntegratedButton from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButtonWithIntegratedButton.svelte'
+  import CopyLayersIcon from '@renderer/common/icons/CopyLayersIcon.svelte'
+  import NotebookXIcon from '@renderer/common/icons/NotebookXIcon.svelte'
 
-  // Standalone snapshot of a work tab's collection screen beside its Tab Collection Sidebar: all fixtures,
-  // controls, and mutations live here. Only third-party Svelte/icons/Monaco/token counting, the host's
-  // palette/theme, and the shared ResizeSash are reused. Editor sizing uses application defaults.
-  // Snapshot: project breadcrumb, sidebar status accordion and prompt tree with scroll-follow selection,
-  // attached notes, arrow-key field navigation, shared wheel scrolling, and drag/drop between both panes.
-  // No workspace, IPC, settings, or domain mutations are used; Show All and Open in editor are inert.
+  // Visual baseline of a work tab's Prompt Collection Screen beside its Tab Collection Sidebar, without the title bar.
+  // Controls, menus, and dialogs are composed from the shared cthulhu-ui components and common icons, as the live ones
+  // are. Feature components outside cthulhu-ui are recreated locally: the sidebar header and status accordion, prompt-tree
+  // rows, the collection header bar, task, note, and category cards, the Add Task divider, attached notes, the template,
+  // category-management, and rename dialog contents, drop indicators, the drag ghost, and the find widget. Plain scroll
+  // containers with styled native scrollbars stand in for the live virtual windows. Editors are real Monaco instances. Collection data, copy and status workflows, note separation, drag/drop between both panes,
+  // scroll-follow selection, and find are simulated with sample data. No preload, IPC, shell, domain, or feature imports;
+  // Show All, the project breadcrumb segment, and Open in editor are inert.
+
   const NO_TEMPLATE_LABEL = 'No template'
-  /** Lucide notebook-pen with its lower-right corner opened for a delete mark, matching the live NotebookX icon. */
-  const notebookXIcon: LucideIconData = {
-    name: 'notebook-x',
-    node: [
-      ['path', { d: 'M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7' }],
-      ['path', { d: 'M2 6h4' }],
-      ['path', { d: 'M2 10h4' }],
-      ['path', { d: 'M2 14h4' }],
-      ['path', { d: 'M2 18h4' }],
-      ['path', { d: 'M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z' }],
-      ['path', { d: 'm17 17 5 5' }],
-      ['path', { d: 'm22 17-5 5' }]
-    ]
-  }
   const TEMPLATE_NOT_SELECTED_LABEL = 'Not selected'
+  const DAY_MS = 86_400_000
 
   const MockPromptStatus = {
     Todo: 'Todo',
@@ -79,102 +98,97 @@
   } as const
   type MockPromptStatus = (typeof MockPromptStatus)[keyof typeof MockPromptStatus]
 
-  const statusItems = [
-    { id: MockPromptStatus.Todo, label: 'Todo', detail: 'Move back to active todo status', icon: CircleDashed },
-    { id: MockPromptStatus.InProgress, label: 'In Progress', detail: 'Mark this prompt as underway', icon: Play },
-    { id: MockPromptStatus.Backlog, label: 'Backlog', detail: 'Save this prompt for future work', icon: Clock },
-    { id: MockPromptStatus.Completed, label: 'Complete', selectedLabel: 'Completed', detail: 'Move this prompt to completed', icon: Check },
-    { id: MockPromptStatus.Archived, label: 'Archived', detail: 'Archived prompts must be restored to another status', icon: Archive }
+  /** Completed and Archived entries are finalized: they order by finalization time and cannot be reordered. */
+  const isFinalStatus = (status: MockPromptStatus) =>
+    status === MockPromptStatus.Completed || status === MockPromptStatus.Archived
+
+  /** Status name shown in copy confirmations. */
+  const getStatusLabel = (status: MockPromptStatus) =>
+    status === MockPromptStatus.InProgress ? 'In Progress' : status
+
+  /** One-click transition integrated into the status control. */
+  type MockQuickStatusAction = {
+    icon: LucideIcon
+    label: string
+    hoverVariant: 'neutral' | 'success'
+    status: MockPromptStatus
+  }
+
+  /** Status choice with its quick transitions, mirroring the live status presentation. */
+  type MockStatusItem = SimpleSelectorButtonItem & {
+    id: MockPromptStatus
+    omitFromMenu?: boolean
+    forwardAction?: MockQuickStatusAction
+    backwardAction?: MockQuickStatusAction
+  }
+
+  const completeAction: MockQuickStatusAction = {
+    icon: Check,
+    label: 'Complete task',
+    hoverVariant: 'success',
+    status: MockPromptStatus.Completed
+  }
+
+  const statusItems: MockStatusItem[] = [
+    {
+      id: MockPromptStatus.Todo,
+      forwardAction: completeAction,
+      backwardAction: { icon: Clock, label: 'Move task to Backlog', hoverVariant: 'neutral', status: MockPromptStatus.Backlog },
+      label: 'Todo',
+      selectedLabel: 'Todo',
+      detail: 'Move back to active todo status',
+      icon: CircleDashed,
+      iconClass: 'base-status-option-icon-todo',
+      variant: 'todo'
+    },
+    {
+      id: MockPromptStatus.InProgress,
+      forwardAction: completeAction,
+      backwardAction: { icon: CircleDashed, label: 'Set task to Todo', hoverVariant: 'neutral', status: MockPromptStatus.Todo },
+      label: 'In Progress',
+      detail: 'Mark this task as underway',
+      icon: Play,
+      iconClass: 'base-status-option-icon-in-progress',
+      tone: 'warning',
+      variant: 'in-progress'
+    },
+    {
+      id: MockPromptStatus.Backlog,
+      forwardAction: { icon: CircleDashed, label: 'Set task to Todo', hoverVariant: 'neutral', status: MockPromptStatus.Todo },
+      label: 'Backlog',
+      detail: 'Save this task for future work',
+      icon: Clock,
+      iconClass: 'base-status-option-icon-todo',
+      variant: 'todo'
+    },
+    {
+      id: MockPromptStatus.Completed,
+      backwardAction: { icon: CircleDashed, label: 'Uncomplete task', hoverVariant: 'neutral', status: MockPromptStatus.Todo },
+      label: 'Complete',
+      selectedLabel: 'Completed',
+      detail: 'Move this task to completed',
+      icon: Check,
+      iconClass: 'base-status-option-icon-completed',
+      tone: 'success',
+      variant: 'completed'
+    },
+    {
+      id: MockPromptStatus.Archived,
+      omitFromMenu: true,
+      label: 'Archived',
+      detail: 'Archived tasks must be restored to another status',
+      icon: Archive,
+      variant: 'archived'
+    }
   ]
+  const getStatusItem = (status: MockPromptStatus) => statusItems.find((item) => item.id === status)!
+  /** Archived stays out of the menu; the separate archive action reaches it. */
+  const getStatusMenuItems = (status: MockPromptStatus) =>
+    statusItems.filter((item) => item.id !== status && !item.omitFromMenu)
 
-  /** Opening point of the open menu: the cursor, or the trigger's left edge and middle for keyboard opening. */
-  let menuPoint = { x: 0, y: 0 }
-  /** Records where a menu opens; context menus open slightly right of the cursor like the live dropdowns. */
-  const captureMenuPoint = (event: MouseEvent, anchor: HTMLElement, isContextMenu = false) => {
-    const rect = anchor.getBoundingClientRect()
-    menuPoint = event.detail === 0 && !isContextMenu
-      ? { x: rect.left, y: rect.top + rect.height / 2 }
-      : { x: event.clientX + (isContextMenu ? 4 : 0), y: event.clientY }
-  }
-  /** Closes every local popup menu. */
-  const closeMenus = () => {
-    statusMenuId = null
-    deleteMenuId = null
-    noteMenuId = null
-    isCollectionActionsOpen = false
-    categoryMenu = null
-  }
-
-  // Side effect: portal the local popup, size it to its content, and center its first item on the opening point.
-  const mountMockMenu = (node: HTMLElement, options: { anchor: HTMLElement; isContextMenu?: boolean }) => {
-    const { anchor, isContextMenu = false } = options
-    document.body.appendChild(node)
-    const point = menuPoint
-    const menu = node.getBoundingClientRect()
-    node.style.left = `${Math.max(16, Math.min(point.x, window.innerWidth - menu.width - 16))}px`
-    node.style.top = `${Math.max(16, Math.min(point.y - 25, window.innerHeight - menu.height - 8))}px`
-    const dismiss = (event: PointerEvent) => {
-      if (node.contains(event.target as Node)) return
-      // Toggle triggers close from their own click; context menus also close on a left press over their row.
-      if (anchor.contains(event.target as Node) && !(isContextMenu && event.button === 0)) return
-      closeMenus()
-    }
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        if (anchor instanceof HTMLButtonElement) anchor.focus()
-        else anchor.querySelector('button')?.focus()
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-      event.preventDefault()
-      const items = [...node.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-      const index = items.indexOf(document.activeElement as HTMLButtonElement)
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-        : (index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length
-      items[next]?.focus()
-    }
-    const preventBackgroundScroll = (event: Event) => {
-      if (!node.contains(event.target as Node)) event.preventDefault()
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', keydown)
-    document.addEventListener('wheel', preventBackgroundScroll, { passive: false })
-    return { destroy: () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', keydown)
-      document.removeEventListener('wheel', preventBackgroundScroll)
-      node.remove()
-    } }
-  }
-  let deleteAnchor = $state<HTMLElement | null>(null)
-  let statusAnchor = $state<HTMLElement | null>(null)
-  const toggleStatusMenu = (prompt: MockPrompt, event: MouseEvent) => {
-    const isOpen = statusMenuId === prompt.id
-    closeMenus()
-    if (isOpen) return
-    statusAnchor = (event.currentTarget as HTMLElement).parentElement
-    captureMenuPoint(event, statusAnchor!)
-    statusMenuId = prompt.id
-  }
-
-  type MockIconButtonOptions = {
-    active?: boolean
-    ariaExpanded?: boolean
-    ariaHaspopup?: 'menu'
-    ariaPressed?: boolean
-    baseVariant?: 'normal' | 'dim' | 'muted'
-    borderless?: boolean
-    disabled?: boolean
-    hoverVariant?: 'neutral' | 'accent' | 'success' | 'danger' | 'glyph'
-    iconClass?: string
-    /** Custom Lucide glyph for actions such as notebook deletion. */
-    customIcon?: LucideIconData
-    iconSize?: number
-    onclick?: (event: MouseEvent) => void
-    size?: 'default' | 'compact' | 'compact-large-icon' | 'tiny' | 'sidebar-rail'
-    testId?: string
-  }
-
+  /** Monaco-backed text: a task or note body, an attached note, or a category's Initial Prompt Text draft. */
   type MockDocument = {
+    documentKind: 'entry' | 'attached-note' | 'category-draft'
     fixedHeightPx?: number
     id: string
     minLines?: number
@@ -182,82 +196,112 @@
   }
 
   type MockAttachedNote = MockDocument & {
+    documentKind: 'attached-note'
     visible: boolean
     isEdited: boolean
     modifiedLabel: string
   }
 
+  type MockTemplateState = 'not-selected' | 'no-template' | 'selected'
+
+  /** A task or a standalone note; notes have no copy, template, or attached-note actions. */
   type MockPrompt = MockDocument & {
+    documentKind: 'entry'
+    isNote: boolean
     note?: MockAttachedNote
     title: string
+    /** Display title while the title is blank: New Task or New Note. */
+    fallbackTitle: string
     categoryId: string
-    templateLabel: string
     modifiedLabel: string
     finalizedAt: number | null
     status: MockPromptStatus
-    templateIds: string[]
-    templateState: 'not-selected' | 'no-template' | 'selected'
+    templateId: string | null
+    templateState: MockTemplateState
     isEdited: boolean
   }
 
   type MockTemplate = {
     id: string
     title: string
-    text?: string
+    text: string
   }
 
-  type MockTemplateGroup = {
+  type MockTemplateCategory = {
     id: string
     title: string
     templates: MockTemplate[]
-    children: MockTemplateGroup[]
+  }
+
+  /** Template collection: uncategorized templates, then one level of categories. */
+  type MockTemplateCollection = {
+    id: string
+    title: string
+    templates: MockTemplate[]
+    categories: MockTemplateCategory[]
   }
 
   type MockCategory = {
     id: string
     title: string
     shortDescription: string
-    description: string
+    /** Text that new tasks and notes in this category start with. */
+    initialPromptText: string
     prompts: MockPrompt[]
     collapsed?: boolean
   }
 
   type MockCategoryDraft = MockDocument & {
+    documentKind: 'category-draft'
     title: string
     shortDescription: string
     hasInteracted: boolean
   }
 
+  type MockPromptOptions = Partial<
+    Pick<MockPrompt, 'isNote' | 'isEdited' | 'modifiedLabel' | 'finalizedAt' | 'note' | 'templateId' | 'templateState'>
+  >
+
   const createPrompt = (
     id: string,
     title: string,
     categoryId: string,
-    templateLabel: string,
     text: string,
     status: MockPromptStatus = MockPromptStatus.Todo,
-    appearance: Partial<Pick<MockPrompt, 'isEdited' | 'modifiedLabel' | 'finalizedAt' | 'note'>> = {}
+    options: MockPromptOptions = {}
   ): MockPrompt => ({
+    documentKind: 'entry',
     id,
+    isNote: false,
     title,
+    fallbackTitle: options.isNote ? 'New Note' : 'New Task',
     categoryId,
-    templateLabel,
     modifiedLabel: 'Updated today',
     isEdited: false,
-    finalizedAt: status === 'Completed' || status === 'Archived' ? Date.now() : null,
+    finalizedAt: isFinalStatus(status) ? Date.now() : null,
     status,
-    templateIds:
-      templateLabel === 'Draft Implementation Plan' ? ['draft-implementation-plan'] : [],
-    templateState:
-      templateLabel === TEMPLATE_NOT_SELECTED_LABEL
-        ? 'not-selected'
-        : templateLabel === NO_TEMPLATE_LABEL
-          ? 'no-template'
-          : 'selected',
+    templateId: null,
+    templateState: options.templateId ? 'selected' : 'not-selected',
     text,
-    ...appearance
+    ...options
   })
 
-  const templateCollections: MockTemplateGroup[] = [
+  const createAttachedNote = (
+    id: string,
+    text: string,
+    options: Partial<Pick<MockAttachedNote, 'visible' | 'isEdited' | 'modifiedLabel'>> = {}
+  ): MockAttachedNote => ({
+    documentKind: 'attached-note',
+    id,
+    text,
+    minLines: 1,
+    visible: true,
+    isEdited: false,
+    modifiedLabel: 'Updated today',
+    ...options
+  })
+
+  const templateCollections: MockTemplateCollection[] = [
     {
       id: 'product-templates',
       title: 'Product Templates',
@@ -265,112 +309,54 @@
         { id: 'turn-notes-into-requirements', title: 'Turn Notes into Requirements', text: 'Turn these notes into specific requirements and acceptance criteria.\n\n[[PROMPT_TEXT]]' },
         { id: 'draft-implementation-plan', title: 'Draft Implementation Plan', text: 'Create a repository-grounded implementation plan.\n\n[[PROMPT_TEXT]]\n\nInclude focused validation for each step.' }
       ],
-      children: [
+      categories: [
         {
           id: 'implementation-templates',
           title: 'Implementation',
           templates: [
             { id: 'implement-approved-change', title: 'Implement Approved Change', text: 'Implement this approved change using the repository conventions.\n\n[[PROMPT_TEXT]]\n\nRun the relevant checks and report the outcome.' },
             { id: 'add-regression-coverage', title: 'Add Regression Coverage', text: 'Add focused regression coverage for the following behavior.\n\n[[PROMPT_TEXT]]' }
-          ],
-          children: []
+          ]
         }
       ]
     },
     {
       id: 'review-templates',
       title: 'Review Templates',
-      templates: [{ id: 'review-completed-change', title: 'Review Completed Change', text: 'Review the following change for concrete defects.\n\n[[PROMPT_TEXT]]\n\nInclude file locations and reproduction steps for each finding.' }],
-      children: [
+      templates: [
+        { id: 'review-completed-change', title: 'Review Completed Change', text: 'Review the following change for concrete defects.\n\n[[PROMPT_TEXT]]\n\nInclude file locations and reproduction steps for each finding.' }
+      ],
+      categories: [
         {
           id: 'handoff-templates',
           title: 'Handoff',
           templates: [
             { id: 'prepare-final-handoff', title: 'Prepare Final Handoff', text: 'Summarize the outcome, changed files, and verification results.\n\n[[PROMPT_TEXT]]' },
             { id: 'update-developer-docs', title: 'Update Developer Documentation', text: 'Update the developer documentation for this change.\n\n[[PROMPT_TEXT]]' }
-          ],
-          children: []
+          ]
         }
       ]
     }
   ]
+  const allTemplates = templateCollections.flatMap((collection) => [
+    ...collection.templates,
+    ...collection.categories.flatMap((category) => category.templates)
+  ])
+  const getTemplateCount = (collection: MockTemplateCollection) =>
+    collection.templates.length + collection.categories.reduce((count, category) => count + category.templates.length, 0)
 
-  const getTemplateCount = (group: MockTemplateGroup): number =>
-    group.templates.length +
-    group.children.reduce((count, child) => count + getTemplateCount(child), 0)
+  /** Metadata label for a task's template decision. */
+  const getTemplateLabel = (prompt: MockPrompt) =>
+    prompt.templateState === 'not-selected'
+      ? TEMPLATE_NOT_SELECTED_LABEL
+      : (allTemplates.find((template) => template.id === prompt.templateId)?.title ?? NO_TEMPLATE_LABEL)
 
-  const getTemplates = (group: MockTemplateGroup): MockTemplate[] => [
-    ...group.templates,
-    ...group.children.flatMap(getTemplates)
-  ]
-
-  const collapsedTemplateCategoryIds = new SvelteSet<string>()
-  const selectedTemplateIds = new SvelteSet<string>()
-  let templateDialogPrompt = $state<MockPrompt | null>(null)
-  let templateDialogMode = $state<'select' | 'select-and-copy'>('select')
-
-  const openTemplateDialog = (
-    prompt: MockPrompt,
-    mode: 'select' | 'select-and-copy' = 'select'
-  ) => {
-    templateDialogPrompt = prompt
-    templateDialogMode = mode
-    collapsedTemplateCategoryIds.clear()
-    selectedTemplateIds.clear()
-    if (mode === 'select') {
-      const selectedTemplateId = prompt.templateIds[0]
-      if (selectedTemplateId) selectedTemplateIds.add(selectedTemplateId)
-    }
-  }
-
-  const closeTemplateDialog = () => {
-    templateDialogPrompt = null
-  }
-
-  const selectTemplate = (template: MockTemplate | null) => {
-    if (!templateDialogPrompt) return
-
-    if (templateDialogMode === 'select-and-copy') {
-      const prompt = templateDialogPrompt
-      closeTemplateDialog()
-      requestCopyPrompt(prompt, template)
-      return
-    }
-
-    if (!template) {
-      selectedTemplateIds.clear()
-      return
-    }
-
-    selectedTemplateIds.clear()
-    selectedTemplateIds.add(template.id)
-  }
-
-  /** Double-clicking an option in select mode applies it and copies immediately, like quick selection. */
-  const selectAndCopyTemplate = (template: MockTemplate | null) => {
-    if (!templateDialogPrompt) return
-    const prompt = templateDialogPrompt
-    closeTemplateDialog()
-    requestCopyPrompt(prompt, template)
-  }
-
-  const confirmTemplateSelections = () => {
-    if (!templateDialogPrompt) return
-    const selectedTemplates = templateCollections
-      .flatMap(getTemplates)
-      .filter((template) => selectedTemplateIds.has(template.id))
-
-    templateDialogPrompt.templateIds = selectedTemplates.map((template) => template.id)
-    templateDialogPrompt.templateLabel = selectedTemplates.length
-      ? selectedTemplates.map((template) => template.title).join(', ')
-      : NO_TEMPLATE_LABEL
-    templateDialogPrompt.templateState = selectedTemplates.length ? 'selected' : 'no-template'
-    closeTemplateDialog()
-  }
-
-  const toggleTemplateCategory = (categoryId: string) => {
-    if (collapsedTemplateCategoryIds.has(categoryId)) collapsedTemplateCategoryIds.delete(categoryId)
-    else collapsedTemplateCategoryIds.add(categoryId)
+  /** Text a copy writes: the task wrapped by its selected template, or the task as written. */
+  const getCopyText = (prompt: MockPrompt) => {
+    const template = prompt.templateState === 'selected'
+      ? allTemplates.find((item) => item.id === prompt.templateId)
+      : undefined
+    return template ? template.text.replaceAll('[[PROMPT_TEXT]]', prompt.text) : prompt.text
   }
 
   let rootPrompts = $state<MockPrompt[]>([
@@ -378,41 +364,57 @@
       'base-discovery',
       'Map the current implementation',
       'base-root',
-      TEMPLATE_NOT_SELECTED_LABEL,
       [
         'Inspect the existing implementation and summarize the relevant components, data flow, and tests.',
         '',
         'Call out constraints that the change must preserve.'
       ].join('\n'),
       MockPromptStatus.InProgress,
-      { note: {
-        id: 'base-discovery-note', minLines: 1, visible: true, isEdited: false,
-        modifiedLabel: 'Updated today',
-        text: '## Investigation notes\n\nThe collection screen owns the editing workflow; the sidebar handles navigation.\nKeep keyboard focus in the current editor when reordering prompts.'
-      } }
+      {
+        note: createAttachedNote(
+          'base-discovery-note',
+          '## Investigation notes\n\nThe collection screen owns the editing workflow; the sidebar handles navigation.\nKeep keyboard focus in the current editor when reordering tasks.'
+        )
+      }
     ),
     createPrompt(
       'base-requirements',
       'Turn notes into requirements',
       'base-root',
-      NO_TEMPLATE_LABEL,
       [
         'Convert the supplied product notes into a concise implementation checklist.',
         '',
         'Separate required behavior from optional polish.'
       ].join('\n'),
       MockPromptStatus.Todo,
-      { isEdited: true, note: {
-        id: 'base-requirements-note', minLines: 1, visible: false, isEdited: false,
-        modifiedLabel: 'Updated yesterday',
-        text: 'Confirm the acceptance criteria with the product owner.\nKeep optional polish out of the initial implementation.'
-      } }
+      {
+        isEdited: true,
+        templateState: 'no-template',
+        note: createAttachedNote(
+          'base-requirements-note',
+          'Confirm the acceptance criteria with the product owner.\nKeep optional polish out of the initial implementation.',
+          { visible: false, modifiedLabel: 'Updated yesterday' }
+        )
+      }
+    ),
+    createPrompt(
+      'base-kickoff-note',
+      'Kickoff decisions',
+      'base-root',
+      [
+        '## Decisions',
+        '',
+        '- Notification settings ship on the existing preferences page.',
+        '- Email digests stay out of scope for this release.',
+        '- Design review happens before the settings panel is wired up.'
+      ].join('\n'),
+      MockPromptStatus.Todo,
+      { isNote: true, modifiedLabel: 'Updated yesterday' }
     ),
     createPrompt(
       'base-plan',
       'Draft an implementation plan',
       'base-root',
-      'Draft Implementation Plan',
       [
         '## Implementation plan',
         '',
@@ -425,62 +427,72 @@
         'Return a checklist with concrete acceptance criteria.'
       ].join('\n'),
       MockPromptStatus.Todo,
-      { modifiedLabel: 'Updated yesterday' }
+      { templateId: 'draft-implementation-plan', modifiedLabel: 'Updated yesterday' }
     ),
     createPrompt(
       'base-review',
       'Review the completed change',
       'base-root',
-      NO_TEMPLATE_LABEL,
       [
         'Review the completed change for user-visible regressions, missing edge cases, and unnecessary complexity.',
         '',
         'Report only concrete findings.'
       ].join('\n'),
       MockPromptStatus.Completed,
-      { finalizedAt: Date.now() - 86_400_000, note: {
-        id: 'base-review-note', minLines: 1, visible: true, isEdited: false,
+      {
+        templateId: 'review-completed-change',
+        finalizedAt: Date.now() - DAY_MS,
         modifiedLabel: 'Updated yesterday',
-        text: 'Review complete. Keyboard navigation and category expansion verified.\nFollow-up: check the compact toolbar at smaller window widths.'
-      } }
+        note: createAttachedNote(
+          'base-review-note',
+          'Review complete. Keyboard navigation and category expansion verified.\nFollow-up: check the compact toolbar at smaller window widths.',
+          { modifiedLabel: 'Updated yesterday' }
+        )
+      }
     ),
     createPrompt(
       'base-docs',
       'Update developer documentation',
       'base-root',
-      NO_TEMPLATE_LABEL,
       [
         'Update the relevant developer documentation to match the implemented behavior.',
         '',
         'Keep the guidance specific to this repository.'
       ].join('\n'),
-      MockPromptStatus.Backlog
+      MockPromptStatus.Backlog,
+      { templateState: 'no-template' }
+    ),
+    createPrompt(
+      'base-ideas-note',
+      'Follow-up ideas',
+      'base-root',
+      'Per-channel quiet hours.\nA digest preview before saving.\nImport settings from another workspace member.',
+      MockPromptStatus.Backlog,
+      { isNote: true, modifiedLabel: 'Updated 3 days ago' }
     ),
     createPrompt(
       'base-handoff',
       'Prepare the final handoff',
       'base-root',
-      NO_TEMPLATE_LABEL,
       [
         'Prepare a short handoff with the outcome, changed files, and verification results.',
         '',
         'Mention any remaining risk explicitly.'
       ].join('\n'),
       MockPromptStatus.Archived,
-      { finalizedAt: Date.now() - 3 * 86_400_000 }
+      { templateId: 'prepare-final-handoff', finalizedAt: Date.now() - 3 * DAY_MS, modifiedLabel: 'Updated 4 days ago' }
     ),
     createPrompt(
       'base-audit',
       'Audit the current settings flow',
       'base-root',
-      NO_TEMPLATE_LABEL,
       [
         'Walk through the current settings flow and list every screen, field, and saved value.',
         '',
         'Note any field that saves without validation.'
       ].join('\n'),
       MockPromptStatus.Completed,
-      { finalizedAt: Date.now() - 2 * 86_400_000, modifiedLabel: 'Updated 2 days ago' }
+      { templateState: 'no-template', finalizedAt: Date.now() - 2 * DAY_MS, modifiedLabel: 'Updated 2 days ago' }
     )
   ])
 
@@ -489,25 +501,24 @@
       id: 'base-implementation',
       title: 'Implementation',
       shortDescription: 'Build approved product changes.',
-      description: 'Prompts used while implementing an approved product change.',
+      initialPromptText: 'Implement the following change using the existing architecture and shared UI components.\n\n',
       prompts: [
         createPrompt(
           'base-build',
           'Implement the approved change',
           'base-implementation',
-          NO_TEMPLATE_LABEL,
           [
             'Implement the approved change using the existing architecture and shared UI components.',
             '',
             'Keep the patch focused and preserve unrelated work in the tree.'
           ].join('\n'),
-          MockPromptStatus.InProgress
+          MockPromptStatus.InProgress,
+          { templateId: 'implement-approved-change' }
         ),
         createPrompt(
           'base-settings-api',
           'Wire the notification settings API',
           'base-implementation',
-          'Draft Implementation Plan',
           [
             'Add the notification settings endpoints behind the existing preferences service.',
             '',
@@ -518,42 +529,52 @@
           { isEdited: true }
         ),
         createPrompt(
+          'base-api-note',
+          'API contract notes',
+          'base-implementation',
+          'GET and PUT /api/preferences/notifications.\nUnknown channels return 422 with the field name.',
+          MockPromptStatus.Todo,
+          { isNote: true }
+        ),
+        createPrompt(
           'base-settings-panel',
           'Build the notification settings panel',
           'base-implementation',
-          NO_TEMPLATE_LABEL,
           [
             'Build the notification settings panel using the shared form controls.',
             '',
             'Disable Save until a field changes and show inline validation errors.'
           ].join('\n'),
           MockPromptStatus.Todo,
-          { modifiedLabel: 'Updated yesterday' }
+          { templateState: 'no-template', modifiedLabel: 'Updated yesterday' }
         )
-      ],
+      ]
     },
     {
       id: 'base-verification',
       title: 'Verification',
       shortDescription: 'Validate behavior and release readiness.',
-      description: 'Prompts for validating product behavior and preparing a release.',
+      initialPromptText: 'Verify the following behavior and report each concrete failure.\n\n',
       collapsed: true,
       prompts: [
-        createPrompt('base-regression', 'Add focused regression coverage',
-          'base-verification', NO_TEMPLATE_LABEL, 'Assert the visible user flow before implementation details.'),
-        createPrompt('base-backlog', 'Explore follow-up improvements',
-          'base-verification', TEMPLATE_NOT_SELECTED_LABEL, 'Collect follow-up ideas after validating the current change.', MockPromptStatus.Backlog),
-        createPrompt('base-completed', 'Verify the release checklist',
-          'base-verification', NO_TEMPLATE_LABEL, 'Confirm the release checklist matches the delivered behavior.', MockPromptStatus.Completed),
-        createPrompt('base-archived', 'Retire the earlier approach',
-          'base-verification', NO_TEMPLATE_LABEL, 'Keep the earlier design notes available for reference.', MockPromptStatus.Archived)
+        createPrompt('base-regression', 'Add focused regression coverage', 'base-verification',
+          'Assert the visible user flow before implementation details.', MockPromptStatus.Todo,
+          { templateId: 'add-regression-coverage' }),
+        createPrompt('base-backlog', 'Explore follow-up improvements', 'base-verification',
+          'Collect follow-up ideas after validating the current change.', MockPromptStatus.Backlog),
+        createPrompt('base-completed', 'Verify the release checklist', 'base-verification',
+          'Confirm the release checklist matches the delivered behavior.', MockPromptStatus.Completed,
+          { templateState: 'no-template' }),
+        createPrompt('base-archived', 'Retire the earlier approach', 'base-verification',
+          'Keep the earlier design notes available for reference.', MockPromptStatus.Archived,
+          { templateState: 'no-template', finalizedAt: Date.now() - 5 * DAY_MS })
       ]
     },
     {
       id: 'base-release',
       title: 'Release preparation',
       shortDescription: 'Ready for the next release cycle.',
-      description: 'Add release notes and handoff prompts here once verification is complete.',
+      initialPromptText: 'Prepare release notes for the following change.\n\n',
       prompts: []
     }
   ])
@@ -567,16 +588,9 @@
   let screenMode = $state<MockGroup>('Active')
   /** Project that owns this collection, shown first in the breadcrumb. */
   const projectName = 'Customer Portal'
+  /** Other collections in the project, which the rename dialog keeps names unique against. */
+  const otherCollectionNames = ['Release Planning', 'Support Follow-ups']
   let rootTitle = $state('Product Work')
-  let statusMenuId = $state<string | null>(null)
-  let deleteMenuId = $state<string | null>(null)
-  let noteMenuId = $state<string | null>(null)
-  let noteAnchor = $state<HTMLElement | null>(null)
-  /** Sidebar button-bar Selected Collection Actions menu. */
-  let isCollectionActionsOpen = $state(false)
-  let collectionActionsAnchor = $state<HTMLElement | null>(null)
-  /** Category context menu opened from one status tree's category row. */
-  let categoryMenu = $state<{ group: MockGroup; categoryId: string; anchor: HTMLElement } | null>(null)
   let findOpen = $state(false)
   let findQuery = $state('')
   let findIndex = $state(0)
@@ -585,8 +599,6 @@
   let viewport = $state<HTMLDivElement | null>(null)
   let viewportHeight = $state(0)
   let breadcrumbCategoryId = $state<string | null>(null)
-  let copiedPromptId = $state<string | null>(null)
-  let copyResetTimer: number | undefined
   const mountedEditors = new SvelteMap<string, monaco.editor.IStandaloneCodeEditor>()
   const editorFindDecorations = new SvelteMap<string, monaco.editor.IEditorDecorationsCollection>()
   // Local view states retain each editor's caret when a note or category is hidden.
@@ -601,7 +613,11 @@
   const finalizedPrompts = $derived(allPrompts.filter((prompt) => matchesGroup(prompt))
     .sort((left, right) => (right.finalizedAt ?? 0) - (left.finalizedAt ?? 0)))
   const breadcrumbCategory = $derived(isFinalMode ? null : categories.find((category) => category.id === breadcrumbCategoryId))
-  // Derived search sections follow the visible prompt order in the selected status group.
+  const getDisplayTitle = (prompt: MockPrompt) => prompt.title.trim() || prompt.fallbackTitle
+  const getCountLabel = (count: number) => `${count} ${count === 1 ? 'task' : 'tasks'}`
+
+  // ---- Find in Collection ----
+  // Derived search sections follow the visible entry order in the selected status group.
   const findSections = $derived.by(() => {
     const promptSections = (prompts: MockPrompt[]) => prompts.flatMap((prompt) => [
       { id: prompt.id, categoryId: prompt.categoryId, field: 'title', text: prompt.title },
@@ -641,7 +657,6 @@
     // Wait for a collapsed section's local editor to mount before revealing the exact match.
     window.requestAnimationFrame(() => {
       const target = document.getElementById(`base-card-${match.id}`)
-        ?? document.getElementById(`base-document-${match.id}`)
       target?.scrollIntoView({ block: 'center' })
       if (match.field === 'title') {
         const input = target?.querySelector('input')
@@ -664,14 +679,13 @@
   }
   // Side effect: focus the collection-wide find field when it appears.
   $effect(() => { if (findInput) { findInput.focus(); findInput.select() } })
-  // Side effect: query edits reveal the first result while preserving the find field's focus.
+  // Side effect: query edits restart at the first result without scrolling; Enter, F3, and the arrows navigate.
   $effect(() => {
     void findQuery
     void findMatches.length
     if (findOpen) untrack(() => {
       findIndex = 0
       findNavigated = false
-      revealFindMatch(0)
     })
   })
   // Side effect: decorate all mounted editor matches, including editors mounted by category expansion.
@@ -694,6 +708,7 @@
     const mirror = input.parentElement?.querySelector<HTMLElement>('.base-title-mirror')
     if (mirror) mirror.style.transform = `translateX(${-input.scrollLeft}px)`
   }
+  /** The breadcrumb names the category whose section starts above this point, 84px below the viewport top. */
   const updateBreadcrumb = () => {
     if (!viewport || isFinalMode) { breadcrumbCategoryId = null; return }
     const sampleY = viewport.getBoundingClientRect().top + 84
@@ -703,6 +718,8 @@
     }
     breadcrumbCategoryId = categoryId
   }
+
+  // ---- Status groups ----
   /** Each status group's last scroll offset, restored when the screen returns to that group. */
   const scrollTopByMode: Partial<Record<MockGroup, number>> = {}
   /** Status groups in visit order, used to leave a finalized group when its sidebar section is hidden. */
@@ -710,7 +727,6 @@
 
   /** Shows a status group and its sidebar section, then restores that group's scroll offset (live setScreenMode). */
   const setScreenMode = async (group: MockGroup) => {
-    closeMenus()
     if (isFinalGroup(group) && !shownFinalGroups[group]) {
       shownFinalGroups[group] = true
       toggledAccordionHeights = null
@@ -727,7 +743,7 @@
     // Side effect: restore the next group's offset after its rows replace the previous group's rows.
     await tick()
     if (viewport) viewport.scrollTop = scrollTopByMode[group] ?? 0
-    followCenterRow()
+    followMidlineRow()
     updateBreadcrumb()
   }
 
@@ -738,34 +754,72 @@
   }
   const visiblePrompts = (prompts: MockPrompt[], group: MockGroup = screenMode) =>
     prompts.filter((prompt) => matchesGroup(prompt, group))
+  const getCategoryPrompts = (categoryId: string) =>
+    categories.find((category) => category.id === categoryId)?.prompts ?? rootPrompts
   const removePrompt = (prompt: MockPrompt) => {
     rootPrompts = rootPrompts.filter((item) => item.id !== prompt.id)
     for (const category of categories) category.prompts = category.prompts.filter((item) => item.id !== prompt.id)
-    deleteMenuId = null
   }
+
+  // ---- Shared confirmation dialog ----
+  type MockConfirmation = {
+    title: string
+    subtitle?: string
+    description: string
+    confirmText: string
+    variant?: 'destructive' | 'informational'
+    icon?: LucideIcon
+    closeOnOutsideClick?: boolean
+    typedConfirmationAction?: string
+    onconfirm: () => void
+    oncancel?: () => void
+  }
+  /** Last requested confirmation; it stays set while the dialog animates closed. */
+  let confirmation = $state<MockConfirmation | null>(null)
+  let isConfirmationOpen = $state(false)
+  const openConfirmation = (next: MockConfirmation) => {
+    confirmation = next
+    isConfirmationOpen = true
+  }
+
+  /** Blank entries delete immediately; others confirm first, like the live title row. */
   const requestPromptDelete = (prompt: MockPrompt) => {
     if (!prompt.title.trim() && !prompt.text.trim()) { removePrompt(prompt); return }
-    confirmation = { title: 'Delete Prompt', description: 'Are you sure you want to permanently delete this prompt?',
-      submit: 'Delete', confirm: () => removePrompt(prompt) }
+    const itemLabel = prompt.isNote ? 'Note' : 'Task'
+    openConfirmation({
+      title: `Delete ${itemLabel}`,
+      description: `Are you sure you want to permanently delete this ${itemLabel.toLowerCase()}?`,
+      confirmText: 'Delete',
+      onconfirm: () => removePrompt(prompt)
+    })
   }
-  /** Inserts a blank prompt in the displayed workflow and returns it. */
-  const addPrompt = (category?: MockCategory, afterId?: string): MockPrompt => {
+
+  /** Inserts a blank task or note in the displayed workflow, starting with its category's initial text. */
+  const addPrompt = (category?: MockCategory, afterId?: string, isNote = false): MockPrompt => {
     const prompts = category ? category.prompts : rootPrompts
-    const prompt = createPrompt(window.crypto.randomUUID(), '', category?.id ?? 'base-root', TEMPLATE_NOT_SELECTED_LABEL, '',
-      screenMode === 'Backlog' ? MockPromptStatus.Backlog : MockPromptStatus.Todo)
+    const prompt = createPrompt(window.crypto.randomUUID(), '', category?.id ?? 'base-root', category?.initialPromptText ?? '',
+      screenMode === 'Backlog' ? MockPromptStatus.Backlog : MockPromptStatus.Todo, { isNote })
     prompts.splice(afterId ? prompts.findIndex((item) => item.id === afterId) + 1 : 0, 0, prompt)
     return prompt
   }
 
-  /** Divider creation selects the new prompt, keeps it in view, and focuses its body (the default new-prompt focus). */
-  const addPromptFromDivider = async (category?: MockCategory, afterId?: string) => {
-    const prompt = addPrompt(category, afterId)
+  /** Focuses a new entry's body with the caret after its initial text, unless the user focused elsewhere meanwhile. */
+  const focusNewPrompt = (prompt: MockPrompt, focusedBeforeCreation: Element | null) => {
+    const focused = document.activeElement
+    if (focused && focused !== document.body && focused !== focusedBeforeCreation) return
+    focusEditorAtEdge(mountedEditors.get(prompt.id), 'end')
+  }
+
+  /** Divider creation selects the new entry, keeps it in view, and focuses its body. */
+  const addPromptFromDivider = async (category?: MockCategory, afterId?: string, isNote = false) => {
+    const focusedBeforeCreation = document.activeElement
+    const prompt = addPrompt(category, afterId, isNote)
     selection = { kind: 'prompt', id: prompt.id }
     isSelectionManual = true
     // Side effect: wait for the new card and its Monaco editor to mount before focusing it.
     await tick()
     revealInScreenMinimal(document.getElementById(`base-card-${prompt.id}`))
-    mountedEditors.get(prompt.id)?.focus()
+    focusNewPrompt(prompt, focusedBeforeCreation)
   }
 
   // ---- Screen selection mirrored by the sidebar tree ----
@@ -774,27 +828,31 @@
   let selection = $state<MockSelection>({ kind: 'header' })
   /** Tree, breadcrumb, and creation selections hold until the user scrolls the screen again. */
   let isSelectionManual = false
-  /** Replays the prompt rail's violet wash after a tree click. */
+  /** Replays the task rail's violet wash after a tree click. */
   let navigationHighlight = $state<{ promptId: string; generation: number } | null>(null)
   let navigationHighlightGeneration = 0
-  /** Live reveal offsets: prompts sit 300px below the viewport top and categories 80px. */
-  const PROMPT_VERTICAL_BIAS_PX = 300
+  /** Live reading midline: 35% down the viewport, used by scroll tracking and task navigation. */
+  const MIDLINE_RATIO = 0.35
+  /** Midline placement never leaves less than 10% of the viewport above a row. */
+  const MIDLINE_MINIMUM_TOP_RATIO = 0.1
+  /** Every placement keeps at least 20px above the row. */
+  const MINIMUM_ROW_TOP_OFFSET_PX = 20
+  /** Categories open 80px below the viewport top. */
   const CATEGORY_TOP_OFFSET_PX = 80
 
-  /** Selects the header near the top, otherwise the header, category, or prompt card nearest the viewport center. */
-  const followCenterRow = () => {
+  /** Selects the header near the top, otherwise the header, category, or card under the reading midline. */
+  const followMidlineRow = () => {
     if (!viewport) return
     if (viewport.scrollTop < 1) {
       selection = { kind: 'header' }
       return
     }
-    const viewportRect = viewport.getBoundingClientRect()
-    const centerY = viewportRect.top + viewport.clientHeight / 2
+    const midlineY = viewport.getBoundingClientRect().top + viewport.clientHeight * MIDLINE_RATIO
     let nearest: HTMLElement | null = null
     let nearestDistance = Number.POSITIVE_INFINITY
     for (const row of viewport.querySelectorAll<HTMLElement>('[data-follow-row]')) {
       const rect = row.getBoundingClientRect()
-      const distance = centerY < rect.top ? rect.top - centerY : centerY > rect.bottom ? centerY - rect.bottom : 0
+      const distance = midlineY < rect.top ? rect.top - midlineY : midlineY > rect.bottom ? midlineY - rect.bottom : 0
       if (distance < nearestDistance) {
         nearest = row
         nearestDistance = distance
@@ -807,11 +865,11 @@
     else if (kind === 'prompt' || kind === 'category') selection = { kind, id }
   }
 
-  /** User scrolling releases a held selection and follows the centered row again. */
+  /** User scrolling releases a held selection and follows the midline row again. */
   const releaseManualSelection = () => {
     if (!isSelectionManual) return
     isSelectionManual = false
-    followCenterRow()
+    followMidlineRow()
   }
 
   // Side effect: wheel input and presses on the screen's own scrollbar count as user scrolling.
@@ -829,13 +887,26 @@
     }
   }
 
-  /** Places a row with the live vertical-bias rule: the bias, reduced to center a tall row, but at least 20px. */
-  const revealInScreen = (element: HTMLElement | null, verticalBiasPx: number) => {
+  /** Places a row at its preferred top offset, reduced to center a tall row, but at least 20px from the top. */
+  const placeRowInScreen = (element: HTMLElement | null, getPreferredTopPx: (viewportHeightPx: number, rowHeightPx: number) => number) => {
     if (!element || !viewport) return
     const rect = element.getBoundingClientRect()
-    const bias = Math.max(20, Math.min(verticalBiasPx, (viewport.clientHeight - rect.height) / 2))
-    viewport.scrollTop += rect.top - viewport.getBoundingClientRect().top - bias
+    const viewportHeightPx = viewport.clientHeight
+    const topPx = Math.max(
+      MINIMUM_ROW_TOP_OFFSET_PX,
+      Math.min(getPreferredTopPx(viewportHeightPx, rect.height), (viewportHeightPx - rect.height) / 2)
+    )
+    viewport.scrollTop += rect.top - viewport.getBoundingClientRect().top - topPx
   }
+
+  /** Centers a card on the reading midline, held at least 10% of the viewport below the top. */
+  const revealPromptInScreen = (element: HTMLElement | null) =>
+    placeRowInScreen(element, (viewportHeightPx, rowHeightPx) =>
+      Math.max(viewportHeightPx * MIDLINE_RATIO - rowHeightPx / 2, viewportHeightPx * MIDLINE_MINIMUM_TOP_RATIO))
+
+  /** Aligns a category card 80px below the viewport top. */
+  const revealCategoryInScreen = (element: HTMLElement | null) =>
+    placeRowInScreen(element, () => CATEGORY_TOP_OFFSET_PX)
 
   /** Scrolls only far enough to show the nearer edge of a row. */
   const revealInScreenMinimal = (element: HTMLElement | null) => {
@@ -848,13 +919,12 @@
 
   /** Returns the screen and tree to the collection header. */
   const goToTop = () => {
-    closeMenus()
     selection = { kind: 'header' }
     isSelectionManual = true
     viewport?.scrollTo({ top: 0 })
   }
 
-  /** Reveals a prompt from its tree row, switching to the row's status group and expanding its category first. */
+  /** Reveals an entry from its tree row, switching to the row's status group and expanding its category first. */
   const navigateToPrompt = async (group: MockGroup, prompt: MockPrompt) => {
     await setScreenMode(group)
     const category = categories.find((item) => item.id === prompt.categoryId)
@@ -864,7 +934,7 @@
     navigationHighlight = { promptId: prompt.id, generation: ++navigationHighlightGeneration }
     // Side effect: wait for an expanded category's cards to mount before measuring the target.
     await tick()
-    revealInScreen(document.getElementById(`base-card-${prompt.id}`), PROMPT_VERTICAL_BIAS_PX)
+    revealPromptInScreen(document.getElementById(`base-card-${prompt.id}`))
   }
 
   /** Opens a category from its context menu: expands it in both panes and aligns its card near the top. */
@@ -876,11 +946,12 @@
     isSelectionManual = true
     // Side effect: wait for the expanded category before aligning its card.
     await tick()
-    revealInScreen(document.getElementById(`base-category-card-${category.id}`), CATEGORY_TOP_OFFSET_PX)
+    revealCategoryInScreen(document.getElementById(`base-category-card-${category.id}`))
   }
 
-  /** Creates a prompt at the top of the collection or a category from the tree, then reveals and focuses it. */
+  /** Creates a task at the top of the collection or a category from the tree, then reveals and focuses it. */
   const addPromptFromTree = async (group: MockGroup, category?: MockCategory) => {
+    const focusedBeforeCreation = document.activeElement
     await setScreenMode(group)
     if (category) {
       category.collapsed = false
@@ -891,8 +962,8 @@
     isSelectionManual = true
     // Side effect: wait for the new card and its Monaco editor to mount before revealing and focusing it.
     await tick()
-    revealInScreen(document.getElementById(`base-card-${prompt.id}`), PROMPT_VERTICAL_BIAS_PX)
-    mountedEditors.get(prompt.id)?.focus()
+    revealPromptInScreen(document.getElementById(`base-card-${prompt.id}`))
+    focusNewPrompt(prompt, focusedBeforeCreation)
   }
   const movePrompt = (prompt: MockPrompt, direction: number) => {
     const sections = [
@@ -923,23 +994,11 @@
     if (category) category.collapsed = false
   }
 
-  /** Whether a visible blank note makes deletion the note button's main action. */
-  const isBlankVisibleNote = (prompt: MockPrompt) =>
-    Boolean(prompt.note?.visible && !prompt.note.text.trim())
-
-  /** Adds and focuses a new note, deletes a visible blank note instead of hiding it, or toggles an existing note. */
-  const toggleAttachedNote = async (prompt: MockPrompt) => {
-    closeMenus()
-    if (isBlankVisibleNote(prompt)) {
-      prompt.note = undefined
-      return
-    }
-    if (prompt.note) {
-      prompt.note.visible = !prompt.note.visible
-      return
-    }
+  // ---- Attached notes ----
+  /** Adds a visible attached note and focuses it once its Monaco host mounts. */
+  const addAttachedNote = async (prompt: MockPrompt) => {
     const id = window.crypto.randomUUID()
-    prompt.note = { id, text: '', minLines: 1, visible: true, isEdited: false, modifiedLabel: 'Updated today' }
+    prompt.note = createAttachedNote(id, '')
     // Side effect: focus only newly added notes after their local Monaco host mounts.
     await tick()
     mountedEditors.get(id)?.focus()
@@ -947,17 +1006,31 @@
 
   /** Deletes blank notes immediately and confirms deletion for notes with text. */
   const requestNoteDelete = (prompt: MockPrompt) => {
-    closeMenus()
     if (!prompt.note?.text.trim()) {
       prompt.note = undefined
       return
     }
-    confirmation = {
+    openConfirmation({
       title: 'Delete Attached Note',
       description: 'Are you sure you want to permanently delete this attached note?',
-      submit: 'Delete',
-      confirm: () => { prompt.note = undefined }
-    }
+      confirmText: 'Delete',
+      onconfirm: () => { prompt.note = undefined }
+    })
+  }
+
+  /** Separate Note: the note becomes an untitled standalone note right after its task, in the task's status and category. */
+  const separateNote = (prompt: MockPrompt) => {
+    const note = prompt.note
+    if (!note) return
+    const id = window.crypto.randomUUID()
+    // The standalone note's editor inherits the attached editor's caret and scroll.
+    const viewState = mountedEditors.get(note.id)?.saveViewState()
+    if (viewState) editorViewStates.set(id, viewState)
+    const prompts = getCategoryPrompts(prompt.categoryId)
+    const standaloneNote = createPrompt(id, '', prompt.categoryId, note.text, prompt.status, { isNote: true, isEdited: true })
+    standaloneNote.finalizedAt = prompt.finalizedAt
+    prompt.note = undefined
+    prompts.splice(prompts.indexOf(prompt) + 1, 0, standaloneNote)
   }
 
   // Side effect: capture move shortcuts before Monaco handles them, retaining the active field and caret.
@@ -995,7 +1068,8 @@
   }
 
   // ---- Drag and drop shared by screen rails, tree rows, dividers, and sidebar status headers ----
-  type MockDragSource = { kind: 'prompt' | 'category'; id: string; title: string }
+  type MockDragSource = { kind: 'prompt' | 'category'; id: string; title: string; isNote?: boolean }
+  type MockDragHandleOptions = MockDragSource & { disabled?: boolean }
   type MockDropEdge = 'top' | 'bottom'
   type MockEdgeMode = 'none' | 'top' | 'bottom' | 'top-and-bottom'
   /** Drop action, 'blocked' for a drop that would change nothing, or null when the target rejects the source. */
@@ -1006,7 +1080,7 @@
     edges?: (source: MockDragSource) => MockEdgeMode
     resolve: (source: MockDragSource, edge: MockDropEdge | null) => MockDropResult
   }
-  /** Placement in one status group: before or after a prompt, or first in the category when neither is given. */
+  /** Placement in one status group: before or after an entry, or first in the category when neither is given. */
   type MockPromptPlacement = { group: MockGroup; categoryId: string; beforeId?: string; afterId?: string }
   let dragSource = $state<MockDragSource | null>(null)
   let dragPosition = $state({ x: 0, y: 0 })
@@ -1015,10 +1089,7 @@
   let activeDropAction: (() => void) | null = null
   const dropTargets = new SvelteMap<HTMLElement, MockDropTarget>()
 
-  const getCategoryPrompts = (categoryId: string) =>
-    categories.find((category) => category.id === categoryId)?.prompts ?? rootPrompts
-
-  /** Status given to a prompt entering a group; prompts already active keep Todo or In Progress. */
+  /** Status given to an entry entering a group; entries already active keep Todo or In Progress. */
   const getGroupEntryStatus = (group: MockGroup, prompt: MockPrompt): MockPromptStatus =>
     group === 'Active'
       ? matchesGroup(prompt, 'Active') ? prompt.status : MockPromptStatus.Todo
@@ -1035,7 +1106,7 @@
     if (status !== prompt.status) setPromptStatus(prompt, status)
   }
 
-  /** Resolves a prompt drop, blocking drops that leave the prompt in its current place. */
+  /** Resolves an entry drop, blocking drops that leave the entry in its current place. */
   const resolvePromptMove = (source: MockDragSource, placement: MockPromptPlacement): MockDropResult => {
     if (source.kind !== 'prompt') return null
     const prompt = allPrompts.find((item) => item.id === source.id)
@@ -1070,7 +1141,7 @@
     }
   }
 
-  /** Screen divider: prompts land after its previous prompt; root boundary dividers also reorder categories. */
+  /** Screen divider: entries land after its previous entry; root boundary dividers also reorder categories. */
   const getDividerDropTarget = (
     category: MockCategory | undefined,
     afterId: string | undefined,
@@ -1082,7 +1153,7 @@
       : resolvePromptMove(source, { group: screenMode, categoryId: category?.id ?? 'base-root', afterId })
   })
 
-  /** Sidebar status header: moves a prompt into that group at the top of its category. */
+  /** Sidebar status header: moves an entry into that group at the top of its category. */
   const getStatusHeaderDropTarget = (group: MockGroup): MockDropTarget => ({
     key: `status-header:${group}`,
     resolve: (source) => {
@@ -1139,7 +1210,7 @@
   }
 
   // Side effect: own the pointer gesture, local ghost, and drop indicators until drop or Escape.
-  const mockDragHandle = (node: HTMLElement, options: MockDragSource & { disabled?: boolean }) => {
+  const mockDragHandle = (node: HTMLElement, options: MockDragHandleOptions) => {
     let source = options
     let cleanupGesture = () => {}
     const down = (event: PointerEvent) => {
@@ -1147,13 +1218,10 @@
       event.preventDefault()
       const startX = event.clientX
       const startY = event.clientY
-      const dragged: MockDragSource = { kind: source.kind, id: source.id, title: source.title }
+      const dragged: MockDragSource = { kind: source.kind, id: source.id, title: source.title, isNote: source.isNote }
       const move = (next: PointerEvent) => {
         if (!dragSource && Math.hypot(next.clientX - startX, next.clientY - startY) < 4) return
-        if (!dragSource) {
-          closeMenus()
-          dragSource = dragged
-        }
+        if (!dragSource) dragSource = dragged
         dragPosition = { x: next.clientX + 4, y: next.clientY + 4 }
         const hit = findDropTarget(dragged, next.clientX, next.clientY)
         activeDropAction = typeof hit?.result === 'function' ? hit.result : null
@@ -1187,8 +1255,17 @@
     }
     node.addEventListener('pointerdown', down)
     return {
-      update(next: MockDragSource & { disabled?: boolean }) { source = next },
+      update(next: MockDragHandleOptions) { source = next },
       destroy() { cleanupGesture(); node.removeEventListener('pointerdown', down) }
+    }
+  }
+
+  /** Rail drag handles are cthulhu-ui IconButtons, whose button action takes an untyped parameter. */
+  const railDragHandle: Action<HTMLButtonElement, unknown> = (node, options) => {
+    const handle = mockDragHandle(node, options as MockDragHandleOptions)
+    return {
+      update: (next: unknown) => handle.update(next as MockDragHandleOptions),
+      destroy: handle.destroy
     }
   }
 
@@ -1232,10 +1309,10 @@
   let shownFinalGroups = $state<Record<MockFinalGroup, boolean>>({ Completed: false, Archived: false })
   const groupCounts = $derived(Object.fromEntries(groups.map((group) =>
     [group, allPrompts.filter((prompt) => matchesGroup(prompt, group)).length])) as Record<MockGroup, number>)
+  const statusFilterItems = $derived(groups.map((group) => ({ id: group, label: group, count: groupCounts[group] })))
 
   /** Shows a finalized group at the top of the screen, or leaves it for the latest visible group when hidden. */
   const toggleFinalGroup = (group: MockFinalGroup) => {
-    closeMenus()
     toggledAccordionHeights = null
     if (!shownFinalGroups[group]) {
       shownFinalGroups[group] = true
@@ -1464,7 +1541,6 @@
     else treeCollapsedCategoryIds.add(categoryId)
   }
   const toggleAllTreeCategories = () => {
-    closeMenus()
     if (areAllTreeCategoriesCollapsed) treeCollapsedCategoryIds.clear()
     else for (const category of categories) treeCollapsedCategoryIds.add(category.id)
   }
@@ -1484,7 +1560,7 @@
   /** Tree drop edges inset by one indent for drops into a category, matching the live 15px + 12px-per-level rule. */
   const getTreeIndicatorInsetPx = (indent: number) => 15 + indent * 12
 
-  /** Tree prompt row: prompts land before or after it; the first tree row also accepts its top edge. */
+  /** Tree entry row: entries land before or after it; the first tree row also accepts its top edge. */
   const getTreePromptDropTarget = (group: MockGroup, row: Extract<MockTreeRow, { kind: 'prompt' }>, isFirstRow: boolean): MockDropTarget => ({
     key: `tree:${group}:${row.key}`,
     edges: (source) => source.kind === 'prompt' ? (isFirstRow ? 'top-and-bottom' : 'bottom') : 'none',
@@ -1497,7 +1573,7 @@
     })
   })
 
-  /** Tree category row: prompts drop into the category; categories drop before it. */
+  /** Tree category row: entries drop into the category; categories drop before it. */
   const getTreeCategoryDropTarget = (group: MockGroup, category: MockCategory, isFirstRow: boolean): MockDropTarget => ({
     key: `tree:${group}:category:${category.id}`,
     edges: (source) => source.kind === 'category' ? 'top' : isFirstRow ? 'top-and-bottom' : 'bottom',
@@ -1508,7 +1584,7 @@
         : resolvePromptMove(source, { group, categoryId: category.id })
   })
 
-  /** Tree bottom spacer: categories move to the end; finalized trees accept prompts. */
+  /** Tree bottom spacer: categories move to the end; finalized trees accept entries. */
   const getTreeBottomDropTarget = (group: MockGroup): MockDropTarget => ({
     key: `tree:${group}:bottom-spacer`,
     edges: () => 'top',
@@ -1517,7 +1593,7 @@
       : resolveCategoryMove(source, null)
   })
 
-  /** Empty status tree: prompts drop at the top of the collection, or into a finalized group. */
+  /** Empty status tree: entries drop at the top of the collection, or into a finalized group. */
   const getTreeEmptyDropTarget = (group: MockGroup): MockDropTarget => ({
     key: `tree:${group}:empty`,
     edges: () => 'top',
@@ -1549,150 +1625,158 @@
     })
   })
 
-  /** Opens the Selected Collection Actions or a category context menu at the cursor. */
-  const toggleCollectionActions = (event: MouseEvent) => {
-    const isOpen = isCollectionActionsOpen
-    closeMenus()
-    if (isOpen) return
-    collectionActionsAnchor = event.currentTarget as HTMLElement
-    captureMenuPoint(event, collectionActionsAnchor)
-    isCollectionActionsOpen = true
+  // ---- Menus ----
+  const collectionActionItems: DropdownPopupItem[] = [
+    { id: 'manage', label: 'Manage Categories', icon: FolderCog },
+    { id: 'rename', label: 'Rename Collection', icon: Pencil },
+    { id: 'delete', label: 'Delete Collection', icon: Trash2, variant: 'danger' }
+  ]
+  const categoryMenuItems: DropdownPopupItem[] = [
+    { id: 'open', label: 'Open Category', icon: ArrowRight },
+    { id: 'settings', label: 'Open Category Settings', icon: Settings }
+  ]
+  const dividerMenuItems: DropdownPopupItem[] = [
+    { id: 'content', label: 'Add Task', icon: FileText },
+    { id: 'note', label: 'Add Note', icon: NotebookPen }
+  ]
+  const selectCollectionAction = (item: DropdownPopupItem) => {
+    if (item.id === 'manage') openManageCategories()
+    else if (item.id === 'rename') openRenameDialog()
+    else requestCollectionDelete()
   }
-  const openCategoryMenu = async (event: MouseEvent, group: MockGroup, categoryId: string) => {
+  /** Right-clicking a menu-owning row opens its menu at the cursor, like the live tree rows and dividers. */
+  const openContextMenu = (event: MouseEvent, openAt: (event: MouseEvent) => void, requireButton = false) => {
     event.preventDefault()
-    if (event.button !== 2) return
-    const anchor = event.currentTarget as HTMLElement
-    captureMenuPoint(event, anchor, true)
-    closeMenus()
-    // Side effect: let an open menu unmount first, so a repeated right-click reopens it at the new cursor point.
-    await tick()
-    categoryMenu = { group, categoryId, anchor }
+    if (event.button !== 2 || (requireButton && !(event.target as Element).closest('button'))) return
+    openAt(event)
   }
-  const requestCollectionDelete = () => {
-    closeMenus()
-    confirmation = { title: 'Delete Collection',
-      description: 'This collection and everything inside it will be permanently deleted, including completed and archived prompts.',
-      acknowledgement: 'Yes, I want to delete this collection and all of its contents.',
-      submit: 'Delete collection', confirm: () => { rootPrompts = []; categories = [] } }
-  }
-  let nameDialog = $state<{ value: string; save: (value: string) => void } | null>(null)
-  let nameInteracted = $state(false)
-  let nameInput = $state<HTMLInputElement | null>(null)
-  const nameError = $derived(!nameDialog?.value.trim() ? 'Collection name is required' : null)
-  const nameDisabled = $derived(Boolean(nameError) || nameDialog?.value.trim() === rootTitle)
-  let confirmation = $state<{
-    title: string
-    description: string
-    submit: string
-    confirm: () => void
-    informational?: boolean
-    acknowledgement?: string
-    acknowledged?: boolean
-  } | null>(null)
-  let copyError = $state<string | null>(null)
 
-  let manageCategoriesOpen = $state(false)
+  /** Empty collections delete immediately; others require typing the confirmation word. */
+  const requestCollectionDelete = () => {
+    const deleteContents = () => { rootPrompts = []; categories = [] }
+    if (!rootPrompts.length && !categories.length) { deleteContents(); return }
+    openConfirmation({
+      title: 'Delete Collection',
+      subtitle: rootTitle,
+      description: 'This collection and everything inside it will be permanently deleted, including completed and archived tasks.',
+      typedConfirmationAction: 'delete this collection',
+      confirmText: 'Delete collection',
+      onconfirm: deleteContents
+    })
+  }
+
+  // ---- Rename Collection dialog ----
+  let isRenameDialogOpen = $state(false)
+  let renameValue = $state('')
+  let hasRenameInteracted = $state(false)
+  const renameValidationMessage = $derived(
+    !renameValue.trim()
+      ? 'Collection name is required'
+      : otherCollectionNames.some((name) => name.toLocaleLowerCase() === renameValue.trim().toLocaleLowerCase())
+        ? 'A collection with this name already exists'
+        : null
+  )
+  const renameErrorMessage = $derived(hasRenameInteracted ? renameValidationMessage : null)
+  const isRenameDisabled = $derived(Boolean(renameValidationMessage) || renameValue.trim() === rootTitle)
+  const openRenameDialog = () => {
+    renameValue = rootTitle
+    hasRenameInteracted = false
+    isRenameDialogOpen = true
+  }
+  const submitRename = () => {
+    if (isRenameDisabled) return
+    rootTitle = renameValue.trim()
+    isRenameDialogOpen = false
+  }
+
+  // ---- Manage Categories dialog ----
+  let isManageCategoriesOpen = $state(false)
   let managementDrafts = $state<MockCategoryDraft[]>([])
+  /** Categories as they were when the dialog opened, for change detection. */
+  let managementOriginals = $state<{ id: string; title: string; shortDescription: string; initialPromptText: string }[]>([])
   let selectedCategoryId = $state<string | null>(null)
   let managementNameInput = $state<HTMLInputElement | null>(null)
-  let shouldFocusManagementName = $state(false)
   const selectedCategoryDraft = $derived(
     managementDrafts.find((draft) => draft.id === selectedCategoryId) ?? null
   )
+  const managementItems = $derived<ManagementSelectorPanelItem[]>(managementDrafts.map((draft) => {
+    const count = categories.find((category) => category.id === draft.id)?.prompts.length ?? 0
+    return { id: draft.id, icon: Folder, text: draft.title.trim() || 'New Category', detail: getCountLabel(count) }
+  }))
+  const isDuplicateCategoryName = (draft: MockCategoryDraft) => managementDrafts.some((candidate) =>
+    candidate.id !== draft.id &&
+    candidate.title.trim().toLocaleLowerCase() === draft.title.trim().toLocaleLowerCase())
   const selectedCategoryNameError = $derived(
-    !selectedCategoryDraft
+    !selectedCategoryDraft || !selectedCategoryDraft.hasInteracted
       ? null
       : !selectedCategoryDraft.title.trim()
         ? 'Category name is required'
-        : managementDrafts.some(
-              (draft) =>
-                draft.id !== selectedCategoryDraft.id &&
-                draft.title.trim().toLocaleLowerCase() ===
-                  selectedCategoryDraft.title.trim().toLocaleLowerCase()
-            )
+        : isDuplicateCategoryName(selectedCategoryDraft)
           ? 'A category with this name already exists'
           : null
   )
   const managementDraftsValid = $derived(
-    managementDrafts.every(
-      (draft, index) =>
-        draft.title.trim().length > 0 &&
-        !managementDrafts.some(
-          (candidate, candidateIndex) =>
-            candidateIndex !== index &&
-            candidate.title.trim().toLocaleLowerCase() ===
-              draft.title.trim().toLocaleLowerCase()
-        )
-    )
+    managementDrafts.every((draft) => draft.title.trim().length > 0 && !isDuplicateCategoryName(draft))
   )
+  /** Changes ignore blank new drafts, like the live dialog. */
   const managementHasChanges = $derived(
     JSON.stringify(
-      managementDrafts.map(({ id, title, shortDescription, text }) => ({
-        id,
-        title: title.trim(),
-        shortDescription: shortDescription.trim(),
-        description: text.trim()
-      }))
-    ) !==
-      JSON.stringify(
-        categories.map(({ id, title, shortDescription, description }) => ({
-          id,
-          title,
-          shortDescription,
-          description
+      managementDrafts
+        .map((draft) => ({
+          id: draft.id,
+          title: draft.title.trim(),
+          shortDescription: draft.shortDescription.trim(),
+          initialPromptText: draft.text
         }))
-      )
+        .filter((draft) => draft.title || draft.shortDescription || draft.initialPromptText)
+    ) !== JSON.stringify(managementOriginals)
   )
 
-  const openManageCategories = (categoryId?: string, focusName = false) => {
+  /** Opens category management to the requested category or the first one. */
+  const openManageCategories = (categoryId?: string) => {
+    managementOriginals = categories.map(({ id, title, shortDescription, initialPromptText }) =>
+      ({ id, title, shortDescription, initialPromptText }))
     managementDrafts = categories.map((category) => ({
+      documentKind: 'category-draft',
       id: category.id,
       title: category.title,
       shortDescription: category.shortDescription,
-      text: category.description,
+      text: category.initialPromptText,
       fixedHeightPx: 176,
+      minLines: 1,
       hasInteracted: false
     }))
     selectedCategoryId = categoryId && managementDrafts.some((draft) => draft.id === categoryId)
       ? categoryId
       : (managementDrafts[0]?.id ?? null)
-    shouldFocusManagementName = focusName
-    manageCategoriesOpen = true
+    isManageCategoriesOpen = true
   }
 
-  const closeManageCategories = () => {
-    manageCategoriesOpen = false
+  const resetManageCategories = () => {
+    isManageCategoriesOpen = false
     managementDrafts = []
+    managementOriginals = []
     selectedCategoryId = null
-    shouldFocusManagementName = false
   }
 
-  /** Close, X, and Escape ask before discarding changed drafts, like the live management dialogs. */
-  const requestCloseManageCategories = () => {
-    if (!managementHasChanges) {
-      closeManageCategories()
-      return
-    }
-    confirmation = {
-      title: 'Discard Changes',
-      description: 'Your unsaved changes will be lost.',
-      submit: 'Discard changes',
-      confirm: closeManageCategories
-    }
-  }
-
-  const addCategoryDraft = () => {
+  /** Appends a new draft and focuses its required name once its editor renders. */
+  const addCategoryDraft = async () => {
     const id = window.crypto.randomUUID()
     managementDrafts.push({
+      documentKind: 'category-draft',
       id,
       title: '',
       shortDescription: '',
       text: '',
       fixedHeightPx: 176,
+      minLines: 1,
       hasInteracted: false
     })
     selectedCategoryId = id
-    shouldFocusManagementName = true
+    // Side effect: wait for the new draft's fields before focusing its name.
+    await tick()
+    managementNameInput?.focus()
+    managementNameInput?.select()
   }
 
   const deleteSelectedCategoryDraft = () => {
@@ -1700,9 +1784,9 @@
     const index = managementDrafts.findIndex((draft) => draft.id === selectedCategoryDraft.id)
     managementDrafts.splice(index, 1)
     selectedCategoryId = managementDrafts[index]?.id ?? managementDrafts[index - 1]?.id ?? null
-    shouldFocusManagementName = false
   }
 
+  /** Saves every draft at once; entries of deleted categories become uncategorized. */
   const saveCategoryDrafts = () => {
     if (!managementDraftsValid || !managementHasChanges) return
     const retainedIds = new Set(managementDrafts.map((draft) => draft.id))
@@ -1716,60 +1800,102 @@
         id: draft.id,
         title: draft.title.trim(),
         shortDescription: draft.shortDescription.trim(),
-        description: draft.text.trim(),
+        initialPromptText: draft.text,
         prompts: existing?.prompts ?? [],
         collapsed: existing?.collapsed ?? false
       }
     })
-    closeManageCategories()
+    resetManageCategories()
   }
 
-  // Side effect: focus and select the local name field each time its dialog mounts.
-  $effect(() => {
-    if (!nameInput) return
-    nameInteracted = false
-    nameInput.focus()
-    nameInput.select()
-  })
+  // ---- Template dialog and copy workflows ----
+  type MockTemplateDialogMode = 'set-template' | 'copy-with-template'
+  let isTemplateDialogOpen = $state(false)
+  let templateDialogPrompt = $state<MockPrompt | null>(null)
+  let templateDialogMode = $state<MockTemplateDialogMode>('set-template')
+  /** Set Template stages one choice until confirmation; null stages No template. */
+  let stagedTemplateId = $state<string | null>(null)
+  const collapsedTemplateCategoryIds = new SvelteSet<string>()
+  /** Resolves the pending Copy with Template press once its dialog copies or closes. */
+  let resolveTemplateCopy: ((didCopy: boolean) => void) | null = null
+  const isNoTemplateActive = $derived(templateDialogMode === 'set-template' && stagedTemplateId === null)
+  const templateSelectionControl = $derived(templateDialogMode === 'copy-with-template' ? 'copy' : 'radio')
 
-  // Side effect: focus and select the managed category name requested by rename or creation.
-  $effect(() => {
-    if (!managementNameInput || !shouldFocusManagementName) return
-    managementNameInput.focus()
-    managementNameInput.select()
-    shouldFocusManagementName = false
-  })
-
-  // Side effect: portal local overlays beyond the mockup's containing block.
-  const mountMockDialog = (node: HTMLElement) => {
-    const previousFocus = document.activeElement as HTMLElement | null
-    document.body.appendChild(node)
-    // Keep keyboard focus inside the local modal and restore the initiating control on close.
-    const trapFocus = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return
-      const controls = [...node.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]
-        .filter((control) => control.getClientRects().length > 0)
-      const first = controls[0]
-      const last = controls.at(-1)
-      if (event.shiftKey && (document.activeElement === first || !node.contains(document.activeElement))) {
-        event.preventDefault()
-        last?.focus()
-      } else if (!event.shiftKey && (document.activeElement === last || !node.contains(document.activeElement))) {
-        event.preventDefault()
-        first?.focus()
-      }
-    }
-    node.addEventListener('keydown', trapFocus)
-    const focusFrame = window.requestAnimationFrame(() => {
-      if (!node.contains(document.activeElement)) node.querySelector<HTMLElement>('button, input, [tabindex]')?.focus()
-    })
-    return { destroy: () => {
-      window.cancelAnimationFrame(focusFrame)
-      node.removeEventListener('keydown', trapFocus)
-      node.remove()
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
-    } }
+  const openTemplateDialog = (prompt: MockPrompt, mode: MockTemplateDialogMode) => {
+    templateDialogPrompt = prompt
+    templateDialogMode = mode
+    stagedTemplateId = mode === 'set-template' && prompt.templateState === 'selected' ? prompt.templateId : null
+    collapsedTemplateCategoryIds.clear()
+    isTemplateDialogOpen = true
   }
+
+  const settleTemplateCopy = (didCopy: boolean) => {
+    const resolve = resolveTemplateCopy
+    resolveTemplateCopy = null
+    resolve?.(didCopy)
+  }
+
+  const applyTemplate = (prompt: MockPrompt, templateId: string | null) => {
+    prompt.templateId = templateId
+    prompt.templateState = templateId ? 'selected' : 'no-template'
+  }
+
+  /** Copies from Backlog, Completed, and Archived move the task to In Progress, so they confirm first. */
+  const confirmCopyMove = (prompt: MockPrompt) => {
+    if (prompt.status !== MockPromptStatus.Backlog && !isFinalStatus(prompt.status)) return Promise.resolve(true)
+    return new Promise<boolean>((resolve) => openConfirmation({
+      title: 'Copy Task',
+      description: `Copying this task will move it from ${getStatusLabel(prompt.status)} to In Progress.`,
+      confirmText: 'Copy and Move',
+      variant: 'informational',
+      icon: Copy,
+      closeOnOutsideClick: false,
+      onconfirm: () => resolve(true),
+      oncancel: () => resolve(false)
+    }))
+  }
+
+  /** Copies the task's composed text; an undecided task records No template, and copying starts the task. */
+  const copyPrompt = async (prompt: MockPrompt) => {
+    if (!(await confirmCopyMove(prompt))) return false
+    await window.navigator.clipboard.writeText(getCopyText(prompt))
+    if (prompt.templateState === 'not-selected') applyTemplate(prompt, null)
+    if (prompt.status !== MockPromptStatus.InProgress) setPromptStatus(prompt, MockPromptStatus.InProgress)
+    return true
+  }
+
+  /** Copy with Template opens the picker and resolves whether a choice was copied. */
+  const copyWithTemplate = (prompt: MockPrompt) => new Promise<boolean>((resolve) => {
+    settleTemplateCopy(false)
+    resolveTemplateCopy = resolve
+    openTemplateDialog(prompt, 'copy-with-template')
+  })
+
+  /** Applies a choice, closes the picker, and copies the task with it. */
+  const selectTemplateAndCopy = async (templateId: string | null) => {
+    const prompt = templateDialogPrompt
+    isTemplateDialogOpen = false
+    if (!prompt) return
+    applyTemplate(prompt, templateId)
+    settleTemplateCopy(await copyPrompt(prompt))
+  }
+
+  const selectTemplateOption = (templateId: string | null) => {
+    if (templateDialogMode === 'copy-with-template') void selectTemplateAndCopy(templateId)
+    else stagedTemplateId = templateId
+  }
+
+  const confirmTemplateSelection = () => {
+    if (templateDialogPrompt) applyTemplate(templateDialogPrompt, stagedTemplateId)
+    isTemplateDialogOpen = false
+  }
+
+  const toggleTemplateCategory = (categoryId: string) => {
+    if (collapsedTemplateCategoryIds.has(categoryId)) collapsedTemplateCategoryIds.delete(categoryId)
+    else collapsedTemplateCategoryIds.add(categoryId)
+  }
+
+  // ---- Monaco editors ----
   const EDITOR_BODY_PADDING_TOP_PX = 8
   const EDITOR_BODY_PADDING_RIGHT_PX = 10
   const EDITOR_BODY_PADDING_BOTTOM_PX = 10
@@ -1788,14 +1914,14 @@
     const reservedNoteLines = prompt?.note?.visible
       ? Math.ceil((noteHeights.get(prompt.note.id) ?? lineHeightPx) / lineHeightPx)
       : 0
-    const maxLines = 'visible' in document
+    const maxLines = document.documentKind === 'attached-note'
       ? editorSizing.attachedNoteReservedLines
       : editorSizing.maxLines - reservedNoteLines
     const minLines = Math.min(document.minLines ?? editorSizing.minLines, maxLines)
     return Math.min(Math.max(heightPx, lineHeightPx * minLines), lineHeightPx * maxLines)
   }
 
-  // Side effect: visible notes share the prompt's line budget; hiding one returns its space.
+  // Side effect: visible attached notes share their task's line budget; hiding one returns its space.
   $effect(() => {
     for (const prompt of allPrompts) {
       if (prompt.note) {
@@ -1812,6 +1938,11 @@
   const getEditorUri = (documentId: string) =>
     monaco.Uri.file(`/cthulhu-prompt/mockups/prompt-collection-base/${documentId}.md`)
 
+  const markPromptEdited = (prompt: MockPrompt) => {
+    prompt.isEdited = true
+    prompt.modifiedLabel = 'Updated today'
+  }
+
   const createEditor = (host: HTMLElement, document: MockDocument) => {
     const modelUri = getEditorUri(document.id)
     const existingModel = monaco.editor.getModel(modelUri)
@@ -1822,7 +1953,7 @@
       model,
       automaticLayout: true,
       pasteAs: { enabled: false },
-      ariaLabel: `${document.id} editor`,
+      ariaLabel: document.documentKind === 'category-draft' ? 'Initial Prompt Text' : `${document.id} editor`,
       fontSize: editorSizing.fontSize,
       lineHeight: lineHeightPx,
       lineNumbers: 'on',
@@ -1855,7 +1986,7 @@
     const syncHeight = () => {
       const heightPx = document.fixedHeightPx ??
         clampEditorHeight(Math.ceil(editor.getContentHeight()), document)
-      if ('visible' in document && noteHeights.get(document.id) !== heightPx) {
+      if (document.documentKind === 'attached-note' && noteHeights.get(document.id) !== heightPx) {
         noteHeights.set(document.id, heightPx)
       }
       host.style.height = `${heightPx}px`
@@ -1869,15 +2000,15 @@
     const contentSizeDisposable = editor.onDidContentSizeChange(syncHeight)
     const contentDisposable = editor.onDidChangeModelContent(() => {
       document.text = editor.getValue()
-      if ('visible' in document) {
+      if (document.documentKind === 'attached-note') {
         const note = document as MockAttachedNote
         note.isEdited = true
         note.modifiedLabel = 'Updated today'
-      } else if ('isEdited' in document) markPromptEdited(document as MockPrompt)
+      } else if (document.documentKind === 'entry') markPromptEdited(document as MockPrompt)
     })
 
-    /** Prompt whose body or attached note this editor shows; category descriptions have none. */
-    const getOwnerPrompt = () => 'visible' in document
+    /** Entry whose body or attached note this editor shows; category drafts have none. */
+    const getOwnerPrompt = () => document.documentKind === 'attached-note'
       ? allPrompts.find((prompt) => prompt.note?.id === document.id)
       : allPrompts.find((prompt) => prompt.id === document.id)
     const getTitleInput = (prompt: MockPrompt) =>
@@ -1891,9 +2022,9 @@
       if (!isUp && event.keyCode !== monaco.KeyCode.DownArrow) return
       const owner = getOwnerPrompt()
       if (!owner || editor.getDomNode()?.querySelector('.suggest-widget.visible')) return
-      const isNote = 'visible' in document
-      if (isNote && !isUp) return
-      const leave = isNote
+      const isAttachedNote = document.documentKind === 'attached-note'
+      if (isAttachedNote && !isUp) return
+      const leave = isAttachedNote
         ? () => focusEditorAtEdge(mountedEditors.get(owner.id), 'end')
         : isUp
           ? () => {
@@ -1912,7 +2043,7 @@
       leave()
     })
 
-    // A prompt's title, body, and note share wheel scrolling while any of them has focus; fixed-height editors always
+    // An entry's title, body, and note share wheel scrolling while any of them has focus; fixed-height editors always
     // scroll. A gesture that starts while the editor can scroll stays with it at its edge instead of moving the screen.
     let lastWheelTimeStampMs = Number.NEGATIVE_INFINITY
     let isWheelGestureLatchedToEditor = false
@@ -1995,33 +2126,27 @@
     return { destroy: () => node.removeEventListener('click', click) }
   }
 
-  // Side effect: dispose any Monaco instance still owned by the mockup when it unmounts.
+  // Side effect: dispose any Monaco instance still owned by the mockup when it unmounts, and settle a pending copy.
   onDestroy(() => {
     for (const cleanup of editorCleanupCallbacks) cleanup()
     editorCleanupCallbacks.clear()
-    window.clearTimeout(copyResetTimer)
+    settleTemplateCopy(false)
   })
 
-  // Side effect: handle sandbox find and dismiss open mock dialogs and menus; remove the listener on unmount.
+  /** Whether a modal dialog owns the keyboard; menus and dialogs consume Escape through the shared keyboard router. */
+  const isAnyDialogOpen = $derived(isTemplateDialogOpen || isRenameDialogOpen || isManageCategoriesOpen || isConfirmationOpen)
+
+  // Side effect: handle collection find shortcuts and Escape for the find widget; remove the listener on unmount.
   $effect(() => {
     const handleKeydown = (event: KeyboardEvent) => {
-      // Escape closes only the top-most layer, so a discard confirmation can sit above Manage Categories.
-      if (event.key === 'Escape') {
-        if (statusMenuId || deleteMenuId || noteMenuId || isCollectionActionsOpen || categoryMenu) closeMenus()
-        else if (confirmation) confirmation = null
-        else if (copyError) copyError = null
-        else if (templateDialogPrompt) closeTemplateDialog()
-        else if (nameDialog) nameDialog = null
-        else if (manageCategoriesOpen) requestCloseManageCategories()
-        else findOpen = false
-      }
-      if (event.ctrlKey && event.key.toLowerCase() === 'f' && !templateDialogPrompt && !nameDialog && !manageCategoriesOpen && !confirmation) {
+      if (event.key === 'Escape' && findOpen && !isAnyDialogOpen) findOpen = false
+      if (event.ctrlKey && event.key.toLowerCase() === 'f' && !isAnyDialogOpen) {
         event.preventDefault()
         findOpen = true
         findInput?.focus()
         findInput?.select()
       }
-      if (event.key === 'F3' && findOpen) {
+      if (event.key === 'F3' && findOpen && !isAnyDialogOpen) {
         event.preventDefault()
         revealFindMatch(event.shiftKey ? -1 : 1)
       }
@@ -2031,104 +2156,24 @@
     return () => document.removeEventListener('keydown', handleKeydown)
   })
 
-  const markPromptEdited = (prompt: MockPrompt) => {
-    prompt.isEdited = true
-    prompt.modifiedLabel = 'Updated today'
-  }
-
   const finalizedLabel = (prompt: MockPrompt) => {
-    const days = Math.floor((Date.now() - (prompt.finalizedAt ?? Date.now())) / 86_400_000)
+    const days = Math.floor((Date.now() - (prompt.finalizedAt ?? Date.now())) / DAY_MS)
     return `${prompt.status} ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`
-  }
-
-  const requestCopyPrompt = (prompt: MockPrompt, selectedTemplate?: MockTemplate | null) => {
-    if (prompt.status === 'Backlog' || prompt.status === 'Completed' || prompt.status === 'Archived') {
-      confirmation = {
-        title: 'Copy Prompt',
-        description: `Copying this prompt will move it from ${prompt.status} to In Progress.`,
-        submit: 'Copy and Move',
-        informational: true,
-        confirm: () => { void copyPrompt(prompt, selectedTemplate) }
-      }
-      return
-    }
-    void copyPrompt(prompt, selectedTemplate)
-  }
-
-  const copyPrompt = async (prompt: MockPrompt, selectedTemplate?: MockTemplate | null) => {
-    const template = selectedTemplate === undefined
-      ? templateCollections.flatMap(getTemplates).find((item) => item.id === prompt.templateIds[0])
-      : selectedTemplate
-    const templateText = template?.text
-    const text = templateText?.includes('[[PROMPT_TEXT]]')
-      ? templateText.replaceAll('[[PROMPT_TEXT]]', prompt.text)
-      : prompt.text
-    try {
-      await window.navigator.clipboard.writeText(text)
-      if (selectedTemplate !== undefined) {
-        prompt.templateIds = template ? [template.id] : []
-        prompt.templateLabel = template?.title ?? NO_TEMPLATE_LABEL
-        prompt.templateState = template ? 'selected' : 'no-template'
-      }
-      copiedPromptId = prompt.id
-      window.clearTimeout(copyResetTimer)
-      copyResetTimer = window.setTimeout(() => { copiedPromptId = null }, 1500)
-      setPromptStatus(prompt, MockPromptStatus.InProgress)
-    } catch {
-      copyError = 'Unable to copy to the clipboard. Please try again.'
-    }
   }
 
   const setPromptStatus = (prompt: MockPrompt, status: MockPromptStatus) => {
     prompt.status = status
-    prompt.finalizedAt = status === 'Completed' || status === 'Archived' ? Date.now() : null
-    statusMenuId = null
+    prompt.finalizedAt = isFinalStatus(status) ? Date.now() : null
+  }
+
+  /** The split delete button's alternate action: delete when archiving is the default, otherwise archive. */
+  const getDeleteMoreOptions = (prompt: MockPrompt, isArchiveDefault: boolean): DropdownPopupMoreOptionsItem[] => {
+    const itemLabel = prompt.isNote ? 'Note' : 'Task'
+    return [isArchiveDefault
+      ? { id: 'delete', label: `Delete ${itemLabel}`, detail: `Permanently delete ${itemLabel.toLowerCase()}`, icon: Trash2 }
+      : { id: 'archive', label: `Archive ${itemLabel}`, detail: 'Move to Archived', icon: Archive }]
   }
 </script>
-
-{#snippet IconButton(
-  Icon: LucideIcon,
-  label: string,
-  options: MockIconButtonOptions = {}
-)}
-  <button
-    type="button"
-    class="base-icon-button"
-    aria-label={label}
-    aria-expanded={options.ariaExpanded}
-    aria-haspopup={options.ariaHaspopup}
-    aria-pressed={options.ariaPressed}
-    data-active={options.active === undefined ? undefined : options.active ? 'true' : 'false'}
-    data-base-variant={options.baseVariant ?? 'normal'}
-    data-borderless={options.borderless ? 'true' : 'false'}
-    data-hover-variant={options.hoverVariant ?? 'neutral'}
-    data-size={options.size ?? 'default'}
-    data-testid={options.testId}
-    title={label}
-    disabled={options.disabled}
-    onclick={options.onclick}
-  >
-    {#if options.customIcon}
-      <CustomIcon
-        icon={options.customIcon}
-        class={options.iconClass}
-        size={options.iconSize ?? 20}
-        aria-hidden="true"
-      />
-    {:else}
-      <Icon
-        class={options.iconClass}
-        size={options.iconSize ??
-          (options.size === undefined || options.size === 'default' || options.size === 'compact-large-icon'
-            ? 20
-            : options.size === 'tiny'
-              ? 14
-              : 16)}
-        aria-hidden="true"
-      />
-    {/if}
-  </button>
-{/snippet}
 
 <!-- Live MoveHereIndicator: blue bars around a Move Here label, or one gray bar when the drop changes nothing. -->
 {#snippet MoveHereIndicator(isBlocked: boolean)}
@@ -2152,268 +2197,126 @@
   </div>
 {/snippet}
 
-{#snippet IconCell(Icon: LucideIcon, large = false)}
-  <span class="base-icon-cell">
-    <Icon size={large ? 32 : 24} strokeWidth={large ? 1.5 : 2} aria-hidden="true" />
-  </span>
-{/snippet}
-
-{#snippet Separator()}
-  <div class="base-separator" role="presentation"></div>
-{/snippet}
-
-{#snippet SeparatorDot()}
-  <span class="base-separator-dot" aria-hidden="true"></span>
-{/snippet}
-
-{#snippet TemplateCategoryRows(category: MockTemplateGroup, indentCount: number)}
-  {@const isExpanded = !collapsedTemplateCategoryIds.has(category.id)}
-  <div class="base-template-category-row">
-    <button
-      type="button"
-      class="base-template-category-button text-sm"
-      style={`--base-template-indent-count:${indentCount};`}
-      aria-expanded={isExpanded}
-      onclick={() => toggleTemplateCategory(category.id)}
-    >
-      <span class="base-template-chevron" data-expanded={isExpanded ? 'true' : 'false'}>
-        <ChevronRight size={20} aria-hidden="true" />
-      </span>
-      <Folder size={16} aria-hidden="true" />
-      <span>{category.title}</span>
-    </button>
-  </div>
-
-  {#if isExpanded}
-    {#each category.templates as template (template.id)}
-      <div class="base-template-option-row">
-        <button
-          type="button"
-          class="base-template-option-button text-sm"
-          class:active={templateDialogMode === 'select' && selectedTemplateIds.has(template.id)}
-          style={`--base-template-indent-count:${indentCount + 1};`}
-          aria-pressed={templateDialogMode === 'select'
-            ? selectedTemplateIds.has(template.id)
-            : undefined}
-          onclick={() => selectTemplate(template)}
-          ondblclick={templateDialogMode === 'select' ? () => selectAndCopyTemplate(template) : undefined}
-        >
-          <span
-            class="base-template-guide"
-            data-indent-count={indentCount + 1}
-            aria-hidden="true"
-          ></span>
-          <span
-            class="base-template-selection-mark"
-            data-control={templateDialogMode === 'select-and-copy' ? 'copy' : 'radio'}
-            aria-hidden="true"
-          >
-            {#if templateDialogMode === 'select-and-copy'}
-              <Copy size={16} />
-            {/if}
-          </span>
-          <span>{template.title}</span>
-        </button>
-      </div>
-    {/each}
-    {#each category.children as child (child.id)}
-      {@render TemplateCategoryRows(child, indentCount + 1)}
-    {/each}
-  {/if}
-{/snippet}
-
-{#snippet StatusControl(prompt: MockPrompt)}
-  {@const isActive = prompt.status === 'Todo' || prompt.status === 'InProgress'}
-  {@const hasBackward = isActive || prompt.status === 'Completed'}
-  {@const hasForward = isActive || prompt.status === 'Backlog'}
-  {@const StatusIcon = prompt.status === 'Completed' ? Check : prompt.status === 'Archived' ? Archive : prompt.status === 'Backlog' ? Clock : prompt.status === 'InProgress' ? Play : CircleDashed}
-  <div class="base-status-control">
-    <div class="base-status-segmented" data-status={prompt.status}
-      data-leading-action={hasBackward ? 'true' : 'false'} data-trailing-action={hasForward ? 'true' : 'false'}>
-      {#if hasBackward}
-        {@render IconButton(prompt.status === 'Todo' ? Clock : CircleDashed,
-          prompt.status === 'Todo' ? 'Move prompt to Backlog' : prompt.status === 'Completed' ? 'Uncomplete prompt' : 'Set prompt to Todo', {
-            onclick: () => setPromptStatus(prompt, prompt.status === 'Todo' ? MockPromptStatus.Backlog : MockPromptStatus.Todo)
-          })}
-        <span class="base-split-separator" aria-hidden="true"></span>
-      {/if}
-      <span class="base-status-selector" data-open={statusMenuId === prompt.id ? 'true' : 'false'}>
-        <button type="button" class="base-status-value text-sm"
-          aria-label={`Change status: ${prompt.status === 'InProgress' ? 'In Progress' : prompt.status}`}
-          aria-haspopup="menu" aria-expanded={statusMenuId === prompt.id}
-          onclick={(event) => toggleStatusMenu(prompt, event)}>
-          <span class="base-status-value-content">
-            <StatusIcon size={16} aria-hidden="true" />
-            <span>{prompt.status === 'InProgress' ? 'In Progress' : prompt.status}</span>
-          </span>
-          <span class="base-status-more" title="More Options" aria-hidden="true">
-            {#if statusMenuId === prompt.id}
-              <ChevronUp size={20} />
-            {:else}
-              <ChevronDown size={20} />
-            {/if}
-          </span>
-        </button>
-        <span class="base-status-width-sizer" aria-hidden="true">
-          {#each statusItems.filter((item) => item.id !== 'Archived' || prompt.status === 'Archived') as item (item.id)}
-            <span class="base-status-width-sizer-item">
-              <item.icon size={16} />
-              <span>{item.selectedLabel ?? item.label}</span>
-            </span>
-          {/each}
-        </span>
-      </span>
-      {#if hasForward}
-        <span class="base-split-separator" aria-hidden="true"></span>
-        {@render IconButton(prompt.status === 'Backlog' ? CircleDashed : Check,
-          prompt.status === 'Backlog' ? 'Set prompt to Todo' : 'Complete prompt', {
-            hoverVariant: prompt.status === 'Backlog' ? 'neutral' : 'success',
-            onclick: () => setPromptStatus(prompt, prompt.status === 'Backlog' ? MockPromptStatus.Todo : MockPromptStatus.Completed)
-          })}
-      {/if}
-    </div>
-    {#if statusMenuId === prompt.id && statusAnchor}
-      <div class="base-status-menu" role="menu" aria-label="Change status More Options"
-        use:mountMockMenu={{ anchor: statusAnchor }}>
-        {#each statusItems.filter((item) => item.id !== prompt.status && item.id !== 'Archived') as item (item.id)}
-          <button class="base-status-menu-item" type="button" role="menuitem" onclick={() => setPromptStatus(prompt, item.id)}>
-            <span class="base-status-menu-icon" data-status={item.id}><item.icon size={18} aria-hidden="true" /></span>
-            <span class="base-status-menu-text">
-              <span class="base-status-menu-title text-sm leading-4.5">{item.label}</span>
-              <span class="base-status-menu-subtitle text-xs" title={item.detail}>{item.detail}</span>
-            </span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-  </div>
-{/snippet}
-
-{#snippet AttachedNoteControl(prompt: MockPrompt)}
-  <!-- A visible blank note makes deletion the main action, so its options trigger is disabled. -->
-  {@const isDeleteDefault = isBlankVisibleNote(prompt)}
-  {@const label = !prompt.note
-    ? 'Add attached note'
-    : isDeleteDefault ? 'Delete attached note' : prompt.note.visible ? 'Hide attached note' : 'Show attached note'}
-  <div class="base-split-button">
-    {@render IconButton(!prompt.note ? NotebookPen : prompt.note.visible ? Eye : EyeOff, label, {
-      ariaPressed: prompt.note && !isDeleteDefault ? prompt.note.visible : undefined,
-      hoverVariant: isDeleteDefault ? 'danger' : 'neutral',
-      customIcon: isDeleteDefault ? notebookXIcon : undefined,
-      onclick: () => { void toggleAttachedNote(prompt) }
-    })}
-    <span class="base-split-separator" aria-hidden="true"></span>
-    {@render IconButton(ChevronDown, `${label} More Options`, {
-      disabled: !prompt.note || isDeleteDefault,
-      active: noteMenuId === prompt.id,
-      ariaExpanded: noteMenuId === prompt.id,
-      ariaHaspopup: 'menu',
-      onclick: (event) => {
-        const isOpen = noteMenuId === prompt.id
-        closeMenus()
-        if (isOpen) return
-        noteAnchor = event.currentTarget as HTMLElement
-        captureMenuPoint(event, noteAnchor)
-        noteMenuId = prompt.id
-      }
-    })}
-    {#if noteMenuId === prompt.id && noteAnchor}
-      <div class="base-status-menu" role="menu" aria-label="Attached note actions"
-        use:mountMockMenu={{ anchor: noteAnchor }}>
-        <button class="base-status-menu-item" type="button" role="menuitem" onclick={() => requestNoteDelete(prompt)}>
-          <span class="base-status-menu-icon" data-action="delete">
-            <CustomIcon icon={notebookXIcon} size={20} aria-hidden="true" />
-          </span>
-          <span class="base-status-menu-text">
-            <span class="base-status-menu-title text-sm leading-4.5">Delete Note</span>
-            <span class="base-status-menu-subtitle text-xs">Permanently delete attached note</span>
-          </span>
-        </button>
-      </div>
-    {/if}
-  </div>
-{/snippet}
-
-{#snippet AttachedNoteSection(prompt: MockPrompt, note: MockAttachedNote)}
-  {@render Separator()}
-  <button type="button" class="base-attached-note-header" data-hidden={!note.visible}
-    aria-expanded={note.visible} aria-label={note.visible ? 'Hide attached note' : 'Show attached note'}
-    onclick={() => { void toggleAttachedNote(prompt) }}>
-    {#if note.visible}
-      <span class="base-status-indicator base-attached-note-indicator" data-edited={note.isEdited} aria-hidden="true"></span>
-    {/if}
-    <span class="base-attached-note-icon" aria-hidden="true">
-      {#if note.visible}<NotebookPen size={16} />{:else}<EyeOff size={16} />{/if}
-    </span>
-    <span class="base-attached-note-copy">
-      <span class="base-attached-note-title text-sm leading-5">Attached Note</span>
-      <span class="base-attached-note-metadata text-xs">{note.visible ? note.modifiedLabel : 'Hidden'}</span>
-    </span>
-  </button>
-  {#if note.visible}
-    {@render Separator()}
-    {@render MonacoBody(note, `base-mockup-note-${note.id}`)}
-  {/if}
+<!-- Tree guide lines: one 1px line per indent level, 8px in and 12px apart, shown while the tree is hovered or focused. -->
+{#snippet TreeGutter(indent: number, isLastRow: boolean)}
+  <IndentGuideGutter
+    class="base-tree-gutter"
+    lineCount={indent}
+    firstLineOffsetPx={8}
+    lineStepPx={12}
+    lineWidthPx={1}
+    lineTopInsetPx={-1}
+    lineBottomInsetPx={isLastRow ? 0 : -1}
+  />
 {/snippet}
 
 {#snippet MonacoBody(document: MockDocument, testId: string)}
   <div
     id={`base-document-${document.id}`}
     class="base-monaco-shell"
-    style={`padding:${EDITOR_BODY_PADDING_TOP_PX}px ${EDITOR_BODY_PADDING_RIGHT_PX}px ${document.minLines === 1 && !('visible' in document) ? 8 : EDITOR_BODY_PADDING_BOTTOM_PX}px ${EDITOR_BODY_PADDING_LEFT_PX}px;`}
+    style={`padding:${EDITOR_BODY_PADDING_TOP_PX}px ${EDITOR_BODY_PADDING_RIGHT_PX}px ${EDITOR_BODY_PADDING_BOTTOM_PX}px ${EDITOR_BODY_PADDING_LEFT_PX}px;`}
     use:focusEditorFromPadding={document}
   >
-    <div
-      class="base-monaco-host"
-      data-testid={testId}
-      use:mountMockupMonaco={document}
-    ></div>
+    <div class="base-monaco-host" data-testid={testId} use:mountMockupMonaco={document}></div>
   </div>
 {/snippet}
 
+<!-- Attached note: the header row toggles the note and offers Separate Note while the task is not finalized. -->
+{#snippet AttachedNoteSection(prompt: MockPrompt, note: MockAttachedNote)}
+  <Separator />
+  <div class="base-attached-note-header" data-hidden={note.visible ? 'false' : 'true'}>
+    <button type="button" class="base-attached-note-toggle" data-testid={`base-mockup-attached-note-header-${prompt.id}`}
+      aria-expanded={note.visible} aria-label={note.visible ? 'Collapse attached note' : 'Expand attached note'}
+      onclick={() => { note.visible = !note.visible }}>
+      {#if note.visible}
+        <span class="base-status-indicator base-attached-note-indicator" data-edited={note.isEdited ? 'true' : 'false'}
+          aria-hidden="true"></span>
+      {/if}
+      <RotatingChevron expanded={note.visible} size={18} iconSize={18} class="base-attached-note-chevron" />
+      <span class="base-attached-note-copy">
+        <span class="base-attached-note-title text-sm leading-5">Attached Note</span>
+        <span class="base-attached-note-metadata text-xs">{note.visible ? note.modifiedLabel : 'Hidden'}</span>
+      </span>
+    </button>
+    {#if note.visible && !isFinalStatus(prompt.status)}
+      <IconButton icon={Scissors} label="Separate Note" title="Separate Note" size="compact-large-icon"
+        testId={`base-mockup-separate-note-${prompt.id}`} onclick={() => separateNote(prompt)} />
+    {/if}
+  </div>
+  {#if note.visible}
+    <Separator />
+    {@render MonacoBody(note, `base-mockup-note-${note.id}`)}
+  {/if}
+{/snippet}
+
+<!-- Add Task divider: click adds a task here; the chevron or a right-click offers Add Task and Add Note. -->
 {#snippet Divider(category?: MockCategory, afterId?: string, nextCategoryId?: string | null)}
   {#if !isFinalMode}
     {@const dropTarget = getDividerDropTarget(category, afterId, nextCategoryId)}
-    <!-- An empty status group keeps every Add Prompt action revealed. -->
+    <!-- An empty status group keeps every Add Task action revealed. -->
     <div class="base-divider-row" data-revealed={groupCounts[screenMode] === 0 ? 'true' : 'false'}
+      data-testid={`base-mockup-divider-${category?.id ?? 'base-root'}-${afterId ?? 'initial'}`}
       use:mockDropTarget={dropTarget}>
       {#if activeDrop?.key === dropTarget.key}
         {@render MoveHereIndicator(activeDrop.isBlocked)}
       {:else}
-        <div class="base-divider-content">
-          <button type="button" class="base-divider-line-button" tabindex="-1" aria-label="Add Prompt from left separator"
-            onclick={() => { void addPromptFromDivider(category, afterId) }}>
-            {@render Separator()}
-          </button>
-          <div class="base-divider-actions">
-            <button type="button" class="base-divider-action-button text-xs leading-4" aria-label="Add Prompt"
-              onclick={() => { void addPromptFromDivider(category, afterId) }}>
-              <Plus size={13} aria-hidden="true" />
-              <span>Add Prompt</span>
-            </button>
-          </div>
-          <button type="button" class="base-divider-line-button" tabindex="-1" aria-label="Add Prompt from right separator"
-            onclick={() => { void addPromptFromDivider(category, afterId) }}>
-            {@render Separator()}
-          </button>
-        </div>
+        <DropdownPopupSimple label="Add options" items={dividerMenuItems}
+          onselect={(item) => { void addPromptFromDivider(category, afterId, item.id === 'note') }}>
+          {#snippet trigger(dropdown)}
+            {@const addFromDivider = () => {
+              if (dropdown.open) dropdown.toggle()
+              void addPromptFromDivider(category, afterId)
+            }}
+            <!-- The whole content anchors the menu; only its buttons open it, matching left-click. -->
+            <div use:dropdown.triggerAction role="group" class="base-divider-content"
+              data-menu-open={dropdown.open ? 'true' : 'false'}
+              oncontextmenu={(event) => openContextMenu(event, dropdown.openAt, true)}>
+              <button type="button" class="base-divider-line-button" tabindex="-1" aria-label="Add Task from left separator"
+                title="Add Task (right-click for more options)" onclick={addFromDivider}>
+                <Separator />
+              </button>
+              <div class="base-divider-actions">
+                <button type="button" class="base-divider-action-button text-xs leading-4" aria-label="Add Task"
+                  title="Add Task (right-click for more options)" onclick={addFromDivider}>
+                  <Plus size={13} aria-hidden="true" />
+                  <span>Add Task</span>
+                </button>
+                <button type="button" class="base-divider-menu-button" tabindex="-1" aria-label="Add Task options"
+                  aria-haspopup={dropdown.ariaHaspopup} aria-expanded={dropdown.ariaExpanded} title="More options"
+                  data-testid="base-mockup-divider-menu-button" onclick={dropdown.toggle}>
+                  <ChevronDown size={13} aria-hidden="true" />
+                </button>
+              </div>
+              <button type="button" class="base-divider-line-button" tabindex="-1" aria-label="Add Task from right separator"
+                title="Add Task (right-click for more options)" onclick={addFromDivider}>
+                <Separator />
+              </button>
+            </div>
+          {/snippet}
+        </DropdownPopupSimple>
       {/if}
     </div>
   {:else}
-    <div class="base-final-gap">{@render Separator()}</div>
+    <div class="base-final-gap"><Separator /></div>
   {/if}
 {/snippet}
 
+<!-- Task or standalone note card: drag rail, title row with its toolbar, body editor, and the attached note. -->
 {#snippet PromptCard(prompt: MockPrompt)}
-  {@const archiveDefault = prompt.status !== 'Archived' && Boolean(prompt.title.trim() || prompt.text.trim())}
+  {@const itemLabel = prompt.isNote ? 'Note' : 'Task'}
+  {@const contentLabel = itemLabel.toLowerCase()}
+  {@const displayTitle = getDisplayTitle(prompt)}
+  {@const isArchiveDefault = prompt.status !== 'Archived' && Boolean(prompt.title.trim() || prompt.text.trim())}
+  {@const deletePrimaryLabel = isArchiveDefault ? `Archive ${contentLabel}` : `Delete ${contentLabel}`}
+  {@const isCopyWithoutTemplate = prompt.templateState === 'not-selected'}
+  {@const statusItem = getStatusItem(prompt.status)}
   {@const titleMatches = getTitleMatches(prompt)}
   {@const isHighlighted = navigationHighlight?.promptId === prompt.id}
   <!-- Focus inside a card selects it in the sidebar tree, like the live prompt-interaction selection. -->
   <article
     id={`base-card-${prompt.id}`}
-    class="base-editor-card base-prompt-card"
+    class="base-editor-card"
     data-testid={`base-mockup-prompt-editor-${prompt.id}`}
-    data-prompt-category-id={prompt.categoryId}
     data-follow-row="prompt"
     data-follow-id={prompt.id}
     data-dragging={dragSource?.kind === 'prompt' && dragSource.id === prompt.id ? 'true' : 'false'}
@@ -2423,25 +2326,35 @@
       isSelectionManual = true
     }}
   >
-    <aside class="base-editor-sidebar">
+    <div class="base-editor-rail base-prompt-rail">
       <!-- Keyed by generation so each tree click replays the rail's violet wash. -->
       {#key isHighlighted ? navigationHighlight?.generation : null}
         <span class="base-rail-highlight" data-navigation-highlight={isHighlighted ? 'true' : undefined} aria-hidden="true"></span>
       {/key}
-      <button type="button" aria-label="Drag prompt" class="base-drag-button" tabindex="-1" disabled={isFinalMode}
-        use:mockDragHandle={{ kind: 'prompt', id: prompt.id, title: prompt.title.trim() || 'New Prompt', disabled: isFinalMode }}>
-        <GripVertical size={16} aria-hidden="true" />
-      </button>
-    </aside>
+      <IconButton
+        icon={GripVertical}
+        label={`Drag ${contentLabel}`}
+        size="sidebar-rail"
+        baseVariant="dim"
+        class="base-rail-drag-button"
+        disabled={isFinalMode}
+        buttonAction={isFinalMode ? undefined : railDragHandle}
+        buttonActionParameter={isFinalMode ? undefined : { kind: 'prompt', id: prompt.id, title: displayTitle, isNote: prompt.isNote }}
+        grabCursor={!isFinalMode}
+        tabindex={-1}
+        onmousedown={(event) => event.preventDefault()}
+      />
+    </div>
 
     <div class="base-editor-body">
       <header class="base-prompt-title-area">
-        <span class="base-status-indicator" data-status={prompt.status} data-edited={prompt.isEdited} aria-hidden="true"></span>
+        <span class="base-status-indicator" data-status={prompt.status} data-edited={prompt.isEdited ? 'true' : 'false'}
+          aria-hidden="true"></span>
         <div class="base-prompt-title-main">
-          {@render IconCell(FileText)}
+          <IconCell icon={prompt.isNote ? Notebook : FileText} variant="title" />
           <div class="base-title-copy">
             <div class="base-title-field">
-              <div class="base-title-highlights text-sm leading-5" aria-hidden="true">
+              <div class="base-title-highlights text-sm leading-5" class:italic={prompt.isNote} aria-hidden="true">
                 <div class="base-title-mirror">
                   {#each titleMatches as match, matchIndex (match.offset)}
                     {prompt.title.slice(matchIndex === 0 ? 0 : titleMatches[matchIndex - 1].offset + findQuery.length, match.offset)}<span
@@ -2450,107 +2363,141 @@
                   {/each}{prompt.title.slice(titleMatches.length ? titleMatches[titleMatches.length - 1].offset + findQuery.length : 0)}
                 </div>
               </div>
-            <input class="text-sm leading-5" aria-label="Prompt title" placeholder={prompt.title.trim() ? 'Title...' : 'New Prompt...'} bind:value={prompt.title}
-              oninput={() => markPromptEdited(prompt)}
-              onscroll={(event) => syncTitleHighlightScroll(event.currentTarget)}
-              onkeydown={(event) => {
-                // Plain Enter keeps the body's selection; plain ArrowDown starts at the body's first position.
-                if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  mountedEditors.get(prompt.id)?.focus()
-                } else if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  focusEditorAtEdge(mountedEditors.get(prompt.id), 'start')
-                }
-              }} />
+              <input class="base-title-input text-sm leading-5" class:italic={prompt.isNote} aria-label={`${itemLabel} title`}
+                placeholder={prompt.title.trim() ? 'Title...' : `${prompt.fallbackTitle}...`} bind:value={prompt.title}
+                oninput={() => markPromptEdited(prompt)}
+                onscroll={(event) => syncTitleHighlightScroll(event.currentTarget)}
+                onkeydown={(event) => {
+                  // Plain Enter keeps the body's selection; plain ArrowDown starts at the body's first position.
+                  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    mountedEditors.get(prompt.id)?.focus()
+                  } else if (event.key === 'ArrowDown') {
+                    event.preventDefault()
+                    focusEditorAtEdge(mountedEditors.get(prompt.id), 'start')
+                  }
+                }} />
             </div>
             <div class="base-metadata-row text-xs">
-              <span
-                class="base-template-label"
-                data-template-state={prompt.templateState}
-                title={prompt.templateLabel}
-              >
-                <Layers size={12} aria-hidden="true" />
-                {prompt.templateLabel}
-              </span>
-              {@render SeparatorDot()}
-              <span>{prompt.modifiedLabel}</span>
-              {@render SeparatorDot()}
-              <span>{getTokenCount(prompt.text)} {getTokenCount(prompt.text) === 1 ? 'token' : 'tokens'}</span>
-              {#if prompt.finalizedAt}
-                {@render SeparatorDot()}
-                <span title={new Date(prompt.finalizedAt).toLocaleString()}>{finalizedLabel(prompt)}</span>
+              {#if prompt.isNote}
+                <span class="base-metadata-note italic">Note</span>
+                <SeparatorDot />
+                {#if prompt.finalizedAt}
+                  <span title={new Date(prompt.finalizedAt).toLocaleString()}>{finalizedLabel(prompt)}</span>
+                {:else}
+                  <span>{prompt.modifiedLabel}</span>
+                {/if}
+              {:else}
+                <span class="base-template-label" data-template-state={prompt.templateState} title={getTemplateLabel(prompt)}>
+                  <Layers class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {getTemplateLabel(prompt)}
+                </span>
+                <SeparatorDot />
+                <span>{prompt.modifiedLabel}</span>
+                <SeparatorDot />
+                <span>{getTokenCount(prompt.text)} {getTokenCount(prompt.text) === 1 ? 'token' : 'tokens'}</span>
+                {#if prompt.finalizedAt}
+                  <SeparatorDot />
+                  <span title={new Date(prompt.finalizedAt).toLocaleString()}>{finalizedLabel(prompt)}</span>
+                {/if}
               {/if}
             </div>
           </div>
         </div>
 
         <div class="base-prompt-actions">
-          <div class="base-icon-button-bar">
-            {#if prompt.templateState === 'not-selected'}
-              {@render IconButton(Zap, 'Select Template and Copy', {
-                onclick: () => openTemplateDialog(prompt, 'select-and-copy')
-              })}
-            {:else}
-              {@render IconButton(copiedPromptId === prompt.id ? ClipboardCheck : Copy, copiedPromptId === prompt.id ? 'Copied' : 'Copy prompt', {
-                hoverVariant: 'accent',
-                onclick: () => requestCopyPrompt(prompt)
-              })}
+          <div class="base-prompt-button-bar">
+            {#if !prompt.isNote}
+              <IconButtonBar>
+                <CopyButton
+                  copy={() => copyPrompt(prompt)}
+                  icon={isCopyWithoutTemplate ? CopyMinus : Copy}
+                  label={isCopyWithoutTemplate ? 'Copy without Template' : 'Copy Task'}
+                  title={isCopyWithoutTemplate ? 'Copy without Template' : 'Copy Task'}
+                  hoverVariant="accent"
+                  testId={`base-mockup-copy-${prompt.id}`}
+                />
+                <!-- Shows the same copied state as Copy once its dialog finishes copying. -->
+                <CopyButton
+                  copy={() => copyWithTemplate(prompt)}
+                  icon={CopyLayersIcon}
+                  label="Copy with Template"
+                  title="Copy with Template"
+                  testId={`base-mockup-copy-with-template-${prompt.id}`}
+                />
+                <IconButton icon={Layers} label="Set Template" title="Set Template"
+                  testId={`base-mockup-set-template-${prompt.id}`} onclick={() => openTemplateDialog(prompt, 'set-template')} />
+              </IconButtonBar>
+              <Separator orientation="vertical" class="base-actions-separator" />
             {/if}
-            {@render IconButton(Layers, 'Set Template', {
-              onclick: () => openTemplateDialog(prompt)
-            })}
-            {@render AttachedNoteControl(prompt)}
-            {@render IconButton(Maximize2, 'Open in editor')}
-          </div>
-          <span class="base-actions-separator" aria-hidden="true"></span>
-          {@render StatusControl(prompt)}
-          <span class="base-actions-separator" aria-hidden="true"></span>
-          <div class:base-split-button={prompt.status !== 'Archived'}>
-            {@render IconButton(archiveDefault ? Archive : Trash2, archiveDefault ? 'Archive prompt' : 'Delete prompt', {
-              hoverVariant: archiveDefault ? 'neutral' : 'danger',
-              onclick: () => archiveDefault ? setPromptStatus(prompt, MockPromptStatus.Archived) : requestPromptDelete(prompt)
-            })}
-            {#if prompt.status !== 'Archived'}
-              <span class="base-split-separator" aria-hidden="true"></span>
-              {@render IconButton(ChevronDown, `${archiveDefault ? 'Archive prompt' : 'Delete prompt'} More Options`, {
-                active: deleteMenuId === prompt.id,
-                ariaExpanded: deleteMenuId === prompt.id,
-                ariaHaspopup: 'menu',
-                onclick: (event) => {
-                  const isOpen = deleteMenuId === prompt.id
-                  closeMenus()
-                  if (isOpen) return
-                  deleteAnchor = event.currentTarget as HTMLElement
-                  captureMenuPoint(event, deleteAnchor)
-                  deleteMenuId = prompt.id
-                }
-              })}
-              {#if deleteMenuId === prompt.id && deleteAnchor}
-                <div class="base-status-menu" role="menu" aria-label="Prompt actions"
-                  use:mountMockMenu={{ anchor: deleteAnchor }}>
-                  <button class="base-status-menu-item" type="button" role="menuitem" onclick={() => {
-                    deleteMenuId = null
-                    if (archiveDefault) requestPromptDelete(prompt)
-                    else setPromptStatus(prompt, MockPromptStatus.Archived)
-                  }}>
-                    <span class="base-status-menu-icon" data-action="delete">
-                      {#if archiveDefault}<Trash2 size={18} aria-hidden="true" />{:else}<Archive size={18} aria-hidden="true" />{/if}
-                    </span>
-                    <span class="base-status-menu-text">
-                      <span class="base-status-menu-title text-sm leading-4.5">{archiveDefault ? 'Delete Prompt' : 'Archive Prompt'}</span>
-                      <span class="base-status-menu-subtitle text-xs">{archiveDefault ? 'Permanently delete prompt' : 'Move to Archived'}</span>
-                    </span>
-                  </button>
-                </div>
+            <IconButtonBar>
+              {#if !prompt.isNote}
+                <IconButton
+                  icon={prompt.note ? NotebookXIcon : NotebookPen}
+                  label={prompt.note ? 'Delete attached note' : 'Add attached note'}
+                  title={prompt.note ? 'Delete attached note' : 'Add attached note'}
+                  hoverVariant={prompt.note ? 'danger' : 'neutral'}
+                  testId={`base-mockup-attached-note-button-${prompt.id}`}
+                  onclick={() => { if (prompt.note) requestNoteDelete(prompt); else void addAttachedNote(prompt) }}
+                />
               {/if}
-            {/if}
+              <IconButton icon={Maximize2} label="Open in editor" title="Open in editor" />
+            </IconButtonBar>
           </div>
+
+          <Separator orientation="vertical" class="base-actions-separator" />
+          <div class="base-status-control">
+            <SimpleSelectorButtonWithIntegratedButton
+              label="Change status"
+              items={getStatusMenuItems(prompt.status)}
+              selectedItem={statusItem}
+              showIcon
+              testId={`base-mockup-status-${prompt.id}`}
+              showIntegratedButton={statusItem.backwardAction !== undefined}
+              showTrailingIntegratedButton={statusItem.forwardAction !== undefined}
+              onselect={(item) => setPromptStatus(prompt, item.id as MockPromptStatus)}
+            >
+              {#snippet integratedButton()}
+                {#if statusItem.backwardAction}
+                  {@const action = statusItem.backwardAction}
+                  <IconButton icon={action.icon} label={action.label} title={action.label} hoverVariant={action.hoverVariant}
+                    onclick={() => setPromptStatus(prompt, action.status)} />
+                {/if}
+              {/snippet}
+              {#snippet trailingIntegratedButton()}
+                {#if statusItem.forwardAction}
+                  {@const action = statusItem.forwardAction}
+                  <IconButton icon={action.icon} label={action.label} title={action.label} hoverVariant={action.hoverVariant}
+                    onclick={() => setPromptStatus(prompt, action.status)} />
+                {/if}
+              {/snippet}
+            </SimpleSelectorButtonWithIntegratedButton>
+          </div>
+
+          <Separator orientation="vertical" class="base-actions-separator" />
+          <IconButtonBar>
+            {#if prompt.status !== 'Archived'}
+              <SplitIconButton
+                icon={isArchiveDefault ? Archive : Trash2}
+                label={deletePrimaryLabel}
+                title={deletePrimaryLabel}
+                moreOptions={getDeleteMoreOptions(prompt, isArchiveDefault)}
+                mainHoverVariant={isArchiveDefault ? 'neutral' : 'danger'}
+                moreOptionsHoverVariant="neutral"
+                testId={`base-mockup-delete-${prompt.id}`}
+                onclick={() => isArchiveDefault ? setPromptStatus(prompt, MockPromptStatus.Archived) : requestPromptDelete(prompt)}
+                onselect={(item) => item.id === 'archive' ? setPromptStatus(prompt, MockPromptStatus.Archived) : requestPromptDelete(prompt)}
+              />
+            {:else}
+              <IconButton icon={Trash2} label={`Delete ${contentLabel}`} title={`Delete ${contentLabel}`} hoverVariant="danger"
+                onclick={() => requestPromptDelete(prompt)} />
+            {/if}
+          </IconButtonBar>
         </div>
       </header>
 
-      {@render Separator()}
+      <Separator />
       {@render MonacoBody(prompt, `base-mockup-monaco-${prompt.id}`)}
       {#if prompt.note}
         {#key prompt.note.id}
@@ -2562,65 +2509,61 @@
 {/snippet}
 
 {#snippet CategoryCard(category: MockCategory)}
+  {@const count = visiblePrompts(category.prompts).length}
+  {@const toggleLabel = category.collapsed ? 'Expand category tasks' : 'Collapse category tasks'}
   <section id={`base-category-${category.id}`} class="base-category-section" data-category-id={category.id} data-testid={`base-mockup-category-${category.id}`}>
     <article id={`base-category-card-${category.id}`} class="base-editor-card base-category-card"
       data-follow-row="category" data-follow-id={category.id}>
-      <aside class="base-category-sidebar">
-        {#if !isFinalMode}
-        <button type="button" aria-label="Drag category" title="Drag category" tabindex="-1"
-          use:mockDragHandle={{ kind: 'category', id: category.id, title: category.title }}>
-          <GripVertical size={16} aria-hidden="true" />
-        </button>
-        {/if}
-      </aside>
+      <div class="base-editor-rail base-category-rail">
+        <IconButton
+          icon={GripVertical}
+          label="Drag category"
+          size="sidebar-rail"
+          baseVariant="dim"
+          class="base-rail-drag-button"
+          buttonAction={railDragHandle}
+          buttonActionParameter={{ kind: 'category', id: category.id, title: category.title }}
+          grabCursor
+          tabindex={-1}
+          onmousedown={(event) => event.preventDefault()}
+        />
+      </div>
 
       <div class="base-editor-body">
         <header class="base-category-title-bar">
           <div class="base-category-title-main">
-            <button class="base-category-chevron" type="button" aria-label={category.collapsed ? 'Expand category prompts' : 'Collapse category prompts'} aria-expanded={!category.collapsed} onclick={() => category.collapsed = !category.collapsed}>
-              <ChevronRight size={24} aria-hidden="true" />
-            </button>
-            {@render IconCell(Folder)}
-            <div class="base-category-title-copy">
+            <IconButton icon={ChevronRight} label={toggleLabel} title={toggleLabel} ariaExpanded={!category.collapsed}
+              iconSize={24} borderless class="base-category-chevron-toggle" iconClass="base-category-chevron"
+              onclick={() => { category.collapsed = !category.collapsed }} />
+            <IconCell icon={Folder} variant="title" />
+            <div class="grid min-w-0 gap-1">
               <div class="base-category-title-line">
-                <span class="base-category-title text-base leading-5" title={category.title}>{category.title}</span>
-                {#if !isFinalMode}
-                {@render IconButton(Pencil, 'Rename category', {
-                  onclick: () => openManageCategories(category.id, true),
-                  size: 'tiny',
-                  baseVariant: 'muted',
-                  hoverVariant: 'glyph'
-                })}
-                {/if}
+                <span class="base-category-title min-w-0 truncate text-base leading-5" title={category.title}>{category.title}</span>
+                <IconButton icon={Pencil} label="Rename category" title="Rename category" size="tiny" baseVariant="muted"
+                  hoverVariant="glyph" onclick={() => openManageCategories(category.id)} />
               </div>
               <div class="base-metadata-row text-xs">
-                <span>{visiblePrompts(category.prompts).length} {visiblePrompts(category.prompts).length === 1 ? 'prompt' : 'prompts'}</span>
+                <span>{getCountLabel(count)}</span>
               </div>
             </div>
           </div>
 
-          <div class="base-category-actions">
-            <div class="base-icon-button-bar">
-              {#if !isFinalMode}
-                {@render IconButton(FolderCog, 'Manage category', {
-                  hoverVariant: 'accent',
-                  onclick: () => openManageCategories(category.id)
-                })}
-              {/if}
-            </div>
-          </div>
+          <IconButtonBar>
+            <IconButton icon={FolderCog} label="Manage category" title="Manage category" hoverVariant="accent"
+              onclick={() => openManageCategories(category.id)} />
+          </IconButtonBar>
         </header>
       </div>
     </article>
 
     {#if !category.collapsed}
-    <div class="base-category-children">
-      {@render Divider(category)}
-      {#each visiblePrompts(category.prompts) as prompt (prompt.id)}
-        {@render PromptCard(prompt)}
-        {@render Divider(category, prompt.id)}
-      {/each}
-    </div>
+      <div class="base-category-children">
+        {@render Divider(category)}
+        {#each visiblePrompts(category.prompts) as prompt (prompt.id)}
+          {@render PromptCard(prompt)}
+          {@render Divider(category, prompt.id)}
+        {/each}
+      </div>
     {:else}
       {@const summaryTarget = {
         key: `collapsed:${category.id}`,
@@ -2630,8 +2573,8 @@
         {#if activeDrop?.key === summaryTarget.key}
           {@render MoveHereIndicator(activeDrop.isBlocked)}
         {:else}
-          <button type="button" class="text-sm leading-5" onclick={() => category.collapsed = false}>
-            {visiblePrompts(category.prompts).length} {visiblePrompts(category.prompts).length === 1 ? 'prompt' : 'prompts'} hidden. Click to expand...
+          <button type="button" class="text-sm leading-5" onclick={() => { category.collapsed = false }}>
+            {getCountLabel(count)} hidden. Click to expand...
           </button>
         {/if}
       </div>
@@ -2640,36 +2583,26 @@
   </section>
 {/snippet}
 
-<!-- Tree guide lines: one 1px line per indent level, shown while the tree is hovered or focused. -->
-{#snippet TreeGutter(indent: number, isLastRow: boolean)}
-  <span class="base-tree-gutter" aria-hidden="true">
-    {#each Array.from({ length: indent }, (_, index) => index) as lineIndex (lineIndex)}
-      <span class="base-tree-guide" data-last={isLastRow ? 'true' : 'false'} style={`--base-guide-index:${lineIndex};`}></span>
-    {/each}
-  </span>
-{/snippet}
-
 <!-- Compact inline text action used by empty categories and empty status trees. -->
 {#snippet TreeInlineActionRow(text: string, indent: number, onclick: () => void)}
   <div class="base-tree-inline-row" style={`--base-tree-indent:${indent};`}>
     {#if indent > 0}{@render TreeGutter(indent, true)}{/if}
     <div class="base-tree-inline-button-wrap">
-      <button type="button" class="base-inline-text-button text-sm leading-4.5" {onclick}>
-        <span>{text}</span>
-      </button>
+      <InlineTextButton {text} class="base-tree-inline-button" {onclick} />
     </div>
   </div>
 {/snippet}
 
 {#snippet TreePromptRow(group: MockGroup, row: Extract<MockTreeRow, { kind: 'prompt' }>, isFirstRow: boolean)}
   {@const dropTarget = getTreePromptDropTarget(group, row, isFirstRow)}
-  {@const source = { kind: 'prompt' as const, id: row.prompt.id, title: row.prompt.title.trim() || 'New Prompt' }}
+  {@const source = { kind: 'prompt' as const, id: row.prompt.id, title: getDisplayTitle(row.prompt), isNote: row.prompt.isNote }}
   <div class="base-tree-prompt-row" data-tree-row-key={row.key} style={`--base-tree-indent:${row.indent};`}
     use:mockDropTarget={dropTarget}>
     <!-- The status accent overlays the row without changing its geometry. -->
     <span class="base-status-indicator base-tree-status-indicator" data-status={row.prompt.status}
-      data-edited={row.prompt.isEdited} aria-hidden="true"></span>
+      data-edited={row.prompt.isEdited ? 'true' : 'false'} aria-hidden="true"></span>
     <button type="button" class="base-tree-prompt-button" data-row-state={getTreeRowState(group, row.key, source)}
+      data-testid={`base-mockup-tree-${group}-${row.prompt.id}`}
       aria-current={group === screenMode && selectedTreeRowKey === row.key ? 'true' : undefined}
       use:mockDragHandle={source}
       onclick={(event) => {
@@ -2677,7 +2610,9 @@
         if (event.detail !== 0) event.currentTarget.blur()
       }}>
       {@render TreeGutter(row.indent, row.isLastRow)}
-      <span class="base-tree-prompt-label text-sm">{source.title}</span>
+      <span class="base-tree-prompt-content">
+        <span class="base-tree-prompt-label min-w-0 truncate text-sm" class:italic={row.prompt.isNote}>{source.title}</span>
+      </span>
     </button>
     {#if activeDrop?.key === dropTarget.key && activeDrop.edge}
       {@render TreeDropIndicator(activeDrop.edge, getTreeIndicatorInsetPx(row.indent), activeDrop.isBlocked)}
@@ -2690,56 +2625,44 @@
   {@const dropTarget = getTreeCategoryDropTarget(group, row.category, isFirstRow)}
   {@const source = { kind: 'category' as const, id: row.category.id, title: row.category.title }}
   <div class="base-tree-category-row" data-tree-row-key={row.key} use:mockDropTarget={dropTarget}>
-    <div class="base-tree-row" role="group" data-row-state={getTreeRowState(group, row.key, source)}
-      oncontextmenu={(event) => { void openCategoryMenu(event, group, row.category.id) }}>
-      <button type="button" class="base-tree-toggle-button"
-        aria-label={`${row.isExpanded ? 'Collapse' : 'Expand'} category ${row.category.title}`}
-        aria-expanded={row.isExpanded}
-        use:mockDragHandle={source}
-        onclick={(event) => {
-          toggleTreeCategory(row.category.id)
-          if (event.detail !== 0) event.currentTarget.blur()
-        }}>
-        <span class="base-tree-chevron" data-expanded={row.isExpanded ? 'true' : 'false'}>
-          <ChevronRight size={20} aria-hidden="true" />
-        </span>
-        <span class="base-tree-category-icon"><Folder size={16} aria-hidden="true" /></span>
-        <span class="base-tree-category-label text-sm leading-5">{row.category.title}</span>
-      </button>
-      <div class="base-tree-action-slot">
-        <div class="base-tree-category-actions">
-          <button type="button" class="base-tree-action-button" aria-label={`Add Prompt to top of category ${row.category.title}`}
+    <DropdownPopupSimple label={`Category options for ${row.category.title}`} items={categoryMenuItems}
+      onselect={(item) => { if (item.id === 'open') void openCategory(group, row.category); else openManageCategories(row.category.id) }}>
+      {#snippet trigger(dropdown)}
+        <div use:dropdown.triggerAction role="group" class="base-tree-row" data-row-state={getTreeRowState(group, row.key, source)}
+          data-testid={`base-mockup-tree-${group}-category-${row.category.id}`}
+          oncontextmenu={(event) => openContextMenu(event, dropdown.openAt)}>
+          <button type="button" class="base-tree-toggle-button"
+            aria-label={`${row.isExpanded ? 'Collapse' : 'Expand'} category ${row.category.title}`}
+            aria-expanded={row.isExpanded}
+            use:mockDragHandle={source}
             onclick={(event) => {
-              void addPromptFromTree(group, row.category)
+              toggleTreeCategory(row.category.id)
               if (event.detail !== 0) event.currentTarget.blur()
             }}>
-            <Plus size={16} aria-hidden="true" />
+            <RotatingChevron expanded={row.isExpanded} size={24} iconSize={20} class="base-tree-chevron" />
+            <IconCell icon={Folder} iconClass="base-tree-category-icon" variant="small" />
+            <span class="base-tree-category-label min-w-0 truncate text-sm leading-5">{row.category.title}</span>
           </button>
+          <div class="base-tree-action-slot">
+            <div class="base-tree-category-actions">
+              <IconButton icon={Plus} label={`Add Task to top of category ${row.category.title}`} size="compact" borderless
+                class="base-tree-action-button"
+                onclick={(event) => {
+                  void addPromptFromTree(group, row.category)
+                  if (event.detail !== 0) (event.currentTarget as HTMLElement).blur()
+                }} />
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-    {#if categoryMenu?.group === group && categoryMenu.categoryId === row.category.id}
-      <div class="base-status-menu base-simple-menu" role="menu" aria-label={`Category options for ${row.category.title}`}
-        use:mountMockMenu={{ anchor: categoryMenu.anchor, isContextMenu: true }}>
-        <button class="base-simple-menu-item" type="button" role="menuitem"
-          onclick={() => { closeMenus(); void openCategory(group, row.category) }}>
-          <ArrowRight size={16} aria-hidden="true" />
-          <span class="text-sm leading-5">Open Category</span>
-        </button>
-        <button class="base-simple-menu-item" type="button" role="menuitem"
-          onclick={() => { closeMenus(); openManageCategories(row.category.id) }}>
-          <Settings size={16} aria-hidden="true" />
-          <span class="text-sm leading-5">Open Category Settings</span>
-        </button>
-      </div>
-    {/if}
+      {/snippet}
+    </DropdownPopupSimple>
     {#if activeDrop?.key === dropTarget.key && activeDrop.edge}
       {@render TreeDropIndicator(activeDrop.edge, getTreeIndicatorInsetPx(activeDrop.edge === 'bottom' ? 1 : 0), activeDrop.isBlocked)}
     {/if}
   </div>
 {/snippet}
 
-<!-- One status group's prompt tree: uncategorized prompts, then categories with their prompts. -->
+<!-- One status group's prompt tree: uncategorized entries, then categories with their entries. -->
 {#snippet StatusTree(group: MockGroup)}
   {@const rows = treeRowsByGroup[group]}
   <div class="base-sidebar-tree" data-tree-group={group}>
@@ -2747,7 +2670,7 @@
       {@const emptyTarget = getTreeEmptyDropTarget(group)}
       <div class="base-tree-empty" use:mockDropTarget={emptyTarget}>
         {@render TreeInlineActionRow(
-          `No ${group.toLowerCase()} prompts. Click to ${isFinalGroup(group) ? 'view' : 'add'}.`,
+          `No ${group.toLowerCase()} tasks. Click to ${isFinalGroup(group) ? 'view' : 'add'}.`,
           0,
           () => { void (isFinalGroup(group) ? setScreenMode(group) : addPromptFromTree(group)) }
         )}
@@ -2778,10 +2701,68 @@
   </div>
 {/snippet}
 
+<!-- Template picker option row: a radio in Set Template, or a copy glyph in Copy with Template. -->
+{#snippet TemplateOptionRow(template: MockTemplate, indent: number, isLastRow: boolean)}
+  {@const isActive = templateDialogMode === 'set-template' && stagedTemplateId === template.id}
+  <div class="base-template-content-row">
+    <div class="base-tree-prompt-row" style={`--base-tree-indent:${indent};`}>
+      <button type="button" class="base-tree-prompt-button" data-row-state={isActive ? 'active' : 'idle'}
+        data-selection-control={templateSelectionControl} data-testid={`base-mockup-template-option-${template.id}`}
+        aria-pressed={templateDialogMode === 'set-template' ? isActive : undefined}
+        onclick={() => selectTemplateOption(template.id)}
+        ondblclick={templateDialogMode === 'set-template' ? () => { void selectTemplateAndCopy(template.id) } : undefined}>
+        {@render TreeGutter(indent, isLastRow)}
+        <span class="base-tree-prompt-content">
+          <SelectionIndicator control={templateSelectionControl} checked={isActive} />
+          <span class="base-tree-prompt-label min-w-0 truncate text-sm">{template.title}</span>
+        </span>
+      </button>
+    </div>
+  </div>
+{/snippet}
+
+<!-- Template collection card: header, uncategorized templates, then each category and its templates. -->
+{#snippet TemplateCollectionCard(collection: MockTemplateCollection)}
+  {@const templateCount = getTemplateCount(collection)}
+  <div class="base-template-collection-header">
+    <IconCell icon={FolderOpen} variant="standard" />
+    <span class="base-template-collection-copy">
+      <span class="base-template-collection-name truncate text-sm">{collection.title}</span>
+      <span class="base-template-collection-count text-xs">{templateCount} {templateCount === 1 ? 'template' : 'templates'}</span>
+    </span>
+  </div>
+  <div class="base-template-collection-header-spacer" aria-hidden="true"></div>
+  {#each collection.templates as template, templateIndex (template.id)}
+    {@render TemplateOptionRow(template, 0, templateIndex === collection.templates.length - 1)}
+  {/each}
+  {#each collection.categories as category (category.id)}
+    {@const isExpanded = !collapsedTemplateCategoryIds.has(category.id)}
+    <div class="base-template-content-row">
+      <div class="base-tree-category-row">
+        <div class="base-tree-row" data-row-state="idle" data-rounded-corners="true">
+          <button type="button" class="base-tree-toggle-button"
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} category ${category.title}`} aria-expanded={isExpanded}
+            onclick={() => toggleTemplateCategory(category.id)}>
+            <RotatingChevron expanded={isExpanded} size={24} iconSize={20} class="base-tree-chevron" />
+            <IconCell icon={Folder} iconClass="base-tree-category-icon" variant="small" />
+            <span class="base-tree-category-label min-w-0 truncate text-sm leading-5">{category.title}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    {#if isExpanded}
+      {#each category.templates as template, templateIndex (template.id)}
+        {@render TemplateOptionRow(template, 1, templateIndex === category.templates.length - 1)}
+      {/each}
+    {/if}
+  {/each}
+  <div class="base-template-collection-footer" aria-hidden="true"></div>
+{/snippet}
+
 <div class="base-app-body" data-dragging={dragSource ? 'true' : 'false'} data-testid="base-prompt-collection-shell">
   {#if dragSource}
     <div class="base-drag-ghost" style={`left:${dragPosition.x}px; top:${dragPosition.y}px;`} aria-hidden="true">
-      {#if dragSource.kind === 'category'}<Folder size={16} />{:else}<FileText size={16} />{/if}
+      {#if dragSource.kind === 'category'}<Folder size={16} />{:else if dragSource.isNote}<Notebook size={16} />{:else}<FileText size={16} />{/if}
       <span class="text-sm">{dragSource.title}</span>
     </div>
   {/if}
@@ -2790,73 +2771,53 @@
   <aside class="base-app-sidebar" style:flex-basis={`${sidebarWidth}px`} bind:this={sidebarElement}
     data-testid="base-mockup-sidebar">
     <header class="base-sidebar-header">
+      <!-- The 18px line matches the live sidebar header so the title shares Show All's text baseline. -->
       <div class="base-sidebar-title-group text-sm leading-4.5">
         <FileText size={16} class="base-sidebar-title-icon" aria-hidden="true" />
-        <h2 class="base-sidebar-title">{rootTitle}</h2>
+        <h2 class="base-sidebar-title min-w-0 truncate">{rootTitle}</h2>
       </div>
-      <button type="button" class="base-show-all-button text-sm leading-5">
-        <LayoutGrid size={16} aria-hidden="true" />
-        <span>Show All</span>
-      </button>
+      <Button text="Show All" appearance="outline" borderless icon={LayoutGrid} class="base-show-all-button" />
     </header>
-    {@render Separator()}
+    <Separator />
 
     <div class="base-sidebar-button-bar">
-      {@render IconButton(ArrowUpToLine, 'Go to Top', { borderless: true, baseVariant: 'dim', onclick: goToTop })}
-      {@render IconButton(Check, 'Show Completed Prompts', {
-        borderless: true,
-        baseVariant: 'dim',
-        active: shownFinalGroups.Completed,
-        onclick: () => toggleFinalGroup('Completed')
-      })}
-      {@render IconButton(Archive, 'Show Archived Prompts', {
-        borderless: true,
-        baseVariant: 'dim',
-        active: shownFinalGroups.Archived,
-        onclick: () => toggleFinalGroup('Archived')
-      })}
-      {@render IconButton(
-        areAllTreeCategoriesCollapsed ? ChevronsUpDown : ChevronsDownUp,
-        areAllTreeCategoriesCollapsed ? 'Expand All Categories' : 'Collapse All Categories',
-        { borderless: true, baseVariant: 'dim', onclick: toggleAllTreeCategories }
-      )}
-      {@render IconButton(MoreHorizontal, 'Selected Collection Actions', {
-        borderless: true,
-        baseVariant: 'dim',
-        active: isCollectionActionsOpen,
-        ariaExpanded: isCollectionActionsOpen,
-        ariaHaspopup: 'menu',
-        onclick: toggleCollectionActions
-      })}
-      {#if isCollectionActionsOpen && collectionActionsAnchor}
-        <div class="base-status-menu base-simple-menu" role="menu" aria-label="Selected Collection Actions"
-          use:mountMockMenu={{ anchor: collectionActionsAnchor }}>
-          <button class="base-simple-menu-item" type="button" role="menuitem" onclick={() => {
-            closeMenus()
-            nameDialog = { value: rootTitle, save: (value) => rootTitle = value }
-          }}>
-            <Pencil size={16} aria-hidden="true" />
-            <span class="text-sm leading-5">Rename Collection</span>
-          </button>
-          <button class="base-simple-menu-item" type="button" role="menuitem" onclick={() => {
-            closeMenus()
-            openManageCategories()
-          }}>
-            <FolderCog size={16} aria-hidden="true" />
-            <span class="text-sm leading-5">Manage Categories</span>
-          </button>
-          <button class="base-simple-menu-item" type="button" role="menuitem" data-variant="danger"
-            onclick={requestCollectionDelete}>
-            <Trash2 size={16} aria-hidden="true" />
-            <span class="text-sm leading-5">Delete Collection</span>
-          </button>
-        </div>
-      {/if}
+      <div class="base-sidebar-button-bar-actions">
+        <IconButton icon={ArrowUpToLine} label="Go to Top" title="Go to Top" borderless baseVariant="dim" onclick={goToTop} />
+        <IconButton
+          icon={areAllTreeCategoriesCollapsed ? ChevronsUpDown : ChevronsDownUp}
+          label={areAllTreeCategoriesCollapsed ? 'Expand All Categories' : 'Collapse All Categories'}
+          title={areAllTreeCategoriesCollapsed ? 'Expand All Categories' : 'Collapse All Categories'}
+          borderless
+          baseVariant="dim"
+          onclick={toggleAllTreeCategories}
+        />
+        <IconButton icon={Check} label="Show Completed Tasks" title="Show Completed Tasks" borderless baseVariant="dim"
+          active={shownFinalGroups.Completed} onclick={() => toggleFinalGroup('Completed')} />
+        <IconButton icon={Archive} label="Show Archived Tasks" title="Show Archived Tasks" borderless baseVariant="dim"
+          active={shownFinalGroups.Archived} onclick={() => toggleFinalGroup('Archived')} />
+        <DropdownPopupSimple label="Selected Collection Actions" items={collectionActionItems}
+          testId="base-mockup-collection-actions-menu" onselect={selectCollectionAction}>
+          {#snippet trigger(dropdown)}
+            <IconButton
+              icon={MoreHorizontal}
+              label="Selected Collection Actions"
+              title="Selected Collection Actions"
+              borderless
+              baseVariant="dim"
+              active={dropdown.open}
+              ariaHaspopup={dropdown.ariaHaspopup}
+              ariaExpanded={dropdown.ariaExpanded}
+              buttonAction={dropdown.triggerAction}
+              testId="base-mockup-collection-actions-button"
+              onclick={dropdown.toggle}
+            />
+          {/snippet}
+        </DropdownPopupSimple>
+      </div>
     </div>
 
     <div class="base-accordion" bind:this={accordionElement}>
       {#each resolvedAccordionSections as section (section.group)}
-        {@const GroupIcon = groupIcons[section.group]}
         {@const headerTarget = getStatusHeaderDropTarget(section.group)}
         <section class="base-accordion-section" data-expanded={section.expanded ? 'true' : 'false'}
           data-bottom-anchored={isAccordionSectionBottomAnchored(section.group) ? 'true' : 'false'}
@@ -2870,14 +2831,14 @@
               onpointerdown={(event) => startAccordionResize(section.group, event)}
             />
           {/if}
-          <!-- Dropping a prompt on a header moves it into that status group. -->
+          <!-- Dropping an entry on a header moves it into that status group. -->
           <button type="button" class="base-accordion-header" aria-expanded={section.expanded}
             data-drop-state={activeDrop?.key === headerTarget.key ? activeDrop.isBlocked ? 'blocked' : 'over' : 'idle'}
             use:mockDropTarget={headerTarget}
             onclick={() => toggleAccordionSection(section.group)}>
             <span class="base-accordion-chevron"><ChevronRight size={20} aria-hidden="true" /></span>
-            <span class="base-accordion-icon"><GroupIcon size={16} aria-hidden="true" /></span>
-            <span class="base-accordion-label text-sm leading-5">{section.group}</span>
+            <IconCell icon={groupIcons[section.group]} iconClass="base-accordion-icon" variant="small" />
+            <span class="base-accordion-label min-w-0 truncate text-sm leading-5">{section.group}</span>
             <span class="base-accordion-count text-xs leading-4.5">{groupCounts[section.group]}</span>
           </button>
           <div class="base-accordion-content" hidden={!section.expanded}>
@@ -2901,21 +2862,22 @@
   <div class="base-header-bar">
     <!-- Project, collection, status group, and the category at the sample point; the project segment is inert. -->
     <div class="base-breadcrumb text-sm">
-      <button type="button">{projectName}</button>
-      <span>/</span>
-      <button type="button" onclick={goToTop}>{rootTitle}</button>
-      <span>/</span>
-      <button type="button" onclick={goToTop}>{screenMode}</button>
+      <button type="button" class="base-breadcrumb-segment">{projectName}</button>
+      <span class="base-breadcrumb-separator mx-1 px-2">/</span>
+      <button type="button" class="base-breadcrumb-segment" onclick={goToTop}>{rootTitle}</button>
+      <span class="base-breadcrumb-separator mx-1 px-2">/</span>
+      <button type="button" class="base-breadcrumb-segment" onclick={goToTop}>{screenMode}</button>
       {#if breadcrumbCategory}
-        <span>/</span>
-        <button type="button" onclick={() => {
+        <span class="base-breadcrumb-separator mx-1 px-2">/</span>
+        <button type="button" class="base-breadcrumb-segment" onclick={() => {
           selection = { kind: 'category', id: breadcrumbCategory.id }
           isSelectionManual = true
-          revealInScreen(document.getElementById(`base-category-card-${breadcrumbCategory.id}`), CATEGORY_TOP_OFFSET_PX)
+          revealCategoryInScreen(document.getElementById(`base-category-card-${breadcrumbCategory.id}`))
         }}>{breadcrumbCategory.title}</button>
       {/if}
     </div>
-    {@render IconButton(Search, 'Find in Collection (Control + F)', { size: 'compact', borderless: true, onclick: () => findOpen = !findOpen })}
+    <IconButton icon={Search} label="Find in Collection (Control + F)" title="Find in Collection (Control + F)" size="compact"
+      borderless onclick={() => { findOpen = !findOpen }} />
   </div>
 
   {#if findOpen}
@@ -2925,57 +2887,46 @@
       <span class="text-xs">{findMatches.length ? `${findIndex + 1} of ${findMatches.length}` : 'No results'}</span>
       <button type="button" class="base-find-button codicon codicon-find-previous-match" title="Find Previous" aria-label="Find Previous" disabled={!findMatches.length} onclick={() => revealFindMatch(-1)}></button>
       <button type="button" class="base-find-button codicon codicon-find-next-match" title="Find Next" aria-label="Find Next" disabled={!findMatches.length} onclick={() => revealFindMatch(1)}></button>
-      <button type="button" class="base-find-button codicon codicon-widget-close" title="Close" aria-label="Close find" onclick={() => findOpen = false}></button>
+      <button type="button" class="base-find-button codicon codicon-widget-close" title="Close" aria-label="Close find" onclick={() => { findOpen = false }}></button>
     </div>
   {/if}
-  <!-- Scrolling records the group's offset, updates the breadcrumb, and moves the tree selection with the centered row;
+  <!-- Scrolling records the group's offset, updates the breadcrumb, and moves the tree selection with the midline row;
        wheel and scrollbar input release a selection held by the tree, breadcrumb, or a focused card. -->
   <div class="base-content-viewport" data-drop-clip bind:this={viewport} bind:clientHeight={viewportHeight}
     onscroll={() => {
       if (viewport) scrollTopByMode[screenMode] = viewport.scrollTop
       updateBreadcrumb()
-      if (!isSelectionManual) followCenterRow()
+      if (!isSelectionManual) followMidlineRow()
     }}
     use:releaseSelectionOnUserScroll>
     <section class="base-root-header" data-follow-row="header">
       <div class="base-root-title-row">
-        <div class="base-root-title-block">
-          {@render IconCell(FileText, true)}
-          <div class="base-root-title-stack">
-            <div class="base-root-title-line">
-              <h1 class="text-3xl leading-9" title={rootTitle}>{rootTitle}</h1>
-              {@render IconButton(Pencil, 'Rename collection', {
-                onclick: () => nameDialog = { value: rootTitle, save: (value) => rootTitle = value },
-                size: 'compact-large-icon',
-                baseVariant: 'muted',
-                hoverVariant: 'glyph'
-              })}
-            </div>
-            <span class="base-root-subtitle text-sm leading-5">Task Prompts</span>
-          </div>
-        </div>
+        <PageHeader icon={FileText} title={rootTitle} titleTooltip={rootTitle} subtitle="Tasks">
+          {#snippet titleAction()}
+            <IconButton icon={Pencil} label="Rename collection" title="Rename collection" size="compact-large-icon"
+              baseVariant="muted" hoverVariant="glyph" testId="base-mockup-rename-collection" onclick={openRenameDialog} />
+          {/snippet}
+        </PageHeader>
       </div>
 
       <div class="base-root-toolbar">
-        <div class="base-filter-bar" role="group" aria-label="Filter prompts">
-          {#each groups as group (group)}
-            <button class="text-sm leading-5" type="button" aria-pressed={screenMode === group}
-              onclick={() => selectGroup(group)}>
-              <span class="base-filter-label">{group} <span class="base-filter-count text-xs leading-4.5">{groupCounts[group]}</span></span>
-            </button>
-          {/each}
-        </div>
-        <div class="base-root-actions">
-          <button class="base-categories-button text-sm leading-4" type="button" aria-label="Manage categories"
-            title="Manage categories" onclick={() => openManageCategories()}>
-            <FolderCog size={18} aria-hidden="true" />
-            <span>Categories</span>
-          </button>
+        <ButtonBarSelector label="Filter tasks" items={statusFilterItems} selectedId={screenMode} onselect={selectGroup} />
+        <ButtonBar>
+          <ToolbarButton
+            class="base-categories-button"
+            icon={FolderCog}
+            iconSize={18}
+            text="Categories"
+            aria-label="Manage categories"
+            title="Manage categories"
+            borderless
+            testId="base-mockup-manage-categories"
+            onclick={() => openManageCategories()}
+          />
           <span class="base-root-action-divider" aria-hidden="true"></span>
-          {@render IconButton(Trash2, 'Delete collection', { borderless: true, hoverVariant: 'danger',
-            onclick: requestCollectionDelete
-          })}
-        </div>
+          <IconButton class="base-delete-collection-button" icon={Trash2} label="Delete collection" title="Delete collection"
+            borderless hoverVariant="danger" testId="base-mockup-delete-collection" onclick={requestCollectionDelete} />
+        </ButtonBar>
       </div>
     </section>
 
@@ -2987,29 +2938,29 @@
           {@render Divider()}
         {/each}
       {:else}
-      {@render Divider(undefined, undefined, !visiblePrompts(rootPrompts).length ? categories[0]?.id : undefined)}
-      {#each visiblePrompts(rootPrompts) as prompt, promptIndex (prompt.id)}
-        {@render PromptCard(prompt)}
-        {@render Divider(undefined, prompt.id, promptIndex === visiblePrompts(rootPrompts).length - 1 ? categories[0]?.id : undefined)}
-      {/each}
-      <div class="base-categories-inset">
-        {#each categories as category, categoryIndex (category.id)}
-          {@const separatorTarget = getCategorySeparatorDropTarget(category.id, categories[categoryIndex + 1]?.id ?? null)}
-          {@render CategoryCard(category)}
-          <div class="base-final-gap" use:mockDropTarget={separatorTarget}>
-            {#if activeDrop?.key === separatorTarget.key}
-              {@render MoveHereIndicator(activeDrop.isBlocked)}
-            {:else}
-              {@render Separator()}
-            {/if}
-          </div>
+        {@render Divider(undefined, undefined, !visiblePrompts(rootPrompts).length ? categories[0]?.id : undefined)}
+        {#each visiblePrompts(rootPrompts) as prompt, promptIndex (prompt.id)}
+          {@render PromptCard(prompt)}
+          {@render Divider(undefined, prompt.id, promptIndex === visiblePrompts(rootPrompts).length - 1 ? categories[0]?.id : undefined)}
         {/each}
-      </div>
+        <div class="base-categories-inset">
+          {#each categories as category, categoryIndex (category.id)}
+            {@const separatorTarget = getCategorySeparatorDropTarget(category.id, categories[categoryIndex + 1]?.id ?? null)}
+            {@render CategoryCard(category)}
+            <div class="base-final-gap" use:mockDropTarget={separatorTarget}>
+              {#if activeDrop?.key === separatorTarget.key}
+                {@render MoveHereIndicator(activeDrop.isBlocked)}
+              {:else}
+                <Separator />
+              {/if}
+            </div>
+          {/each}
+        </div>
       {/if}
       {#if !allPrompts.some((prompt) => matchesGroup(prompt)) && (isFinalMode || !categories.length)}
         <div class="base-empty">
-          <p>No {screenMode.toLowerCase()} prompts in this collection.</p>
-          {#if !isFinalMode}<p class="base-empty-detail text-sm">Click the Add Prompt button to create your first prompt.</p>{/if}
+          <p>No {screenMode.toLowerCase()} tasks in this collection.</p>
+          {#if !isFinalMode}<p class="base-empty-detail text-sm">Click the Add Task button to create your first task.</p>{/if}
         </div>
       {/if}
     </div>
@@ -3019,395 +2970,190 @@
 </div>
 </div>
 
-{#if manageCategoriesOpen}
-  <div class="base-template-dialog-layer" role="presentation" use:mountMockDialog>
-    <div class="base-template-dialog base-manage-dialog" role="dialog" aria-modal="true" aria-label="Manage Categories">
-      <header class="base-template-dialog-header">
-        <div class="base-template-dialog-heading">
-          <div class="base-template-dialog-icon"><FolderCog size={24} aria-hidden="true" /></div>
-          <div class="base-template-dialog-heading-copy">
-            <h2 class="text-lg">Manage Categories</h2>
-            <p class="text-sm">{rootTitle}</p>
-          </div>
-        </div>
-        {@render IconButton(X, 'Close', { onclick: requestCloseManageCategories })}
-      </header>
-      {@render Separator()}
+<ManagementDialog
+  bind:open={isManageCategoriesOpen}
+  icon={FolderCog}
+  title="Manage Categories"
+  subtitle={rootTitle}
+  listLabel="All Categories"
+  items={managementItems}
+  selectedId={selectedCategoryId}
+  addText="New Category"
+  itemTestIdPrefix="base-mockup-manage-category"
+  addTestId="base-mockup-manage-categories-new"
+  submitTestId="base-mockup-manage-categories-save"
+  cancelTestId="base-mockup-manage-categories-close"
+  isSubmitting={false}
+  canSubmit={managementDraftsValid && managementHasChanges}
+  hasChanges={managementHasChanges}
+  submissionError={null}
+  onselect={(id) => { selectedCategoryId = id }}
+  onadd={() => { void addCategoryDraft() }}
+  oncancel={resetManageCategories}
+  onsubmit={saveCategoryDrafts}
+>
+  {#if selectedCategoryDraft}
+    {#key selectedCategoryDraft.id}
+      <div class="min-w-0">
+        <Row icon={Folder} label={selectedCategoryDraft.title.trim() || 'New Category'} detail="Category settings" class="mb-[22px]">
+          {#snippet trailing()}
+            <IconButton icon={Trash2} label="Delete category" title="Delete category" hoverVariant="danger"
+              onclick={deleteSelectedCategoryDraft} />
+          {/snippet}
+        </Row>
 
-      <div class="base-manage-body text-sm leading-5">
-        <aside class="base-management-selector" aria-label="All Categories">
-          <div class="base-management-selector-header">
-            <span class="text-sm leading-5">All Categories</span>
-            <span class="text-xs leading-4">{managementDrafts.length}</span>
-          </div>
-          <div class="base-management-selector-items">
-            {#each managementDrafts as draft (draft.id)}
-              {@const contentCount = categories.find((category) => category.id === draft.id)?.prompts.length ?? 0}
-              <button
-                type="button"
-                class="base-management-selector-item"
-                class:active={selectedCategoryId === draft.id}
-                aria-pressed={selectedCategoryId === draft.id}
-                onclick={() => {
-                  selectedCategoryId = draft.id
-                  shouldFocusManagementName = false
-                }}
-              >
-                <span class="base-management-selector-icon">
-                  <Folder size={20} aria-hidden="true" />
-                </span>
-                <span class="base-management-selector-copy">
-                  <span class="text-sm leading-5">{draft.title.trim() || 'New Category'}</span>
-                  <span class="text-xs leading-4.5">{contentCount} {contentCount === 1 ? 'prompt' : 'prompts'}</span>
-                </span>
-                {#if selectedCategoryId === draft.id}
-                  <ChevronRight size={14} aria-hidden="true" />
-                {/if}
-              </button>
-            {/each}
-          </div>
-          <button type="button" class="base-management-add-button text-sm leading-5" onclick={addCategoryDraft}>
-            <Plus size={16} aria-hidden="true" />
-            <span>New Category</span>
-          </button>
-        </aside>
-
-        <div class="base-management-editor">
-          {#if selectedCategoryDraft}
-            {#key selectedCategoryDraft.id}
-              <div class="base-management-heading-row">
-                <span class="base-management-heading-icon"><Folder size={24} aria-hidden="true" /></span>
-                <span class="base-management-heading-copy">
-                  <strong class="text-base">{selectedCategoryDraft.title.trim() || 'New Category'}</strong>
-                  <span class="text-sm">Category settings</span>
-                </span>
-                {@render IconButton(Trash2, 'Delete category', {
-                  hoverVariant: 'danger',
-                  onclick: deleteSelectedCategoryDraft
-                })}
+        <div class="grid gap-[17px]">
+          <div>
+            <TitleSubtitleStack class="mb-[7px]">
+              <div class="flex items-center gap-1">
+                <Title title="Category Name" variant="small" />
+                <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
               </div>
+              <Subtitle id="base-manage-category-name-help" text="Required. Names must be unique in this collection." />
+            </TitleSubtitleStack>
+            <FloatingValidationMessage message={selectedCategoryNameError}>
+              <TextInput
+                bind:ref={managementNameInput}
+                class="w-full"
+                bind:value={selectedCategoryDraft.title}
+                aria-label="Category Name"
+                aria-invalid={selectedCategoryNameError ? 'true' : undefined}
+                aria-describedby="base-manage-category-name-help"
+                oninput={() => { if (selectedCategoryDraft) selectedCategoryDraft.hasInteracted = true }}
+              />
+            </FloatingValidationMessage>
+          </div>
 
-              <div class="base-management-fields">
-                <label>
-                  <span class="base-management-field-copy">
-                    <span class="base-management-field-heading">
-                      <strong class="text-sm">Category Name</strong>
-                      <span class="text-sm leading-5">*</span>
-                    </span>
-                    <span class="base-management-field-detail text-sm">Required. Names must be unique in this collection.</span>
-                  </span>
-                  <span class="base-management-field-control">
-                    <input
-                      class="base-management-input text-sm"
-                      bind:this={managementNameInput}
-                      bind:value={selectedCategoryDraft.title}
-                      aria-invalid={selectedCategoryDraft.hasInteracted && selectedCategoryNameError ? 'true' : undefined}
-                      oninput={() => selectedCategoryDraft.hasInteracted = true}
-                    />
-                    {#if selectedCategoryDraft.hasInteracted && selectedCategoryNameError}
-                      <span class="base-name-error text-sm"><AlertCircle size={16} aria-hidden="true" />{selectedCategoryNameError}</span>
-                    {/if}
-                  </span>
-                </label>
+          <div>
+            <TitleSubtitleStack class="mb-[7px]">
+              <Title title="Short Description" variant="small" />
+              <Subtitle id="base-manage-category-description-help" text="A brief summary to help you recognize this category." />
+            </TitleSubtitleStack>
+            <TextInput class="w-full" bind:value={selectedCategoryDraft.shortDescription} aria-label="Short Description"
+              aria-describedby="base-manage-category-description-help" />
+          </div>
 
-                <label>
-                  <span class="base-management-field-copy">
-                    <strong class="text-sm">Short Description</strong>
-                    <span class="base-management-field-detail text-sm">A brief summary to help you recognize this category.</span>
-                  </span>
-                  <input class="base-management-input text-sm" bind:value={selectedCategoryDraft.shortDescription} />
-                </label>
-
-                <div class="base-management-field">
-                  <span class="base-management-field-copy">
-                    <strong class="text-sm">Full Description</strong>
-                    <span class="base-management-field-detail text-sm">Describe what belongs here and how to use these prompts.</span>
-                  </span>
-                  <div class="base-management-description-editor">
-                    <div class="base-monaco-host" use:mountMockupMonaco={selectedCategoryDraft}></div>
-                  </div>
-                </div>
-              </div>
-            {/key}
-          {/if}
+          <div>
+            <TitleSubtitleStack class="mb-[7px]">
+              <Title title="Initial Prompt Text" variant="small" />
+              <Subtitle text="New tasks in this category start with this text." />
+            </TitleSubtitleStack>
+            <div class="base-management-markdown-editor overflow-hidden rounded-[var(--cthulhu-ui-radius-control)] border bg-[var(--ui-editor-content-surface)]">
+              <div class="base-monaco-host" use:mountMockupMonaco={selectedCategoryDraft}></div>
+            </div>
+          </div>
         </div>
       </div>
+    {/key}
+  {/if}
+</ManagementDialog>
 
-      {@render Separator()}
-      <footer class="base-template-dialog-footer">
-        <button type="button" class="base-dialog-cancel-button text-sm" onclick={requestCloseManageCategories}>Close</button>
-        <button
-          type="button"
-          class="base-dialog-confirm-button text-sm"
-          disabled={!managementDraftsValid || !managementHasChanges}
-          onclick={saveCategoryDrafts}
-        >
-          <Check size={16} aria-hidden="true" />
-          <span>Save Changes</span>
-        </button>
-      </footer>
+<Dialog
+  bind:open={isRenameDialogOpen}
+  class="w-full max-w-[520px]"
+  icon={Pencil}
+  title="Rename Collection"
+  subtitle="Change the name shown in the app and on disk."
+  submitText="Rename Collection"
+  submitDisabled={isRenameDisabled}
+  submitVariant="accent"
+  onsubmit={submitRename}
+>
+  <div class="base-name-dialog-fields grid min-w-0 gap-[17px] px-4 py-4">
+    <div>
+      <TitleSubtitleStack class="mb-[7px]">
+        <div class="flex items-center gap-1">
+          <Title title="Collection Name" variant="small" />
+          <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
+        </div>
+        <Subtitle id="base-rename-collection-help" text="Required. Names must be unique within this project." />
+      </TitleSubtitleStack>
+      <FloatingValidationMessage message={renameErrorMessage}>
+        <TextInput
+          class="w-full"
+          placeholder="Name..."
+          bind:value={renameValue}
+          aria-label="Collection Name"
+          aria-invalid={renameErrorMessage ? 'true' : undefined}
+          aria-describedby="base-rename-collection-help"
+          oninput={() => { hasRenameInteracted = true }}
+        />
+      </FloatingValidationMessage>
     </div>
   </div>
-{/if}
-
-{#if nameDialog}
-  <div class="base-template-dialog-layer" role="presentation" use:mountMockDialog>
-    <div tabindex="-1" class="base-template-dialog base-name-dialog" role="dialog" aria-modal="true" aria-label="Rename Collection">
-      <form onsubmit={(event) => {
-        event.preventDefault()
-        if (!nameDialog || nameDisabled) return
-        nameDialog.save(nameDialog.value.trim())
-        nameDialog = null
-      }}>
-        <header class="base-template-dialog-header">
-          <div class="base-template-dialog-heading">
-            <div class="base-template-dialog-icon"><Pencil size={24} aria-hidden="true" /></div>
-            <div class="base-template-dialog-heading-copy">
-              <h2 class="text-lg">Rename Collection</h2>
-              <p class="text-sm">Change the name shown in the app and on disk.</p>
-            </div>
-          </div>
-          {@render IconButton(X, 'Close', { onclick: () => nameDialog = null })}
-        </header>
-        {@render Separator()}
-        <div class="base-name-field">
-          <div class="base-management-field-copy">
-            <div class="base-management-field-heading">
-              <strong class="text-sm">Collection Name</strong>
-              <span class="text-sm leading-5">*</span>
-            </div>
-            <span class="base-management-field-detail text-sm">Required. Names must be unique among collections of the same type.</span>
-          </div>
-          <div class="base-name-control">
-            <input class="base-name-input text-sm" bind:this={nameInput} aria-label="Collection Name"
-              placeholder="Name..." bind:value={nameDialog.value}
-              aria-invalid={nameInteracted && nameError ? 'true' : undefined}
-              oninput={() => nameInteracted = true} />
-            {#if nameInteracted && nameError}
-              <div class="base-name-error text-sm"><AlertCircle size={16} aria-hidden="true" />{nameError}</div>
-            {/if}
-          </div>
-        </div>
-        {@render Separator()}
-        <div class="base-template-dialog-footer">
-          <button class="base-dialog-cancel-button text-sm" type="button" onclick={() => nameDialog = null}>Cancel</button>
-          <button class="base-dialog-confirm-button text-sm" type="submit" disabled={nameDisabled}>Rename Collection</button>
-        </div>
-      </form>
-    </div>
-  </div>
-{/if}
+</Dialog>
 
 {#if confirmation}
-  <div class="base-template-dialog-layer" role="presentation" use:mountMockDialog
-    onclick={(event) => { if (event.target === event.currentTarget && !confirmation?.informational) confirmation = null }}>
-    <div tabindex="-1" class="base-template-dialog base-confirmation-dialog" data-informational={confirmation.informational ?? false}
-      data-acknowledgement={!!confirmation.acknowledgement} role="dialog" aria-modal="true" aria-label={confirmation.title}>
-      <header class="base-template-dialog-header">
-        <div class="base-template-dialog-heading">
-          <div class="base-template-dialog-icon">
-            {#if confirmation.informational}<Copy size={24} aria-hidden="true" />{:else}<Trash2 size={24} aria-hidden="true" />{/if}
-          </div>
-          <h2 class="text-lg">{confirmation.title}</h2>
-        </div>
-        {@render IconButton(X, 'Close', { onclick: () => confirmation = null })}
-      </header>
-      <div class="base-confirmation-content">
-        <p class="text-base">{confirmation.description}</p>
-        {#if confirmation.acknowledgement}
-          <label class="base-confirmation-acknowledgement text-base">
-            <span class="base-confirmation-checkbox">
-              <input type="checkbox" bind:checked={confirmation.acknowledged} />
-              <span aria-hidden="true"><Check size={13} /></span>
-            </span>
-            <span>{confirmation.acknowledgement}</span>
-          </label>
-        {/if}
-      </div>
-      <div class="base-template-dialog-footer">
-        <button class="base-dialog-cancel-button text-sm" type="button" onclick={() => confirmation = null}>Cancel</button>
-        <button class="base-dialog-confirm-button text-sm" type="button"
-          disabled={!!confirmation.acknowledgement && !confirmation.acknowledged}
-          onclick={() => { const action = confirmation?.confirm; confirmation = null; action?.() }}>
-          {#if confirmation.informational}<Copy size={16} aria-hidden="true" />{:else}<Trash2 size={16} aria-hidden="true" />{/if}
-          {confirmation.submit}
-        </button>
-      </div>
-    </div>
-  </div>
+  {@const activeConfirmation = confirmation}
+  <ConfirmationDialog
+    bind:open={isConfirmationOpen}
+    title={activeConfirmation.title}
+    subtitle={activeConfirmation.subtitle}
+    description={activeConfirmation.description}
+    confirmText={activeConfirmation.confirmText}
+    variant={activeConfirmation.variant}
+    icon={activeConfirmation.icon}
+    closeOnOutsideClick={activeConfirmation.closeOnOutsideClick}
+    typedConfirmationAction={activeConfirmation.typedConfirmationAction}
+    oncancel={() => activeConfirmation.oncancel?.()}
+    onconfirm={() => {
+      isConfirmationOpen = false
+      activeConfirmation.onconfirm()
+    }}
+  />
 {/if}
 
-{#if copyError}
-  <div class="base-template-dialog-layer" role="presentation" use:mountMockDialog>
-    <div class="base-template-dialog base-confirmation-dialog" role="alertdialog" aria-modal="true" aria-label="Copy failed">
-      <header class="base-template-dialog-header">
-        <div class="base-template-dialog-heading">
-          <AlertCircle size={24} aria-hidden="true" />
-          <h2 class="text-lg">Copy failed</h2>
-        </div>
-        {@render IconButton(X, 'Close', { onclick: () => copyError = null })}
-      </header>
-      <div class="base-confirmation-content"><p class="text-base">{copyError}</p></div>
-      <div class="base-template-dialog-footer">
-        <button class="base-dialog-cancel-button text-sm" type="button" onclick={() => copyError = null}>Close</button>
-      </div>
+<Dialog
+  bind:open={isTemplateDialogOpen}
+  class="base-template-dialog w-full max-w-[580px]"
+  icon={templateDialogMode === 'copy-with-template' ? CopyLayersIcon : Layers}
+  title={templateDialogMode === 'copy-with-template' ? 'Copy with Template' : 'Set Template'}
+  subtitle={templateDialogMode === 'copy-with-template'
+    ? 'Click a template to set it and copy this task.'
+    : 'Choose one template, or use the task exactly as written. Double-click an option to set it and copy the task.'}
+  submitText="Set Template"
+  submitIcon={Check}
+  showSubmitButton={templateDialogMode === 'set-template'}
+  oncancel={() => settleTemplateCopy(false)}
+  onsubmit={confirmTemplateSelection}
+>
+  {#snippet secondaryActions()}
+    {#if templateDialogMode === 'set-template'}
+      <Button icon={Copy} text="Set Template and Copy" onclick={() => { void selectTemplateAndCopy(stagedTemplateId) }} />
+    {/if}
+  {/snippet}
+  <!-- Picker rows suppress native text highlighting during double-click selection. -->
+  <div class="base-template-dialog-body select-none" data-mode={templateDialogMode} data-testid="base-mockup-template-dialog">
+    <div class="base-no-template-panel">
+      <button
+        type="button"
+        class="base-no-template-option"
+        data-row-state={isNoTemplateActive ? 'active' : 'idle'}
+        aria-pressed={templateDialogMode === 'set-template' ? isNoTemplateActive : undefined}
+        onclick={() => selectTemplateOption(null)}
+        ondblclick={templateDialogMode === 'set-template' ? () => { void selectTemplateAndCopy(null) } : undefined}
+      >
+        <IconCell icon={Ban} variant="standard" class="base-no-template-icon" />
+        <span class="base-no-template-copy">
+          <strong class="text-sm font-semibold">{NO_TEMPLATE_LABEL}</strong>
+          <small class="text-xs">Use the task exactly as written</small>
+        </span>
+        <SelectionIndicator control={templateSelectionControl} checked={isNoTemplateActive} />
+      </button>
+    </div>
+
+    <div class="base-template-tree-label">
+      <span class="text-base">Template Collections</span>
+    </div>
+    <Separator class="mb-2" />
+
+    <div class="base-template-tree">
+      {#each templateCollections as collection (collection.id)}
+        {@render TemplateCollectionCard(collection)}
+      {/each}
     </div>
   </div>
-{/if}
-
-{#if templateDialogPrompt}
-  <div
-    class="base-template-dialog-layer"
-    role="presentation"
-    data-testid="base-mockup-template-dialog-layer"
-    use:mountMockDialog
-  >
-    <div
-      class="base-template-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-label={templateDialogMode === 'select-and-copy'
-        ? 'Quick Template Selection'
-        : 'Select Template'}
-    >
-      <header class="base-template-dialog-header">
-        <div class="base-template-dialog-heading">
-          <div class="base-template-dialog-icon">
-            {#if templateDialogMode === 'select-and-copy'}
-              <Copy size={24} aria-hidden="true" />
-            {:else}
-              <Layers size={24} aria-hidden="true" />
-            {/if}
-          </div>
-          <div class="base-template-dialog-heading-copy">
-            <h2 class="text-lg">
-              {templateDialogMode === 'select-and-copy'
-                ? 'Quick Template Selection'
-                : 'Select Template'}
-            </h2>
-            <p class="text-sm">
-              {templateDialogMode === 'select-and-copy'
-                ? 'Click a template to apply it and copy this prompt immediately.'
-                : 'Choose one template, or use the prompt exactly as written.'}
-            </p>
-          </div>
-        </div>
-        {@render IconButton(X, 'Close', { onclick: closeTemplateDialog })}
-      </header>
-
-      {@render Separator()}
-
-      <div class="base-template-dialog-body" data-mode={templateDialogMode}>
-        <div class="base-no-template-panel">
-          <button
-            type="button"
-            class="base-template-root-option text-sm"
-            class:active={templateDialogMode === 'select' && selectedTemplateIds.size === 0}
-            aria-pressed={templateDialogMode === 'select'
-              ? selectedTemplateIds.size === 0
-              : undefined}
-            onclick={() => selectTemplate(null)}
-            ondblclick={templateDialogMode === 'select' ? () => selectAndCopyTemplate(null) : undefined}
-          >
-            <span class="base-no-template-icon"><Ban size={18} aria-hidden="true" /></span>
-            <span class="base-no-template-copy">
-              <strong class="text-sm font-semibold">{NO_TEMPLATE_LABEL}</strong>
-              <small class="text-xs">Use the prompt exactly as written</small>
-            </span>
-            <span
-              class="base-template-selection-mark"
-              data-control={templateDialogMode === 'select-and-copy' ? 'copy' : 'radio'}
-              aria-hidden="true"
-            >
-              {#if templateDialogMode === 'select-and-copy'}
-                <Copy size={16} />
-              {/if}
-            </span>
-          </button>
-        </div>
-
-        <div class="base-template-tree-label">
-          <span class="text-base">Template Collections</span>
-        </div>
-        {@render Separator()}
-
-        <div class="base-template-tree" data-testid="base-mockup-template-tree">
-          {#each templateCollections as collection (collection.id)}
-            {@const templateCount = getTemplateCount(collection)}
-            <section class="base-template-root-group">
-              <div class="base-template-root-heading">
-                <span class="base-template-collection-icon">
-                  <FolderOpen size={18} aria-hidden="true" />
-                </span>
-                <div class="base-template-root-copy">
-                  <strong class="text-sm font-semibold">{collection.title}</strong>
-                  <span class="text-xs">{templateCount} {templateCount === 1 ? 'template' : 'templates'}</span>
-                </div>
-              </div>
-              <div class="base-template-root-contents">
-                {#each collection.templates as template (template.id)}
-                  <div class="base-template-option-row">
-                    <button
-                      type="button"
-                      class="base-template-option-button text-sm"
-                      class:active={templateDialogMode === 'select' &&
-                        selectedTemplateIds.has(template.id)}
-                      style="--base-template-indent-count:0;"
-                      aria-pressed={templateDialogMode === 'select'
-                        ? selectedTemplateIds.has(template.id)
-                        : undefined}
-                      onclick={() => selectTemplate(template)}
-                      ondblclick={templateDialogMode === 'select' ? () => selectAndCopyTemplate(template) : undefined}
-                    >
-                      <span
-                        class="base-template-guide"
-                        data-indent-count="0"
-                        aria-hidden="true"
-                      ></span>
-                      <span
-                        class="base-template-selection-mark"
-                        data-control={templateDialogMode === 'select-and-copy'
-                          ? 'copy'
-                          : 'radio'}
-                        aria-hidden="true"
-                      >
-                        {#if templateDialogMode === 'select-and-copy'}
-                          <Copy size={16} />
-                        {/if}
-                      </span>
-                      <span>{template.title}</span>
-                    </button>
-                  </div>
-                {/each}
-                {#each collection.children as child (child.id)}
-                  {@render TemplateCategoryRows(child, 0)}
-                {/each}
-              </div>
-            </section>
-          {/each}
-        </div>
-      </div>
-
-      {@render Separator()}
-
-      <footer class="base-template-dialog-footer">
-        <button type="button" class="base-dialog-cancel-button text-sm" onclick={closeTemplateDialog}>
-          Cancel
-        </button>
-        {#if templateDialogMode === 'select'}
-          <button
-            type="button"
-            class="base-dialog-confirm-button text-sm"
-            onclick={confirmTemplateSelections}
-          >
-            <Check size={16} aria-hidden="true" />
-            Confirm Selection
-          </button>
-        {/if}
-      </footer>
-    </div>
-  </div>
-{/if}
+</Dialog>
 
 <style>
   /* ---- App body: chrome-colored sidebar beside the darker screen surface, as in AppShell ---- */
@@ -3420,7 +3166,7 @@
     color: var(--ui-normal-text);
   }
 
-  /* Matches the live drag cursor and keeps text from selecting while a prompt or category drags. */
+  /* Matches the live drag cursor and keeps text from selecting while an entry or category drags. */
   .base-app-body[data-dragging='true'],
   .base-app-body[data-dragging='true'] :global(*) {
     cursor: grabbing !important;
@@ -3464,10 +3210,6 @@
     width: 100%;
   }
 
-  button {
-    cursor: pointer;
-  }
-
   /* ---- Sidebar header and button bar ---- */
 
   /* 35px below the sidebar's top border puts the separator on the screen header bar's bottom border row. */
@@ -3498,45 +3240,29 @@
   }
 
   .base-sidebar-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--ui-normal-text);
   }
 
-  .base-show-all-button {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 4px;
+  .base-sidebar-header :global(.base-show-all-button) {
     height: 32px;
     padding: 0 8px;
-    border: 0;
-    border-radius: var(--cthulhu-ui-radius-control);
-    background: var(--ui-ghost-surface);
-    color: var(--ui-hoverable-text);
-    font-weight: var(--font-weight-semibold);
-    white-space: nowrap;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-  }
-
-  .base-show-all-button:is(:hover, :focus-visible) {
-    background: var(--ui-neutral-subtle-action-hover-fill);
-    color: var(--ui-normal-text);
   }
 
   .base-sidebar-button-bar {
     display: flex;
-    flex: none;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    gap: 2px;
     min-height: 40px;
     margin-left: var(--base-sidebar-left-inset);
     padding: 4px 8px;
+  }
+
+  .base-sidebar-button-bar-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
   }
 
   /* ---- Sidebar status accordion ---- */
@@ -3549,6 +3275,7 @@
     overflow: hidden;
   }
 
+  /* Visible overflow lets tree-edge drop indicators overlap the adjacent status header slightly. */
   .base-accordion-section {
     position: relative;
     display: flex;
@@ -3575,6 +3302,7 @@
     border-top: 1px solid var(--ui-neutral-muted-border);
     background: transparent;
     color: var(--ui-muted-text);
+    cursor: pointer;
     text-align: left;
   }
 
@@ -3604,20 +3332,11 @@
     transform: rotate(90deg);
   }
 
-  .base-accordion-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
+  .base-accordion-header :global(.base-accordion-icon) {
     color: var(--ui-secondary-icon-glyph);
   }
 
   .base-accordion-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-weight: var(--font-weight-semibold);
     letter-spacing: 0.01em;
   }
@@ -3627,14 +3346,15 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .base-accordion-header:is(:hover, :focus-visible) :is(.base-accordion-chevron, .base-accordion-icon, .base-accordion-count) {
+  .base-accordion-header:is(:hover, :focus-visible) .base-accordion-chevron,
+  .base-accordion-header:is(:hover, :focus-visible) .base-accordion-count,
+  .base-accordion-header:is(:hover, :focus-visible) :global(.base-accordion-icon) {
     color: var(--ui-normal-text);
   }
 
-  /* Visible overflow lets tree-edge drop indicators overlap the adjacent status header slightly. */
   .base-accordion-content {
     position: relative;
-    z-index: 2;
+    z-index: var(--z-chrome);
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -3646,7 +3366,7 @@
     display: none;
   }
 
-  /* ---- Prompt tree ---- */
+  /* ---- Prompt tree (also used by the template picker's rows) ---- */
 
   .base-sidebar-tree {
     display: flex;
@@ -3696,7 +3416,7 @@
     padding-block: 1px;
   }
 
-  /* Category rows and prompt buttons share row geometry, colors, and row-state feedback. */
+  /* Category rows and entry buttons share row geometry, colors, and row-state feedback. */
   .base-tree-row,
   .base-tree-prompt-button {
     width: 100%;
@@ -3704,7 +3424,6 @@
     border: 0;
     background: transparent;
     color: var(--ui-hoverable-text);
-    cursor: default;
     transition:
       background-color var(--ui-animation-duration-fast) ease-out,
       color var(--ui-animation-duration-fast) ease-out;
@@ -3725,13 +3444,14 @@
     color: var(--ui-normal-text);
   }
 
+  /* Row icons brighten one step in the same states that brighten the row text. */
   .base-tree-row:is(
       [data-row-state='idle']:hover,
       [data-row-state='active'],
       [data-row-state='drag-active'],
       [data-row-state='dragging']
     )
-    .base-tree-category-icon {
+    :global(.base-tree-category-icon) {
     color: var(--ui-hoverable-icon-glyph);
   }
 
@@ -3739,7 +3459,7 @@
     background-color: var(--ui-neutral-emphasis-surface);
   }
 
-  /* Selected rows keep this brighter fill while hovered, since choosing a selected prompt again does nothing. */
+  /* Selected rows keep this brighter fill while hovered, since choosing a selected entry again does nothing. */
   :is(.base-tree-row, .base-tree-prompt-button):is([data-row-state='active'], [data-row-state='drag-active']) {
     background-color: var(--ui-neutral-selection-surface);
   }
@@ -3748,10 +3468,15 @@
     background-color: var(--ui-info-normal-surface);
   }
 
+  .base-tree-row[data-rounded-corners='true'],
+  .base-tree-row[data-rounded-corners='true'] .base-tree-toggle-button {
+    border-radius: var(--cthulhu-ui-radius-control);
+  }
+
   .base-tree-toggle-button {
     position: absolute;
     inset: 0;
-    z-index: 1;
+    z-index: var(--z-base);
     display: grid;
     grid-template-columns: 24px 18px minmax(0, 1fr);
     align-items: center;
@@ -3763,52 +3488,32 @@
     border: 0;
     background: transparent;
     color: inherit;
-    cursor: default;
     text-align: left;
   }
 
-  .base-tree-chevron {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
+  .base-tree-row :global(.base-tree-chevron) {
     border-radius: var(--cthulhu-ui-radius-control);
     color: var(--ui-hoverable-icon-glyph);
-    transform: rotate(0deg);
-    transition: transform var(--ui-animation-duration-fast) ease-out;
   }
 
-  .base-tree-chevron[data-expanded='true'] {
-    transform: rotate(90deg);
-  }
-
-  .base-tree-row:is([data-row-state='idle']:hover, [data-row-state='active'], [data-row-state='drag-active'], :focus-within)
-    .base-tree-chevron {
+  .base-tree-row:is(
+      [data-row-state='idle']:hover,
+      [data-row-state='active'],
+      [data-row-state='drag-active'],
+      :focus-within
+    )
+    :global(.base-tree-chevron) {
     color: var(--ui-normal-text);
   }
 
-  .base-tree-category-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
+  .base-tree-row :global(.base-tree-category-icon) {
     color: var(--ui-secondary-icon-glyph);
     transition: color var(--ui-animation-duration-fast) ease-out;
   }
 
-  .base-tree-category-label,
-  .base-tree-prompt-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .base-tree-action-slot {
     position: relative;
-    z-index: 2;
+    z-index: var(--z-raised);
     display: flex;
     flex-shrink: 0;
     align-items: center;
@@ -3832,30 +3537,25 @@
     display: flex;
   }
 
-  /* Compact borderless Add action: the row's text color, with a quieter surface fill on hover. */
-  .base-tree-action-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--cthulhu-ui-radius-control);
-    background: var(--ui-ghost-surface);
-    color: var(--ui-normal-text);
+  /* IconButton owns the Add action's geometry and idle colors; tree actions use faster feedback. */
+  .base-tree-category-actions :global(.base-tree-action-button) {
     transition:
       background-color var(--ui-animation-duration-fast) ease-out,
       color var(--ui-animation-duration-fast) ease-out;
   }
 
-  .base-tree-action-button:is(:hover, :focus-visible) {
+  .base-tree-row:is([data-row-state='idle']:hover, [data-row-state='active'], [data-row-state='drag-active'], :focus-within)
+    :global(.base-tree-action-button) {
+    color: var(--ui-normal-text);
+  }
+
+  .base-tree-category-actions :global(.base-tree-action-button:hover) {
     background-color: var(--ui-neutral-normal-surface);
   }
 
   .base-tree-prompt-button {
     display: grid;
-    grid-template-columns: calc(5px + 12px * var(--base-tree-indent)) minmax(0, 1fr);
+    grid-template-columns: calc(5px + 12px * var(--base-tree-indent, 1)) minmax(0, 1fr);
     align-items: center;
     gap: 8px;
     min-width: 0;
@@ -3863,40 +3563,49 @@
     text-align: left;
   }
 
+  .base-tree-prompt-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .base-tree-prompt-label {
+    flex: 1 1 auto;
+  }
+
+  /* Picker rows with a selection control keep the accent fill on the staged option. */
+  .base-tree-prompt-button[data-selection-control] {
+    border-radius: var(--cthulhu-ui-radius-control);
+    padding-right: 14px;
+  }
+
+  .base-tree-prompt-button[data-selection-control][data-row-state='active'] {
+    background: var(--ui-accent-action-hover-fill);
+  }
+
   .base-tree-status-indicator {
     position: absolute;
     top: 0;
     bottom: 0;
     left: 0;
-    z-index: 2;
+    z-index: var(--z-raised);
     width: 2px;
     pointer-events: none;
   }
 
   /* Guide lines start 13px into the row and step 12px per level; they show while the tree is hovered or focused. */
-  .base-tree-gutter {
-    position: relative;
-    align-self: stretch;
-    min-width: 0;
+  :is(.base-tree-prompt-button, .base-tree-inline-row) :global(.base-tree-gutter) {
+    min-height: 30px;
     margin-left: 5px;
   }
 
-  .base-tree-guide {
-    position: absolute;
-    top: -1px;
-    bottom: -1px;
-    left: calc(8px + 12px * var(--base-guide-index));
-    width: 0;
-    border-left: 1px solid var(--ui-neutral-emphasis-border);
+  :is(.base-sidebar-tree, .base-template-tree) :global(.base-tree-gutter [data-indent-guide-line]) {
     opacity: 0;
     transition: opacity var(--ui-animation-duration-standard) ease-out;
   }
 
-  .base-tree-guide[data-last='true'] {
-    bottom: 0;
-  }
-
-  .base-sidebar-tree:is(:hover, :focus-within) .base-tree-guide {
+  :is(.base-sidebar-tree, .base-template-tree):is(:hover, :focus-within) :global(.base-tree-gutter [data-indent-guide-line]) {
     opacity: 1;
   }
 
@@ -3908,7 +3617,7 @@
     height: 24px;
   }
 
-  .base-tree-inline-row .base-tree-gutter {
+  .base-tree-inline-row :global(.base-tree-gutter) {
     min-height: 22px;
   }
 
@@ -3921,32 +3630,9 @@
     padding-left: 12px;
   }
 
-  .base-inline-text-button {
-    max-width: 100%;
+  .base-tree-inline-button-wrap :global(.base-tree-inline-button) {
     height: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ui-muted-text);
-    font-weight: var(--font-weight-normal);
-    text-align: inherit;
-    transition: color var(--ui-animation-duration-fast) ease-out;
-  }
-
-  .base-inline-text-button span {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .base-inline-text-button:is(:hover, :focus-visible) {
-    color: var(--ui-normal-text);
-  }
-
-  .base-app-body[data-dragging='true'] .base-inline-text-button:hover {
-    color: var(--ui-muted-text);
+    max-width: 100%;
   }
 
   /* Tree drop indicator: a chevron and line centered on the row edge, inset by the target's indent. */
@@ -3986,182 +3672,7 @@
     stroke: var(--ui-muted-icon-glyph);
   }
 
-  /* ---- Simple dropdown menu (collection actions and category options) ---- */
-
-  .base-simple-menu {
-    gap: 0;
-  }
-
-  .base-simple-menu-item {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 34px;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: var(--cthulhu-ui-radius-control);
-    background: var(--ui-ghost-surface);
-    color: var(--ui-hoverable-text);
-    text-align: left;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-  }
-
-  .base-simple-menu-item :global(svg) {
-    justify-self: center;
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .base-simple-menu-item:is(:hover, :focus-visible) {
-    background: var(--ui-neutral-action-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .base-simple-menu-item:is(:hover, :focus-visible) :global(svg) {
-    color: var(--ui-normal-text);
-  }
-
-  .base-simple-menu-item[data-variant='danger']:is(:hover, :focus-visible) {
-    background: var(--ui-danger-action-hover-fill);
-  }
-
-  .base-simple-menu-item span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-
-  .base-icon-button {
-    align-items: center;
-    background: var(--ui-ghost-surface);
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    box-sizing: border-box;
-    color: var(--ui-hoverable-icon-glyph);
-    display: inline-flex;
-    flex: 0 0 auto;
-    height: 36px;
-    justify-content: center;
-    min-width: 0;
-    padding: 0;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease,
-      color var(--ui-animation-duration-standard) ease;
-    width: 36px;
-  }
-
-  .base-icon-button[data-size='compact'] {
-    height: 28px;
-    width: 28px;
-  }
-
-  .base-icon-button[data-size='compact-large-icon'] {
-    height: 28px;
-    width: 36px;
-  }
-
-  .base-icon-button[data-size='tiny'] {
-    border-radius: 0;
-    height: 18px;
-    width: 18px;
-  }
-
-  .base-icon-button[data-base-variant='muted'] {
-    color: var(--ui-muted-icon-glyph);
-  }
-
-  .base-icon-button[data-base-variant='dim'] {
-    color: var(--ui-secondary-icon-glyph);
-  }
-
-  .base-icon-button[data-hover-variant='glyph'],
-  .base-icon-button[data-borderless='true'] {
-    border: 0;
-  }
-
-  .base-icon-button:hover,
-  .base-icon-button:focus-visible {
-    background: var(--ui-neutral-action-fill);
-    border-color: var(--ui-neutral-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  .base-icon-button[data-hover-variant='accent']:hover,
-  .base-icon-button[data-hover-variant='accent']:focus-visible {
-    background: var(--ui-accent-action-hover-fill);
-    border-color: var(--ui-accent-muted-hover-border);
-  }
-
-  .base-icon-button[data-hover-variant='success']:hover,
-  .base-icon-button[data-hover-variant='success']:focus-visible {
-    background: var(--ui-success-action-hover-fill);
-    border-color: var(--ui-success-muted-hover-border);
-  }
-
-  .base-icon-button[data-hover-variant='danger']:hover,
-  .base-icon-button[data-hover-variant='danger']:focus-visible {
-    background: var(--ui-danger-action-hover-fill);
-    border-color: var(--ui-danger-muted-hover-border);
-  }
-
-  .base-icon-button[data-hover-variant='glyph']:hover,
-  .base-icon-button[data-hover-variant='glyph']:focus-visible {
-    background: var(--ui-ghost-surface);
-    color: var(--ui-normal-text);
-  }
-
-  .base-icon-button[data-active='true'] {
-    background: var(--ui-neutral-action-fill);
-    border-color: var(--ui-neutral-normal-border);
-    color: var(--ui-normal-text);
-  }
-
-  .base-icon-button:disabled {
-    cursor: default;
-    opacity: 0.5;
-    pointer-events: none;
-  }
-
-  .base-icon-button-bar {
-    align-items: center;
-    display: flex;
-    flex: 0 0 auto;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .base-icon-cell {
-    align-items: center;
-    border-radius: var(--cthulhu-ui-radius-card);
-    color: var(--ui-hoverable-icon-glyph);
-    display: flex;
-    flex: 0 0 40px;
-    height: 40px;
-    justify-content: center;
-    width: 40px;
-  }
-
-  .base-separator {
-    border-top: 1px solid var(--ui-neutral-muted-border);
-    box-sizing: border-box;
-    /* Match the live separator's shrink-0 without overriding its full horizontal width. */
-    flex-shrink: 0;
-    height: 1px;
-    width: 100%;
-  }
-
-  .base-separator-dot {
-    background: currentColor;
-    border-radius: 999px;
-    display: inline-block;
-    flex: 0 0 auto;
-    height: 3px;
-    width: 3px;
-  }
+  /* ---- Collection header bar and breadcrumb ---- */
 
   .base-header-bar {
     align-items: center;
@@ -4183,35 +3694,37 @@
     min-width: 0;
   }
 
-  .base-breadcrumb button {
+  .base-breadcrumb-segment {
     flex: 0 1 auto;
-    background: transparent;
-    border: 0;
-    color: var(--ui-muted-text);
     min-width: 0;
     overflow: hidden;
     padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-muted-text);
+    cursor: pointer;
     text-overflow: ellipsis;
-    transition: color var(--ui-animation-duration-standard);
     white-space: nowrap;
+    transition: color var(--ui-animation-duration-standard);
   }
 
-  .base-breadcrumb button:hover {
+  .base-breadcrumb-segment:hover {
     color: var(--ui-hoverable-text);
   }
 
-  .base-breadcrumb span {
-    color: var(--ui-neutral-emphasis-border);
-    padding: 0 12px;
-  }
-
-  .base-breadcrumb button:last-child {
+  .base-breadcrumb-segment:last-child {
     color: var(--ui-hoverable-text);
   }
 
-  .base-breadcrumb button:last-child:hover {
+  .base-breadcrumb-segment:last-child:hover {
     color: var(--ui-normal-text);
   }
+
+  .base-breadcrumb-separator {
+    color: var(--ui-neutral-emphasis-border);
+  }
+
+  /* ---- Screen viewport and collection header ---- */
 
   /* Matches the live virtual window's 24px left and 12px right scroll padding. */
   .base-content-viewport {
@@ -4221,6 +3734,24 @@
     overflow-y: auto;
     padding-left: 24px;
     padding-right: 12px;
+  }
+
+  /* Approximates the live 14px reserved scrollbar: a square thumb on a clear track, shown while the screen is hovered. */
+  .base-content-viewport::-webkit-scrollbar {
+    width: 14px;
+  }
+
+  .base-content-viewport::-webkit-scrollbar-track {
+    background: var(--ui-ghost-surface);
+  }
+
+  .base-content-viewport::-webkit-scrollbar-thumb {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .base-content-viewport:not(:hover)::-webkit-scrollbar-thumb {
+    background: var(--ui-ghost-surface);
   }
 
   .base-root-header {
@@ -4234,59 +3765,13 @@
   }
 
   .base-root-title-row {
-    padding-inline: 24px;
     align-items: end;
     display: flex;
     gap: 16px;
     height: 60px;
     justify-content: space-between;
     min-width: 0;
-  }
-
-  .base-root-title-block {
-    align-items: center;
-    display: flex;
-    gap: 12px;
-    height: 60px;
-    min-width: 0;
-  }
-
-  .base-root-title-stack {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .base-root-title-line {
-    align-items: baseline;
-    display: flex;
-    gap: 11px;
-    height: 36px;
-    min-width: 0;
-  }
-
-  .base-root-title-line h1 {
-    color: var(--ui-normal-text);
-    font-weight: var(--font-weight-semibold);
-    height: 40px;
-    letter-spacing: -0.03em;
-    margin: -2px 0;
-    min-width: 0;
-    overflow: hidden;
-    padding-block: 2px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .base-root-subtitle {
-    color: var(--ui-muted-text);
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding-inline: 24px;
   }
 
   .base-root-toolbar {
@@ -4298,53 +3783,13 @@
     padding-inline: 24px;
   }
 
-  .base-filter-bar,
-  .base-root-actions {
-    align-items: center;
-    background: var(--ui-card-solid-surface);
-    border: 1px solid var(--ui-neutral-muted-border);
-    border-radius: 10px;
-    box-sizing: border-box;
-    display: flex;
-    flex-shrink: 0;
-    gap: 4px;
-    height: 44px;
-    padding: 4px;
-  }
-
-  .base-categories-button {
-    align-items: center;
-    background: var(--ui-ghost-surface);
-    border: 0;
-    border-radius: var(--cthulhu-ui-radius-control);
-    color: var(--ui-hoverable-text);
-    display: inline-flex;
-    flex: 0 0 auto;
-    font-weight: var(--font-weight-semibold);
+  .base-root-toolbar :global(.base-categories-button) {
     gap: 8px;
     height: 34px;
-    padding: 0 12px;
-    white-space: nowrap;
-    transition:
-      background-color var(--ui-animation-duration-fast) ease-out,
-      color var(--ui-animation-duration-fast) ease-out;
+    padding-inline: 12px;
   }
 
-  .base-categories-button :global(svg) {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .base-categories-button:where(:hover, :focus-visible) :global(svg) {
-    color: var(--ui-normal-text);
-  }
-
-  .base-categories-button:hover,
-  .base-categories-button:focus-visible {
-    background: var(--ui-neutral-action-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .base-root-actions > .base-icon-button {
+  .base-root-toolbar :global(.base-delete-collection-button) {
     height: 34px;
     width: 34px;
   }
@@ -4356,53 +3801,7 @@
     width: 1px;
   }
 
-  /* Selectable segments keep the arrow cursor, since choosing the selected one again does nothing. */
-  .base-filter-bar button {
-    align-items: center;
-    background: var(--ui-ghost-surface);
-    border: 1px solid var(--ui-ghost-surface);
-    border-radius: 6px;
-    color: var(--ui-hoverable-text);
-    cursor: default;
-    display: flex;
-    font-family: inherit;
-    gap: 8px;
-    height: 34px;
-    padding: 0 11px;
-  }
-
-  .base-filter-bar button:hover,
-  .base-filter-bar button:focus-visible {
-    background: var(--ui-neutral-action-fill);
-    border-color: var(--ui-neutral-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  /* The selected segment keeps the brighter accent colors whether or not it is hovered. */
-  .base-filter-bar button[aria-pressed='true'],
-  .base-filter-bar button[aria-pressed='true']:hover,
-  .base-filter-bar button[aria-pressed='true']:focus-visible {
-    background: var(--ui-accent-action-hover-fill);
-    border-color: var(--ui-accent-muted-hover-border);
-    color: var(--ui-normal-text);
-  }
-
-  .base-filter-bar button:focus-visible,
-  .base-categories-button:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  .base-filter-label {
-    align-items: baseline;
-    display: flex;
-    gap: 8px;
-  }
-
-  .base-filter-count {
-    margin-left: 4px;
-    padding: 2px 6px;
-  }
+  /* ---- Entry flow, Add Task dividers, and drop indicators ---- */
 
   .base-entry-flow {
     min-width: 0;
@@ -4410,6 +3809,8 @@
 
   .base-divider-row {
     position: relative;
+    display: grid;
+    align-items: center;
     height: 28px;
     min-width: 0;
   }
@@ -4422,8 +3823,92 @@
     min-width: 0;
   }
 
-  .base-divider-row[data-revealed='true'] .base-divider-actions {
+  .base-divider-line-button {
+    align-items: center;
+    display: flex;
+    height: 12px;
+    padding: 0 9px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .base-divider-line-button:first-child {
+    padding-left: 0;
+  }
+
+  .base-divider-line-button:last-child {
+    padding-right: 0;
+  }
+
+  .base-divider-line-button :global(.cthulhuUiSeparator) {
+    transition: border-color var(--ui-animation-duration-standard) ease;
+  }
+
+  .base-divider-actions {
+    align-items: center;
+    display: inline-flex;
+    gap: 2px;
+    height: 100%;
+    min-width: 0;
+    opacity: 0;
+    transition: opacity var(--ui-animation-duration-standard) ease;
+  }
+
+  .base-divider-action-button {
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-muted-text);
+    cursor: pointer;
+    display: inline-flex;
+    gap: 4px;
+    height: 100%;
+    transition: color var(--ui-animation-duration-standard) ease;
+    white-space: nowrap;
+  }
+
+  /* The chevron opens the same menu as right-clicking, so it follows the add button's colors. */
+  .base-divider-menu-button {
+    align-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--ui-muted-text);
+    cursor: pointer;
+    display: inline-flex;
+    height: 100%;
+    padding: 0 4px;
+    transition: color var(--ui-animation-duration-standard) ease;
+  }
+
+  /* An open menu keeps its divider revealed after the cursor moves into the menu. */
+  .base-divider-row[data-revealed='true'] .base-divider-actions,
+  .base-divider-row:hover .base-divider-actions,
+  .base-divider-row:focus-within .base-divider-actions,
+  .base-divider-content[data-menu-open='true'] .base-divider-actions {
     opacity: 1;
+  }
+
+  .base-divider-row:hover :is(.base-divider-action-button, .base-divider-menu-button),
+  .base-divider-row:focus-within :is(.base-divider-action-button, .base-divider-menu-button),
+  .base-divider-content[data-menu-open='true'] :is(.base-divider-action-button, .base-divider-menu-button) {
+    color: var(--ui-accent-normal-text);
+  }
+
+  .base-divider-content[data-menu-open='true'] .base-divider-line-button :global(.cthulhuUiSeparator),
+  .base-divider-content:has(
+      .base-divider-line-button:hover,
+      .base-divider-action-button:hover,
+      .base-divider-menu-button:hover
+    )
+    .base-divider-line-button
+    :global(.cthulhuUiSeparator),
+  .base-divider-row:has(.base-divider-line-button:focus-visible, .base-divider-action-button:focus-visible)
+    .base-divider-line-button
+    :global(.cthulhuUiSeparator) {
+    border-color: var(--ui-accent-normal-border);
   }
 
   /* Live MoveHereIndicator: 10px pill bars around a label at least 96px wide. */
@@ -4461,75 +3946,17 @@
     white-space: nowrap;
   }
 
-  .base-divider-line-button {
+  .base-final-gap {
+    position: relative;
+    display: grid;
     align-items: center;
-    background: transparent;
-    border: 0;
-    display: flex;
-    height: 12px;
-    padding: 0 9px;
-    width: 100%;
+    height: 28px;
   }
 
-  .base-divider-line-button:first-of-type {
-    padding-left: 0;
-  }
-
-  .base-divider-line-button:last-of-type {
-    padding-right: 0;
-  }
-
-  .base-divider-line-button .base-separator {
-    transition: border-color var(--ui-animation-duration-standard) ease;
-  }
-
-  .base-divider-actions {
-    align-items: center;
-    display: inline-flex;
-    gap: 20px;
-    height: 100%;
-    min-width: 0;
-    opacity: 0;
-    transition: opacity var(--ui-animation-duration-standard) ease;
-  }
-
-  .base-divider-action-button {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    color: var(--ui-muted-text);
-    display: inline-flex;
-    gap: 4px;
-    height: 100%;
-    padding: 0;
-    transition: color var(--ui-animation-duration-standard) ease;
-    white-space: nowrap;
-  }
-
-  .base-divider-row:hover .base-divider-actions,
-  .base-divider-row:focus-within .base-divider-actions {
-    opacity: 1;
-  }
-
-  .base-divider-row:hover .base-divider-action-button,
-  .base-divider-row:focus-within .base-divider-action-button {
-    color: var(--ui-accent-normal-text);
-  }
-
-  .base-divider-row:has(.base-divider-line-button:hover) .base-divider-line-button .base-separator,
-  .base-divider-row:has(.base-divider-action-button:hover) .base-divider-line-button .base-separator,
-  .base-divider-row:has(
-      .base-divider-line-button:focus-visible,
-      .base-divider-action-button:focus-visible
-    )
-    .base-divider-line-button
-    .base-separator {
-    border-color: var(--ui-accent-normal-border);
-  }
+  /* ---- Editor cards ---- */
 
   .base-editor-card {
     align-items: stretch;
-    background: var(--ui-card-normal-surface);
     border: 1px solid var(--ui-neutral-muted-border);
     border-radius: var(--cthulhu-ui-radius-card);
     box-sizing: border-box;
@@ -4537,7 +3964,12 @@
     grid-template-columns: 32px minmax(0, 1fr);
     min-width: 0;
     overflow: hidden;
+    transition: opacity var(--ui-animation-duration-fast) ease-out;
     width: 100%;
+  }
+
+  .base-editor-card[data-dragging='true'] {
+    opacity: 0.72;
   }
 
   .base-editor-body {
@@ -4547,55 +3979,47 @@
     display: grid;
     min-width: 0;
     position: relative;
+    z-index: var(--z-raised);
   }
 
-  .base-editor-sidebar,
-  .base-category-sidebar {
-    background: var(--ui-card-normal-surface);
-    border-right: 1px solid var(--ui-neutral-muted-border);
-    box-sizing: border-box;
-    color: var(--ui-muted-icon-glyph);
+  .base-editor-rail {
+    position: relative;
     display: flex;
     flex-direction: column;
+    width: 32px;
     height: 100%;
     min-height: 0;
+    min-width: 0;
     overflow: hidden;
-    width: 32px;
+    background: var(--ui-card-normal-surface);
+    border-right: 1px solid var(--ui-neutral-muted-border);
   }
 
-  .base-editor-sidebar button {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid transparent;
-    color: var(--ui-secondary-icon-glyph);
-    display: flex;
-    flex: 0 4 40px;
-    justify-content: center;
-    min-height: 32px;
-    padding: 0;
+  .base-prompt-rail :global(.cthulhuUiIconButton[data-size='sidebar-rail']) {
+    position: relative;
+    z-index: var(--z-raised);
+    /* Transparent borders preserve both separator space and rail sizing. */
+    border-bottom-color: transparent;
     transition:
       background-color var(--ui-animation-duration-standard) ease,
       border-color var(--ui-animation-duration-fast) ease-out,
       color var(--ui-animation-duration-standard) ease;
   }
 
-  .base-editor-sidebar .base-drag-button {
-    position: relative;
-    z-index: 1;
+  .base-prompt-rail :global(.base-rail-drag-button) {
     flex: 1 1 52px;
   }
 
-  .base-editor-sidebar {
-    position: relative;
+  .base-prompt-rail:is(:hover, :focus-within) :global(.cthulhuUiIconButton[data-size='sidebar-rail']) {
+    border-bottom-color: var(--ui-neutral-normal-border);
   }
 
-  .base-editor-card {
-    transition: opacity var(--ui-animation-duration-fast) ease-out;
+  .base-category-rail :global(.cthulhuUiIconButton[data-size='sidebar-rail']) {
+    border-bottom-color: transparent;
   }
 
-  .base-editor-card[data-dragging='true'] {
-    opacity: 0.72;
+  .base-category-rail :global(.base-rail-drag-button) {
+    flex: 1 1 auto;
   }
 
   /* The violet wash sits behind the drag handle without intercepting input. */
@@ -4622,41 +4046,6 @@
     }
   }
 
-  .base-editor-sidebar button:disabled {
-    opacity: 0.5;
-    pointer-events: none;
-  }
-
-  .base-editor-sidebar:hover button,
-  .base-editor-sidebar:focus-within button {
-    border-bottom-color: var(--ui-neutral-normal-border);
-  }
-
-  .base-editor-sidebar button:hover,
-  .base-editor-sidebar button:focus-visible,
-  .base-category-sidebar button:hover,
-  .base-category-sidebar button:focus-visible {
-    background: var(--ui-neutral-subtle-action-hover-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .base-category-sidebar {
-    align-items: center;
-    justify-content: center;
-  }
-
-  .base-category-sidebar button {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    color: var(--ui-secondary-icon-glyph);
-    display: flex;
-    height: 100%;
-    justify-content: center;
-    padding: 0;
-    width: 100%;
-  }
-
   .base-prompt-title-area {
     height: 56px;
     align-items: center;
@@ -4665,21 +4054,27 @@
     min-width: 0;
   }
 
+  /* An unset status leaves the accent transparent; status colors follow the edited color so a status wins. */
   .base-status-indicator {
+    --base-status-indicator-color: transparent;
     align-self: stretch;
-    background: transparent;
+    background: var(--base-status-indicator-color);
   }
 
   .base-status-indicator[data-edited='true'] {
-    background: var(--ui-info-strong-border);
+    --base-status-indicator-color: var(--ui-info-strong-border);
   }
 
   .base-status-indicator[data-status='InProgress'] {
-    background: var(--ui-warning-icon-glyph);
+    --base-status-indicator-color: var(--ui-warning-icon-glyph);
   }
 
   .base-status-indicator[data-status='Completed'] {
-    background: var(--ui-success-normal-text);
+    --base-status-indicator-color: var(--ui-success-normal-text);
+  }
+
+  .base-status-indicator[data-status='Archived'] {
+    --base-status-indicator-color: var(--ui-secondary-icon-glyph);
   }
 
   .base-prompt-title-main {
@@ -4691,14 +4086,19 @@
     padding: 8px;
   }
 
-  .base-title-copy,
-  .base-category-title-copy {
+  .base-title-copy {
     display: grid;
     gap: 4px;
     min-width: 0;
   }
 
-  .base-title-copy input {
+  .base-title-field {
+    position: relative;
+    min-width: 0;
+    height: 20px;
+  }
+
+  .base-title-input {
     position: relative;
     display: block;
     background: transparent;
@@ -4712,14 +4112,8 @@
     width: 100%;
   }
 
-  .base-title-copy input::placeholder {
+  .base-title-input::placeholder {
     color: var(--ui-secondary-text);
-  }
-
-  .base-title-field {
-    position: relative;
-    min-width: 0;
-    height: 20px;
   }
 
   .base-title-highlights {
@@ -4747,6 +4141,11 @@
     background: var(--ui-search-current-fill);
   }
 
+  /* Find-selected title text exposes the yellow mirror instead of the native selection tint. */
+  .base-title-field:has(.base-title-match[data-current='true']) .base-title-input::selection {
+    background-color: var(--ui-ghost-surface);
+  }
+
   .base-metadata-row {
     align-items: center;
     color: var(--ui-muted-text);
@@ -4756,6 +4155,10 @@
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
+  }
+
+  .base-metadata-note {
+    color: var(--ui-normal-text);
   }
 
   .base-template-label {
@@ -4776,226 +4179,48 @@
     color: var(--ui-normal-text);
   }
 
-  .base-prompt-actions,
-  .base-category-actions {
+  .base-prompt-actions {
     align-items: center;
     align-self: stretch;
     display: flex;
-    min-width: 0;
-  }
-
-  .base-prompt-actions {
     gap: 12px;
+    min-width: 0;
     padding-right: 12px;
   }
 
-  .base-category-chevron {
+  /* Stretches to the row height so its separator spans the same height as the section separators. */
+  .base-prompt-button-bar {
     align-items: center;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--cthulhu-ui-radius-control);
-    color: var(--ui-hoverable-icon-glyph);
-    display: inline-flex;
-    flex: 0 0 auto;
-    justify-content: center;
-    margin: 0;
-    outline: none;
-    padding: 0;
-  }
-
-  .base-category-chevron:hover {
-    background: var(--ui-neutral-action-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .base-actions-separator {
     align-self: stretch;
-    border-left: 1px solid var(--ui-neutral-normal-border);
-    box-sizing: border-box;
+    display: flex;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .base-prompt-actions :global(.base-actions-separator.cthulhuUiSeparator) {
+    --cthulhu-ui-separator-color: var(--ui-neutral-normal-border);
+    align-self: stretch;
     flex: 0 0 1px;
-    width: 1px;
+    height: auto;
   }
 
   .base-status-control {
-    position: relative;
     align-items: center;
     display: inline-flex;
     flex: 0 0 auto;
   }
 
-  .base-status-segmented {
-    align-items: stretch;
-    display: inline-flex;
+  /* The status menu is portalled out of the mockup, so its option icons use mockup-unique global classes. */
+  :global(.base-status-option-icon-todo) {
+    color: var(--ui-secondary-icon-glyph);
   }
 
-  .base-status-segmented > .base-icon-button,
-  .base-status-segmented > .base-status-selector {
-    position: relative;
+  :global(.base-status-option-icon-in-progress) {
+    color: var(--ui-warning-icon-glyph);
   }
 
-  .base-status-segmented > .base-icon-button:hover,
-  .base-status-segmented > .base-icon-button:focus-visible,
-  .base-status-segmented > .base-status-selector:hover,
-  .base-status-segmented > .base-status-selector:focus-within {
-    z-index: 1;
-  }
-
-  .base-status-segmented[data-leading-action='true'] > .base-icon-button:first-child {
-    border-bottom-right-radius: 0;
-    border-right-width: 0;
-    border-top-right-radius: 0;
-  }
-
-  .base-status-segmented[data-leading-action='true'] > .base-status-selector {
-    border-bottom-left-radius: 0;
-    border-left-width: 0;
-    border-top-left-radius: 0;
-  }
-
-  .base-status-segmented[data-trailing-action='true'] > .base-status-selector {
-    border-bottom-right-radius: 0;
-    border-right-width: 0;
-    border-top-right-radius: 0;
-  }
-
-  .base-status-segmented[data-trailing-action='true'] > .base-icon-button:last-child {
-    border-bottom-left-radius: 0;
-    border-left-width: 0;
-    border-top-left-radius: 0;
-  }
-
-
-  .base-status-selector {
-    --cthulhu-ui-simple-selector-border: var(--ui-neutral-normal-border);
-    --cthulhu-ui-simple-selector-text: var(--ui-hoverable-text);
-
-    align-items: stretch;
-    background: transparent;
-    border: 1px solid var(--cthulhu-ui-simple-selector-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    box-sizing: border-box;
-    display: inline-grid;
-    height: 36px;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease;
-    width: fit-content;
-  }
-
-  .base-status-segmented[data-status='InProgress'] .base-status-selector {
-    --cthulhu-ui-simple-selector-text: var(--ui-warning-icon-glyph);
-  }
-
-  .base-status-segmented[data-status='Completed'] .base-status-selector {
-    --cthulhu-ui-simple-selector-text: var(--ui-success-normal-text);
-  }
-
-  .base-status-selector:hover {
-    --cthulhu-ui-simple-selector-border: var(--ui-neutral-hover-border);
-
-    background: var(--ui-neutral-action-fill);
-  }
-
-  .base-status-segmented:not([data-status='InProgress']):not([data-status='Completed'])
-    .base-status-selector:hover,
-  .base-status-segmented:not([data-status='InProgress']):not([data-status='Completed'])
-    .base-status-selector[data-open='true'],
-  .base-status-segmented:not([data-status='InProgress']):not([data-status='Completed'])
-    .base-status-selector:has(:focus-visible) {
-    --cthulhu-ui-simple-selector-text: var(--ui-normal-text);
-  }
-
-  .base-status-selector[data-open='true'] {
-    background: var(--ui-neutral-action-hover-fill);
-  }
-
-  .base-status-selector:has(:focus-visible) {
-    --cthulhu-ui-simple-selector-border: var(--ui-neutral-hover-border);
-
-    background: var(--ui-neutral-action-fill);
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  .base-status-value {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-sizing: border-box;
-    color: var(--cthulhu-ui-simple-selector-text);
-    cursor: pointer;
-    display: inline-flex;
-    font-family: inherit;
-    font-weight: var(--font-weight-semibold);
-    grid-area: 1 / 1;
-    height: 34px;
-    padding: 0;
-    white-space: nowrap;
-    width: 100%;
-  }
-
-  .base-status-value:focus-visible {
-    outline: none;
-  }
-
-  .base-status-value-content {
-    align-items: center;
-    box-sizing: border-box;
-    display: inline-flex;
-    flex: 1 1 auto;
-    gap: 6px;
-    height: 34px;
-    justify-content: center;
-    min-width: 0;
-    padding-left: 8px;
-  }
-
-  .base-status-width-sizer-item {
-    align-items: center;
-    display: inline-flex;
-    gap: 6px;
-  }
-
-  .base-status-width-sizer {
-    display: grid;
-    grid-area: 1 / 1;
-    pointer-events: none;
-    visibility: hidden;
-  }
-
-  .base-status-width-sizer-item {
-    grid-area: 1 / 1;
-    padding-left: 8px;
-    padding-right: 32px;
-    width: max-content;
-  }
-
-  .base-status-value-content :global(svg),
-  .base-status-width-sizer-item :global(svg) {
-    flex: 0 0 auto;
-  }
-
-  .base-status-more {
-    align-items: center;
-    color: var(--ui-hoverable-icon-glyph);
-    display: inline-flex;
-    flex: 0 0 auto;
-    height: 34px;
-    justify-content: center;
-    margin-left: auto;
-    padding: 0 6px;
-    transition: color var(--ui-animation-duration-standard) ease;
-  }
-
-  .base-status-selector:where(:hover, :has(:focus-visible), [data-open='true'])
-    .base-status-more {
-    color: var(--ui-normal-text);
-  }
-
-  .base-status-value:focus-visible,
-  .base-status-more:focus-visible {
-    outline: none;
+  :global(.base-status-option-icon-completed) {
+    color: var(--ui-success-normal-text);
   }
 
   .base-monaco-shell {
@@ -5011,9 +4236,111 @@
     width: 100%;
   }
 
-  .base-categories-inset {
+  /* Narrow cards move the toolbar below the title, like the live compact title layout. */
+  @container (width < 720px) {
+    .base-prompt-title-area {
+      height: 109px;
+      grid-template-columns: 2px minmax(0, 1fr);
+      grid-template-rows: 56px 53px;
+    }
+
+    .base-prompt-title-area > .base-status-indicator {
+      grid-row: 1 / -1;
+    }
+
+    .base-prompt-title-main {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .base-prompt-actions {
+      grid-column: 2;
+      grid-row: 2;
+      border-top: 1px solid var(--ui-neutral-normal-border);
+      justify-content: space-between;
+      padding-left: 16px;
+    }
+
+    .base-prompt-actions :global(.base-actions-separator.cthulhuUiSeparator) {
+      display: none;
+    }
+  }
+
+  /* ---- Attached notes ---- */
+
+  /* Full-width row holding the expand toggle and the trailing Separate Note action. */
+  .base-attached-note-header {
+    align-items: center;
+    background: var(--ui-card-normal-surface);
+    display: flex;
+    height: 36px;
+    min-width: 0;
+    padding-right: 12px;
+    position: relative;
+    transition: background-color var(--ui-animation-duration-standard) ease;
+    width: 100%;
+  }
+
+  .base-attached-note-header:has(.base-attached-note-toggle:is(:hover, :focus-visible)) {
+    background: var(--ui-neutral-subtle-action-hover-fill);
+  }
+
+  .base-attached-note-toggle {
+    align-items: center;
+    align-self: stretch;
+    background: transparent;
+    border: 0;
+    color: var(--ui-muted-text);
+    cursor: pointer;
+    display: flex;
+    flex: 1 1 auto;
+    gap: 9px;
+    min-width: 0;
+    padding: 0 12px 0 21px;
+    text-align: left;
+  }
+
+  .base-attached-note-copy {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
     min-width: 0;
   }
+
+  .base-attached-note-title {
+    color: var(--ui-normal-text);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+  }
+
+  .base-attached-note-header[data-hidden='true'] .base-attached-note-title {
+    color: var(--ui-secondary-text);
+    font-weight: var(--font-weight-normal);
+  }
+
+  .base-attached-note-toggle:is(:hover, :focus-visible) :global(.base-attached-note-chevron),
+  .base-attached-note-toggle:is(:hover, :focus-visible) .base-attached-note-title {
+    color: var(--ui-normal-text);
+  }
+
+  .base-attached-note-toggle:is(:hover, :focus-visible) .base-attached-note-metadata {
+    color: var(--ui-secondary-text);
+  }
+
+  .base-attached-note-metadata {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .base-attached-note-indicator {
+    inset: 0 auto 0 0;
+    position: absolute;
+    width: 2px;
+  }
+
+  /* ---- Category cards ---- */
 
   .base-category-section {
     min-width: 0;
@@ -5047,9 +4374,19 @@
     min-width: 0;
   }
 
-  .base-category-chevron {
+  .base-category-title-main :global(.base-category-chevron-toggle.cthulhuUiIconButton) {
     height: 30px;
     width: 30px;
+  }
+
+  .base-category-title-main :global(.base-category-chevron) {
+    transform: rotate(0deg);
+    transform-origin: center;
+    transition: transform var(--ui-animation-duration-fast) ease-out;
+  }
+
+  .base-category-title-main :global(.base-category-chevron-toggle[aria-expanded='true'] .base-category-chevron) {
+    transform: rotate(90deg);
   }
 
   .base-category-title-line {
@@ -5062,10 +4399,6 @@
   .base-category-title {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .base-category-children {
@@ -5085,76 +4418,160 @@
     width: 100%;
   }
 
-  .base-template-dialog-layer {
-    -webkit-app-region: no-drag;
-    align-items: center;
-    background: var(--ui-card-normal-shadow);
+  .base-collapsed-summary {
+    position: relative;
     display: flex;
-    inset: 0;
+    align-items: center;
     justify-content: center;
-    padding: 16px;
-    position: fixed;
-    z-index: 50;
+    height: 28px;
   }
 
-  .base-template-dialog {
-    background: var(--ui-card-overlay-surface);
-    border: 1px solid var(--ui-card-normal-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    box-shadow: 0 8px 12px var(--ui-card-normal-shadow);
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100vh - 32px);
-    max-width: 580px;
-    min-width: 0;
-    padding: 18px 16px 16px;
-    width: 100%;
+  .base-collapsed-summary button {
+    padding: 0;
+    border: 0;
+    background: var(--ui-ghost-surface);
+    color: var(--ui-secondary-text);
+    cursor: pointer;
   }
 
-  .base-template-dialog-header {
-    align-items: flex-start;
-    display: flex;
-    gap: 12px;
-    justify-content: space-between;
-    min-width: 0;
-    padding: 0 4px 16px;
-  }
-
-  .base-template-dialog-heading {
-    align-items: center;
-    display: flex;
-    gap: 12px;
-    min-width: 0;
-  }
-
-  .base-template-dialog-heading-copy {
-    min-width: 0;
-  }
-
-  .base-template-dialog-icon {
-    align-items: center;
+  .base-collapsed-summary button:hover {
     color: var(--ui-normal-text);
-    display: flex;
-    flex: 0 0 40px;
-    height: 40px;
-    justify-content: center;
-    width: 40px;
   }
 
-  .base-template-dialog-header h2 {
-    color: var(--ui-normal-text);
-    font-weight: var(--font-weight-semibold);
+  .base-empty {
+    color: var(--ui-secondary-text);
+    padding: 48px 0;
+    text-align: center;
+  }
+
+  .base-empty p {
     margin: 0;
+  }
+
+  .base-empty .base-empty-detail {
+    margin-top: 8px;
+  }
+
+  /* Live entry drag ghost: the dragged item's icon and title on a compact field surface. */
+  .base-drag-ghost {
+    position: fixed;
+    z-index: var(--z-drag);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 120px;
+    max-width: 400px;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--ui-neutral-muted-border);
+    border-radius: var(--cthulhu-ui-radius-control);
+    background: var(--ui-neutral-field-surface);
+    color: var(--ui-normal-text);
+  }
+
+  .base-drag-ghost :global(svg) {
+    flex: 0 0 auto;
+    color: var(--ui-hoverable-icon-glyph);
+  }
+
+  .base-drag-ghost span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .base-template-dialog-heading p {
-    color: var(--ui-muted-text);
-    margin: 3px 0 0;
+  /* ---- Find in Collection: an approximation of Monaco's find widget below the header bar ---- */
+
+  .base-find-widget {
+    position: absolute;
+    top: 36px;
+    right: 18px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    width: 400px;
+    max-width: calc(100% - 36px);
+    height: 33px;
+    padding: 0 4px 0 8px;
+    box-sizing: border-box;
+    background: var(--ui-card-solid-surface);
+    color: var(--ui-normal-text);
+    border: 1px solid var(--ui-neutral-normal-border);
+    border-top: 0;
+    border-radius: 0 0 4px 4px;
+    box-shadow: 0 0 8px 2px var(--ui-card-normal-shadow);
+  }
+
+  .base-find-widget textarea {
+    min-width: 0;
+    flex: 1;
+    height: 25px;
+    resize: none;
+    overflow: hidden;
+    background: var(--ui-neutral-field-surface);
+    color: var(--ui-normal-text);
+    border: 1px solid var(--ui-neutral-normal-border);
+    border-radius: 2px;
+    padding: 2px 6px;
+    font-family: inherit;
+  }
+
+  .base-find-widget textarea:focus-visible {
+    outline: 1px solid var(--ui-info-strong-border);
+    outline-offset: -1px;
+  }
+
+  .base-find-widget > span {
+    min-width: 69px;
+    margin-left: 3px;
+    padding: 2px 0 0 2px;
+  }
+
+  .base-find-widget[data-no-results='true'] > span {
+    color: var(--ui-danger-icon-glyph);
+  }
+
+  .base-find-button {
+    box-sizing: content-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 3px;
+    margin-left: 3px;
+    border: 0;
+    border-radius: 5px;
+    color: inherit;
+    background: var(--ui-ghost-surface);
+  }
+
+  .base-find-button:hover {
+    background: var(--ui-neutral-action-hover-fill);
+  }
+
+  .base-find-button:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  /* ---- Dialog contents ---- */
+
+  .base-name-dialog-fields {
+    overflow: visible;
+  }
+
+  .base-management-markdown-editor {
+    border-color: var(--ui-neutral-normal-border);
+  }
+
+  /* The picker dialog shrinks with short template lists. */
+  :global(.base-template-dialog) {
+    min-height: 0;
   }
 
   .base-template-dialog-body {
@@ -5162,58 +4579,49 @@
     padding-top: 14px;
   }
 
+  /* Copy with Template options set and copy immediately, so they use the pointer; Set Template options keep the arrow
+     because choosing the selected option again does nothing. */
+  .base-template-dialog-body[data-mode='copy-with-template']
+    :is(.base-no-template-option, .base-tree-prompt-button, .base-tree-toggle-button) {
+    cursor: pointer;
+  }
+
   .base-no-template-panel {
     margin-bottom: 15px;
   }
 
-  .base-template-tree {
-    max-height: min(470px, calc(100vh - 295px));
-    overflow-y: auto;
-    padding-right: 4px;
-    padding-top: 8px;
-    width: 100%;
-  }
-
-  .base-template-option-row,
-  .base-template-category-row {
-    padding-block: 1px;
-    width: 100%;
-  }
-
-  .base-template-root-option,
-  .base-template-option-button,
-  .base-template-category-button {
-    box-sizing: border-box;
-    color: var(--ui-hoverable-text);
-    height: 30px;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .base-template-root-option,
-  .base-template-root-heading {
+  .base-no-template-option {
     align-items: center;
-    display: flex;
-    text-align: left;
-  }
-
-  .base-template-root-option {
+    background: transparent;
     border: 1px solid var(--ui-neutral-normal-border);
     border-radius: var(--cthulhu-ui-radius-control);
+    color: var(--ui-hoverable-text);
     display: grid;
     gap: 11px;
     grid-template-columns: 34px minmax(0, 1fr) 20px;
     height: 54px;
     padding: 0 13px 0 10px;
+    text-align: left;
+    transition:
+      background-color var(--ui-animation-duration-fast) ease-out,
+      color var(--ui-animation-duration-fast) ease-out;
+    width: 100%;
   }
 
-  .base-no-template-icon {
-    align-items: center;
+  .base-no-template-option:hover {
+    background: var(--ui-neutral-subtle-action-hover-fill);
     color: var(--ui-normal-text);
-    display: flex;
-    height: 28px;
-    justify-content: center;
-    width: 28px;
+  }
+
+  /* Choosing the selected option again does nothing, so it keeps the brighter accent fill while hovered. */
+  .base-no-template-option[data-row-state='active'] {
+    background: var(--ui-accent-action-hover-fill);
+    border-color: var(--ui-accent-muted-border);
+    color: var(--ui-normal-text);
+  }
+
+  .base-no-template-option :global(.base-no-template-icon) {
+    color: var(--ui-normal-text);
   }
 
   .base-no-template-copy {
@@ -5238,651 +4646,89 @@
     padding: 0 3px 8px;
   }
 
-  .base-template-tree-label > span:first-child {
+  .base-template-tree-label > span {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .base-template-tree-label span:last-child:not(:first-child) {
-    color: var(--ui-muted-text);
+  /* A plain list stands in for the live virtual window, with the same height limit and 4px right scroll padding. */
+  .base-template-tree {
+    max-height: min(470px, calc(100vh - 295px));
+    overflow-y: auto;
+    padding-right: 4px;
+    width: 100%;
   }
 
-  .base-template-root-group {
-    border: 1px solid var(--ui-card-nested-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    margin-bottom: 10px;
-    overflow: hidden;
-  }
-
-  .base-template-root-heading {
+  .base-template-collection-header {
+    align-items: center;
     background: var(--ui-card-normal-surface);
-    border-bottom: 1px solid var(--ui-card-nested-border);
-    color: var(--ui-normal-text);
-    gap: 9px;
-    height: 50px;
+    border: 1px solid var(--ui-card-nested-border);
+    border-radius: var(--cthulhu-ui-radius-card) var(--cthulhu-ui-radius-card) 0 0;
     box-sizing: border-box;
+    color: var(--ui-normal-text);
+    display: flex;
+    gap: 9px;
+    height: 51px;
     padding: 7px 12px;
   }
 
-  .base-template-collection-icon {
-    flex: 0 0 34px;
-    height: 34px;
-    justify-content: center;
-    align-items: center;
-    color: var(--ui-secondary-icon-glyph);
-    display: flex;
-  }
-
-  .base-template-root-copy {
+  .base-template-collection-copy {
     display: grid;
     flex: 1 1 auto;
     gap: 1px;
     min-width: 0;
   }
 
-  .base-template-root-copy strong {
+  .base-template-collection-name {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .base-template-root-copy span {
+  .base-template-collection-count {
     color: var(--ui-muted-text);
   }
 
-  .base-template-root-contents {
+  .base-template-collection-header-spacer,
+  .base-template-content-row {
     background: var(--ui-card-solid-surface);
-    padding: 6px 5px 7px;
+    border-left: 1px solid var(--ui-card-nested-border);
+    border-right: 1px solid var(--ui-card-nested-border);
   }
 
-  .base-template-option-button,
-  .base-template-category-button {
-    border: 0;
-    border-radius: var(--cthulhu-ui-radius-control);
+  .base-template-collection-header-spacer {
+    height: 6px;
   }
 
-  .base-template-root-option,
-  .base-template-option-button,
-  .base-template-category-button {
-    background: var(--ui-ghost-surface);
-    transition:
-      background-color var(--ui-animation-duration-fast) ease-out,
-      color var(--ui-animation-duration-fast) ease-out;
-  }
-
-  /* Select-mode options keep the arrow cursor; quick-mode options apply and copy, so they use the pointer. */
-  .base-template-root-option,
-  .base-template-option-button,
-  .base-template-category-button {
-    cursor: default;
-  }
-
-  .base-template-dialog-body[data-mode='select-and-copy']
-    :is(.base-template-root-option, .base-template-option-button, .base-template-category-button) {
-    cursor: pointer;
-  }
-
-  .base-template-root-option:hover {
-    background: var(--ui-neutral-subtle-action-hover-fill);
-    color: var(--ui-normal-text);
-  }
-
-  /* Template and folder rows reuse the prompt tree's row hover. */
-  .base-template-option-button:hover,
-  .base-template-category-button:hover {
-    background: var(--ui-neutral-emphasis-surface);
-    color: var(--ui-normal-text);
-  }
-
-  /* Choosing the selected option again does nothing, so it keeps the brighter accent fill while hovered. */
-  .base-template-root-option.active,
-  .base-template-option-button.active,
-  .base-template-option-button.active:hover {
-    background: var(--ui-accent-action-hover-fill);
-    color: var(--ui-normal-text);
-  }
-
-  .base-template-root-option.active {
-    border-color: var(--ui-accent-muted-border);
-  }
-
-  .base-template-option-button {
-    align-items: center;
-    display: grid;
-    gap: 8px;
-    grid-template-columns:
-      calc(5px + 12px * var(--base-template-indent-count, 1))
-      20px
-      minmax(0, 1fr);
-    padding: 0 14px 0 0;
-    text-align: left;
-  }
-
-  .base-template-option-button > span:last-child,
-  .base-template-category-button > span:nth-child(3) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .base-template-guide {
-    align-self: stretch;
-    border-right: 1px solid var(--ui-neutral-normal-border);
-    justify-self: start;
-    margin-left: calc(1px + 12px * var(--base-template-indent-count, 1));
-    opacity: 0;
-    transition: opacity var(--ui-animation-duration-standard) ease-out;
-    width: 1px;
-  }
-
-  .base-template-guide[data-indent-count='0'] {
-    border-right: 0;
-  }
-
-  .base-template-selection-mark {
-    align-items: center;
+  .base-template-content-row {
     box-sizing: border-box;
-    display: inline-flex;
-    height: 17px;
-    justify-content: center;
-    width: 17px;
+    height: 32px;
+    padding-inline: 5px;
   }
 
-  .base-template-selection-mark[data-control='radio'] {
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: 50%;
-  }
-
-  .base-template-selection-mark[data-control='radio']::after {
-    background: transparent;
-    border-radius: 50%;
-    content: '';
-    height: 9px;
-    width: 9px;
-  }
-
-  .base-template-selection-mark[data-control='copy'] {
-    color: var(--ui-secondary-icon-glyph);
-  }
-
-  .base-template-option-button.active .base-template-selection-mark[data-control='radio'],
-  .base-template-root-option.active .base-template-selection-mark[data-control='radio'] {
-    border-color: var(--ui-accent-normal-border);
-  }
-
-  .base-template-option-button.active .base-template-selection-mark[data-control='radio']::after,
-  .base-template-root-option.active .base-template-selection-mark[data-control='radio']::after {
-    background: var(--ui-normal-text);
-  }
-
-  .base-template-tree:hover .base-template-guide,
-  .base-template-tree:focus-within .base-template-guide {
-    opacity: 1;
-  }
-
-  .base-template-category-button {
-    align-items: center;
-    display: grid;
-    gap: 8px;
-    grid-template-columns: 24px 18px minmax(0, 1fr);
-    padding: 0 12px 0 calc(9px + 12px * var(--base-template-indent-count, 0));
-    text-align: left;
-  }
-
-  .base-template-category-button > :global(svg) {
-    color: var(--ui-secondary-icon-glyph);
-  }
-
-  .base-template-chevron {
-    align-items: center;
-    color: var(--ui-hoverable-icon-glyph);
-    display: inline-flex;
-    height: 24px;
-    justify-content: center;
-    transition: transform var(--ui-animation-duration-standard) ease;
-    width: 24px;
-  }
-
-  .base-template-chevron[data-expanded='true'] {
-    transform: rotate(90deg);
-  }
-
-  .base-template-dialog-footer {
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
-    min-width: 0;
-    padding-top: 16px;
-  }
-
-  .base-dialog-confirm-button {
-    align-items: center;
-    background: var(--ui-accent-action-fill);
-    border: 1px solid var(--ui-accent-normal-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    color: var(--ui-normal-text);
-    display: inline-flex;
-    font-weight: var(--font-weight-semibold);
-    gap: 7px;
-    height: 40px;
-    padding: 0 15px;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease;
-  }
-
-  .base-dialog-confirm-button:hover,
-  .base-dialog-confirm-button:focus-visible {
-    background: var(--ui-accent-action-hover-fill);
-    border-color: var(--ui-accent-muted-hover-border);
-  }
-
-  .base-dialog-cancel-button {
-    align-items: center;
-    background: var(--ui-neutral-action-fill);
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: var(--cthulhu-ui-radius-control);
+  .base-template-collection-footer {
+    background: var(--ui-card-solid-surface);
+    border: 1px solid var(--ui-card-nested-border);
+    border-radius: 0 0 var(--cthulhu-ui-radius-card) var(--cthulhu-ui-radius-card);
+    border-top: 0;
     box-sizing: border-box;
-    color: var(--ui-normal-text);
-    display: inline-flex;
-    font-weight: var(--font-weight-semibold);
-    height: 40px;
-    padding: 0 14px;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease;
+    height: 8px;
   }
 
-  .base-dialog-cancel-button:hover,
-  .base-dialog-cancel-button:focus-visible {
-    background: var(--ui-neutral-action-hover-fill);
-    border-color: var(--ui-neutral-hover-border);
-  }
+  /* ---- Focus outlines ---- */
 
-  /* Every control takes the shared focus outline outside its edge. */
-  button:focus-visible,
-  input:focus-visible {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: 2px;
-  }
-
-  /* Controls that fill clipped rows, menus, or the divider draw the shared focus outline inside, clear of their
-     neighbors and the clipping edge: accordion headers, tree rows and their Add actions, menu items, divider buttons,
-     the attached note header, and management selector rows. */
+  /* Controls that fill clipped rows or the divider draw the shared focus outline inside, clear of their neighbors. */
   :is(
       .base-accordion-header,
       .base-tree-toggle-button,
       .base-tree-prompt-button,
-      .base-tree-action-button,
-      .base-simple-menu-item,
-      .base-status-menu-item,
       .base-divider-line-button,
       .base-divider-action-button,
-      .base-attached-note-header,
-      .base-management-selector-item
+      .base-attached-note-toggle
     ):focus-visible {
     outline-offset: -2px;
   }
-  .base-category-chevron :global(svg) { transition: transform var(--ui-animation-duration-fast) ease-out; }
-  .base-category-chevron[aria-expanded='true'] :global(svg) { transform: rotate(90deg); }
-  .base-category-title-copy { display: grid; gap: 4px; min-width: 0; }
-  .base-final-gap { position: relative; height: 28px; display: flex; align-items: center; }
-  .base-collapsed-summary { position: relative; height: 28px; display: flex; align-items: center; justify-content: center; }
-  .base-collapsed-summary button { background: var(--ui-ghost-surface); border: 0; color: var(--ui-secondary-text); padding: 0; }
-  .base-collapsed-summary button:hover { color: var(--ui-normal-text); }
-  /* Live prompt drag ghost: the dragged item's icon and title on a compact field surface. */
-  .base-drag-ghost {
-    position: fixed;
-    z-index: 80;
-    pointer-events: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
-    width: max-content;
-    min-width: 120px;
-    max-width: 400px;
-    height: 30px;
-    padding: 0 8px;
-    border: 1px solid var(--ui-neutral-muted-border);
-    border-radius: var(--cthulhu-ui-radius-control);
-    background: var(--ui-neutral-field-surface);
-    color: var(--ui-normal-text);
-  }
-  .base-drag-ghost :global(svg) { flex: 0 0 auto; color: var(--ui-hoverable-icon-glyph); }
-  .base-drag-ghost span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .base-editor-sidebar .base-drag-button,
-  .base-category-sidebar button { cursor: grab; }
-  .base-empty { color: var(--ui-secondary-text); text-align: center; padding: 48px 0; }
-  .base-empty p { margin: 0; }
-  .base-empty .base-empty-detail { margin-top: 8px; }
-  .base-name-dialog { max-width: 520px; background: var(--ui-card-overlay-surface); }
-  .base-name-field { display: grid; gap: 7px; min-width: 0; padding: 16px; }
-  .base-name-control { position: relative; min-width: 0; }
-  .base-name-input { box-sizing: border-box; width: 100%; height: 40px; border-radius: var(--cthulhu-ui-radius-control); background: var(--ui-neutral-field-surface); color: var(--ui-normal-text); border: 1px solid var(--ui-neutral-normal-border); padding: 4px 14px; font-weight: var(--font-weight-semibold); }
-  .base-name-input::placeholder { color: var(--ui-muted-text); }
-  /* Focus takes the shared outline; the danger border alone marks an invalid value. */
-  .base-name-input:focus-visible { outline: var(--cthulhu-ui-focus-outline); outline-offset: 2px; }
-  .base-name-input[aria-invalid='true'] { border-color: var(--ui-danger-strong-border); }
-  .base-name-error { position: absolute; top: 100%; left: 0; z-index: 10; margin-top: 2px; height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--cthulhu-ui-radius-control); white-space: nowrap; background: color-mix(in oklch, var(--ui-card-solid-surface) 76%, var(--ui-danger-strong-border)); box-shadow: 0 8px 18px var(--ui-card-normal-shadow); }
-  .base-name-error :global(svg) { color: var(--ui-danger-icon-glyph); }
-  .base-name-dialog .base-dialog-confirm-button { border-color: var(--ui-accent-muted-border); font-weight: var(--font-weight-semibold); padding-inline: 14px; }
-  .base-name-dialog .base-dialog-confirm-button:disabled { opacity: 0.5; pointer-events: none; }
-  .base-manage-dialog { background: var(--ui-card-overlay-surface); max-width: min(1040px, calc(100vw - 32px)); width: 100%; }
-  .base-manage-body { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: min(570px, calc(100vh - 212px)); min-height: 240px; }
-  .base-management-selector { border-right: 1px solid var(--ui-neutral-normal-border); display: flex; flex-direction: column; min-height: 0; padding: 18px 14px 20px 0; }
-  .base-management-selector-header { align-items: center; color: var(--ui-normal-text); display: flex; font-weight: var(--font-weight-semibold); justify-content: space-between; padding: 0 10px 14px; }
-  .base-management-selector-header span:last-child { color: var(--ui-muted-text); font-weight: var(--font-weight-normal); }
-  .base-management-selector-items { display: flex; flex: 1; flex-direction: column; gap: 2px; overflow: auto; }
-  .base-management-selector-item { align-items: center; background: var(--ui-ghost-surface); border: 1px solid var(--ui-ghost-surface); border-radius: var(--cthulhu-ui-radius-card); box-sizing: border-box; color: var(--ui-hoverable-text); display: grid; grid-template-columns: 34px 8px minmax(0, 1fr) 22px; height: 58px; padding: 8px; text-align: left; width: 100%; }
-  .base-management-selector-item:hover,
-  .base-management-selector-item:focus-visible { background: var(--ui-neutral-action-fill); border-color: var(--ui-neutral-hover-border); color: var(--ui-normal-text); }
-  .base-management-selector-item.active { background: var(--ui-accent-action-fill); border-color: var(--ui-accent-muted-border); color: var(--ui-normal-text); }
-  .base-management-selector-item.active:hover,
-  .base-management-selector-item.active:focus-visible { background: var(--ui-accent-action-hover-fill); border-color: var(--ui-accent-muted-hover-border); }
-  .base-management-selector-icon { align-items: center; color: var(--ui-secondary-icon-glyph); display: flex; grid-column: 1; height: 34px; justify-content: center; width: 34px; }
-  .base-management-selector-copy { display: flex; flex-direction: column; gap: 2px; grid-column: 3; min-width: 0; }
-  .base-management-selector-copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .base-management-selector-copy > span:first-child { font-weight: var(--font-weight-semibold); }
-  .base-management-selector-copy > span:last-child { color: inherit; }
-  .base-management-selector-item > :global(svg) { color: var(--ui-secondary-icon-glyph); grid-column: 4; justify-self: center; }
-  .base-management-add-button { align-items: center; background: var(--ui-neutral-action-fill); border: 1px solid var(--ui-neutral-normal-border); border-radius: var(--cthulhu-ui-radius-control); color: var(--ui-normal-text); display: inline-flex; font-weight: var(--font-weight-semibold); gap: 7px; height: 40px; justify-content: center; margin-top: 16px; padding: 0 14px; width: 100%; }
-  .base-management-add-button:hover,
-  .base-management-add-button:focus-visible { background: var(--ui-neutral-action-hover-fill); border-color: var(--ui-neutral-hover-border); }
-  .base-management-editor { min-width: 0; overflow: auto; padding: 16px 8px 22px 26px; }
-  .base-management-heading-row { align-items: center; color: var(--ui-normal-text); display: flex; gap: 12px; margin-bottom: 22px; min-width: 0; width: 100%; }
-  .base-management-heading-icon { align-items: center; color: var(--ui-hoverable-icon-glyph); display: flex; flex: 0 0 34px; height: 34px; justify-content: center; width: 34px; }
-  .base-management-heading-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
-  .base-management-heading-copy strong,
-  .base-management-heading-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .base-management-heading-copy span { color: var(--ui-muted-text); }
-  .base-management-fields { display: grid; gap: 17px; }
-  .base-management-fields label,
-  .base-management-field { display: grid; gap: 7px; min-width: 0; }
-  .base-management-field-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .base-management-field-heading { align-items: center; display: flex; gap: 4px; }
-  .base-management-field-heading strong,
-  .base-management-field-copy > strong { color: var(--ui-normal-text); font-weight: var(--font-weight-semibold); }
-  .base-management-field-heading span,
-  .base-management-field-detail { color: var(--ui-muted-text); }
-  .base-management-field-control { min-width: 0; position: relative; }
-  .base-management-input { background: var(--ui-neutral-field-surface); border: 1px solid var(--ui-neutral-normal-border); border-radius: var(--cthulhu-ui-radius-control); box-sizing: border-box; color: var(--ui-normal-text); font-weight: var(--font-weight-semibold); height: 40px; min-width: 0; padding: 4px 14px; width: 100%; }
-  /* Focus takes the shared outline; the danger border alone marks an invalid value. */
-  .base-management-input:focus-visible { outline: var(--cthulhu-ui-focus-outline); outline-offset: 2px; }
-  .base-management-input[aria-invalid='true'] { border-color: var(--ui-danger-strong-border); }
-  .base-management-description-editor { background: var(--ui-editor-content-surface); border: 1px solid var(--ui-neutral-normal-border); border-radius: var(--cthulhu-ui-radius-control); display: block; min-width: 0; overflow: hidden; }
-  .base-manage-dialog .base-dialog-confirm-button:disabled { cursor: default; opacity: 0.5; pointer-events: none; }
-  .base-confirmation-dialog { max-width: 520px; padding-top: 16px; background: var(--ui-card-overlay-surface); }
-  .base-confirmation-dialog .base-template-dialog-header { padding-bottom: 12px; }
-  .base-confirmation-content { display: grid; gap: 20px; min-width: 0; padding: 0 12px 4px; }
-  .base-confirmation-content p { margin: 0; color: var(--ui-normal-text); }
-  .base-confirmation-dialog[data-informational='true'] .base-confirmation-content,
-  .base-confirmation-dialog[data-acknowledgement='true'] .base-confirmation-content { padding: 12px; }
-  .base-confirmation-acknowledgement {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 8px 16px;
-    border: 1px solid var(--ui-danger-muted-border);
-    border-radius: 8px;
-    background: var(--ui-danger-normal-surface);
-    color: var(--ui-normal-text);
-  }
-  .base-confirmation-checkbox { position: relative; flex: 0 0 17px; height: 17px; margin-top: 2px; }
-  .base-confirmation-checkbox input { position: absolute; inset: 0; width: 17px; height: 17px; margin: 0; opacity: 0; cursor: pointer; }
-  .base-confirmation-checkbox > span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 17px;
-    height: 17px;
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: 4px;
-    color: transparent;
-    pointer-events: none;
-  }
-  .base-confirmation-checkbox input:checked + span { background: var(--ui-danger-selection-fill); border-color: var(--ui-danger-selection-border); color: var(--ui-normal-text); }
-  .base-confirmation-checkbox input:focus-visible + span { outline: var(--cthulhu-ui-focus-outline); outline-offset: 2px; }
-  .base-confirmation-dialog .base-dialog-confirm-button { background: var(--ui-danger-action-fill); border-color: var(--ui-danger-muted-border); font-weight: var(--font-weight-semibold); }
-  .base-confirmation-dialog .base-dialog-confirm-button:hover { background: var(--ui-danger-action-hover-fill); border-color: var(--ui-danger-muted-hover-border); }
-  .base-confirmation-dialog .base-dialog-confirm-button:disabled { opacity: 0.5; pointer-events: none; }
-  .base-confirmation-dialog[data-informational='true'] .base-dialog-confirm-button { background: var(--ui-accent-action-fill); border-color: var(--ui-accent-muted-border); }
-  .base-confirmation-dialog[data-informational='true'] .base-dialog-confirm-button:hover { background: var(--ui-accent-action-hover-fill); border-color: var(--ui-accent-muted-hover-border); }
-  .base-status-indicator[data-status='Archived'] { background: var(--ui-secondary-icon-glyph); visibility: visible; }
-  @container (width < 720px) {
-    .base-prompt-title-area { height: 109px; grid-template-columns: 2px minmax(0, 1fr); grid-template-rows: 56px 53px; }
-    .base-status-indicator { grid-row: 1 / -1; }
-    .base-prompt-title-main { grid-column: 2; grid-row: 1; }
-    .base-prompt-actions { grid-column: 2; grid-row: 2; border-top: 1px solid var(--ui-neutral-normal-border); justify-content: space-between; padding-left: 16px; }
-    .base-actions-separator { display: none; }
-  }
-  .base-find-widget {
-    position: absolute;
-    top: 36px;
-    right: 18px;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    width: 400px;
-    max-width: calc(100% - 36px);
-    height: 33px;
-    padding: 0 4px 0 8px;
-    box-sizing: border-box;
-    background: var(--ui-card-solid-surface);
-    color: var(--ui-normal-text);
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-top: 0;
-    border-radius: 0 0 4px 4px;
-    box-shadow: 0 0 8px 2px var(--ui-card-normal-shadow);
-  }
-  .base-find-widget textarea {
-    min-width: 0;
-    flex: 1;
-    height: 25px;
-    resize: none;
-    overflow: hidden;
-    background: var(--ui-neutral-field-surface);
-    color: var(--ui-normal-text);
-    border: 1px solid var(--ui-neutral-normal-border);
-    border-radius: 2px;
-    padding: 2px 6px;
-    font-family: inherit;
-  }
-  .base-find-widget textarea:focus-visible { outline: 1px solid var(--ui-info-strong-border); outline-offset: -1px; }
-  .base-find-widget > span { min-width: 69px; margin-left: 3px; padding: 2px 0 0 2px; }
-  .base-find-widget[data-no-results='true'] > span { color: var(--ui-danger-icon-glyph); }
-  .base-find-button {
-    box-sizing: content-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    padding: 3px;
-    margin-left: 3px;
-    border: 0;
-    border-radius: 5px;
-    color: inherit;
-    background: var(--ui-ghost-surface);
-  }
-  .base-find-button:hover { background: var(--ui-neutral-action-hover-fill); }
-  .base-find-button:disabled { opacity: 0.4; pointer-events: none; }
 
-  .base-status-menu {
-    background: var(--ui-card-overlay-surface);
-    border: 1px solid var(--ui-card-normal-border);
-    border-radius: var(--cthulhu-ui-radius-card);
-    box-shadow: 0 0 12px var(--ui-shadow-raised);
-    box-sizing: border-box;
-    color: var(--ui-normal-text);
-    display: grid;
-    gap: 1px;
-    max-height: calc(100vh - 32px);
-    /* Menus fit their text but never narrow below a comfortable 200px click width. */
-    max-width: calc(100vw - 32px);
-    min-width: 200px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 4px;
-    position: fixed;
-    width: max-content;
-    z-index: 60;
-  }
-  .base-status-menu-item {
-    align-items: center;
-    background: var(--ui-ghost-surface);
-    border: 0;
-    border-radius: var(--cthulhu-ui-radius-control);
-    color: var(--ui-hoverable-text);
-    cursor: pointer;
-    display: grid;
-    gap: 8px;
-    grid-template-columns: 28px minmax(0, 1fr);
-    min-height: 50px;
-    padding: 6px 8px;
-    text-align: left;
-    transition: background-color var(--ui-animation-duration-standard) ease;
-    width: 100%;
-  }
-  .base-status-menu-item:hover,
-  .base-status-menu-item:focus-visible { background: var(--ui-neutral-action-fill); color: var(--ui-normal-text); }
-  .base-status-menu-icon {
-    align-items: center;
-    color: var(--ui-secondary-icon-glyph);
-    display: flex;
-    height: 28px;
-    justify-content: center;
-    width: 28px;
-  }
-  .base-status-menu-icon[data-status='InProgress'] { color: var(--ui-warning-icon-glyph); }
-  .base-status-menu-icon[data-status='Completed'] { color: var(--ui-success-normal-text); }
-  .base-status-menu-text { display: grid; gap: 2px; min-width: 0; }
-  .base-status-menu-title {
-    font-weight: var(--font-weight-semibold);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .base-status-menu-subtitle {
-    color: var(--ui-secondary-text);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .base-status-menu-item:where(:hover, :focus-visible) .base-status-menu-subtitle { color: var(--ui-normal-text); }
-  .base-status-menu-item:where(:hover, :focus-visible)
-    .base-status-menu-icon:not([data-status='InProgress']):not([data-status='Completed']) { color: var(--ui-normal-text); }
-  .base-status-menu-icon[data-action='delete'] { color: var(--ui-hoverable-icon-glyph); }
-  .base-split-button {
-    align-items: stretch;
-    display: inline-flex;
-    min-width: 0;
-  }
-  .base-split-button > .base-icon-button {
-    position: relative;
-  }
-  .base-split-button > .base-icon-button:first-child {
-    border-bottom-right-radius: 0;
-    border-right-width: 0;
-    border-top-right-radius: 0;
-  }
-  .base-split-button > .base-icon-button:last-of-type {
-    border-bottom-left-radius: 0;
-    border-left-width: 0;
-    border-top-left-radius: 0;
-    width: 23px;
-  }
-  .base-split-button > .base-icon-button:is(:hover, :focus-visible) {
-    z-index: 1;
-  }
-  .base-split-separator {
-    align-self: stretch;
-    background: var(--ui-ghost-surface);
-    border-left: 0.25px solid var(--ui-neutral-normal-border);
-    box-sizing: content-box;
-    flex: 0 0 auto;
-    width: 0;
-  }
-  .base-split-button > .base-icon-button:is(:hover, :focus-visible) + .base-split-separator,
-  .base-split-button > .base-split-separator:has(+ .base-icon-button:is(:hover, :focus-visible)),
-  .base-status-segmented > :is(:hover, :focus-visible, :has(:focus-visible)) + .base-split-separator,
-  .base-status-segmented > .base-split-separator:has(+ :is(:hover, :focus-visible, :has(:focus-visible))) {
-    background: var(--ui-neutral-action-fill);
-    border-color: var(--ui-neutral-hover-border);
-  }
-  .base-split-button > .base-icon-button[data-hover-variant='danger']:is(:hover, :focus-visible) + .base-split-separator {
-    background: var(--ui-danger-action-hover-fill);
-    border-color: var(--ui-danger-muted-hover-border);
-  }
-  .base-status-segmented > .base-split-separator:has(+ .base-icon-button[data-hover-variant='success']:is(:hover, :focus-visible)) {
-    background: var(--ui-success-action-hover-fill);
-    border-color: var(--ui-success-muted-hover-border);
-  }
-
-  .base-attached-note-header {
-    align-items: center;
-    background: var(--ui-card-normal-surface);
-    border: 0;
-    color: var(--ui-muted-text);
-    display: flex;
-    gap: 9px;
-    height: 36px;
-    min-width: 0;
-    padding: 0 12px 0 21px;
-    position: relative;
-    text-align: left;
-    width: 100%;
-  }
-  .base-attached-note-icon {
-    align-items: center;
-    color: var(--ui-normal-text);
-    display: flex;
-    flex: 0 0 18px;
-    height: 18px;
-    justify-content: center;
-    width: 18px;
-  }
-  .base-attached-note-copy {
-    align-items: baseline;
-    display: flex;
-    gap: 12px;
-    min-width: 0;
-  }
-  .base-attached-note-title {
-    color: var(--ui-normal-text);
-    font-weight: var(--font-weight-semibold);
-    white-space: nowrap;
-  }
-  .base-attached-note-header[data-hidden='true'] .base-attached-note-icon {
-    color: var(--ui-muted-icon-glyph);
-  }
-  .base-attached-note-header[data-hidden='true'] .base-attached-note-title {
-    color: var(--ui-secondary-text);
-    font-weight: var(--font-weight-normal);
-  }
-  .base-attached-note-header[data-hidden='true']:is(:hover, :focus-visible) .base-attached-note-title {
-    color: var(--ui-hoverable-text);
-  }
-  .base-attached-note-header[data-hidden='true']:is(:hover, :focus-visible) .base-attached-note-icon {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-  .base-attached-note-metadata {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .base-attached-note-indicator {
-    inset: 0 auto 0 0;
-    position: absolute;
-    width: 2px;
-  }
-  .base-status-segmented[data-status='Todo'] .base-status-value-content :global(svg),
-  .base-status-segmented[data-status='Backlog'] .base-status-value-content :global(svg) {
-    color: var(--ui-secondary-icon-glyph);
+  .base-tree-category-actions :global(.base-tree-action-button:focus-visible) {
+    outline-offset: -2px;
   }
 </style>
