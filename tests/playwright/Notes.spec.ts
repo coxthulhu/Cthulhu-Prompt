@@ -368,9 +368,9 @@ describe('Notes persistence and commands', () => {
     })
   }
 
-  test('visibility rejects malformed and stale requests and prunes only stale preferences in the opened library', async ({ testSetup, electronApp }) => {
+  test('visibility rejects malformed and stale requests', async ({ testSetup, electronApp }) => {
     /** Real IPC validates commands independently of the renderer wrapper. */
-    const { mainWindow, testHelpers } = await startNotes(testSetup, 'prompt')
+    const { mainWindow } = await startNotes(testSetup, 'prompt')
     /** Attachment used for valid state and revision-conflict assertions. */
     const noteId = await mainWindow.evaluate(() => window.playwrightTestControls!.notes.createAttachedNote('prompt', 'prompt-owner'))
     await setVisible(mainWindow, noteId, false)
@@ -390,15 +390,40 @@ describe('Notes persistence and commands', () => {
       { entityType: 'attachedNoteUiState', id: `${LIBRARY_ID}:${noteId}`, expected: 'revision', revision: 0 }
     ])).toMatchObject({ success: false, conflict: true })
     expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', noteId)).toEqual({ visible: false })
+  })
+
+  test('library open rolls back stale attachment preference deletes together and retries only in that library', async ({ testSetup, electronApp }) => {
+    const { mainWindow, testHelpers } = await startNotes(testSetup, 'prompt')
+    const noteId = await mainWindow.evaluate(() => window.playwrightTestControls!.notes.createAttachedNote('prompt', 'prompt-owner'))
+    await setVisible(mainWindow, noteId, false)
+    await testHelpers.clearLibraryViaUI()
     await seedLibraryState(electronApp, LIBRARY_ID, 'attached-note', 'missing', { visible: false })
     await seedLibraryState(electronApp, LIBRARY_ID, 'attached-note', 'blocker', { visible: false })
     await seedLibraryState(electronApp, 'other-library', 'attached-note', 'missing', { visible: false })
-    await testHelpers.clearLibraryViaUI()
-    testSetup.selectLibraryFixture(LIBRARY)
+
+    // Reject the second stale delete regardless of SQLite's row order.
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_stale_preference BEFORE DELETE ON library_state
+      WHEN OLD.library_id = ${toSqlText(LIBRARY_ID)} AND OLD.state_type = 'attached-note'
+        AND OLD.entity_id IN ('missing', 'blocker')
+        AND (SELECT COUNT(*) FROM library_state WHERE library_id = OLD.library_id
+          AND state_type = OLD.state_type AND entity_id IN ('missing', 'blocker')) = 1
+      BEGIN SELECT RAISE(ABORT, 'Stale preference delete failed'); END`)
+    const { path } = await testSetup.prepareLibraryFixture(LIBRARY)
+    await mainWindow.getByTestId('open-library-button').click()
+    await mainWindow.getByRole('dialog', { name: 'Open Library' }).getByTitle(path, { exact: true }).click()
+    await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Library' })).toContainText('Stale preference delete failed')
+    for (const id of ['missing', 'blocker']) {
+      expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', id)).toEqual({ visible: false })
+    }
+    testSetup.removeRendererErrorsContaining('IPC invocation error')
+    await mainWindow.keyboard.press('Escape')
+    await runSqlStatement(electronApp, 'DROP TRIGGER reject_stale_preference')
+
     await testHelpers.setupLibraryViaUI()
     await expectVisibilityRemoved(mainWindow, electronApp, 'missing')
     await expectVisibilityRemoved(mainWindow, electronApp, 'blocker')
     expect(await readVisible(mainWindow, noteId)).toBe(false)
+    expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', noteId)).toEqual({ visible: false })
     expect(await readLibraryState(electronApp, 'other-library', 'attached-note', 'missing')).toEqual({ visible: false })
   })
 

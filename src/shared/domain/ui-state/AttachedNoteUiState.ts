@@ -1,5 +1,5 @@
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
-import type { DomainChange, DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
+import type { DomainChange, DomainPlanner, DomainState, DomainTarget } from '@shared/domain/DomainChanges'
 import { findNoteOwner } from '@shared/domain/note/Note'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 
@@ -27,33 +27,42 @@ export const parseSetAttachedNoteVisibleCommand = (value: unknown): AttachedNote
     ? record as AttachedNoteUiState : null
 }
 
+/** Resolves the attachment's prompt or instruction set within the requested library. */
+const isAttachedNoteInLibrary = (state: DomainState, libraryId: string, noteId: string): boolean => {
+  if (state.get('note', noteId)?.kind !== 'attached') return false
+  const attachment = findNoteOwner(state, noteId)
+  const library = state.get('library', libraryId)
+  if (!attachment || !library) return false
+  return getLibraryCollectionEntries(library).some((entry) => {
+    const collection = state.get('promptCollection', entry.id)
+    return collection && getMarkdownContentIds(collection).includes(attachment.owner.id)
+  })
+}
+
 /** Changes only user state after validating attachment and library ownership. */
 export const planSetAttachedNoteVisible: DomainPlanner<AttachedNoteUiState> = (state, command) => {
   /** Preference identity remains independent of filenames and collection moves. */
   const id = createAttachedNoteUiStateKey(command.libraryId, command.noteId)
-  /** Current attachment and its referencing prompt or instruction set. */
-  const note = state.get('note', command.noteId)
-  /** Owner reference determines membership in the requested library. */
-  const attachment = findNoteOwner(state, command.noteId)
-  /** Requested library supplies the authoritative collection membership. */
-  const library = state.get('library', command.libraryId)
   /** Conflict snapshots reconcile both note kind and saved visibility. */
   const targets: DomainTarget[] = [
     { entityType: 'note', id: command.noteId },
     { entityType: 'attachedNoteUiState', id }
   ]
-  if (note?.kind !== 'attached' || !attachment || !library ||
-    !getLibraryCollectionEntries(library).some((entry) => {
-      /** Collection containing the attachment's owner. */
-      const collection = state.get('promptCollection', entry.id)
-      return collection && getMarkdownContentIds(collection).includes(attachment.owner.id)
-    })) return { status: 'conflict', reason: 'Attached note visibility conflict', targets }
+  if (!isAttachedNoteInLibrary(state, command.libraryId, command.noteId)) {
+    return { status: 'conflict', reason: 'Attached note visibility conflict', targets }
+  }
   return state.get('attachedNoteUiState', id)
     ? [{ type: 'update', entityType: 'attachedNoteUiState', id, recipe: (draft) => { draft.visible = command.visible } }]
     : [{ type: 'insert', entityType: 'attachedNoteUiState', id, data: command }]
 }
 
-/** Removes optional visibility in the same transaction as its attachment lifecycle change. */
+/** Deletes a library-scoped visibility preference even if it was never loaded. */
 export const deleteAttachedNoteUiState = (libraryId: string, noteId: string): DomainChange => ({
   type: 'delete', entityType: 'attachedNoteUiState', id: createAttachedNoteUiStateKey(libraryId, noteId)
 })
+
+/** Rechecks open-time cleanup candidates against the attachments present when the mutation runs. */
+export const planPruneAttachedNoteUiStates: DomainPlanner<{ libraryId: string; noteIds: string[] }> =
+  (state, { libraryId, noteIds }) => noteIds
+    .filter((noteId) => !isAttachedNoteInLibrary(state, libraryId, noteId))
+    .map((noteId) => deleteAttachedNoteUiState(libraryId, noteId))

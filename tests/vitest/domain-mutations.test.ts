@@ -1,4 +1,5 @@
 import { createLibraryTab } from '../../src/shared/domain/ui-state/TabSession'
+import { planPruneAttachedNoteUiStates } from '@shared/domain/ui-state/AttachedNoteUiState'
 import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
@@ -178,6 +179,26 @@ describe('shared domain mutation planners', () => {
       }), command)).toMatchObject({ status: 'conflict' })
     })
   }
+
+  it('keeps a current attachment when rechecking stale preference candidates', () => {
+    const collection = createCollection('root', 'prompt', 'category', 'owner')
+    const state = createDomainState({
+      library: [{
+        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library',
+        projects: [{ id: 'project', name: 'Project', folderName: 'Project', collectionEntries: [{ kind: 'collection', id: collection.id }] }]
+      }],
+      promptCollection: [collection],
+      prompt: [{ id: 'owner', title: '', fallbackTitle: '', status: PromptStatus.Todo, modifiedAt: 'now', attachedNoteId: 'live' }],
+      note: [
+        { id: 'live', kind: 'attached', modifiedAt: 'now', noteText: '' },
+        { id: 'orphan', kind: 'attached', modifiedAt: 'now', noteText: '' }
+      ]
+    })
+    expect(planPruneAttachedNoteUiStates(state, { libraryId: 'library', noteIds: ['live', 'missing', 'orphan'] })).toEqual([
+      { type: 'delete', entityType: 'attachedNoteUiState', id: 'library:missing' },
+      { type: 'delete', entityType: 'attachedNoteUiState', id: 'library:orphan' }
+    ])
+  })
 
   it('plans a normalized collection rename as one collection update', () => {
     /** collection selected for the rename. */

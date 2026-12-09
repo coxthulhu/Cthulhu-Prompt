@@ -2,7 +2,8 @@ import { loadLibraryTabSession } from './LibraryTabSession'
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { loadAttachedNoteUiStates } from '../Queries/AttachedNoteUiStateQuery'
 import { LibraryStateDataAccess } from '../Persistence/sqlite/LibraryStateDataAccess'
-import { createAttachedNoteUiStateKey } from '@shared/domain/ui-state/AttachedNoteUiState'
+import { planPruneAttachedNoteUiStates } from '@shared/domain/ui-state/AttachedNoteUiState'
+import { runMainDomainMutation } from '../Mutations/DomainMutation'
 import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
@@ -135,11 +136,11 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
 
   /** Live attachment identities prune preferences left by external deletes or detachments. */
   const attachedNoteIds = new Set(notes.filter((note) => note.data.kind === 'attached').map((note) => note.id))
-  /** Each saved identity is checked against the library's current attachments. */
-  for (const noteId of LibraryStateDataAccess.listEntityIds(libraryId, 'attached-note')) {
-    if (attachedNoteIds.has(noteId)) continue
-    LibraryStateDataAccess.delete(libraryId, 'attached-note', noteId)
-    data.attachedNoteUiState.committedStore.remove(createAttachedNoteUiStateKey(libraryId, noteId))
+  const staleNoteIds = LibraryStateDataAccess.listEntityIds(libraryId, 'attached-note')
+    .filter((noteId) => !attachedNoteIds.has(noteId))
+  if (staleNoteIds.length > 0) {
+    const result = await runMainDomainMutation(planPruneAttachedNoteUiStates, { libraryId, noteIds: staleNoteIds })
+    if (!result.success) throw new Error('Attached note preferences changed during cleanup')
   }
 
   return {
