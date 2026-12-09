@@ -1,10 +1,10 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { runSqlStatement, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
+import { runSqlStatement, seedLibraryState, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
-import { join } from 'node:path'
+import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
 import { setAutomaticUpdates, setUpdateChannel } from '../helpers/SettingsHelpers'
 
 /** Production updater UI and service run with controlled release/download/install boundaries. */
@@ -21,11 +21,7 @@ test.afterEach(async ({ electronApp }) => {
 })
 
 describe('App updates', () => {
-  // Settings written by older installations must inherit the enabled default.
   test('defaults automatic updates to enabled, persists disabling, and resumes on the next tick after Reset', async ({ electronApp, testSetup }) => {
-    /** Existing settings file deliberately omits the new preference. */
-    const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-    await testSetup.setupFilesystem({ [settingsPath]: JSON.stringify({ promptFontSize: 18 }) })
     /** Settings and updater run through the ordinary startup sequence. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
     await testHelpers.navigateToSettingsScreen()
@@ -60,8 +56,7 @@ describe('App updates', () => {
   // A saved opt-out must suppress startup discovery without disabling any explicit action.
   test('skips startup and periodic checks when disabled but permits manual check, download, and restart', async ({ electronApp, testSetup }) => {
     /** Persisted opt-out is present before main loads its settings singleton. */
-    const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-    await testSetup.setupFilesystem({ [settingsPath]: JSON.stringify({ automaticUpdates: false }) })
+    await seedLibraryState(electronApp, null, 'system-settings', null, { ...DEFAULT_SYSTEM_SETTINGS, automaticUpdates: false })
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     /** Manual actions use the production popup and updater bridge. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()

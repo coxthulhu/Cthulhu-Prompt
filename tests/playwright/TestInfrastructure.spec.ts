@@ -4,7 +4,7 @@ import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/sett
 import type { LoadUserPersistenceResult } from '@shared/domain/user-persistence/UserPersistence'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { runSqlQuery, readSystemSettings } from '../helpers/UserPersistenceHelpers'
+import { readLibraryState, runSqlQuery, readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import { checkFileExists } from '../helpers/PromptPersistenceTestHelpers'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -59,14 +59,11 @@ describe('Test Infrastructure', () => {
       /** Running executable exists on disk and must be invisible to the empty test volume. */
       const executablePath = await electronApp.evaluate(({ app }) => app.getPath('exe'))
       expect(await checkFileExists(electronApp, executablePath)).toBe(false)
-      /** Settings must be absent before startup regardless of Chromium's on-disk profile. */
-      const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-      expect(await checkFileExists(electronApp, settingsPath)).toBe(false)
+      expect(await readLibraryState(electronApp, null, 'system-settings', null)).toBeNull()
 
       await testSetup.setupAndStart()
 
       expect(await readSystemSettings(electronApp)).toEqual(DEFAULT_SYSTEM_SETTINGS)
-      expect(await checkFileExists(electronApp, settingsPath)).toBe(false)
       expect(await checkFileExists(electronApp, executablePath)).toBe(false)
     })
 

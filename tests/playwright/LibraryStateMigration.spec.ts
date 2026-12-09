@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createLegacyStateDatabase, createLegacyUnifiedStateDatabase } from '../fixtures/LegacyStateDatabase'
-import { checkFileExists, readTextFile } from '../helpers/PromptPersistenceTestHelpers'
+import { checkFileExists } from '../helpers/PromptPersistenceTestHelpers'
 import { setNewPromptFocus } from '../helpers/SettingsHelpers'
 import {
   migrateSqliteDatabase, readSystemSettings, readLibraryState, runSqlQuery,
@@ -137,37 +137,15 @@ describe('Unified library state', () => {
     expect(duplicate.error).toContain('UNIQUE constraint failed')
   })
 
-  test('imports normalized settings, deletes the file, and persists subsequent UI edits in SQLite', async ({ electronApp, testSetup }) => {
-    /** Legacy file deliberately omits fields and exceeds the supported font size. */
+  test('ignores the old settings file and persists settings edits in SQLite', async ({ electronApp, testSetup }) => {
     const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-    await testSetup.setupFilesystem({ [settingsPath]: JSON.stringify({ promptFontSize: 99, newPromptFocus: 'title', automaticUpdates: false }) })
-    /** Startup imports before settings and updater hydration. */
+    await testSetup.setupFilesystem({ [settingsPath]: JSON.stringify({ newPromptFocus: 'title' }) })
     const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    expect(await checkFileExists(electronApp, settingsPath)).toBe(false)
-    expect(await readSystemSettings(electronApp)).toEqual({ ...DEFAULT_SYSTEM_SETTINGS, promptFontSize: 32, newPromptFocus: 'title', automaticUpdates: false })
+    expect(await readSystemSettings(electronApp)).toEqual(DEFAULT_SYSTEM_SETTINGS)
+    expect(await checkFileExists(electronApp, settingsPath)).toBe(true)
+    await setNewPromptFocus(mainWindow, testHelpers, 'title')
+    expect((await readSystemSettings(electronApp)).newPromptFocus).toBe('title')
     expect((await runSqlQuery(electronApp, "SELECT storage_scope FROM library_state WHERE state_type = 'system-settings'")).rows).toEqual([{ storage_scope: 'user-specific' }])
-    await testHelpers.navigateToSettingsScreen()
-    await expect(mainWindow.getByTestId('new-prompt-focus-selector')).toHaveText('Title')
-    await setNewPromptFocus(mainWindow, testHelpers, 'editor')
-    expect((await readSystemSettings(electronApp)).newPromptFocus).toBe('editor')
-    expect(await checkFileExists(electronApp, settingsPath)).toBe(false)
-  })
-
-  test('retains the settings file when the database write fails and imports it on retry', async ({ electronApp, testSetup }) => {
-    /** Valid settings must remain recoverable if SQLite rejects their import. */
-    const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-    /** Original bytes are compared after the forced failure. */
-    const original = JSON.stringify({ promptFontSize: 22, newPromptFocus: 'title' })
-    await testSetup.setupFilesystem({ [settingsPath]: original })
-    await runSqlStatement(electronApp, `CREATE TRIGGER reject_settings BEFORE INSERT ON library_state
-      WHEN NEW.state_type = 'system-settings' BEGIN SELECT RAISE(ABORT, 'settings import rejected'); END`)
-    await expect(migrateSqliteDatabase(electronApp)).rejects.toThrow('settings import rejected')
-    expect(await readTextFile(electronApp, settingsPath)).toBe(original)
-    expect(await readLibraryState(electronApp, null, 'system-settings', null)).toBeNull()
-    await runSqlStatement(electronApp, 'DROP TRIGGER reject_settings')
-    await migrateSqliteDatabase(electronApp)
-    expect(await checkFileExists(electronApp, settingsPath)).toBe(false)
-    expect(await readSystemSettings(electronApp)).toEqual({ ...DEFAULT_SYSTEM_SETTINGS, promptFontSize: 22, newPromptFocus: 'title' })
   })
 
   test('rejects non-object payloads and unknown storage scopes', async ({ electronApp }) => {
@@ -181,25 +159,4 @@ describe('Unified library state', () => {
     expect(scopeResult.success).toBe(false)
     expect((await runSqlQuery(electronApp, "SELECT * FROM library_state WHERE state_type = 'constraint-test'")).rows).toEqual([])
   })
-
-  test('keeps existing SQLite settings when an imported file remains on disk', async ({ electronApp, testSetup }) => {
-    /** A leftover valid file simulates an interrupted post-import deletion. */
-    const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-    await testSetup.setupFilesystem({ [settingsPath]: JSON.stringify({ newPromptFocus: 'title', promptFontSize: 30 }) })
-    await seedLibraryState(electronApp, null, 'system-settings', null, { ...DEFAULT_SYSTEM_SETTINGS, promptFontSize: 20 })
-    await testSetup.setupAndStart()
-    expect(await readSystemSettings(electronApp)).toEqual({ ...DEFAULT_SYSTEM_SETTINGS, promptFontSize: 20 })
-    expect(await checkFileExists(electronApp, settingsPath)).toBe(false)
-  })
-
-  for (const invalid of ['{malformed', '[]', 'null']) {
-    test(`retains invalid settings ${invalid} and starts with defaults`, async ({ electronApp, testSetup }) => {
-      /** Invalid legacy bytes must survive startup exactly as supplied. */
-      const settingsPath = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'SystemSettings.json')
-      await testSetup.setupFilesystem({ [settingsPath]: invalid })
-      await testSetup.setupAndStart()
-      expect(await readTextFile(electronApp, settingsPath)).toBe(invalid)
-      expect(await readSystemSettings(electronApp)).toEqual(DEFAULT_SYSTEM_SETTINGS)
-    })
-  }
 })
