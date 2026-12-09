@@ -10,7 +10,7 @@ import {
   getContentStatusFolderEntryStatus, getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, isPromptStatusFolderId,
   type PromptLocation, type PromptStatusFolderId
 } from '@shared/domain/prompt/Prompt'
-import { isPromptTemplateStatus, PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { isPromptInstructionSetStatus, PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { removeCategoryOrderEntry } from '@shared/domain/prompt-collection/PromptCollection'
 import { removeEntry } from '@shared/domain/OrderContainer'
 import { resolveAvailablePromptFallbackTitle, resolvePromptTitleUpdate } from '@shared/domain/prompt/promptFallbackTitle'
@@ -21,8 +21,8 @@ import { parsePromptLocation } from '@shared/domain/prompt/PromptDomainMutations
 /** Renderer-generated identity and timestamp for a new empty attachment. */
 export type CreateAttachedNoteCommand = {
   /** Owner entity collection. */
-  ownerKind: 'prompt' | 'template'
-  /** Prompt or template receiving its single attachment. */
+  ownerKind: 'prompt' | 'instructionSet'
+  /** Prompt or instruction set receiving its single attachment. */
   ownerId: string
   /** New stable GUID. */
   noteId: string
@@ -80,7 +80,7 @@ const commandRecord = (value: unknown, fields: string[]): Record<string, unknown
 export const parseCreateAttachedNoteCommand = (value: unknown): CreateAttachedNoteCommand | null => {
   /** Validated command field set. */
   const record = commandRecord(value, ['ownerKind', 'ownerId', 'noteId', 'modifiedAt'])
-  return record && (record.ownerKind === 'prompt' || record.ownerKind === 'template') && typeof record.ownerId === 'string'
+  return record && (record.ownerKind === 'prompt' || record.ownerKind === 'instructionSet') && typeof record.ownerId === 'string'
     ? record as CreateAttachedNoteCommand : null
 }
 
@@ -112,7 +112,7 @@ export const parseUpdateNoteCommand = (value: unknown): UpdateNoteCommand | null
 export const parseSetNoteLocationCommand = (value: unknown): SetNoteLocationCommand | null => {
   /** Top-level fields validated before inspecting placement. */
   const record = commandRecord(value, ['noteId', 'modifiedAt', 'sourcePromptCollectionId', 'location'])
-  // Nested location uses the same placement contract as prompts and templates.
+  // Nested location uses the same placement contract as prompts and instruction sets.
   if (!record || typeof record.sourcePromptCollectionId !== 'string' || !parsePromptLocation(record.location)) return null
   return record as SetNoteLocationCommand
 }
@@ -148,7 +148,7 @@ const siblingNotes = (state: DomainState, collectionId: string, status: Standalo
 /** Creates a visible empty note and the owner's relationship atomically, including finalized owners. */
 export const planCreateAttachedNote: DomainPlanner<CreateAttachedNoteCommand> = (state, command) => {
   /** Entity type selected by the validated owner kind. */
-  const entityType = command.ownerKind === 'prompt' ? 'prompt' : 'promptTemplate'
+  const entityType = command.ownerKind === 'prompt' ? 'prompt' : 'promptInstructionSet'
   /** Owner must exist and have no current attachment. */
   const owner = state.get(entityType, command.ownerId)
   /** Required targets reconcile stale creation attempts. */
@@ -186,7 +186,7 @@ export const planCreateStandaloneNote: DomainPlanner<CreateStandaloneNoteCommand
   const targets: DomainTarget[] = [{ entityType: 'promptCollection', id: command.promptCollectionId }, { entityType: 'note', id: command.noteId }]
   if (!collection || layout?.ordering !== 'category' || state.get('note', command.noteId)) return { status: 'conflict', reason: 'Note creation conflict', targets }
   try {
-    /** Throws for folders the collection's workflow does not use, such as a template Backlog. */
+    /** Throws for folders the collection's workflow does not use, such as an instruction set Backlog. */
     const status = getContentStatusFolderEntryStatus(collection.kind, command.statusFolderId)
     /** Empty note whose fallback title avoids its folder siblings. */
     const note: StandaloneNote = {
@@ -247,8 +247,8 @@ export const planDetachNote: DomainPlanner<NoteCommand> = (state, command) => {
     ...(attachment ? [{ entityType: attachment.entityType, id: attachment.owner.id }] : []),
     ...(collection ? [{ entityType: 'promptCollection' as const, id: collection.id }] : [])]
   if (note?.kind !== 'attached' || !attachment || !collection) return { status: 'conflict', reason: 'Note detachment conflict', targets }
-  /** Templates written without an explicit status belong to Active. */
-  const status = attachment.owner.status ?? PromptTemplateStatus.Active
+  /** Instruction sets written without an explicit status belong to Active. */
+  const status = attachment.owner.status ?? PromptInstructionSetStatus.Active
   if (isFinalPromptStatus(status)) return { status: 'conflict', reason: 'Cannot detach a finalized owner note', targets }
   /** Ordered folder in which the owner currently appears. */
   const folder = getPromptStatusFolderDefinition(status)
@@ -305,7 +305,7 @@ export const planSetNoteLocation: DomainPlanner<SetNoteLocationCommand> = (state
   const targets: DomainTarget[] = [{ entityType: 'note', id: command.noteId },
     ...[...new Set([source?.id ?? command.sourcePromptCollectionId, location.promptCollectionId])].map((id) => ({ entityType: 'promptCollection' as const, id }))]
   if (note?.kind !== 'standalone' || !source || !destination || source.id !== command.sourcePromptCollectionId || source.kind !== destination.kind ||
-    !(source.kind === 'prompt' ? isPromptStatus(location.status) : isPromptTemplateStatus(location.status))) {
+    !(source.kind === 'prompt' ? isPromptStatus(location.status) : isPromptInstructionSetStatus(location.status))) {
     return { status: 'conflict', reason: 'Note location ownership conflict', targets }
   }
   /** Physical source and destination folders control manual versus automatic ordering. */

@@ -1,10 +1,10 @@
-/** Persisted category metadata owned by one collection prompt or template collection. */
+/** Persisted category metadata owned by one collection prompt or instruction set collection. */
 export type Category = {
   id: string
   displayName: string
   /** Optional single-sentence summary stored beside the display name. */
   shortDescription: string | null
-  /** Body copied verbatim when creating a task, routine, or template in this category. */
+  /** Body copied verbatim when creating a task, routine, or instruction set in this category. */
   initialPromptText: string
 }
 

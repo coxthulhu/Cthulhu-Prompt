@@ -1,7 +1,7 @@
 import type { Page } from 'playwright'
 import {
   createLibraryWithCollections,
-  createLibraryWithTemplateCollections
+  createLibraryWithInstructionSetCollections
 } from '../fixtures/LibraryFixtures'
 import { waitForMonacoEditor, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
@@ -20,7 +20,7 @@ const libraryPath = '/libraries/work-tab-collections'
 /** Full-screen editor shown while a prompt is open. */
 const SINGLE_PROMPT_SCREEN = '[data-testid="single-prompt-screen"]'
 
-/** Thirty multi-line prompts that scroll, a short task collection, and a template collection. */
+/** Thirty multi-line prompts that scroll, a short task collection, and an instruction set collection. */
 const libraryFiles = {
   ...createLibraryWithCollections(libraryPath, [
     {
@@ -34,9 +34,9 @@ const libraryFiles = {
       prompts: [{ id: 'short-1', title: 'Short Prompt', promptText: 'Short body.' }]
     }
   ]),
-  ...createLibraryWithTemplateCollections(libraryPath, [{
+  ...createLibraryWithInstructionSetCollections(libraryPath, [{
     folderName: 'Reviews', displayName: 'Reviews', collectionId: 'reviews',
-    templates: [{ id: 'review-1', title: 'Review', templateText: 'Review [[PROMPT_TEXT]]' }]
+    instructionSets: [{ id: 'review-1', title: 'Review', instructionSetText: 'Review [[PROMPT_TEXT]]' }]
   }])
 }
 
@@ -122,7 +122,7 @@ describe('Work Tab Collections', () => {
     await mainWindow.getByTestId('new-tab-collection-long-tasks').click()
     await expect(getTabs(mainWindow)).toHaveText(['Long Tasks'])
 
-    // A template collection opens in another tab with the template icon, leaving the first tab as it was.
+    // An instruction set collection opens in another tab with the instruction set icon, leaving the first tab as it was.
     await openInNewTab(mainWindow, 'reviews')
     await expect(getTabs(mainWindow)).toHaveText(['Long Tasks', 'Reviews'])
     await expect(getTabs(mainWindow).locator('svg')).toContainClass(['lucide-file-text', 'lucide-layers'])

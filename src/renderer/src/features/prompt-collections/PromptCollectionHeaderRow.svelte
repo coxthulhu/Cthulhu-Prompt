@@ -38,9 +38,6 @@
     onScreenModeChange: (screenMode: PromptCollectionScreenMode) => void
   }>()
 
-  /** Template collections expose only the shared Active and Archived filters. */
-  const isTemplateCollection = $derived(contentKind === 'template')
-
   /** Keep displayed filter counts synchronized with the collection's current contents. */
   const statusFilterItems = $derived(
     promptStatusGroups.filter((group) => contentKind === 'prompt' || group.id === 'active' || group.id === 'archived').map((group) => ({
@@ -64,7 +61,7 @@
       title={collectionDisplayName}
       titleTooltip={collectionDisplayName}
       titleTestId="prompt-collection-title"
-      subtitle={isTemplateCollection ? 'Prompt Templates' : `${collectionItemLabel[contentKind]}s`}
+      subtitle={`${collectionItemLabel[contentKind]}s`}
       subtitleTestId="prompt-collection-subtitle"
     >
       {#snippet titleAction()}

@@ -115,7 +115,7 @@ export async function getPromptCollectionScreenInfo(page: Page): Promise<{
   )
 }
 
-/** Opens the default project before selecting one task or template collection. */
+/** Opens the default project before selecting one task or instruction set collection. */
 export async function navigateToPromptCollections(page: Page, collectionName: string): Promise<void> {
   // Re-clicking the already active project leaves its screen and sidebar unchanged.
   await clickPromptCollectionItem(page, collectionName)
@@ -178,8 +178,8 @@ export async function showCollectionBrowser(page: Page): Promise<void> {
 }
 
 /** Opens the first project's collection creation dialog through the New Tab screen and selects one collection type. */
-export async function openCollectionCreation(page: Page, kind: 'prompt' | 'template' = 'prompt'): Promise<void> {
+export async function openCollectionCreation(page: Page, kind: 'prompt' | 'instructionSet' = 'prompt'): Promise<void> {
   await showCollectionBrowser(page)
   await page.locator('button[data-testid^="new-tab-new-collection-"]').first().click()
-  await page.getByTestId(`create-prompt-collection-type-${kind}`).click()
+  await page.getByTestId(`create-prompt-collection-type-${kind === 'instructionSet' ? 'instruction-set' : kind}`).click()
 }

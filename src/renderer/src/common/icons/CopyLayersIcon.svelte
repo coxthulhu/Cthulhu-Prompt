@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { LucideProps } from '@lucide/svelte'
 
-  /** Copy with Template glyph: Lucide's Copy back sheet behind a two-layer Layers stack in place of the front sheet. */
+  /** Copy with Instruction Set glyph: Lucide's Copy back sheet behind a two-layer Layers stack in place of the front sheet. */
   let { size = 24, class: className, ...rest }: LucideProps = $props()
 </script>
 

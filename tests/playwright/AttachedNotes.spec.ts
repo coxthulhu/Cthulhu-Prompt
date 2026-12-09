@@ -2,7 +2,7 @@ import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import type { Page } from '@playwright/test'
 import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { focusMonacoEditor, getEditorScrollTop, isMonacoEditorFocused, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR } from '../helpers/PromptCollectionSelectors'
@@ -26,14 +26,14 @@ const NOTE = `${OWNER} [data-testid="attached-note-editor"]`
 type CountedEditor = NonNullable<Window['__cthulhuMonacoEditors']>[number]['editor'] & { layoutCount: number }
 
 /** Starts two owners in either collection kind, optionally with an overflowing main document. */
-const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', text = 'Owner text') => {
+const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'instructionSet', text = 'Owner text') => {
   /** Equivalent fixtures expose the same shared editor behavior. */
   const files = kind === 'prompt'
     ? createLibraryWithCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', prompts: [
         { id: 'owner', title: 'Owner', promptText: text }, { id: 'neighbor', title: 'Neighbor', promptText: 'Neighbor text' }
       ] }])
-    : createLibraryWithTemplateCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', templates: [
-        { id: 'owner', title: 'Owner', templateText: text }, { id: 'neighbor', title: 'Neighbor', templateText: 'Neighbor text' }
+    : createLibraryWithInstructionSetCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', instructionSets: [
+        { id: 'owner', title: 'Owner', instructionSetText: text }, { id: 'neighbor', title: 'Neighbor', instructionSetText: 'Neighbor text' }
       ] }])
   testSetup.setLibraryFixtures(files)
   testSetup.selectLibraryFixture(LIBRARY)
@@ -46,7 +46,7 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'template', tex
     : started.testHelpers.navigateToPromptCollections('Content')
   await openCollection()
   await waitForMonacoEditor(started.mainWindow, BODY)
-  return { ...started, openCollection, active: `${LIBRARY}/DefaultProject/${kind === 'prompt' ? 'Prompts' : 'Templates'}/Content/Active` }
+  return { ...started, openCollection, active: `${LIBRARY}/DefaultProject/${kind === 'prompt' ? 'Prompts' : 'Instruction Sets'}/Content/Active` }
 }
 
 /** Reads committed settings independently of the editable settings form. */
@@ -83,7 +83,7 @@ const expectCardFits = async (page: Page) => {
 }
 
 describe('Attached note editors', () => {
-  for (const kind of ['prompt', 'template'] as const) {
+  for (const kind of ['prompt', 'instructionSet'] as const) {
     test(`${kind} scrolls the hovered editor while its title or paired editor keeps focus`, async ({ testSetup }) => {
       /** Both documents overflow so either can scroll independently. */
       const text = Array(100).fill('Scrollable line').join('\n')

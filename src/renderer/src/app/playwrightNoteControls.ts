@@ -3,18 +3,18 @@ import { attachedNoteUiStateCollection, getAttachedNoteVisible } from '@renderer
 import { createAttachedNoteUiStateKey } from '@shared/domain/ui-state/AttachedNoteUiState'
 import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { loadPromptCollectionInitial } from '@renderer/data/Queries/PromptCollectionQuery'
 import { setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
 import { deletePrompt } from '@renderer/data/Mutations/PromptMutations'
-import { deletePromptTemplate } from '@renderer/data/Mutations/PromptTemplateMutations'
+import { deletePromptInstructionSet } from '@renderer/data/Mutations/PromptInstructionSetMutations'
 import { deletePromptCollection } from '@renderer/data/Mutations/LibraryMutations'
 import { renamePromptCollection } from '@renderer/data/Mutations/PromptCollectionMutations'
 import { deleteCategory } from '@renderer/data/Mutations/CategoryMutations'
 import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
-import { planPromptUpdate, planPromptTemplateUpdate } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
+import { planPromptUpdate, planPromptInstructionSetUpdate } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { getFinalizedEntries } from '@shared/domain/prompt-collection/PromptCollection'
 import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
@@ -44,30 +44,30 @@ export const playwrightNoteControls = {
   getFinalizedEntries: (collectionId: string, folder: PromptStatusFolderId) =>
     getFinalizedEntries(promptCollectionsCollection.get(collectionId)!, folder, ({ kind, id }) => {
       if (kind === 'prompt') return promptsCollection.get(id)
-      if (kind === 'template') return promptTemplatesCollection.get(id)
+      if (kind === 'instructionSet') return promptInstructionSetsCollection.get(id)
       /** Only standalone notes have status metadata. */
       const note = notesCollection.get(id)
       return note?.kind === 'standalone' ? note : undefined
     }),
   /** Reads owner metadata to assert timestamp and relationship isolation. */
-  getOwner: (kind: 'prompt' | 'template', id: string) =>
-    (kind === 'prompt' ? promptsCollection : promptTemplatesCollection).get(id),
+  getOwner: (kind: 'prompt' | 'instructionSet', id: string) =>
+    (kind === 'prompt' ? promptsCollection : promptInstructionSetsCollection).get(id),
   /** Deletes through existing renderer wrappers, including attached-note cleanup. */
-  deleteOwner: (kind: 'prompt' | 'template', collectionId: string, id: string) =>
-    (kind === 'prompt' ? deletePrompt : deletePromptTemplate)(collectionId, id),
+  deleteOwner: (kind: 'prompt' | 'instructionSet', collectionId: string, id: string) =>
+    (kind === 'prompt' ? deletePrompt : deletePromptInstructionSet)(collectionId, id),
   /** Renames an owner through its normal shared edit planner. */
-  renameOwner: async (kind: 'prompt' | 'template', id: string, title: string): Promise<void> => {
+  renameOwner: async (kind: 'prompt' | 'instructionSet', id: string, title: string): Promise<void> => {
     /** Full hydrated owner supplies unchanged body and metadata. */
-    const owner = (kind === 'prompt' ? promptsCollection : promptTemplatesCollection).get(id)!
+    const owner = (kind === 'prompt' ? promptsCollection : promptInstructionSetsCollection).get(id)!
     /** Common editable fields supplied to the entity-specific planner. */
     const base = { contentId: id, title, fallbackTitle: owner.fallbackTitle, modifiedAt: getCurrentIsoSecondTimestamp() }
     if ('promptText' in owner) await runImmediateRendererDomainMutation({
-      mutation: { command: { ...base, promptText: owner.promptText, ...(owner.templates !== undefined ? { templates: owner.templates } : {}) }, plan: planPromptUpdate },
+      mutation: { command: { ...base, promptText: owner.promptText, ...(owner.instructionSets !== undefined ? { instructionSets: owner.instructionSets } : {}) }, plan: planPromptUpdate },
       ipc: { channel: 'update-prompt' }, renderer: {}
     })
-    else if ('templateText' in owner) await runImmediateRendererDomainMutation({
-      mutation: { command: { ...base, templateText: owner.templateText }, plan: planPromptTemplateUpdate },
-      ipc: { channel: 'update-prompt-template' }, renderer: {}
+    else if ('instructionSetText' in owner) await runImmediateRendererDomainMutation({
+      mutation: { command: { ...base, instructionSetText: owner.instructionSetText }, plan: planPromptInstructionSetUpdate },
+      ipc: { channel: 'update-prompt-instruction-set' }, renderer: {}
     })
   }
 }

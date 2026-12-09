@@ -18,14 +18,14 @@ export type ProjectInfo = {
 export type Project = ProjectInfo & {
   /** Actual directory discovered on disk or derived when creating and renaming. */
   folderName: string
-  /** Combined order of task and template collections. */
+  /** Combined order of task and instruction set collections. */
   collectionEntries: CollectionEntryRef[]
 }
 
 /** Default project's initial display name; it has no special identity after creation. */
 export const DEFAULT_PROJECT_NAME = 'Default Project'
 
-/** Flattens collection references for library-wide content and template operations. */
+/** Flattens collection references for library-wide content and instruction set operations. */
 export const getLibraryCollectionEntries = (library: Library): CollectionEntryRef[] =>
   library.projects.flatMap((project) => project.collectionEntries)
 

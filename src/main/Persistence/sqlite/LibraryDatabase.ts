@@ -17,7 +17,7 @@ import { librariesDirectory } from './LibraryDirectory'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
 
 /** Domain entities with independently editable records in a library file. */
-export type ContentKind = 'promptCollection' | 'category' | 'prompt' | 'promptTemplate' | 'note'
+export type ContentKind = 'promptCollection' | 'category' | 'prompt' | 'promptInstructionSet' | 'note'
 
 /** Parsed library content ready for a single database transaction. */
 export interface LibraryContents {
@@ -27,19 +27,19 @@ export interface LibraryContents {
   promptCollection: DomainEntityMap['promptCollection'][]
   category: DomainEntityMap['category'][]
   prompt: DomainEntityMap['prompt'][]
-  promptTemplate: DomainEntityMap['promptTemplate'][]
+  promptInstructionSet: DomainEntityMap['promptInstructionSet'][]
   note: DomainEntityMap['note'][]
 }
 
 /** Kinds stored independently from the project membership and identity tables. */
-export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptTemplate', 'note']
+export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptInstructionSet', 'note']
 
-/** Version 7 replaces category descriptions with empty initial prompt text. */
-const libraryDatabaseVersion = 7
+/** Version 8 renames prompt templates and their stored fields to instruction sets. */
+const libraryDatabaseVersion = 8
 
 /** Initial records for a new library. */
 export const emptyContents = (id: string, name: string): LibraryContents => ({
-  id, name, projects: [], promptCollection: [], category: [], prompt: [], promptTemplate: [], note: []
+  id, name, projects: [], promptCollection: [], category: [], prompt: [], promptInstructionSet: [], note: []
 })
 
 /** The native database lives on the real filesystem, including in isolated Playwright profiles. */
@@ -78,9 +78,9 @@ export const listLibraries = (): LibraryListEntry[] =>
 /** Pins the current library, then orders the rest by most recent open and name. */
 export const listLibraryPickerEntries = (): LibraryPickerEntry[] =>
   readLibraryCatalog((db, entry) => {
-    /** Indexed record counts include tasks, routines and templates in every status. */
+    /** Indexed record counts include tasks, routines and instruction sets in every status; unopened pre-version-8 files use 'promptTemplate'. */
     const counts = db.prepare(`SELECT
-      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptTemplate')) AS promptCount,
+      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptInstructionSet', 'promptTemplate')) AS promptCount,
       (SELECT COUNT(*) FROM records WHERE kind = 'promptCollection') AS collectionCount,
       (SELECT COUNT(*) FROM projects) AS projectCount`).get() as Pick<LibraryPickerEntry, 'promptCount' | 'collectionCount' | 'projectCount'>
     return {
@@ -170,6 +170,8 @@ export const attachLibrary = (path: string): { id: string; name: string } => {
   const version = Number(db.pragma('content.user_version', { simple: true }))
   if (version < 2 || version > libraryDatabaseVersion) throw new Error('Unsupported library database version')
   if (version < libraryDatabaseVersion) SqliteDataAccess.runTransaction(() => {
+    // Older upgrades derive entry kinds from the collection kind, so the instruction set names must exist first.
+    if (version < 8) upgradeInstructionSetTerminology(db)
     if (version < 4) upgradeFinalizedEntries(db)
     if (version === 2) upgradeTaskNames(db)
     if (version < 5) db.exec("UPDATE content.projects SET data = json_remove(data, '$.abbreviation') WHERE json_type(data, '$.abbreviation') IS NOT NULL")
@@ -284,7 +286,7 @@ const availableStarterSuffix = (db: Database.Database, projectId: string, folder
 /** Version 2 and 3 files kept notes and prompt-like entries in separate final-folder lists. */
 type LegacyFinalFolder = { promptIds: string[]; noteIds: string[] }
 
-/** Seeds the tie order with existing tasks, routines, or templates followed by existing notes. */
+/** Seeds the tie order with existing tasks, routines, or instruction sets followed by existing notes. */
 const upgradeFinalizedEntries = (db: Database.Database): void => {
   /** Only the two final folders of each collection need a replacement. */
   const collections = db.prepare(`SELECT id, json_extract(data, '$.kind') AS kind,
@@ -308,6 +310,32 @@ const upgradeFinalizedEntries = (db: Database.Database): void => {
       ] })
     }
     save.run(convert(collection.completed), convert(collection.archived), collection.id)
+  }
+}
+
+/** Renames stored template kinds and fields, untitled template defaults, and the template starter collection to instruction sets. */
+const upgradeInstructionSetTerminology = (db: Database.Database): void => {
+  // SQLite writes minified JSON, so the collection kind and every entry reference match the replaced text exactly.
+  db.exec(`UPDATE content.records SET kind = 'promptInstructionSet',
+      data = json_set(json_remove(data, '$.templateText'), '$.instructionSetText', json_extract(data, '$.templateText'))
+    WHERE kind = 'promptTemplate';
+    UPDATE content.records SET data = json_set(data, '$.fallbackTitle', 'New Instruction Set' || substr(json_extract(data, '$.fallbackTitle'), 13))
+    WHERE kind = 'promptInstructionSet' AND (json_extract(data, '$.fallbackTitle') = 'New Template'
+      OR json_extract(data, '$.fallbackTitle') GLOB 'New Template [1-9]*');
+    UPDATE content.records SET data = json_set(json_remove(data, '$.templates'), '$.instructionSets', data -> '$.templates')
+    WHERE kind = 'prompt' AND json_type(data, '$.templates') IS NOT NULL;
+    UPDATE content.records SET data = replace(data, '"kind":"template"', '"kind":"instructionSet"') WHERE kind = 'promptCollection';`)
+  /** Instruction set collections still using the original starter name, with their owning project. */
+  const starters = db.prepare(`SELECT id, project_id AS projectId FROM content.records JOIN content.project_collections ON collection_id = id
+    WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'instructionSet' AND json_extract(data, '$.displayName') = 'My Templates'`)
+    .all() as { id: string; projectId: string }[]
+  /** Only the naming fields change, so the collection keeps its identity, membership and tabs. */
+  const rename = db.prepare(`UPDATE content.records SET data = json_set(data, '$.displayName', ?, '$.folderName', ?)
+    WHERE kind = 'promptCollection' AND id = ?`)
+  for (const starter of starters) {
+    /** Reserve the same next suffix used for other starter collections. */
+    const suffix = availableStarterSuffix(db, starter.projectId, 'myinstructionsets', starter.id)
+    rename.run('My Instruction Sets' + suffix, 'MyInstructionSets' + suffix.trim(), starter.id)
   }
 }
 

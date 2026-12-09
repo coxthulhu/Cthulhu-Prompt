@@ -73,7 +73,7 @@
   const defaultMaxLines = DEFAULT_SYSTEM_SETTINGS.promptEditorMaxLines
   const defaultMaxLinesInput = formatPromptEditorMaxLinesInput(defaultMaxLines)
   const defaultShowLineNumbers = DEFAULT_SYSTEM_SETTINGS.showLineNumbers
-  /** Available initial focus targets for newly created prompts and templates. */
+  /** Available initial focus targets for newly created prompts and instruction sets. */
   const newPromptFocusItems = [
     {
       id: 'title',

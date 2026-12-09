@@ -3,7 +3,7 @@ import type { LibraryContents } from '../../src/main/Persistence/sqlite/LibraryD
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
 import type { ProjectInfo } from '@shared/domain/library/Project'
 import { getContentStatusFolders, type PromptPersisted } from '@shared/domain/prompt/Prompt'
-import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
+import type { PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import type { Category } from '@shared/domain/category/Category'
 import type { Note } from '@shared/domain/note/Note'
 import {
@@ -48,13 +48,13 @@ function addCollection(
     }
     for (const [key, value] of members) {
       if (!key.startsWith(groupRoot) || key.endsWith('/_CategoryOrder.json')) continue
-      const record: PromptPersisted | PromptTemplatePersisted | Note = JSON.parse(value)
+      const record: PromptPersisted | PromptInstructionSetPersisted | Note = JSON.parse(value)
       record.modifiedAt = modifiedAtById[record.id] ?? record.modifiedAt
       if ('promptText' in record) library.prompt.push(record)
-      else if ('templateText' in record) library.promptTemplate.push(record)
+      else if ('instructionSetText' in record) library.promptInstructionSet.push(record)
       else library.note.push(record)
       if ('kind' in record && record.kind === 'attached') continue
-      const kind = 'promptText' in record ? 'prompt' : 'templateText' in record ? 'template' : 'note'
+      const kind = 'promptText' in record ? 'prompt' : 'instructionSetText' in record ? 'instructionSet' : 'note'
       if (layout.ordering === 'finalizedAt') {
         layout.entries.push({ kind, id: record.id })
       } else if (!listed.has(record.id)) {
@@ -73,7 +73,7 @@ export function buildLibraryFixture(
   const metadata = files[root + '/library.json']
   if (!metadata) throw new Error('Missing library fixture: ' + root)
   const { id, name } = JSON.parse(metadata)
-  const library: LibraryContents = { id, name, projects: [], promptCollection: [], category: [], prompt: [], promptTemplate: [], note: [] }
+  const library: LibraryContents = { id, name, projects: [], promptCollection: [], category: [], prompt: [], promptInstructionSet: [], note: [] }
   const entries = Object.entries(files).filter((entry): entry is [string, string] =>
     entry[1] !== null && entry[0].startsWith(root + '/'))
 

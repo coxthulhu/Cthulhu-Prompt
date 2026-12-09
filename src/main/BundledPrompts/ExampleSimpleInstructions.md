@@ -1,5 +1,5 @@
 ---
-title: "Example: Simple Template"
+title: "Example: Simple Instructions"
 ---
 Here are the guidelines for your response:
 1. Be concise.

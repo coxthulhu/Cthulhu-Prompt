@@ -6,11 +6,11 @@ import { noteEditorMeasuredHeight } from '@renderer/data/UiState/cache/NoteEdito
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
 import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { clearPromptCollectionClientStateCollection } from '@renderer/data/UiState/client-state/PromptCollectionClientState'
 import { clearPromptClientStateCollection } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
-import { clearPromptTemplateClientStateCollection } from '@renderer/data/UiState/client-state/PromptTemplateClientStateMutations.svelte.ts'
+import { clearPromptInstructionSetClientStateCollection } from '@renderer/data/UiState/client-state/PromptInstructionSetClientStateMutations.svelte.ts'
 import { promptEditorUiCache } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 import { promptCollectionUiCache } from '@renderer/data/UiState/cache/PromptCollectionUiCache.svelte.ts'
 
@@ -18,7 +18,7 @@ import { promptCollectionUiCache } from '@renderer/data/UiState/cache/PromptColl
 export const clearLibraryData = (): void => {
   clearPromptCollectionClientStateCollection()
   clearPromptClientStateCollection()
-  clearPromptTemplateClientStateCollection()
+  clearPromptInstructionSetClientStateCollection()
   promptEditorUiCache.editorMeasuredHeight.clearAll()
   noteEditorMeasuredHeight.clearAll()
   for (const state of noteClientStateCollection.toArray) noteClientStateCollection.delete(state.id)
@@ -31,7 +31,7 @@ export const clearLibraryData = (): void => {
     categoryCollection,
     promptsCollection,
     notesCollection,
-    promptTemplatesCollection,
+    promptInstructionSetsCollection,
     attachedNoteUiStateCollection,
     libraryUiStateCollection,
   ]) {

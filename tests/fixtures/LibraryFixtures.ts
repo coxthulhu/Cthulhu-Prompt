@@ -8,9 +8,9 @@ import {
   isFinalPromptStatus,
   PromptStatus,
   type PromptPersisted,
-  type PromptTemplateReference
+  type PromptInstructionSetReference
 } from '@shared/domain/prompt/Prompt'
-import { PromptTemplateStatus, type PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus, type PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import {
   VIRTUAL_FIND_FIRST_PROMPT_INDEX,
   VIRTUAL_FIND_LAST_PROMPT_INDEX,
@@ -21,19 +21,19 @@ import {
 const createPromptCollectionInfo = (
   displayName: string,
   collectionId: string,
-  kind: 'prompt' | 'template' = 'prompt'
+  kind: 'prompt' | 'instructionSet' = 'prompt'
 ) => {
   return { displayName, collectionId, kind }
 }
 
-/** Returns the CategoryOrder path for one prompt or template status folder. */
+/** Returns the CategoryOrder path for one prompt or instruction set status folder. */
 const getPromptCollectionCategoryOrderPath = (folderPath: string): string =>
   `${folderPath}/_CategoryOrder.json`
 
 
 /** Builds root category groups while preserving configured fixture order. */
 const categoryOrderFile = (
-  kind: 'prompt' | 'template',
+  kind: 'prompt' | 'instructionSet',
   contents: Array<{
     id: string
     title?: string
@@ -84,39 +84,39 @@ export interface PromptCollectionConfig {
     modifiedAt?: string
     status?: PromptStatus
     finalizedAt?: string
-    templates?: PromptTemplateReference[] | null
+    instructionSets?: PromptInstructionSetReference[] | null
     category?: string
   }>
 }
 
-/** Template content owned by a fixture collection or category. */
-export interface PromptTemplateFixture {
+/** Instruction set content owned by a fixture collection or category. */
+export interface PromptInstructionSetFixture {
   id: string
   title?: string
   fallbackTitle?: string
-  templateText: string
+  instructionSetText: string
   createdAt?: string
   category?: string
 }
 
-/** Category fixture owned directly by a template collection. */
-export interface PromptTemplateCategoryConfig {
+/** Category fixture owned directly by an instruction set collection. */
+export interface PromptInstructionSetCategoryConfig {
   categoryName: string
   displayName: string
   categoryId?: string
-  /** Body assigned to new templates in this fixture category. */
+  /** Body assigned to new instruction sets in this fixture category. */
   initialPromptText?: string
-  templates?: PromptTemplateFixture[]
+  instructionSets?: PromptInstructionSetFixture[]
 }
 
-/** prompt-template collection fixture. */
-export interface PromptTemplateCollectionConfig {
+/** Instruction set collection fixture. */
+export interface PromptInstructionSetCollectionConfig {
   folderName: string
   displayName: string
   collectionId?: string
   description?: string
-  categories?: PromptTemplateCategoryConfig[]
-  templates?: PromptTemplateFixture[]
+  categories?: PromptInstructionSetCategoryConfig[]
+  instructionSets?: PromptInstructionSetFixture[]
 }
 
 /** Task-prompt input accepted by library fixture builders. */
@@ -193,7 +193,7 @@ const createPromptRecords = (
       modifiedAt: prompt.modifiedAt ?? new Date().toISOString(),
       status: prompt.status ?? PromptStatus.Todo,
       promptText: prompt.promptText,
-      ...(prompt.templates !== undefined ? { templates: prompt.templates } : {}),
+      ...(prompt.instructionSets !== undefined ? { instructionSets: prompt.instructionSets } : {}),
       ...(prompt.category !== undefined ? { category: prompt.category } : {}),
       ...(isFinalPromptStatus(prompt.status ?? PromptStatus.Todo) && prompt.finalizedAt
         ? { finalizedAt: prompt.finalizedAt }
@@ -300,7 +300,7 @@ function createBasicLibrary(
       id: createDeterministicId(`${libraryPath}:DefaultProject`), name: 'Default Project'
     }),
     [`${libraryPath}/DefaultProject/Prompts`]: null,
-    [`${libraryPath}/DefaultProject/Templates`]: null,
+    [`${libraryPath}/DefaultProject/Instruction Sets`]: null,
     [`${libraryPath}/library.json`]: JSON.stringify(
       { id: libraryId, name: libraryName },
       null,
@@ -335,30 +335,30 @@ export function createLibraryWithCollections(
   return structure
 }
 
-export function createLibraryWithTemplateCollections(
+export function createLibraryWithInstructionSetCollections(
   libraryPath: string,
-  collectionConfigs: PromptTemplateCollectionConfig[]
+  collectionConfigs: PromptInstructionSetCollectionConfig[]
 ): Record<string, string | null> {
   const structure = createBasicLibrary(libraryPath)
-  /** Creates one flat template root with its category fixtures. */
-  const addCollection = (collection: PromptTemplateCollectionConfig): string => {
-    const folderPath = `${libraryPath}/DefaultProject/Templates/${collection.folderName}`
+  /** Creates one flat instruction set root with its category fixtures. */
+  const addCollection = (collection: PromptInstructionSetCollectionConfig): string => {
+    const folderPath = `${libraryPath}/DefaultProject/Instruction Sets/${collection.folderName}`
     const collectionId =
-      collection.collectionId ?? createDeterministicId(`${libraryPath}:template:${folderPath}`)
-    /** Root-owned templates that remain Uncategorized. */
-    const rootTemplates = collection.templates ?? []
-    /** Category fixtures owned by this template root. */
+      collection.collectionId ?? createDeterministicId(`${libraryPath}:instructionSet:${folderPath}`)
+    /** Root-owned instruction sets that remain Uncategorized. */
+    const rootInstructionSets = collection.instructionSets ?? []
+    /** Category fixtures owned by this instruction set root. */
     const categoryFixtures = (collection.categories ?? []).map((category) => ({
       categoryId:
         category.categoryId ??
-        createDeterministicId(`${libraryPath}:template:${folderPath}/${category.categoryName}`),
+        createDeterministicId(`${libraryPath}:instructionSet:${folderPath}/${category.categoryName}`),
       displayName: category.displayName,
       initialPromptText: category.initialPromptText ?? '',
-      templates: category.templates ?? []
+      instructionSets: category.instructionSets ?? []
     }))
 
     structure[`${folderPath}/_CollectionInfo.json`] = JSON.stringify(
-      createPromptCollectionInfo(collection.displayName, collectionId, 'template'),
+      createPromptCollectionInfo(collection.displayName, collectionId, 'instructionSet'),
       null,
       2
     )
@@ -380,12 +380,12 @@ export function createLibraryWithTemplateCollections(
         2
       )
     }
-    /** Each template record carries its category ID. */
-    const templates = [
-      ...rootTemplates,
+    /** Each instruction set record carries its category ID. */
+    const instructionSets = [
+      ...rootInstructionSets,
       ...categoryFixtures.flatMap((categoryFixture) =>
-        categoryFixture.templates.map((template) => ({
-          ...template,
+        categoryFixture.instructionSets.map((instructionSet) => ({
+          ...instructionSet,
           category: categoryFixture.categoryId
         }))
       )
@@ -395,13 +395,13 @@ export function createLibraryWithTemplateCollections(
         categories: [
           {
             categoryId: null,
-            entries: rootTemplates.map((template) => ({ kind: 'template', id: template.id }))
+            entries: rootInstructionSets.map((instructionSet) => ({ kind: 'instructionSet', id: instructionSet.id }))
           },
           ...categoryFixtures.map((categoryFixture) => ({
             categoryId: categoryFixture.categoryId,
-            entries: categoryFixture.templates.map((template) => ({
-              kind: 'template',
-              id: template.id
+            entries: categoryFixture.instructionSets.map((instructionSet) => ({
+              kind: 'instructionSet',
+              id: instructionSet.id
             }))
           }))
         ]
@@ -410,21 +410,21 @@ export function createLibraryWithTemplateCollections(
       2
     )
 
-    for (const template of templates) {
-      const title = template.title ?? ''
-      const fallbackTitle = template.fallbackTitle ?? ''
-      const templateData: PromptTemplatePersisted = {
-        id: template.id,
+    for (const instructionSet of instructionSets) {
+      const title = instructionSet.title ?? ''
+      const fallbackTitle = instructionSet.fallbackTitle ?? ''
+      const instructionSetData: PromptInstructionSetPersisted = {
+        id: instructionSet.id,
         title,
         fallbackTitle,
-        createdAt: template.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
+        createdAt: instructionSet.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
         modifiedAt: new Date().toISOString(),
-        templateText: template.templateText,
-        status: PromptTemplateStatus.Active,
-        ...(template.category !== undefined ? { category: template.category } : {})
+        instructionSetText: instructionSet.instructionSetText,
+        status: PromptInstructionSetStatus.Active,
+        ...(instructionSet.category !== undefined ? { category: instructionSet.category } : {})
       }
-      structure[`${folderPath}/Active/${template.id}.template.json`] =
-        JSON.stringify(templateData)
+      structure[`${folderPath}/Active/${instructionSet.id}.instructionSet.json`] =
+        JSON.stringify(instructionSetData)
     }
 
     return collectionId
@@ -732,7 +732,7 @@ export function setupLibraryScenario(
       })
 
       // Long Mixed: 100 prompts with varying lengths to stress virtualization
-      const longMixedTemplates = [
+      const longMixedBodies = [
         heightTestPrompts.singleLine,
         heightTestPrompts.threeLine,
         heightTestPrompts.tenLine,
@@ -742,7 +742,7 @@ export function setupLibraryScenario(
         heightTestPrompts.twoHundredLine
       ]
       const longMixedPrompts = Array.from({ length: 100 }, (_, i) => {
-        const base = longMixedTemplates[i % longMixedTemplates.length]
+        const base = longMixedBodies[i % longMixedBodies.length]
         return {
           id: `longmixed-${i + 1}`,
           title: `Long Mixed ${i + 1}`,

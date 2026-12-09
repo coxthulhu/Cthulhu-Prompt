@@ -1,46 +1,46 @@
 <script lang="ts">
   import { Copy } from '@lucide/svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
-  import { setPromptTemplates } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
+  import { setPromptInstructionSets } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
   import {
     isPromptStatus,
     PROMPT_STATUS_BEHAVIORS,
     PromptStatus,
     type PromptContentStatus,
-    type PromptTemplateReference
+    type PromptInstructionSetReference
   } from '@shared/domain/prompt/Prompt'
-  import PromptTemplateSelectionDialog, { type TemplateDialogMode } from './PromptTemplateSelectionDialog.svelte'
-  import { applyPromptTemplates } from './promptTemplatingEngine'
+  import PromptInstructionSetSelectionDialog, { type InstructionSetDialogMode } from './PromptInstructionSetSelectionDialog.svelte'
+  import { applyPromptInstructionSets } from './promptInstructionSetEngine'
   import type { MarkdownContentDraftRecord } from './markdownContentDraftRecord'
 
-  /** Template selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
+  /** Instruction set selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
   let {
     libraryId,
     contentKind,
     promptDraftById,
-    promptTemplateTextById,
+    promptInstructionSetTextById,
     getStatus,
     onSetPromptStatus
   }: {
     libraryId: string | null
-    /** Templates are copied verbatim and never select templates of their own. */
+    /** Instruction sets are copied verbatim and never select instruction sets of their own. */
     contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
     /** Editor view models for every prompt that can open these dialogs. */
     promptDraftById: Record<string, MarkdownContentDraftRecord>
-    /** Full template text applied to copied prompts. */
-    promptTemplateTextById: Record<string, string>
+    /** Full instruction set text applied to copied prompts. */
+    promptInstructionSetTextById: Record<string, string>
     /** Current workflow status of one prompt. */
     getStatus: (promptId: string) => PromptContentStatus
     /** Applies the status change that follows a successful copy. */
     onSetPromptStatus: (promptId: string, status: PromptContentStatus) => void
   } = $props()
 
-  let isTemplateSelectionDialogOpen = $state(false)
-  /** Prompt whose templates the open selection dialog edits. */
-  let templateSelectionPromptId = $state<string | null>(null)
-  let templateSelectionMode = $state<TemplateDialogMode>('set-template')
-  /** Settles the open dialog's pending copy so Copy with Template can show its copied state. */
-  let resolveTemplateCopy: ((copied: boolean) => void) | null = null
+  let isInstructionSetSelectionDialogOpen = $state(false)
+  /** Prompt whose instruction sets the open selection dialog edits. */
+  let instructionSetSelectionPromptId = $state<string | null>(null)
+  let instructionSetSelectionMode = $state<InstructionSetDialogMode>('set-instruction-set')
+  /** Settles the open dialog's pending copy so Copy with Instruction Set can show its copied state. */
+  let resolveInstructionSetCopy: ((copied: boolean) => void) | null = null
   /** Suspends either copy action until the user accepts its status change. */
   let pendingCopyConfirmation = $state<{
     status: PromptContentStatus
@@ -65,64 +65,64 @@
     pendingCopyConfirmation = null
   }
 
-  /** Returns the full text of each selected template that is still available. */
-  export const getCopyTemplateTexts = (
-    selectedTemplates: PromptTemplateReference[] | null | undefined
+  /** Returns the full text of each selected instruction set that is still available. */
+  export const getCopyInstructionSetTexts = (
+    selectedInstructionSets: PromptInstructionSetReference[] | null | undefined
   ): string[] => {
-    if (contentKind === 'template') return []
-    return (selectedTemplates ?? []).flatMap((template) => {
-      const selectedTemplateText = promptTemplateTextById[template.id]
-      return selectedTemplateText === undefined ? [] : [selectedTemplateText]
+    if (contentKind === 'instructionSet') return []
+    return (selectedInstructionSets ?? []).flatMap((instructionSet) => {
+      const selectedInstructionSetText = promptInstructionSetTextById[instructionSet.id]
+      return selectedInstructionSetText === undefined ? [] : [selectedInstructionSetText]
     })
   }
 
-  /** Opens Set Template or Copy with Template for one prompt; resolves whether the dialog copied it. */
-  export const openTemplateSelection = (promptId: string, mode: TemplateDialogMode): Promise<boolean> => {
-    templateSelectionPromptId = promptId
-    templateSelectionMode = mode
-    isTemplateSelectionDialogOpen = true
+  /** Opens Set Instructions or Copy with Instruction Set for one prompt; resolves whether the dialog copied it. */
+  export const openInstructionSetSelection = (promptId: string, mode: InstructionSetDialogMode): Promise<boolean> => {
+    instructionSetSelectionPromptId = promptId
+    instructionSetSelectionMode = mode
+    isInstructionSetSelectionDialogOpen = true
     return new Promise((resolve) => {
-      resolveTemplateCopy = resolve
+      resolveInstructionSetCopy = resolve
     })
   }
 
   // Side effect: a dialog that closes without starting a copy settles its pending copy as not copied.
   $effect(() => {
-    if (isTemplateSelectionDialogOpen) return
-    resolveTemplateCopy?.(false)
-    resolveTemplateCopy = null
+    if (isInstructionSetSelectionDialogOpen) return
+    resolveInstructionSetCopy?.(false)
+    resolveInstructionSetCopy = null
   })
 
-  /** Copy without Template records No template, which turns the button into the standard Copy. */
+  /** Copy without Instruction Set records No instruction set, which turns the button into the standard Copy. */
   export const handlePromptCopySuccess = (promptId: string): void => {
-    if (promptDraftById[promptId]!.templates === undefined) {
-      setPromptTemplates(promptId, null)
+    if (promptDraftById[promptId]!.instructionSets === undefined) {
+      setPromptInstructionSets(promptId, null)
     }
   }
 
-  const handleTemplateSelect = (templates: PromptTemplateReference[] | null): void => {
-    if (!templateSelectionPromptId) return
-    setPromptTemplates(templateSelectionPromptId, templates)
+  const handleInstructionSetSelect = (instructionSets: PromptInstructionSetReference[] | null): void => {
+    if (!instructionSetSelectionPromptId) return
+    setPromptInstructionSets(instructionSetSelectionPromptId, instructionSets)
   }
 
-  const handleTemplateSelectAndCopy = async (
-    templates: PromptTemplateReference[] | null
+  const handleInstructionSetSelectAndCopy = async (
+    instructionSets: PromptInstructionSetReference[] | null
   ): Promise<void> => {
-    if (!templateSelectionPromptId) return
+    if (!instructionSetSelectionPromptId) return
     /** Retains the selected prompt while confirmation is open. */
-    const promptId = templateSelectionPromptId
+    const promptId = instructionSetSelectionPromptId
     /** Claimed before the dialog closes, so closing does not settle this copy as not copied. */
-    const resolveCopied = resolveTemplateCopy
-    resolveTemplateCopy = null
+    const resolveCopied = resolveInstructionSetCopy
+    resolveInstructionSetCopy = null
     if (!(await confirmPromptCopy(promptId))) {
       resolveCopied?.(false)
       return
     }
     const promptDraft = promptDraftById[promptId]!
     await window.navigator.clipboard.writeText(
-      applyPromptTemplates(promptDraft.text, getCopyTemplateTexts(templates))
+      applyPromptInstructionSets(promptDraft.text, getCopyInstructionSetTexts(instructionSets))
     )
-    setPromptTemplates(promptId, templates)
+    setPromptInstructionSets(promptId, instructionSets)
     /** Both copy actions share the same successful-copy status transition. */
     const status = getStatus(promptId)
     const nextStatus = contentKind === 'prompt' && isPromptStatus(status) ? PROMPT_STATUS_BEHAVIORS[status].copyStatus : undefined
@@ -131,19 +131,19 @@
   }
 </script>
 
-<PromptTemplateSelectionDialog
-  bind:open={isTemplateSelectionDialogOpen}
+<PromptInstructionSetSelectionDialog
+  bind:open={isInstructionSetSelectionDialogOpen}
   itemLabel={contentKind === 'routine' ? 'routine' : 'task'}
   {libraryId}
-  mode={templateSelectionMode}
-  selectedTemplates={templateSelectionPromptId
-    ? promptDraftById[templateSelectionPromptId]?.templates
+  mode={instructionSetSelectionMode}
+  selectedInstructionSets={instructionSetSelectionPromptId
+    ? promptDraftById[instructionSetSelectionPromptId]?.instructionSets
     : undefined}
-  onselect={handleTemplateSelect}
-  onselectandcopy={handleTemplateSelectAndCopy}
+  onselect={handleInstructionSetSelect}
+  onselectandcopy={handleInstructionSetSelectAndCopy}
 />
 
-<!-- Informational confirmation is shared by Copy and both template dialogs' copy actions. -->
+<!-- Informational confirmation is shared by Copy and both instruction set dialogs' copy actions. -->
 <ConfirmationDialog
   open={pendingCopyConfirmation !== null}
   variant="informational"

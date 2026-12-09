@@ -23,18 +23,18 @@
     PROMPT_STATUS_FOLDER_REGISTRY,
     PromptStatus
   } from '@shared/domain/prompt/Prompt'
-  import { isPromptTemplateFull, PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+  import { isPromptInstructionSetFull, PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
   import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
   import { createPromptTreePromptDragController } from '@renderer/features/prompt-tree/promptTreeDrag'
   import type { CollectionSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
   import PromptEditor from '../prompt-editor/PromptEditor.svelte'
-  import PromptTemplateEditor from '../prompt-editor/PromptTemplateEditor.svelte'
+  import PromptInstructionSetEditor from '../prompt-editor/PromptInstructionSetEditor.svelte'
   import NoteEditor from '../prompt-editor/NoteEditor.svelte'
   import PromptCopyWorkflow from '../prompt-editor/PromptCopyWorkflow.svelte'
   import {
     buildNoteDraftRecord,
     buildPromptDraftRecord,
-    buildTemplateDraftRecord
+    buildInstructionSetDraftRecord
   } from '../prompt-editor/markdownContentDraftRecord'
   import type { AttachedNoteLayout } from '../prompt-editor/attachedNoteSizing'
   import PromptCollectionFindIntegration from './find/PromptCollectionFindIntegration.svelte'
@@ -49,7 +49,7 @@
   import { deleteMarkdownContent, setMarkdownContentStatus } from './markdownContentActions'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from './promptCollectionScrollOffsets'
 
-  /** Full-screen editor for one prompt or template, shown beside the unchanged collection sidebar. */
+  /** Full-screen editor for one prompt or instruction set, shown beside the unchanged collection sidebar. */
   let { sidebarModeData }: {
     /** Project mode state that owns the open prompt, its collection, and its status group. */
     sidebarModeData: CollectionSidebarModeData
@@ -67,9 +67,9 @@
   const liveCollections = getLiveCollectionsContext()
   const collectionQuery = liveCollections.promptCollections
   const promptQuery = liveCollections.prompts
-  const templateQuery = liveCollections.promptTemplates
+  const instructionSetQuery = liveCollections.promptInstructionSets
   const promptClientStateQuery = liveCollections.promptClientStates
-  const templateClientStateQuery = liveCollections.promptTemplateClientStates
+  const instructionSetClientStateQuery = liveCollections.promptInstructionSetClientStates
   const categoryQuery = liveCollections.categories
   const noteQuery = liveCollections.notes
   const noteVisibilityQuery = liveCollections.attachedNoteUiStates
@@ -87,24 +87,24 @@
   /** Measured editor area that the screen-layout editor fills. */
   let editorAreaWidthPx = $state(0)
   let editorAreaHeightPx = $state(0)
-  /** Template selection and copy confirmation shared with the collection screen. */
+  /** Instruction set selection and copy confirmation shared with the collection screen. */
   let copyWorkflow = $state<PromptCopyWorkflow | null>(null)
 
   const collection = $derived(collectionQuery.data.find((candidate) => candidate.id === collectionId) ?? null)
   /** Drives editor labels, copy behavior, and the workflow shown for this tab. */
   const contentKind = $derived(collection?.kind ?? 'prompt')
-  /** Template collections read the template entity and editor model. */
-  const isTemplateCollection = $derived(contentKind === 'template')
-  /** Standalone note open in this screen, absent for prompts and templates. */
+  /** Instruction set collections read the instruction set entity and editor model. */
+  const isInstructionSetCollection = $derived(contentKind === 'instructionSet')
+  /** Standalone note open in this screen, absent for prompts and instruction sets. */
   const note = $derived(
     noteQuery.data.find((candidate): candidate is StandaloneNote => candidate.id === promptId && candidate.kind === 'standalone')
   )
-  /** Full prompt, template, or standalone note, or null while unloaded or after deletion. */
+  /** Full prompt, instruction set, or standalone note, or null while unloaded or after deletion. */
   const content = $derived.by(() => {
     if (note) return note
-    if (isTemplateCollection) {
-      const template = templateQuery.data.find((candidate) => candidate.id === promptId)
-      return template && isPromptTemplateFull(template) ? template : null
+    if (isInstructionSetCollection) {
+      const instructionSet = instructionSetQuery.data.find((candidate) => candidate.id === promptId)
+      return instructionSet && isPromptInstructionSetFull(instructionSet) ? instructionSet : null
     }
     const prompt = promptQuery.data.find((candidate) => candidate.id === promptId)
     return prompt && isPromptFull(prompt) ? prompt : null
@@ -115,7 +115,7 @@
   )
   /** Content can be shown only while it is loaded and still in this collection. */
   const isOpenable = $derived(isLoaded && content !== null && isInCollection)
-  const status = $derived(content?.status ?? (isTemplateCollection ? PromptTemplateStatus.Active : PromptStatus.Todo))
+  const status = $derived(content?.status ?? (isInstructionSetCollection ? PromptInstructionSetStatus.Active : PromptStatus.Todo))
   /** Status group currently owning the content. */
   const statusFolder = $derived(getPromptStatusFolderDefinition(status))
   /** Category owning the content in its status group, or null when uncategorized. */
@@ -126,14 +126,14 @@
   const categoryLabel = $derived(
     categoryId ? (categoryQuery.data.find((category) => category.id === categoryId)?.displayName ?? null) : null
   )
-  /** Canonical template titles used to label a prompt's template selection. */
-  const templateTitleById = $derived(
-    Object.fromEntries(templateQuery.data.map((template) => [template.id, getPromptDisplayTitle(template)]))
+  /** Canonical instruction set titles used to label a prompt's instruction set selection. */
+  const instructionSetTitleById = $derived(
+    Object.fromEntries(instructionSetQuery.data.map((instructionSet) => [instructionSet.id, getPromptDisplayTitle(instructionSet)]))
   )
-  /** Full template text applied when copying a prompt. */
-  const promptTemplateTextById = $derived(
+  /** Full instruction set text applied when copying a prompt. */
+  const promptInstructionSetTextById = $derived(
     Object.fromEntries(
-      templateQuery.data.flatMap((template) => (isPromptTemplateFull(template) ? [[template.id, template.templateText]] : []))
+      instructionSetQuery.data.flatMap((instructionSet) => (isPromptInstructionSetFull(instructionSet) ? [[instructionSet.id, instructionSet.instructionSetText]] : []))
     )
   )
   /** Editor view model for the open content. */
@@ -142,15 +142,15 @@
     if ('noteText' in content) {
       return buildNoteDraftRecord(content, noteClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false)
     }
-    if ('templateText' in content) {
-      return buildTemplateDraftRecord(
+    if ('instructionSetText' in content) {
+      return buildInstructionSetDraftRecord(
         content,
-        templateClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false
+        instructionSetClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false
       )
     }
     return buildPromptDraftRecord(
       content,
-      templateTitleById,
+      instructionSetTitleById,
       promptClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false
     )
   })
@@ -168,7 +168,7 @@
       editorHeightPx: 0
     }
   })
-  const ContentEditor = $derived(note ? NoteEditor : isTemplateCollection ? PromptTemplateEditor : PromptEditor)
+  const ContentEditor = $derived(note ? NoteEditor : isInstructionSetCollection ? PromptInstructionSetEditor : PromptEditor)
   const promptDragController = createPromptTreePromptDragController({
     getPromptCollections: () => collectionQuery.data
   })
@@ -335,7 +335,7 @@
             rowHeightPx={editorAreaHeightPx}
             hydrationPriority={0}
             shouldDehydrate={false}
-            copyTemplateTexts={copyWorkflow?.getCopyTemplateTexts(draft.templates) ?? []}
+            copyInstructionSetTexts={copyWorkflow?.getCopyInstructionSetTexts(draft.instructionSets) ?? []}
             screenMode={statusFolder.id}
             {status}
             finalizedAt={content?.finalizedAt ?? null}
@@ -346,16 +346,16 @@
               setMarkdownContentStatus(
                 collectionId,
                 promptId,
-                isTemplateCollection ? PromptTemplateStatus.Archived : PromptStatus.Archived
+                isInstructionSetCollection ? PromptInstructionSetStatus.Archived : PromptStatus.Archived
               )}
-            onTemplateSelect={isTemplateCollection || note
+            onInstructionSetSelect={isInstructionSetCollection || note
               ? undefined
-              : () => copyWorkflow?.openTemplateSelection(promptId, 'set-template')}
-            onCopyWithTemplate={isTemplateCollection || note
+              : () => copyWorkflow?.openInstructionSetSelection(promptId, 'set-instruction-set')}
+            onCopyWithInstructionSet={isInstructionSetCollection || note
               ? undefined
-              : () => copyWorkflow!.openTemplateSelection(promptId, 'copy-with-template')}
-            onCopySuccess={isTemplateCollection || note ? undefined : () => copyWorkflow?.handlePromptCopySuccess(promptId)}
-            onBeforeCopy={isTemplateCollection || note ? undefined : () => copyWorkflow!.confirmPromptCopy(promptId)}
+              : () => copyWorkflow!.openInstructionSetSelection(promptId, 'copy-with-instruction-set')}
+            onCopySuccess={isInstructionSetCollection || note ? undefined : () => copyWorkflow?.handlePromptCopySuccess(promptId)}
+            onBeforeCopy={isInstructionSetCollection || note ? undefined : () => copyWorkflow!.confirmPromptCopy(promptId)}
             onStatusChange={contentKind !== 'prompt'
               ? undefined
               : (nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
@@ -383,7 +383,7 @@
   {libraryId}
   {contentKind}
   promptDraftById={draft ? { [promptId]: draft } : {}}
-  {promptTemplateTextById}
+  {promptInstructionSetTextById}
   getStatus={() => status}
   onSetPromptStatus={(_promptId, nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
 />

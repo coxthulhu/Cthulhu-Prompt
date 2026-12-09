@@ -41,11 +41,11 @@ export const loadPromptCollectionInitialData = async (
       if (entry) promptCollectionEntries.push(entry)
     }
     const promptCollections = promptCollectionEntries.map(buildPromptCollectionSnapshot)
-    /** Collection-owned category snapshots needed by prompt and template metadata rows. */
+    /** Collection-owned category snapshots needed by prompt and instruction set metadata rows. */
     const categories = getLoadedCategoryEntries(
       getPromptCollectionCategoryIds(promptCollectionEntry.committed)
     ).map(buildCategorySnapshot)
-    const { prompts, promptTemplates } =
+    const { prompts, promptInstructionSets } =
       loadPromptCollectionMarkdownContents(promptCollections)
     /** Notes are loaded independently of whether their owner editors are active. */
     const noteIds = getCollectionNoteIds({
@@ -57,7 +57,7 @@ export const loadPromptCollectionInitialData = async (
       promptCollections,
       categories,
       prompts,
-      promptTemplates,
+      promptInstructionSets,
       attachedNoteUiStates: await loadAttachedNoteUiStates(payload.libraryId, noteIds),
       notes: noteIds.flatMap((id) => {
         /** Loaded note snapshot carries full text for future editors. */

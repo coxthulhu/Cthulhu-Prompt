@@ -2,7 +2,7 @@ import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
 import { createLegacyStateDatabase } from '../fixtures/LegacyStateDatabase'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
 import { migrateSqliteDatabase, readLibraryUiState, runSqlQuery, runSqlStatement, readLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
 
 /** Production Electron suite verifies both persisted formats through library startup. */
@@ -12,7 +12,7 @@ const LIBRARY_PATH = '/libraries/collection-migration'
 /** Explicit identity lets legacy SQLite records reference the file-backed library. */
 const LIBRARY_ID = 'collection-migration-library'
 
-/** Creates ordered task and template collections with content and collection descriptions. */
+/** Creates ordered task and instruction set collections with content and collection descriptions. */
 const createMigrationLibrary = (): Record<string, string | null> => {
   /** Task collections whose legacy order file is ignored in favor of the combined alphabetical order. */
   const tasks = createLibraryWithCollections(LIBRARY_PATH, [
@@ -21,23 +21,24 @@ const createMigrationLibrary = (): Record<string, string | null> => {
     ] },
     { folderName: 'Another', displayName: 'Another', promptCollectionId: 'another' }
   ])
-  /** Templates use the same collection metadata schema and share the combined order. */
-  const templates = createLibraryWithTemplateCollections(LIBRARY_PATH, [
-    { folderName: 'Library', displayName: 'Library', collectionId: 'library', description: 'Template description', categories: [
-      { categoryName: 'Code', displayName: 'Code', categoryId: 'code', templates: [
-        { id: 'template', title: 'Wrapper', templateText: 'Preserve [[PROMPT_TEXT]] bytes.' }
+  /** Instruction sets use the same collection metadata schema and share the combined order. */
+  const instructionSets = createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
+    { folderName: 'Library', displayName: 'Library', collectionId: 'library', description: 'Instruction set description', categories: [
+      { categoryName: 'Code', displayName: 'Code', categoryId: 'code', instructionSets: [
+        { id: 'instructionSet', title: 'Wrapper', instructionSetText: 'Preserve [[PROMPT_TEXT]] bytes.' }
       ] }
     ] }
   ])
   return {
     ...tasks,
-    ...templates,
+    ...instructionSets,
     [`${LIBRARY_PATH}/DefaultProject/Prompts/Tasks/Archived/_CollectionInfo`]: null,
     [`${LIBRARY_PATH}/library.json`]: JSON.stringify({ id: LIBRARY_ID, name: 'Migration' })
   }
 }
 
 describe('Collection terminology migrations', () => {
+  /** Kinds named by the retired version-24 screens, which predate the instruction set terminology. */
   for (const kind of ['task', 'template'] as const) {
     test(`migrates SQLite ${kind} collection view state and resets the retired selection to Home`, async ({ electronApp, testSetup }) => {
       testSetup.setLibraryFixtures(createMigrationLibrary())
@@ -76,7 +77,7 @@ describe('Collection terminology migrations', () => {
       '${LIBRARY_ID}', 'prompt-task-collections', '{"promptCollectionId":"tasks","contentOwnerId":"tasks"}', 'tasks', 'library')`)
     await runSqlStatement(electronApp, `INSERT INTO prompt_collection_view_state VALUES
       ('${LIBRARY_ID}', 'tasks', 'root-header', 0, 1, '{"active":0,"backlog":123}', 'active', '{"archived":true}'),
-      ('${LIBRARY_ID}', 'library', 'template', 1, 0, '{}', 'active', '{}'),
+      ('${LIBRARY_ID}', 'library', 'instructionSet', 1, 0, '{}', 'active', '{}'),
       ('${LIBRARY_ID}', 'code', 'category-details', 1, 1, '{}', 'active', '{}')`)
     /** Compare all stored view fields before rendering can update viewport settings. */
     const before = await runSqlQuery(electronApp, 'SELECT * FROM prompt_collection_view_state ORDER BY content_owner_id')

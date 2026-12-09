@@ -1,12 +1,12 @@
 <script module lang="ts">
-  /** Set Template stages a choice for confirmation; Copy with Template sets and copies the clicked choice. */
-  export type TemplateDialogMode = 'set-template' | 'copy-with-template'
+  /** Set Instructions stages a choice for confirmation; Copy with Instruction Set sets and copies the clicked choice. */
+  export type InstructionSetDialogMode = 'set-instruction-set' | 'copy-with-instruction-set'
 </script>
 
 <script lang="ts">
   import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
-  import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
-  import { NO_TEMPLATE_LABEL } from '@renderer/common/emptyStateText'
+  import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+  import { NO_INSTRUCTION_SET_LABEL } from '@renderer/common/emptyStateText'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import { SvelteSet } from 'svelte/reactivity'
   import { Ban, Check, Copy, FolderOpen, Layers } from '@lucide/svelte'
@@ -16,7 +16,7 @@
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import SelectionIndicator from '@renderer/common/cthulhu-ui/forms/SelectionIndicator.svelte'
-  import { type PromptTemplateReference } from '@shared/domain/prompt/Prompt'
+  import { type PromptInstructionSetReference } from '@shared/domain/prompt/Prompt'
   import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
   import type { Category } from '@shared/domain/category/Category'
   import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
@@ -28,15 +28,15 @@
     type VirtualWindowItem,
     type VirtualWindowRowComponentProps
   } from '@renderer/common/virtual-window/virtualWindowTypes'
-  import { hasPromptTextToken } from './promptTemplatingEngine'
+  import { hasPromptTextToken } from './promptInstructionSetEngine'
   import { getMarkdownContentCategoryOrder } from '@shared/domain/markdown-content/MarkdownContent'
 
   // Virtual rows used to render complete collection cards and their category entries.
-  type TemplateDialogRow =
+  type InstructionSetDialogRow =
     | {
         kind: 'base-collection-header'
         collection: PromptCollection
-        templateCount: number
+        instructionSetCount: number
       }
     | {
         kind: 'base-collection-header-spacer'
@@ -49,9 +49,9 @@
         endsVisibleBranch: boolean
       }
     | {
-        kind: 'template'
+        kind: 'instructionSet'
         collectionId: string
-        templateId: string
+        instructionSetId: string
         indentCount: number
         isLastRow: boolean
       }
@@ -62,27 +62,27 @@
 
   // Props received by a virtualized base-collection header snippet.
   type BaseCollectionHeaderRowProps = VirtualWindowRowComponentProps<
-    Extract<TemplateDialogRow, { kind: 'base-collection-header' }>
+    Extract<InstructionSetDialogRow, { kind: 'base-collection-header' }>
   >
 
   // Props received by the spacing row between a base-collection header and its content.
   type BaseCollectionHeaderSpacerRowProps = VirtualWindowRowComponentProps<
-    Extract<TemplateDialogRow, { kind: 'base-collection-header-spacer' }>
+    Extract<InstructionSetDialogRow, { kind: 'base-collection-header-spacer' }>
   >
 
   // Props received by a virtualized category snippet.
   type CategoryRowProps = VirtualWindowRowComponentProps<
-    Extract<TemplateDialogRow, { kind: 'category' }>
+    Extract<InstructionSetDialogRow, { kind: 'category' }>
   >
 
-  // Props received by a virtualized template-option snippet.
-  type TemplateRowProps = VirtualWindowRowComponentProps<
-    Extract<TemplateDialogRow, { kind: 'template' }>
+  // Props received by a virtualized instruction-set-option snippet.
+  type InstructionSetRowProps = VirtualWindowRowComponentProps<
+    Extract<InstructionSetDialogRow, { kind: 'instructionSet' }>
   >
 
   // Props received by a virtualized base-collection footer snippet.
   type BaseCollectionFooterRowProps = VirtualWindowRowComponentProps<
-    Extract<TemplateDialogRow, { kind: 'base-collection-footer' }>
+    Extract<InstructionSetDialogRow, { kind: 'base-collection-footer' }>
   >
 
   // Public inputs and ordered-selection callback for the two dialog variants.
@@ -91,49 +91,49 @@
     libraryId: string | null
     /** Identifies the item being copied in the picker instructions. */
     itemLabel: 'task' | 'routine'
-    selectedTemplates?: PromptTemplateReference[] | null
-    mode?: TemplateDialogMode
-    onselect: (templates: PromptTemplateReference[] | null) => void | Promise<void>
+    selectedInstructionSets?: PromptInstructionSetReference[] | null
+    mode?: InstructionSetDialogMode
+    onselect: (instructionSets: PromptInstructionSetReference[] | null) => void | Promise<void>
     /** Applies a choice and copies the composed prompt from either dialog mode. */
-    onselectandcopy: (templates: PromptTemplateReference[] | null) => void | Promise<void>
+    onselectandcopy: (instructionSets: PromptInstructionSetReference[] | null) => void | Promise<void>
   }
 
   let {
     open = $bindable(false),
     libraryId,
     itemLabel,
-    selectedTemplates,
-    mode = 'set-template',
+    selectedInstructionSets,
+    mode = 'set-instruction-set',
     onselect,
     onselectandcopy
   }: Props = $props()
 
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
-  // Reactive libraries determine which template collections appear in the dialog.
+  // Reactive libraries determine which instruction set collections appear in the dialog.
   const libraryQuery = liveCollections.libraries
-  // Reactive collections provide the complete template-category hierarchy.
+  // Reactive collections provide the complete instruction-set-category hierarchy.
   const promptCollectionQuery = liveCollections.promptCollections
-  // Reactive authoritative templates keep picker titles and token eligibility current.
-  const promptTemplateQuery = liveCollections.promptTemplates
-  // Reactive category metadata supplies category rows inside each template collection.
+  // Reactive authoritative instruction sets keep picker titles and token eligibility current.
+  const promptInstructionSetQuery = liveCollections.promptInstructionSets
+  // Reactive category metadata supplies category rows inside each instruction set collection.
   const categoryQuery = liveCollections.categories
   // Collection expansion is local to one opening of the dialog.
-  /** Category IDs collapsed within the template picker. */
+  /** Category IDs collapsed within the instruction set picker. */
   const collapsedCategoryIds = new SvelteSet<string>()
   // Ordered available IDs stage full-dialog edits until confirmation.
-  let stagedTemplateIds = $state<string[]>([])
+  let stagedInstructionSetIds = $state<string[]>([])
   // Tracks the opening edge so staging is initialized exactly once per opening.
   let wasOpen = $state(false)
   /** Distinguishes confirming an existing hidden selection from choosing a replacement. */
   let selectionChanged = $state(false)
   /** Archived references retained invisibly until an explicit choice replaces them. */
-  const hasArchivedSelection = $derived((selectedTemplates ?? []).some((reference) =>
-    promptTemplateQuery.data.some((template) => template.id === reference.id && template.status === PromptTemplateStatus.Archived)))
-  // Calculated virtual row extent lets short template collections size the dialog to their content.
-  let templateTreeContentHeightPx = $state(0)
+  const hasArchivedSelection = $derived((selectedInstructionSets ?? []).some((reference) =>
+    promptInstructionSetQuery.data.some((instructionSet) => instructionSet.id === reference.id && instructionSet.status === PromptInstructionSetStatus.Archived)))
+  // Calculated virtual row extent lets short instruction set collections size the dialog to their content.
+  let instructionSetTreeContentHeightPx = $state(0)
 
-  // Library currently supplying the template collections.
+  // Library currently supplying the instruction set collections.
   const selectedLibrary = $derived(
     libraryQuery.data.find((library) => library.id === libraryId) ?? null
   )
@@ -145,28 +145,28 @@
   const categoryById = $derived.by(() =>
     Object.fromEntries(categoryQuery.data.map((category) => [category.id, category]))
   )
-  // Titles for templates that can actually wrap prompt text.
-  const templateTitleById = $derived.by(() =>
+  // Titles for instruction sets that can actually wrap prompt text.
+  const instructionSetTitleById = $derived.by(() =>
     Object.fromEntries(
-      promptTemplateQuery.data.flatMap((template) =>
-        template.status !== PromptTemplateStatus.Archived && template.loadingState === 'full' && hasPromptTextToken(template.templateText)
-          ? [[template.id, getPromptDisplayTitle(template)] as const]
+      promptInstructionSetQuery.data.flatMap((instructionSet) =>
+        instructionSet.status !== PromptInstructionSetStatus.Archived && instructionSet.loadingState === 'full' && hasPromptTextToken(instructionSet.instructionSetText)
+          ? [[instructionSet.id, getPromptDisplayTitle(instructionSet)] as const]
           : []
       )
     )
   )
-  // Recursive usable-template totals drive both collection visibility and header summaries.
-  const availableTemplateCountByCollectionId = $derived.by(() => {
+  // Recursive usable-instruction-set totals drive both collection visibility and header summaries.
+  const availableInstructionSetCountByCollectionId = $derived.by(() => {
     const counts: Record<string, number> = {}
 
-    const countAvailableTemplates = (collection: PromptCollection): number => {
+    const countAvailableInstructionSets = (collection: PromptCollection): number => {
       if (counts[collection.id] !== undefined) return counts[collection.id]
 
       const count = getMarkdownContentCategoryOrder(collection).categories
         .flatMap((group) => group.entries)
         .reduce(
           (total, entry) =>
-            total + (entry.kind === 'template' && templateTitleById[entry.id] ? 1 : 0),
+            total + (entry.kind === 'instructionSet' && instructionSetTitleById[entry.id] ? 1 : 0),
           0
         )
       counts[collection.id] = count
@@ -174,50 +174,50 @@
     }
 
     for (const collection of promptCollectionQuery.data) {
-      if (collection.kind === 'template') countAvailableTemplates(collection)
+      if (collection.kind === 'instructionSet') countAvailableInstructionSets(collection)
     }
     return counts
   })
-  // template collections with usable descendants retain library ordering.
-  const templateCollections = $derived.by(() =>
+  // instruction set collections with usable descendants retain library ordering.
+  const instructionSetCollections = $derived.by(() =>
     (selectedLibrary ? getLibraryCollectionEntries(selectedLibrary) : []).flatMap((entry) => {
       const collection = promptCollectionById[entry.id]
-      return collection?.kind === 'template' && availableTemplateCountByCollectionId[collection.id] > 0
+      return collection?.kind === 'instructionSet' && availableInstructionSetCountByCollectionId[collection.id] > 0
         ? [collection]
         : []
     })
   )
   // Dialog icon matches the editor button that opened it.
-  const dialogIcon = $derived(mode === 'copy-with-template' ? CopyLayersIcon : Layers)
+  const dialogIcon = $derived(mode === 'copy-with-instruction-set' ? CopyLayersIcon : Layers)
   // Title used for display and the accessible dialog name.
-  const dialogTitle = $derived(mode === 'copy-with-template' ? 'Copy with Template' : 'Set Template')
+  const dialogTitle = $derived(mode === 'copy-with-instruction-set' ? 'Copy with Instruction Set' : 'Set Instructions')
   // Subtitle explains whether selection is staged or immediate.
   const dialogSubtitle = $derived(
-    mode === 'copy-with-template'
-      ? `Click a template to set it and copy this ${itemLabel}.`
-      : `Choose one template, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
+    mode === 'copy-with-instruction-set'
+      ? `Click an instruction set to set it and copy this ${itemLabel}.`
+      : `Choose one instruction set, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
   )
-  // Shared row control switches from single-choice markers to copy glyphs in Copy with Template.
-  const selectionControl = $derived(mode === 'copy-with-template' ? 'copy' : 'radio')
+  // Shared row control switches from single-choice markers to copy glyphs in Copy with Instruction Set.
+  const selectionControl = $derived(mode === 'copy-with-instruction-set' ? 'copy' : 'radio')
 
-  // Keeps only the first occurrence of each currently available template ID.
-  const normalizeTemplateIds = (templateIds: Iterable<string>): string[] => {
+  // Keeps only the first occurrence of each currently available instruction set ID.
+  const normalizeInstructionSetIds = (instructionSetIds: Iterable<string>): string[] => {
     const normalizedIds: string[] = []
     const seenIds = new SvelteSet<string>()
-    for (const templateId of templateIds) {
-      if (seenIds.has(templateId) || !templateTitleById[templateId]) continue
-      seenIds.add(templateId)
-      normalizedIds.push(templateId)
+    for (const instructionSetId of instructionSetIds) {
+      if (seenIds.has(instructionSetId) || !instructionSetTitleById[instructionSetId]) continue
+      seenIds.add(instructionSetId)
+      normalizedIds.push(instructionSetId)
     }
     return normalizedIds
   }
 
-  // Staged selection projected against the templates currently available in the template collections.
-  const normalizedStagedTemplateIds = $derived(normalizeTemplateIds(stagedTemplateIds))
-  // The no-template row is the active choice only while setting a template with nothing staged.
-  const isNoTemplateActive = $derived(
-    mode === 'set-template' &&
-      normalizedStagedTemplateIds.length === 0 &&
+  // Staged selection projected against the instruction sets currently available in the instruction set collections.
+  const normalizedStagedInstructionSetIds = $derived(normalizeInstructionSetIds(stagedInstructionSetIds))
+  // The no-instruction-set row is the active choice only while setting an instruction set with nothing staged.
+  const isNoInstructionSetActive = $derived(
+    mode === 'set-instruction-set' &&
+      normalizedStagedInstructionSetIds.length === 0 &&
       (!hasArchivedSelection || selectionChanged)
   )
 
@@ -226,9 +226,9 @@
     if (open && !wasOpen) {
       collapsedCategoryIds.clear()
       selectionChanged = false
-      stagedTemplateIds =
-        mode === 'set-template' && !hasArchivedSelection
-          ? normalizeTemplateIds((selectedTemplates ?? []).map((template) => template.id)).slice(
+      stagedInstructionSetIds =
+        mode === 'set-instruction-set' && !hasArchivedSelection
+          ? normalizeInstructionSetIds((selectedInstructionSets ?? []).map((instructionSet) => instructionSet.id)).slice(
               0,
               1
             )
@@ -237,52 +237,52 @@
     wasOpen = open
   })
 
-  // Reports whether one template category is expanded.
-  /** Returns whether a template category is expanded. */
+  // Reports whether one instruction set category is expanded.
+  /** Returns whether an instruction set category is expanded. */
   const getCategoryExpanded = (categoryId: string): boolean =>
     !collapsedCategoryIds.has(categoryId)
 
   // Updates local expansion without changing prompt-tree persistence.
-  /** Updates template category expansion without affecting prompt collections. */
+  /** Updates instruction set category expansion without affecting prompt collections. */
   const handleCategoryExpandedChange = (categoryId: string, isExpanded: boolean): void => {
     if (isExpanded) collapsedCategoryIds.delete(categoryId)
     else collapsedCategoryIds.add(categoryId)
   }
 
-  // Filters one category group to usable template drafts.
+  // Filters one category group to usable instruction set drafts.
   const getAvailableEntries = (collection: PromptCollection, categoryId: string | null) =>
     getMarkdownContentCategoryOrder(collection).categories
       .find((group) => group.categoryId === categoryId)
       ?.entries.filter(
-        (entry) => entry.kind === 'template' && Boolean(templateTitleById[entry.id])
+        (entry) => entry.kind === 'instructionSet' && Boolean(instructionSetTitleById[entry.id])
       ) ?? []
 
-  /** Copies with the chosen template, or no template, and closes the selector. */
-  const handleSelectAndCopy = (templateId: string | null): void => {
-    void onselectandcopy(templateId === null ? null : [{ id: templateId }])
+  /** Copies with the chosen instruction set, or no instruction sets, and closes the selector. */
+  const handleSelectAndCopy = (instructionSetId: string | null): void => {
+    void onselectandcopy(instructionSetId === null ? null : [{ id: instructionSetId }])
     open = false
   }
 
-  // Copies with the clicked template immediately or replaces the staged single selection.
-  const handleTemplateSelect = (templateId: string): void => {
-    if (mode === 'copy-with-template') {
-      handleSelectAndCopy(templateId)
+  // Copies with the clicked instruction set immediately or replaces the staged single selection.
+  const handleInstructionSetSelect = (instructionSetId: string): void => {
+    if (mode === 'copy-with-instruction-set') {
+      handleSelectAndCopy(instructionSetId)
       return
     }
 
     selectionChanged = true
-    stagedTemplateIds = [templateId]
+    stagedInstructionSetIds = [instructionSetId]
   }
 
-  // Selects the explicit no-template option, copying immediately only in Copy with Template.
-  const handleNoTemplateSelect = (): void => {
-    if (mode === 'copy-with-template') {
+  // Selects the explicit no-instruction-set option, copying immediately only in Copy with Instruction Set.
+  const handleNoInstructionSetSelect = (): void => {
+    if (mode === 'copy-with-instruction-set') {
       handleSelectAndCopy(null)
       return
     }
 
     selectionChanged = true
-    stagedTemplateIds = []
+    stagedInstructionSetIds = []
   }
 
   // Persists the normalized staged selection and closes the full dialog.
@@ -291,32 +291,32 @@
       open = false
       return
     }
-    const templates = normalizedStagedTemplateIds.map((id) => ({ id }))
-    void onselect(templates.length > 0 ? templates : null)
+    const instructionSets = normalizedStagedInstructionSetIds.map((id) => ({ id }))
+    void onselect(instructionSets.length > 0 ? instructionSets : null)
     open = false
   }
 
   /** Copies with the staged choice, or the unchanged hidden archived selection, and closes the full dialog. */
   const handleConfirmAndCopy = (): void => {
     if (hasArchivedSelection && !selectionChanged) {
-      void onselectandcopy(selectedTemplates ?? null)
+      void onselectandcopy(selectedInstructionSets ?? null)
       open = false
       return
     }
-    handleSelectAndCopy(normalizedStagedTemplateIds[0] ?? null)
+    handleSelectAndCopy(normalizedStagedInstructionSetIds[0] ?? null)
   }
 
   // Complete virtual row stream including card headers, bordered gutters, and footer caps.
-  const virtualItems = $derived.by((): VirtualWindowItem<TemplateDialogRow>[] => {
-    const items: VirtualWindowItem<TemplateDialogRow>[] = []
+  const virtualItems = $derived.by((): VirtualWindowItem<InstructionSetDialogRow>[] => {
+    const items: VirtualWindowItem<InstructionSetDialogRow>[] = []
 
-    for (const collection of templateCollections) {
+    for (const collection of instructionSetCollections) {
       items.push({
         id: `${collection.id}:header`,
         row: {
           kind: 'base-collection-header',
           collection: collection,
-          templateCount: availableTemplateCountByCollectionId[collection.id]
+          instructionSetCount: availableInstructionSetCountByCollectionId[collection.id]
         }
       })
       items.push({
@@ -327,11 +327,11 @@
       const uncategorizedEntries = getAvailableEntries(collection, null)
       for (const [entryIndex, entry] of uncategorizedEntries.entries()) {
         items.push({
-          id: `${collection.id}:template:${entry.id}`,
+          id: `${collection.id}:instructionSet:${entry.id}`,
           row: {
-            kind: 'template',
+            kind: 'instructionSet',
             collectionId: collection.id,
-            templateId: entry.id,
+            instructionSetId: entry.id,
             indentCount: 0,
             isLastRow: entryIndex === uncategorizedEntries.length - 1
           }
@@ -358,11 +358,11 @@
         if (!isExpanded) continue
         for (const [entryIndex, entry] of categoryEntries.entries()) {
           items.push({
-            id: `${category.id}:template:${entry.id}`,
+            id: `${category.id}:instructionSet:${entry.id}`,
             row: {
-              kind: 'template',
+              kind: 'instructionSet',
               collectionId: collection.id,
-              templateId: entry.id,
+              instructionSetId: entry.id,
               indentCount: 1,
               isLastRow: entryIndex === categoryEntries.length - 1
             }
@@ -380,7 +380,7 @@
   })
 
   // Fixed-height registry lets all base-collection structure participate in virtualization.
-  const rowRegistry = defineVirtualWindowRowRegistry<TemplateDialogRow>({
+  const rowRegistry = defineVirtualWindowRowRegistry<InstructionSetDialogRow>({
     'base-collection-header': {
       estimateHeight: () => 51,
       snippet: baseCollectionHeaderRow
@@ -393,9 +393,9 @@
       estimateHeight: () => 32,
       snippet: categoryRow
     },
-    template: {
+    instructionSet: {
       estimateHeight: () => 32,
-      snippet: templateRow
+      snippet: instructionSetRow
     },
     'base-collection-footer': {
       estimateHeight: () => 18,
@@ -406,68 +406,68 @@
 
 <Dialog
   bind:open
-  class="promptTemplateSelectionDialog w-full max-w-[580px]"
+  class="promptInstructionSetSelectionDialog w-full max-w-[580px]"
   icon={dialogIcon}
   title={dialogTitle}
   subtitle={dialogSubtitle}
-  submitText="Set Template"
+  submitText="Set Instructions"
   submitIcon={Check}
-  submitTestId="prompt-template-confirm-button"
-  showSubmitButton={mode === 'set-template'}
+  submitTestId="prompt-instruction-set-confirm-button"
+  showSubmitButton={mode === 'set-instruction-set'}
   onsubmit={handleConfirm}
 >
   {#snippet secondaryActions()}
-    {#if mode === 'set-template'}
+    {#if mode === 'set-instruction-set'}
       <Button
         icon={Copy}
-        text="Set Template and Copy"
-        testId="prompt-template-confirm-and-copy-button"
+        text="Set Instructions and Copy"
+        testId="prompt-instruction-set-confirm-and-copy-button"
         onclick={handleConfirmAndCopy}
       />
     {/if}
   {/snippet}
   <!-- Picker rows suppress native text highlighting during double-click selection. -->
-  <div class="prompt-template-selection-body select-none" data-mode={mode}>
-    <div class="prompt-template-no-template-panel">
+  <div class="prompt-instruction-set-selection-body select-none" data-mode={mode}>
+    <div class="prompt-instruction-set-no-instruction-set-panel">
       <button
         type="button"
-        class="prompt-template-no-template-option"
-        data-row-state={isNoTemplateActive ? 'active' : 'idle'}
-        aria-pressed={mode === 'set-template' ? isNoTemplateActive : undefined}
-        data-testid="prompt-template-option-none"
-        onclick={handleNoTemplateSelect}
-        ondblclick={mode === 'set-template' ? () => handleSelectAndCopy(null) : undefined}
+        class="prompt-instruction-set-no-instruction-set-option"
+        data-row-state={isNoInstructionSetActive ? 'active' : 'idle'}
+        aria-pressed={mode === 'set-instruction-set' ? isNoInstructionSetActive : undefined}
+        data-testid="prompt-instruction-set-option-none"
+        onclick={handleNoInstructionSetSelect}
+        ondblclick={mode === 'set-instruction-set' ? () => handleSelectAndCopy(null) : undefined}
       >
-        <IconCell icon={Ban} variant="standard" class="prompt-template-no-template-icon" />
-        <span class="prompt-template-no-template-copy">
-          <strong class="text-sm font-semibold">{NO_TEMPLATE_LABEL}</strong>
+        <IconCell icon={Ban} variant="standard" class="prompt-instruction-set-no-instruction-set-icon" />
+        <span class="prompt-instruction-set-no-instruction-set-copy">
+          <strong class="text-sm font-semibold">{NO_INSTRUCTION_SET_LABEL}</strong>
           <small class="text-xs">Use the {itemLabel} exactly as written</small>
         </span>
         <SelectionIndicator
           control={selectionControl}
-          checked={isNoTemplateActive}
-          class="prompt-template-no-template-control"
+          checked={isNoInstructionSetActive}
+          class="prompt-instruction-set-no-instruction-set-control"
         />
       </button>
     </div>
 
-    <div class="prompt-template-tree-label">
-      <span class="text-base">Template Collections</span>
+    <div class="prompt-instruction-set-tree-label">
+      <span class="text-base">Instruction Set Collections</span>
     </div>
     <Separator class="mb-2" />
 
     <div
-      class="prompt-template-selection-tree sidebarPromptTree"
-      style={`--template-tree-content-height:${templateTreeContentHeightPx}px;`}
+      class="prompt-instruction-set-selection-tree sidebarPromptTree"
+      style={`--instruction-set-tree-content-height:${instructionSetTreeContentHeightPx}px;`}
     >
       <SvelteVirtualWindow
         items={virtualItems}
         {rowRegistry}
-        bind:contentHeightPx={templateTreeContentHeightPx}
+        bind:contentHeightPx={instructionSetTreeContentHeightPx}
         leftScrollPaddingPx={0}
         rightScrollPaddingPx={4}
-        testId="prompt-template-selection-tree"
-        spacerTestId="prompt-template-selection-tree-spacer"
+        testId="prompt-instruction-set-selection-tree"
+        spacerTestId="prompt-instruction-set-selection-tree-spacer"
       />
     </div>
   </div>
@@ -475,27 +475,27 @@
 
 {#snippet baseCollectionHeaderRow({ row }: BaseCollectionHeaderRowProps)}
   <div
-    class="prompt-template-base-collection-header"
-    data-testid={`prompt-template-base-collection-header-${row.collection.id}`}
+    class="prompt-instruction-set-base-collection-header"
+    data-testid={`prompt-instruction-set-base-collection-header-${row.collection.id}`}
   >
-    <IconCell icon={FolderOpen} variant="standard" class="prompt-template-base-collection-icon" />
-    <span class="prompt-template-base-collection-copy">
-      <span class="prompt-template-base-collection-name truncate text-sm">{row.collection.displayName}</span>
-      <span class="prompt-template-base-collection-count text-xs">{row.templateCount} {row.templateCount === 1 ? 'template' : 'templates'}</span>
+    <IconCell icon={FolderOpen} variant="standard" class="prompt-instruction-set-base-collection-icon" />
+    <span class="prompt-instruction-set-base-collection-copy">
+      <span class="prompt-instruction-set-base-collection-name truncate text-sm">{row.collection.displayName}</span>
+      <span class="prompt-instruction-set-base-collection-count text-xs">{row.instructionSetCount} {row.instructionSetCount === 1 ? 'instruction set' : 'instruction sets'}</span>
     </span>
   </div>
 {/snippet}
 
 {#snippet baseCollectionHeaderSpacerRow({ row }: BaseCollectionHeaderSpacerRowProps)}
   <div
-    class="prompt-template-base-collection-header-spacer"
-    data-testid={`prompt-template-base-collection-header-spacer-${row.collectionId}`}
+    class="prompt-instruction-set-base-collection-header-spacer"
+    data-testid={`prompt-instruction-set-base-collection-header-spacer-${row.collectionId}`}
     aria-hidden="true"
   ></div>
 {/snippet}
 
 {#snippet categoryRow({ row }: CategoryRowProps)}
-  <div class="prompt-template-base-collection-content-row">
+  <div class="prompt-instruction-set-base-collection-content-row">
     <PromptTreeCategoryRow
       category={row.category}
       isActive={false}
@@ -512,21 +512,21 @@
   </div>
 {/snippet}
 
-{#snippet templateRow({ row }: TemplateRowProps)}
-  <div class="prompt-template-base-collection-content-row">
+{#snippet instructionSetRow({ row }: InstructionSetRowProps)}
+  <div class="prompt-instruction-set-base-collection-content-row">
     <PromptTreePromptRow
       collectionId={row.collectionId}
-      promptId={row.templateId}
-      promptTitle={templateTitleById[row.templateId]!}
-      isActive={mode === 'set-template' && normalizedStagedTemplateIds.includes(row.templateId)}
+      promptId={row.instructionSetId}
+      promptTitle={instructionSetTitleById[row.instructionSetId]!}
+      isActive={mode === 'set-instruction-set' && normalizedStagedInstructionSetIds.includes(row.instructionSetId)}
       isDragging={false}
       isPromptDragActive={false}
       indentCount={row.indentCount}
       isLastRow={row.isLastRow}
       {selectionControl}
-      onPromptSelect={(_collectionId, templateId) => handleTemplateSelect(templateId)}
-      onPromptDoubleClick={mode === 'set-template'
-        ? (_collectionId, templateId) => handleSelectAndCopy(templateId)
+      onPromptSelect={(_collectionId, instructionSetId) => handleInstructionSetSelect(instructionSetId)}
+      onPromptDoubleClick={mode === 'set-instruction-set'
+        ? (_collectionId, instructionSetId) => handleSelectAndCopy(instructionSetId)
         : undefined}
     />
   </div>
@@ -534,38 +534,38 @@
 
 {#snippet baseCollectionFooterRow({ row }: BaseCollectionFooterRowProps)}
   <div
-    class="prompt-template-base-collection-footer"
-    data-testid={`prompt-template-base-collection-footer-${row.collectionId}`}
+    class="prompt-instruction-set-base-collection-footer"
+    data-testid={`prompt-instruction-set-base-collection-footer-${row.collectionId}`}
     aria-hidden="true"
   ></div>
 {/snippet}
 
 <style>
-  :global(.promptTemplateSelectionDialog) {
+  :global(.promptInstructionSetSelectionDialog) {
     min-height: 0;
   }
 
-  .prompt-template-selection-body {
+  .prompt-instruction-set-selection-body {
     min-width: 0;
     padding-top: 14px;
   }
 
-  /* Copy with Template options set and copy immediately, so the dialog keeps the pointer there; Set Template options use
+  /* Copy with Instruction Set options set and copy immediately, so the dialog keeps the pointer there; Set Instructions options use
      the arrow because choosing the selected option again does nothing. */
-  .prompt-template-selection-body[data-mode='copy-with-template']
+  .prompt-instruction-set-selection-body[data-mode='copy-with-instruction-set']
     :is(
-      .prompt-template-no-template-option,
+      .prompt-instruction-set-no-instruction-set-option,
       :global(.sidebarPromptTreeSettingsButton),
       :global(.sidebarPromptTreeToggleButton)
     ) {
     cursor: pointer;
   }
 
-  .prompt-template-no-template-panel {
+  .prompt-instruction-set-no-instruction-set-panel {
     margin-bottom: 15px;
   }
 
-  .prompt-template-no-template-option {
+  .prompt-instruction-set-no-instruction-set-option {
     align-items: center;
     border: 1px solid var(--ui-neutral-normal-border);
     border-radius: var(--cthulhu-ui-radius-control);
@@ -582,59 +582,59 @@
     width: 100%;
   }
 
-  .prompt-template-no-template-option:hover {
+  .prompt-instruction-set-no-instruction-set-option:hover {
     background: var(--ui-neutral-subtle-action-hover-fill);
     color: var(--ui-normal-text);
   }
 
   /* Choosing the selected option again does nothing, so it keeps the brighter accent fill while hovered. */
-  .prompt-template-no-template-option[data-row-state='active'] {
+  .prompt-instruction-set-no-instruction-set-option[data-row-state='active'] {
     background: var(--ui-accent-action-hover-fill);
     border-color: var(--ui-accent-muted-border);
     color: var(--ui-normal-text);
   }
 
-  .prompt-template-no-template-option :global(.prompt-template-no-template-icon) {
+  .prompt-instruction-set-no-instruction-set-option :global(.prompt-instruction-set-no-instruction-set-icon) {
     color: var(--ui-normal-text);
   }
 
-  .prompt-template-no-template-copy {
+  .prompt-instruction-set-no-instruction-set-copy {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  .prompt-template-no-template-copy strong {
+  .prompt-instruction-set-no-instruction-set-copy strong {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-template-no-template-copy small {
+  .prompt-instruction-set-no-instruction-set-copy small {
     color: var(--ui-muted-text);
   }
 
-  .prompt-template-tree-label {
+  .prompt-instruction-set-tree-label {
     align-items: flex-end;
     display: flex;
     justify-content: space-between;
     padding: 0 3px 8px;
   }
 
-  .prompt-template-tree-label > span:first-child {
+  .prompt-instruction-set-tree-label > span:first-child {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-template-tree-label span:last-child:not(:first-child) {
+  .prompt-instruction-set-tree-label span:last-child:not(:first-child) {
     color: var(--ui-muted-text);
   }
 
-  .prompt-template-selection-tree {
-    height: min(var(--template-tree-content-height), 470px, calc(100vh - 295px));
+  .prompt-instruction-set-selection-tree {
+    height: min(var(--instruction-set-tree-content-height), 470px, calc(100vh - 295px));
     width: 100%;
   }
 
-  .prompt-template-base-collection-header {
+  .prompt-instruction-set-base-collection-header {
     align-items: center;
     background: var(--ui-card-normal-surface);
     border: 1px solid var(--ui-card-nested-border);
@@ -646,39 +646,39 @@
     padding: 7px 12px;
   }
 
-  .prompt-template-base-collection-copy {
+  .prompt-instruction-set-base-collection-copy {
     display: grid;
     flex: 1 1 auto;
     gap: 1px;
     min-width: 0;
   }
 
-  .prompt-template-base-collection-name {
+  .prompt-instruction-set-base-collection-name {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-template-base-collection-count {
+  .prompt-instruction-set-base-collection-count {
     color: var(--ui-muted-text);
   }
 
-  .prompt-template-base-collection-header-spacer,
-  .prompt-template-base-collection-content-row {
+  .prompt-instruction-set-base-collection-header-spacer,
+  .prompt-instruction-set-base-collection-content-row {
     background: var(--ui-card-solid-surface);
     border-left: 1px solid var(--ui-card-nested-border);
     border-right: 1px solid var(--ui-card-nested-border);
   }
 
-  .prompt-template-base-collection-header-spacer {
+  .prompt-instruction-set-base-collection-header-spacer {
     height: 6px;
   }
 
-  .prompt-template-base-collection-content-row {
+  .prompt-instruction-set-base-collection-content-row {
     height: 32px;
     padding-inline: 5px;
   }
 
-  .prompt-template-base-collection-footer {
+  .prompt-instruction-set-base-collection-footer {
     background: var(--ui-card-solid-surface);
     border: 1px solid var(--ui-card-nested-border);
     border-radius: 0 0 var(--cthulhu-ui-radius-card) var(--cthulhu-ui-radius-card);

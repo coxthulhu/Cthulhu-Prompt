@@ -5,7 +5,7 @@
   import { noteEditorMeasuredHeight } from '@renderer/data/UiState/cache/NoteEditorUiCache.svelte.ts'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
   import { getAttachedNoteSectionHeight, getNoteSizingWithPrompt, getPromptSizingWithNote, type AttachedNoteLayout } from '../prompt-editor/attachedNoteSizing'
-  import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+  import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
   import { emptyCollectionMessage, createFirstItemMessage } from '@renderer/common/emptyStateText'
   import {
     type PromptCollection,
@@ -22,7 +22,7 @@
     type PromptContentStatus
   } from '@shared/domain/prompt/Prompt'
   import PromptEditor from '../prompt-editor/PromptEditor.svelte'
-  import PromptTemplateEditor from '../prompt-editor/PromptTemplateEditor.svelte'
+  import PromptInstructionSetEditor from '../prompt-editor/PromptInstructionSetEditor.svelte'
   import NoteEditor from '../prompt-editor/NoteEditor.svelte'
   import PromptCopyWorkflow from '../prompt-editor/PromptCopyWorkflow.svelte'
   import {
@@ -33,7 +33,7 @@
     getMonacoHeightFromRowPx,
     getPromptEditorTitleAreaWidthPx,
     getRowHeightPx,
-    PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX,
+    PROMPT_INSTRUCTION_SET_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX,
     type PromptEditorSizingConfig
   } from '../prompt-editor/promptEditorSizing'
   import PromptDivider from '../prompt-editor/PromptDivider.svelte'
@@ -140,7 +140,7 @@
     contentKind: PromptCollectionKind
     promptEditorSizingConfig: PromptEditorSizingConfig
     promptDraftById: Record<string, MarkdownContentDraftRecord>
-    promptTemplateTextById: Record<string, string>
+    promptInstructionSetTextById: Record<string, string>
     promptMetadataByPromptId: Record<string, PromptMetadata>
     promptCollections: PromptCollection[]
     categories: Category[]
@@ -165,7 +165,7 @@
     onDeletePrompt: (target: PromptCollectionPromptTarget) => void
     onDeletePromptCollection: (promptCollectionId: string) => void
     onSetPromptStatus: (promptId: string, status: PromptContentStatus) => void
-    /** Opens one prompt or template in the single-prompt editor. */
+    /** Opens one prompt or instruction set in the single-prompt editor. */
     onOpenPrompt: (promptId: string) => void
     canMovePrompt: (target: PromptCollectionPromptTarget, direction: 'up' | 'down') => boolean
     onMovePromptUp: (target: PromptCollectionPromptTarget) => Promise<boolean>
@@ -196,7 +196,7 @@
     screenCollectionId,
     promptEditorSizingConfig,
     promptDraftById,
-    promptTemplateTextById,
+    promptInstructionSetTextById,
     promptMetadataByPromptId,
     promptCollections,
     categories,
@@ -307,7 +307,7 @@
     }
   }
   let viewportMetrics = $state<VirtualWindowViewportMetrics | null>(null)
-  /** Template selection and copy confirmation shared with the single-prompt editor. */
+  /** Instruction set selection and copy confirmation shared with the single-prompt editor. */
   let copyWorkflow = $state<PromptCopyWorkflow | null>(null)
   const promptDividerDroppableState = createDroppableStateRegistry<string>()
   /** Category-only divider target state keyed by virtual row ID. */
@@ -320,15 +320,15 @@
     status: PromptStatus.Todo,
     finalizedAt: null
   }
-  const isTemplateCollection = $derived(contentKind === 'template')
-  /** Compact title-layout breakpoint for one entry; notes use the template breakpoint. */
+  const isInstructionSetCollection = $derived(contentKind === 'instructionSet')
+  /** Compact title-layout breakpoint for one entry; notes use the instruction set breakpoint. */
   const getCompactLayoutMaxWidthPx = (promptId: string): number | undefined =>
-    isTemplateCollection || promptDraftById[promptId]!.isNote ? PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX : undefined
-  /** Template parameter bar height for one entry; prompts and notes have none. */
+    isInstructionSetCollection || promptDraftById[promptId]!.isNote ? PROMPT_INSTRUCTION_SET_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX : undefined
+  /** Instruction set parameter bar height for one entry; prompts and notes have none. */
   const getSubtitleBarHeightPx = (promptId: string): number =>
-    isTemplateCollection && !promptDraftById[promptId]!.isNote ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+    isInstructionSetCollection && !promptDraftById[promptId]!.isNote ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   const ContentEditorRow = $derived(
-    isTemplateCollection ? PromptTemplateEditor : PromptEditor
+    isInstructionSetCollection ? PromptInstructionSetEditor : PromptEditor
   )
   const promptCollectionById = $derived.by(
     () =>
@@ -690,7 +690,7 @@
       (entryId) => {
         /** Loaded status used to count only this group's prompts. */
         const status = promptMetadataByPromptId[entryId]?.status
-        return isTemplateCollection || (status !== undefined && getPromptStatusFolderDefinition(status).id === screenMode)
+        return isInstructionSetCollection || (status !== undefined && getPromptStatusFolderDefinition(status).id === screenMode)
       }
     ).length
   }
@@ -767,7 +767,7 @@
         contentKind,
         isFinalMode
           ? finalModeDefinition!.label
-          : isTemplateCollection
+          : isInstructionSetCollection
             ? undefined
             : PROMPT_STATUS_FOLDER_REGISTRY[screenMode].label
       )}
@@ -900,7 +900,7 @@
     categoryId: row.categoryId,
     promptId: row.promptId
   }}
-  <!-- Standalone notes share the row and omit copying and template selection. -->
+  <!-- Standalone notes share the row and omit copying and instruction set selection. -->
   {@const isNoteRow = promptDraftById[row.promptId]!.isNote === true}
   {@const RowEditor = isNoteRow ? NoteEditor : ContentEditorRow}
   <PromptCollectionSectionRow {rowHeightPx} indentLevel={row.indentLevel}>
@@ -916,11 +916,11 @@
         fallbackTitle: promptDraftById[row.promptId]!.fallbackTitle,
         modifiedAt: promptDraftById[row.promptId]!.modifiedAt,
         text: promptDraftById[row.promptId]!.text,
-        ...(promptDraftById[row.promptId]!.templateName
-          ? { templateName: promptDraftById[row.promptId]!.templateName }
+        ...(promptDraftById[row.promptId]!.instructionSetName
+          ? { instructionSetName: promptDraftById[row.promptId]!.instructionSetName }
           : {}),
-        ...(promptDraftById[row.promptId]!.templateState
-          ? { templateState: promptDraftById[row.promptId]!.templateState }
+        ...(promptDraftById[row.promptId]!.instructionSetState
+          ? { instructionSetState: promptDraftById[row.promptId]!.instructionSetState }
           : {}),
         isEdited: promptDraftById[row.promptId]!.isEdited
       }}
@@ -933,7 +933,7 @@
       {shouldDehydrate}
       {overlayRowElement}
       {onHydrationChange}
-      copyTemplateTexts={copyWorkflow?.getCopyTemplateTexts(promptDraftById[row.promptId]!.templates) ?? []}
+      copyInstructionSetTexts={copyWorkflow?.getCopyInstructionSetTexts(promptDraftById[row.promptId]!.instructionSets) ?? []}
       {screenMode}
       status={promptMetadata.status}
       finalizedAt={promptMetadata.finalizedAt}
@@ -943,18 +943,18 @@
       onDelete={() => onDeletePrompt(promptTarget)}
       onInteraction={() => onPromptInteraction(promptTarget)}
       onOpen={() => onOpenPrompt(row.promptId)}
-      onArchive={() => onSetPromptStatus(row.promptId, isTemplateCollection ? PromptTemplateStatus.Archived : PromptStatus.Archived)}
-      onRestore={contentKind !== 'prompt' && promptMetadata.status === PromptTemplateStatus.Archived
-        ? () => onSetPromptStatus(row.promptId, PromptTemplateStatus.Active)
+      onArchive={() => onSetPromptStatus(row.promptId, isInstructionSetCollection ? PromptInstructionSetStatus.Archived : PromptStatus.Archived)}
+      onRestore={contentKind !== 'prompt' && promptMetadata.status === PromptInstructionSetStatus.Archived
+        ? () => onSetPromptStatus(row.promptId, PromptInstructionSetStatus.Active)
         : undefined}
-      onTemplateSelect={isTemplateCollection || isNoteRow
+      onInstructionSetSelect={isInstructionSetCollection || isNoteRow
         ? undefined
-        : () => copyWorkflow?.openTemplateSelection(row.promptId, 'set-template')}
-      onCopyWithTemplate={isTemplateCollection || isNoteRow
+        : () => copyWorkflow?.openInstructionSetSelection(row.promptId, 'set-instruction-set')}
+      onCopyWithInstructionSet={isInstructionSetCollection || isNoteRow
         ? undefined
-        : () => copyWorkflow!.openTemplateSelection(row.promptId, 'copy-with-template')}
-      onCopySuccess={isTemplateCollection || isNoteRow ? undefined : () => copyWorkflow?.handlePromptCopySuccess(row.promptId)}
-      onBeforeCopy={isTemplateCollection || isNoteRow ? undefined : () => copyWorkflow!.confirmPromptCopy(row.promptId)}
+        : () => copyWorkflow!.openInstructionSetSelection(row.promptId, 'copy-with-instruction-set')}
+      onCopySuccess={isInstructionSetCollection || isNoteRow ? undefined : () => copyWorkflow?.handlePromptCopySuccess(row.promptId)}
+      onBeforeCopy={isInstructionSetCollection || isNoteRow ? undefined : () => copyWorkflow!.confirmPromptCopy(row.promptId)}
       onStatusChange={contentKind !== 'prompt' ? undefined : (status) => {
         onSetPromptStatus(row.promptId, status)
       }}
@@ -978,7 +978,7 @@
   {libraryId}
   {contentKind}
   {promptDraftById}
-  {promptTemplateTextById}
+  {promptInstructionSetTextById}
   getStatus={(promptId) => (promptMetadataByPromptId[promptId] ?? todoPromptMetadata).status}
   {onSetPromptStatus}
 />

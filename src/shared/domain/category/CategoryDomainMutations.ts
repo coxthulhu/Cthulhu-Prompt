@@ -315,9 +315,9 @@ const collectCategoryDeletionTargets = (
       addUniqueTarget(targets, { entityType: 'prompt', id: prompt.id })
     }
   }
-  for (const promptTemplate of state.getAll('promptTemplate')) {
-    if (promptTemplate.category === categoryId) {
-      addUniqueTarget(targets, { entityType: 'promptTemplate', id: promptTemplate.id })
+  for (const promptInstructionSet of state.getAll('promptInstructionSet')) {
+    if (promptInstructionSet.category === categoryId) {
+      addUniqueTarget(targets, { entityType: 'promptInstructionSet', id: promptInstructionSet.id })
     }
   }
   for (const note of state.getAll('note')) {
@@ -498,17 +498,17 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
       }
     })
   }
-  for (const promptTemplate of state.getAll('promptTemplate')) {
+  for (const promptInstructionSet of state.getAll('promptInstructionSet')) {
     if (
-      !promptTemplate.category ||
-      !deletedCategoryIds.includes(promptTemplate.category)
+      !promptInstructionSet.category ||
+      !deletedCategoryIds.includes(promptInstructionSet.category)
     ) {
       continue
     }
     changes.push({
       type: 'update',
-      entityType: 'promptTemplate',
-      id: promptTemplate.id,
+      entityType: 'promptInstructionSet',
+      id: promptInstructionSet.id,
       recipe: (draft) => {
         delete draft.category
         draft.modifiedAt = command.modifiedAt
@@ -614,10 +614,10 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
         }
       })
     }
-    if (target.entityType === 'promptTemplate') {
+    if (target.entityType === 'promptInstructionSet') {
       changes.push({
         type: 'update',
-        entityType: 'promptTemplate',
+        entityType: 'promptInstructionSet',
         id: target.id,
         recipe: (draft) => {
           delete draft.category
@@ -696,7 +696,7 @@ export const planMoveCategoryDomainMutation: DomainPlanner<MoveCategoryDomainCom
   ]
   if (!promptCollection) return createConflict('Category move conflict', targets)
 
-  /** Category order selected by the template collection or prompt status-folder identity. */
+  /** Category order selected by the instruction set collection or prompt status-folder identity. */
   const currentCategoryOrder =
     promptCollection.kind !== 'prompt'
       ? command.statusFolderId === null

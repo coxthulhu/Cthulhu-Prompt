@@ -31,7 +31,7 @@ export const parseSetAttachedNoteVisibleCommand = (value: unknown): AttachedNote
 export const planSetAttachedNoteVisible: DomainPlanner<AttachedNoteUiState> = (state, command) => {
   /** Preference identity remains independent of filenames and collection moves. */
   const id = createAttachedNoteUiStateKey(command.libraryId, command.noteId)
-  /** Current attachment and its referencing prompt or template. */
+  /** Current attachment and its referencing prompt or instruction set. */
   const note = state.get('note', command.noteId)
   /** Owner reference determines membership in the requested library. */
   const attachment = findNoteOwner(state, command.noteId)

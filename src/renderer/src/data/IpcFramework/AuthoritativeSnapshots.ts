@@ -4,13 +4,13 @@ import { deleteNoteClientStates } from '@renderer/data/UiState/client-state/Note
 import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
 import type { DomainEntityType } from '@shared/domain/DomainChanges'
 import { createPromptFull, isPromptFull } from '@shared/domain/prompt/Prompt'
-import { createPromptTemplateFull, isPromptTemplateFull } from '@shared/domain/prompt-template/PromptTemplate'
+import { createPromptInstructionSetFull, isPromptInstructionSetFull } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptClientState } from '@renderer/data/UiState/client-state/PromptClientState'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptTemplateClientState } from '@renderer/data/UiState/client-state/PromptTemplateClientState'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
+import { promptInstructionSetClientState } from '@renderer/data/UiState/client-state/PromptInstructionSetClientState'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
@@ -34,8 +34,8 @@ export const getRendererRevisionCollection = (entityType: DomainEntityType) => {
       return categoryCollection
     case 'prompt':
       return promptsCollection
-    case 'promptTemplate':
-      return promptTemplatesCollection
+    case 'promptInstructionSet':
+      return promptInstructionSetsCollection
     case 'userPersistence':
       return userPersistenceCollection
     case 'libraryUiState':
@@ -52,8 +52,8 @@ const reconcileRendererAuthoritativeSnapshot = (
     if (snapshot.entityType === 'note') deleteNoteClientStates([snapshot.id])
     // Side effect: shared client-state deletes also clear the content's measured editor heights.
     if (snapshot.entityType === 'prompt') promptClientState.deleteClientStates([snapshot.id])
-    if (snapshot.entityType === 'promptTemplate') {
-      promptTemplateClientState.deleteClientStates([snapshot.id])
+    if (snapshot.entityType === 'promptInstructionSet') {
+      promptInstructionSetClientState.deleteClientStates([snapshot.id])
     }
     return
   }
@@ -93,23 +93,23 @@ const reconcileRendererAuthoritativeSnapshot = (
       promptClientState.upsertClientStates([snapshot])
       return
     }
-    case 'promptTemplate': {
-      /** Current renderer template inspected before authoritative text reconciliation. */
-      const currentTemplate = promptTemplatesCollection.get(snapshot.id)
+    case 'promptInstructionSet': {
+      /** Current renderer instruction set inspected before authoritative text reconciliation. */
+      const currentInstructionSet = promptInstructionSetsCollection.get(snapshot.id)
       if (
-        !currentTemplate ||
-        !isPromptTemplateFull(currentTemplate) ||
-        currentTemplate.templateText !== snapshot.data.templateText
+        !currentInstructionSet ||
+        !isPromptInstructionSetFull(currentInstructionSet) ||
+        currentInstructionSet.instructionSetText !== snapshot.data.instructionSetText
       ) {
         clearPromptEditorMeasuredHeight(snapshot.id)
       }
-      /** Full template snapshot normalized for the renderer collection and client state. */
-      const promptTemplateSnapshot = {
+      /** Full instruction set snapshot normalized for the renderer collection and client state. */
+      const promptInstructionSetSnapshot = {
         ...snapshot,
-        data: createPromptTemplateFull(snapshot.data)
+        data: createPromptInstructionSetFull(snapshot.data)
       }
-      promptTemplatesCollection.utils.upsertAuthoritative(promptTemplateSnapshot)
-      promptTemplateClientState.upsertClientStates([snapshot])
+      promptInstructionSetsCollection.utils.upsertAuthoritative(promptInstructionSetSnapshot)
+      promptInstructionSetClientState.upsertClientStates([snapshot])
       return
     }
     case 'userPersistence':

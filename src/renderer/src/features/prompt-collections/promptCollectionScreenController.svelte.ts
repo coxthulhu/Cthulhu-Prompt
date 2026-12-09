@@ -1,10 +1,10 @@
 import { getTabStateContext } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
-import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { getPromptLocation, setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
 import {
   buildNoteDraftRecord,
   buildPromptDraftRecord,
-  buildTemplateDraftRecord,
+  buildInstructionSetDraftRecord,
   type MarkdownContentDraftRecord
 } from '@renderer/features/prompt-editor/markdownContentDraftRecord'
 import type { StandaloneNote } from '@shared/domain/note/Note'
@@ -24,8 +24,8 @@ import {
   type PromptContentStatus
 } from '@shared/domain/prompt/Prompt'
 import {
-  isPromptTemplateFull
-} from '@shared/domain/prompt-template/PromptTemplate'
+  isPromptInstructionSetFull
+} from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import {
   getCategoryOrderCategoryIds,
   type PromptCollection,
@@ -49,8 +49,8 @@ import {
   promptCollectionClientStateCollection
 } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
-import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
+import { promptInstructionSetClientStateCollection } from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { findCollectionProject } from '@shared/domain/library/Project'
 import type { Category } from '@shared/domain/category/Category'
@@ -97,7 +97,7 @@ import {
 } from './promptCollectionScreenMode'
 import { getPromptStatusGroupCounts } from './promptStatusGroups'
 import { createPromptInCollection } from './createPromptInCollection'
-import { createPromptTemplateInCollection } from './createPromptTemplateInCollection'
+import { createPromptInstructionSetInCollection } from './createPromptInstructionSetInCollection'
 import { createStandaloneNote } from '@renderer/data/Mutations/NoteMutations'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import {
@@ -171,8 +171,8 @@ export const createPromptCollectionScreenController = ({
   const promptCollectionQuery = liveCollections.promptCollections
   const promptClientStateQuery = liveCollections.promptClientStates
   const promptQuery = liveCollections.prompts
-  const promptTemplateQuery = liveCollections.promptTemplates
-  const promptTemplateClientStateQuery = liveCollections.promptTemplateClientStates
+  const promptInstructionSetQuery = liveCollections.promptInstructionSets
+  const promptInstructionSetClientStateQuery = liveCollections.promptInstructionSetClientStates
   const promptCollectionClientStateQuery = liveCollections.promptCollectionClientStates
   const categoryQuery = liveCollections.categories
   const noteQuery = liveCollections.notes
@@ -190,20 +190,20 @@ export const createPromptCollectionScreenController = ({
   const contentKind = $derived<PromptCollectionKind>(
     screenCollection?.kind ?? 'prompt'
   )
-  const isTemplateCollection = $derived(contentKind === 'template')
+  const isInstructionSetCollection = $derived(contentKind === 'instructionSet')
   /** Session-latched prompt edit markers indexed by authoritative prompt ID. */
   const promptEditedById = $derived.by<Record<string, boolean>>(() =>
     Object.fromEntries(
       promptClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
     )
   )
-  /** Session-latched template edit markers indexed by authoritative template ID. */
-  const promptTemplateEditedById = $derived.by<Record<string, boolean>>(() =>
+  /** Session-latched instruction set edit markers indexed by authoritative instruction set ID. */
+  const promptInstructionSetEditedById = $derived.by<Record<string, boolean>>(() =>
     Object.fromEntries(
-      promptTemplateClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
+      promptInstructionSetClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
     )
   )
-  /** Standalone notes indexed by ID; they render as entries beside prompts and templates. */
+  /** Standalone notes indexed by ID; they render as entries beside prompts and instruction sets. */
   const standaloneNoteById = $derived.by<Record<string, StandaloneNote>>(() =>
     Object.fromEntries(noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [[note.id, note]] : []))
   )
@@ -211,20 +211,20 @@ export const createPromptCollectionScreenController = ({
   const noteEditedById = $derived.by<Record<string, boolean>>(() =>
     Object.fromEntries(noteClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited]))
   )
-  /** Canonical prompt-template titles used to label prompt template selections. */
-  const templateTitleById = $derived.by(() =>
+  /** Canonical instruction set titles used to label instruction set selections. */
+  const instructionSetTitleById = $derived.by(() =>
     Object.fromEntries(
-      promptTemplateQuery.data.map((template) => [
-        template.id,
-        getPromptTitleText(template)
+      promptInstructionSetQuery.data.map((instructionSet) => [
+        instructionSet.id,
+        getPromptTitleText(instructionSet)
       ])
     )
   )
-  /** Canonical full template text used when applying selected prompt templates. */
-  const promptTemplateTextById = $derived.by<Record<string, string>>(() =>
+  /** Canonical full instruction set text used when applying selected instruction sets. */
+  const promptInstructionSetTextById = $derived.by<Record<string, string>>(() =>
     Object.fromEntries(
-      promptTemplateQuery.data.flatMap((template) =>
-        isPromptTemplateFull(template) ? [[template.id, template.templateText]] : []
+      promptInstructionSetQuery.data.flatMap((instructionSet) =>
+        isPromptInstructionSetFull(instructionSet) ? [[instructionSet.id, instructionSet.instructionSetText]] : []
       )
     )
   )
@@ -234,11 +234,11 @@ export const createPromptCollectionScreenController = ({
     const noteDrafts = Object.values(standaloneNoteById).map((note) =>
       [note.id, buildNoteDraftRecord(note, noteEditedById[note.id] ?? false)] as const
     )
-    if (!isTemplateCollection) {
+    if (!isInstructionSetCollection) {
       return Object.fromEntries([
         ...promptQuery.data.flatMap((prompt) =>
           isPromptFull(prompt)
-            ? [[prompt.id, buildPromptDraftRecord(prompt, templateTitleById, promptEditedById[prompt.id] ?? false)] as const]
+            ? [[prompt.id, buildPromptDraftRecord(prompt, instructionSetTitleById, promptEditedById[prompt.id] ?? false)] as const]
             : []
         ),
         ...noteDrafts
@@ -246,9 +246,9 @@ export const createPromptCollectionScreenController = ({
     }
 
     return Object.fromEntries([
-      ...promptTemplateQuery.data.flatMap((template) =>
-        isPromptTemplateFull(template)
-          ? [[template.id, buildTemplateDraftRecord(template, promptTemplateEditedById[template.id] ?? false)] as const]
+      ...promptInstructionSetQuery.data.flatMap((instructionSet) =>
+        isPromptInstructionSetFull(instructionSet)
+          ? [[instructionSet.id, buildInstructionSetDraftRecord(instructionSet, promptInstructionSetEditedById[instructionSet.id] ?? false)] as const]
           : []
       ),
       ...noteDrafts
@@ -265,8 +265,8 @@ export const createPromptCollectionScreenController = ({
     }
     return promptsById
   })
-  const templateById = $derived.by(() =>
-    Object.fromEntries(promptTemplateQuery.data.map((template) => [template.id, template]))
+  const instructionSetById = $derived.by(() =>
+    Object.fromEntries(promptInstructionSetQuery.data.map((instructionSet) => [instructionSet.id, instructionSet]))
   )
   const promptCollectionClientStateById = $derived.by(() => {
     const clientStateById: Record<string, PromptCollectionClientStateRecord> = {}
@@ -299,13 +299,13 @@ export const createPromptCollectionScreenController = ({
   )
   /** Counts for every registered workflow shown in the collection filter, including standalone notes. */
   const statusGroupCounts = $derived(getPromptStatusGroupCounts(screenCollection, [
-    ...(isTemplateCollection ? promptTemplateQuery.data.map((template) => ({ ...template, status: template.status ?? PromptTemplateStatus.Active })) : promptQuery.data),
+    ...(isInstructionSetCollection ? promptInstructionSetQuery.data.map((instructionSet) => ({ ...instructionSet, status: instructionSet.status ?? PromptInstructionSetStatus.Active })) : promptQuery.data),
     ...Object.values(standaloneNoteById)
   ]))
   /** Finalized prompts and notes in the selected group, ordered by finalization time. */
   const selectedFinalizedPrompts = $derived.by(() => {
     if (!screenCollection || !isFinalMode) return []
-    return collectFinalizedPrompts(screenCollection, screenMode, { ...(isTemplateCollection ? templateById : promptById), ...standaloneNoteById })
+    return collectFinalizedPrompts(screenCollection, screenMode, { ...(isInstructionSetCollection ? instructionSetById : promptById), ...standaloneNoteById })
   })
   /** Newest-first prompt IDs for the currently selected final status. */
   const orderedFinalizedPromptIds = $derived(
@@ -388,8 +388,8 @@ export const createPromptCollectionScreenController = ({
 
   /** Loaded entries, including standalone notes, eligible for the selected category-ordered workflow. */
   const orderedScreenEntryIds = $derived([
-    ...(isTemplateCollection
-      ? promptTemplateQuery.data.map((template) => template.id)
+    ...(isInstructionSetCollection
+      ? promptInstructionSetQuery.data.map((instructionSet) => instructionSet.id)
       : promptQuery.data.flatMap((prompt) =>
           getPromptStatusFolderDefinition(prompt.status).id === screenMode ? [prompt.id] : []
         )),
@@ -440,11 +440,11 @@ export const createPromptCollectionScreenController = ({
         finalizedAt: prompt.finalizedAt ?? null
       }
     }
-    if (isTemplateCollection) {
-      for (const template of promptTemplateQuery.data) {
-        metadataById[template.id] = {
-          status: template.status ?? PromptTemplateStatus.Active,
-          finalizedAt: template.finalizedAt ?? null
+    if (isInstructionSetCollection) {
+      for (const instructionSet of promptInstructionSetQuery.data) {
+        metadataById[instructionSet.id] = {
+          status: instructionSet.status ?? PromptInstructionSetStatus.Active,
+          finalizedAt: instructionSet.finalizedAt ?? null
         }
       }
     }
@@ -818,12 +818,12 @@ export const createPromptCollectionScreenController = ({
     }
 
     for (const promptId of getMarkdownContentIds(cachedPromptCollection)) {
-      if (cachedPromptCollection.kind === 'template') {
-        const template = promptTemplatesCollection.get(promptId)
+      if (cachedPromptCollection.kind === 'instructionSet') {
+        const instructionSet = promptInstructionSetsCollection.get(promptId)
         if (
-          !promptTemplateClientStateCollection.get(promptId) ||
-          !template ||
-          !isPromptTemplateFull(template)
+          !promptInstructionSetClientStateCollection.get(promptId) ||
+          !instructionSet ||
+          !isPromptInstructionSetFull(instructionSet)
         ) {
           return false
         }
@@ -1060,13 +1060,13 @@ export const createPromptCollectionScreenController = ({
       const persistence = createStandaloneNote(rowOwnerCollection.id, screenMode, target.categoryId, target.previousEntryId, noteId)
       selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, noteId)
       await runIpcBestEffort(() => persistence)
-    } else if (isTemplateCollection) {
-      const creation = createPromptTemplateInCollection(
+    } else if (isInstructionSetCollection) {
+      const creation = createPromptInstructionSetInCollection(
         rowOwnerCollection.id,
         target.previousEntryId,
         target.categoryId
       )
-      selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, creation.templateId)
+      selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, creation.instructionSetId)
       await runIpcBestEffort(() => creation.persistence)
     } else {
       const creation = createPromptInCollection(
@@ -1226,7 +1226,7 @@ export const createPromptCollectionScreenController = ({
       ? null
       : (categories.find((category) => category.id === breadcrumbCategoryId) ?? null)
   )
-  /** Fixed status-group or template label shown before the current category. */
+  /** Fixed status-group or instruction set label shown before the current category. */
   const headerGroupLabel = $derived(
     PROMPT_STATUS_FOLDER_REGISTRY[screenMode].label
   )
@@ -1398,8 +1398,8 @@ export const createPromptCollectionScreenController = ({
     get promptDraftById(): Record<string, MarkdownContentDraftRecord> {
       return contentDraftById
     },
-    get promptTemplateTextById(): Record<string, string> {
-      return promptTemplateTextById
+    get promptInstructionSetTextById(): Record<string, string> {
+      return promptInstructionSetTextById
     },
     get promptMetadataByPromptId(): Record<string, PromptMetadata> {
       return promptMetadataByPromptId
@@ -1425,7 +1425,7 @@ export const createPromptCollectionScreenController = ({
     get activeHeaderRowId(): 'prompt-header' {
       return activeHeaderRowId
     },
-    /** Fixed breadcrumb label for the selected status group or templates. */
+    /** Fixed breadcrumb label for the selected status group or instruction sets. */
     get headerGroupLabel(): string {
       return headerGroupLabel
     },

@@ -1,9 +1,9 @@
-import { NO_TEMPLATE_LABEL, TEMPLATE_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
-import type { PromptFull, PromptTemplateReference } from '@shared/domain/prompt/Prompt'
-import type { PromptTemplateFull } from '@shared/domain/prompt-template/PromptTemplate'
+import { NO_INSTRUCTION_SET_LABEL, INSTRUCTION_SET_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
+import type { PromptFull, PromptInstructionSetReference } from '@shared/domain/prompt/Prompt'
+import type { PromptInstructionSetFull } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import type { StandaloneNote } from '@shared/domain/note/Note'
 
-/** Editor view model for one full prompt, template, or standalone note, shared by the collection and single-prompt screens. */
+/** Editor view model for one full prompt, instruction set, or standalone note, shared by the collection and single-prompt screens. */
 export type MarkdownContentDraftRecord = {
   id: string
   /** Marks a standalone note, whose text is its note body. */
@@ -14,25 +14,25 @@ export type MarkdownContentDraftRecord = {
   fallbackTitle: string
   modifiedAt: string
   text: string
-  templates?: PromptTemplateReference[] | null
-  templateName?: string
-  templateState?: 'not-selected' | 'no-template' | 'selected'
+  instructionSets?: PromptInstructionSetReference[] | null
+  instructionSetName?: string
+  instructionSetState?: 'not-selected' | 'no-instruction-set' | 'selected'
   isEdited: boolean
 }
 
-/** Projects a full prompt with its resolved template label and session edit marker. */
+/** Projects a full prompt with its resolved instruction set label and session edit marker. */
 export const buildPromptDraftRecord = (
   prompt: PromptFull,
-  templateTitleById: Record<string, string>,
+  instructionSetTitleById: Record<string, string>,
   isEdited: boolean
 ): MarkdownContentDraftRecord => {
-  // Resolved names drive both the compact label and its additional-template count.
-  const templateNames = (prompt.templates ?? []).flatMap((template) => {
-    const title = templateTitleById[template.id]
+  // Resolved names drive both the compact label and its additional-instruction-set count.
+  const instructionSetNames = (prompt.instructionSets ?? []).flatMap((instructionSet) => {
+    const title = instructionSetTitleById[instructionSet.id]
     return title === undefined ? [] : [title]
   })
-  // Missing references are skipped so the first available template names the selection.
-  const templateName = templateNames[0]
+  // Missing references are skipped so the first available instruction set names the selection.
+  const instructionSetName = instructionSetNames[0]
   return {
     id: prompt.id,
     attachedNoteId: prompt.attachedNoteId,
@@ -40,21 +40,21 @@ export const buildPromptDraftRecord = (
     fallbackTitle: prompt.fallbackTitle,
     modifiedAt: prompt.modifiedAt,
     text: prompt.promptText,
-    ...(prompt.templates !== undefined ? { templates: prompt.templates } : {}),
-    templateName:
-      prompt.templates === undefined
-        ? TEMPLATE_NOT_SELECTED_LABEL
-        : templateName === undefined
-          ? NO_TEMPLATE_LABEL
-          : templateNames.length > 1
-            ? `${templateName} + ${templateNames.length - 1} More`
-            : templateName,
-    // Missing template ids use the same indicator treatment as No Template.
-    templateState:
-      prompt.templates === undefined
+    ...(prompt.instructionSets !== undefined ? { instructionSets: prompt.instructionSets } : {}),
+    instructionSetName:
+      prompt.instructionSets === undefined
+        ? INSTRUCTION_SET_NOT_SELECTED_LABEL
+        : instructionSetName === undefined
+          ? NO_INSTRUCTION_SET_LABEL
+          : instructionSetNames.length > 1
+            ? `${instructionSetName} + ${instructionSetNames.length - 1} More`
+            : instructionSetName,
+    // Missing instruction set ids use the same indicator treatment as No Instruction Set.
+    instructionSetState:
+      prompt.instructionSets === undefined
         ? 'not-selected'
-        : templateName === undefined
-          ? 'no-template'
+        : instructionSetName === undefined
+          ? 'no-instruction-set'
           : 'selected',
     isEdited
   }
@@ -71,16 +71,16 @@ export const buildNoteDraftRecord = (note: StandaloneNote, isEdited: boolean): M
   isEdited
 })
 
-/** Projects a full template with its session edit marker. */
-export const buildTemplateDraftRecord = (
-  template: PromptTemplateFull,
+/** Projects a full instruction set with its session edit marker. */
+export const buildInstructionSetDraftRecord = (
+  instructionSet: PromptInstructionSetFull,
   isEdited: boolean
 ): MarkdownContentDraftRecord => ({
-  id: template.id,
-  attachedNoteId: template.attachedNoteId,
-  title: template.title,
-  fallbackTitle: template.fallbackTitle,
-  modifiedAt: template.modifiedAt,
-  text: template.templateText,
+  id: instructionSet.id,
+  attachedNoteId: instructionSet.attachedNoteId,
+  title: instructionSet.title,
+  fallbackTitle: instructionSet.fallbackTitle,
+  modifiedAt: instructionSet.modifiedAt,
+  text: instructionSet.instructionSetText,
   isEdited
 })

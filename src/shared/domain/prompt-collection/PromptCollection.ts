@@ -1,6 +1,6 @@
 import type { PromptContentStatus, PromptPersisted } from '@shared/domain/prompt/Prompt'
-import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
-import { removeEntry, type PromptEntryRef, type PromptTemplateEntryRef, type NoteEntryRef } from '@shared/domain/OrderContainer'
+import type { PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { removeEntry, type PromptEntryRef, type PromptInstructionSetEntryRef, type NoteEntryRef } from '@shared/domain/OrderContainer'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
 import {
@@ -11,23 +11,23 @@ import {
 } from '@shared/domain/prompt/Prompt'
 
 /** The collection owns the workflow, independently of the stored editor record. */
-export type PromptCollectionKind = 'prompt' | 'template' | 'routine'
+export type PromptCollectionKind = 'prompt' | 'instructionSet' | 'routine'
 
 /** Starter collections in their initial project and tab order. */
-export const STARTER_COLLECTION_KINDS = ['prompt', 'routine', 'template'] as const
+export const STARTER_COLLECTION_KINDS = ['prompt', 'routine', 'instructionSet'] as const
 
-/** Routines share task prompt records and template references. */
-export type PromptCollectionContentKind = 'prompt' | 'template'
+/** Routines share task prompt records and instruction set references. */
+export type PromptCollectionContentKind = 'prompt' | 'instructionSet'
 
 /** Resolves the record kind in category order and content storage. */
 export const getCollectionContentKind = (kind: PromptCollectionKind): PromptCollectionContentKind =>
-  kind === 'template' ? 'template' : 'prompt'
+  kind === 'instructionSet' ? 'instructionSet' : 'prompt'
 
 /** Singular noun used for content actions and collection summaries. */
-export const collectionItemLabel = { prompt: 'Task', template: 'Template', routine: 'Routine' } as const
+export const collectionItemLabel = { prompt: 'Task', instructionSet: 'Instruction Set', routine: 'Routine' } as const
 
 /** A collection member, identified by its record kind and ID in every status. */
-export type CollectionContentEntry = PromptEntryRef | PromptTemplateEntryRef | NoteEntryRef
+export type CollectionContentEntry = PromptEntryRef | PromptInstructionSetEntryRef | NoteEntryRef
 
 /** One category and its ordered active content references. */
 export type CategoryOrderGroup = {
@@ -275,14 +275,14 @@ export interface PromptContentCollection extends PromptCollectionBase {
   statusFolders: PromptStatusFolderLayouts
 }
 
-export interface PromptTemplateCollection extends PromptCollectionBase {
-  kind: 'template'
-  settings: PromptTemplateCollectionSettings
-  /** Shared layouts; templates expose only Active and Archived. */
+export interface PromptInstructionSetCollection extends PromptCollectionBase {
+  kind: 'instructionSet'
+  settings: PromptInstructionSetCollectionSettings
+  /** Shared layouts; instruction sets expose only Active and Archived. */
   statusFolders: PromptStatusFolderLayouts
 }
 
-export type PromptCollection = PromptContentCollection | PromptTemplateCollection
+export type PromptCollection = PromptContentCollection | PromptInstructionSetCollection
 
 /** Returns every independently ordered category layout owned by one collection. */
 export const getPromptCollectionCategoryOrders = (promptCollection: PromptCollection): CategoryOrder[] =>
@@ -305,7 +305,7 @@ export type PromptCollectionSettingsField = (typeof PROMPT_COLLECTION_SETTINGS_F
 
 export type PromptCollectionSettings = Record<PromptCollectionSettingsField, string | null>
 
-export type PromptTemplateCollectionSettings = PromptCollectionSettings
+export type PromptInstructionSetCollectionSettings = PromptCollectionSettings
 
 export type PromptCollectionSettingsFieldMetadata = {
   field: PromptCollectionSettingsField
@@ -364,7 +364,7 @@ export type LoadPromptCollectionInitialResult = IpcResult<{
   prompts: Array<RevisionEnvelope<PromptPersisted>>
   /** Full notes available independently of owner editor hydration. */
   notes: Array<RevisionEnvelope<import('@shared/domain/note/Note').Note>>
-  promptTemplates: Array<RevisionEnvelope<PromptTemplatePersisted>>
+  promptInstructionSets: Array<RevisionEnvelope<PromptInstructionSetPersisted>>
   /** Visibility preferences independent of owner editor hydration. */
   attachedNoteUiStates: Array<RevisionEnvelope<import('@shared/domain/ui-state/AttachedNoteUiState').AttachedNoteUiState>>
 }>

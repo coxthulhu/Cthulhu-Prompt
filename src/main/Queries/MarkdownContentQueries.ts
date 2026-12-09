@@ -2,35 +2,35 @@ import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownC
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { PromptPersisted } from '@shared/domain/prompt/Prompt'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
+import type { PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import {
   buildPromptSnapshot,
-  buildPromptTemplateSnapshot,
+  buildPromptInstructionSetSnapshot,
   getLoadedPromptEntries,
-  getLoadedPromptTemplateEntries
+  getLoadedPromptInstructionSetEntries
 } from '../Data/DataSnapshotHelpers'
 
 export const loadPromptCollectionMarkdownContents = (
   promptCollections: Array<RevisionEnvelope<PromptCollection>>
 ): {
   promptIds: string[]
-  promptTemplateIds: string[]
+  promptInstructionSetIds: string[]
   prompts: Array<RevisionEnvelope<PromptPersisted>>
-  promptTemplates: Array<RevisionEnvelope<PromptTemplatePersisted>>
+  promptInstructionSets: Array<RevisionEnvelope<PromptInstructionSetPersisted>>
 } => {
   const promptIds = promptCollections.flatMap((collection) =>
     getMarkdownContentIds(collection.data, 'prompt')
   )
-  const promptTemplateIds = promptCollections.flatMap((collection) =>
-    getMarkdownContentIds(collection.data, 'template')
+  const promptInstructionSetIds = promptCollections.flatMap((collection) =>
+    getMarkdownContentIds(collection.data, 'instructionSet')
   )
   const prompts = getLoadedPromptEntries(promptIds).map(buildPromptSnapshot)
   return {
     promptIds: prompts.map((prompt) => prompt.id),
-    promptTemplateIds,
+    promptInstructionSetIds,
     prompts,
-    promptTemplates: getLoadedPromptTemplateEntries(promptTemplateIds).map(
-      buildPromptTemplateSnapshot
+    promptInstructionSets: getLoadedPromptInstructionSetEntries(promptInstructionSetIds).map(
+      buildPromptInstructionSetSnapshot
     )
   }
 }

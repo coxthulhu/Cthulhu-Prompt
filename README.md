@@ -11,7 +11,7 @@ Cthulhu Prompt is a lightweight prompt editor and organizer that helps you write
 - Runs locally and quickly without any cloud or internet requirements.
 - Saves each library locally in its own SQLite database.
 - A simple interface with good performance. No elements flashing or popping in!
-- Works with any agentic interface - Just hit the copy button to get your templated prompt in your clipboard.
+- Works with any agentic interface - Just hit the copy button to get your prompt and its instruction set in your clipboard.
 
 ## Getting Started
 
@@ -26,11 +26,11 @@ If Windows SmartScreen shows "Windows protected your PC" the first time you run 
 
 ### Your First Prompt
 
-The first time you start Cthulhu Prompt, it creates a **Default Library** with example content and opens the **Welcome** guide. The library's three collections, **My Tasks**, **My Routines**, and **My Templates**, open in tabs at the top of the window.
+The first time you start Cthulhu Prompt, it creates a **Default Library** with example content and opens the **Welcome** guide. The library's three collections, **My Tasks**, **My Routines**, and **My Instruction Sets**, open in tabs at the top of the window.
 
-1. **Write a template (optional).** In the **My Templates** tab, write reusable instructions for how the AI should work, like investigating a bug or implementing a feature with Q&A. Your task's text is added to the template when you copy it.
+1. **Write an instruction set (optional).** In the **My Instruction Sets** tab, write reusable instructions for how the AI should work, like investigating a bug or implementing a feature with Q&A. Your task's text is added to the instruction set when you copy it.
 2. **Add a task.** In the **My Tasks** tab, describe the change you want the AI to make, with context, requirements, and details. Name your tasks and group them into categories.
-3. **Copy it.** In the task editor, click **Select Template and Copy** (the lightning bolt) to choose a template, or no template, and copy the combined text.
+3. **Copy it.** In the task editor, click **Copy with Instruction Set** to choose an instruction set, or none, and copy the combined text.
 4. **Paste it into your AI tool.** When the AI finishes, check off the task to move it to Completed.
 
 Use **My Routines** for work you do repeatedly, so you can copy the same routine whenever you need it.

@@ -6,13 +6,13 @@
   import { mutatePacedNoteUpdate } from '@renderer/data/Mutations/NoteMutations'
   import { AUTOSAVE_MS } from '@renderer/data/UiState/autosave/draftAutosave'
   import { recordPromptEditorMeasuredHeight } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
-  import { PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX } from './promptEditorSizing'
+  import { PROMPT_INSTRUCTION_SET_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX } from './promptEditorSizing'
   import MarkdownContentEditor from './MarkdownContentEditor.svelte'
 
   type Props = Omit<
     ComponentProps<typeof MarkdownContentEditor>,
-    | 'metadataTemplateLabel'
-    | 'metadataTemplateState'
+    | 'metadataInstructionSetLabel'
+    | 'metadataInstructionSetState'
     | 'modelUri'
     | 'compactLayoutMaxWidthPx'
     | 'onTitleChange'
@@ -36,9 +36,9 @@
   {...props}
   {promptId}
   isNote
-  metadataTemplateLabel={null}
+  metadataInstructionSetLabel={null}
   modelUri={createNoteEditorModelUri(promptId)}
-  compactLayoutMaxWidthPx={PROMPT_TEMPLATE_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX}
+  compactLayoutMaxWidthPx={PROMPT_INSTRUCTION_SET_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX}
   onTitleChange={(title) => saveNote({ title })}
   onTextChange={(noteText, measurement) => {
     /** Layout notifications must not mark or save unchanged note text. */

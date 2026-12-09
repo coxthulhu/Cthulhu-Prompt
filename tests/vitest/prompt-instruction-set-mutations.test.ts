@@ -1,11 +1,11 @@
 import { setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
-import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPromptTemplateFull } from '@shared/domain/prompt-template/PromptTemplate'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
+import { createPromptInstructionSetFull } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
+import { promptInstructionSetClientStateCollection } from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 
 const mutatePacedRevisionUpdateTransaction = vi.hoisted(() => vi.fn())
@@ -20,51 +20,51 @@ vi.mock('@renderer/data/IpcFramework/RevisionCollections', () => ({
 }))
 
 import {
-  createPromptTemplate,
-  deletePromptTemplate,
-  mutatePacedPromptTemplateAutosaveUpdate
-} from '@renderer/data/Mutations/PromptTemplateMutations'
+  createPromptInstructionSet,
+  deletePromptInstructionSet,
+  mutatePacedPromptInstructionSetAutosaveUpdate
+} from '@renderer/data/Mutations/PromptInstructionSetMutations'
 
-const templateCollection = (id: string, templateIds: string[] = []) => ({
+const instructionSetCollection = (id: string, instructionSetIds: string[] = []) => ({
   id,
-  kind: 'template' as const,
+  kind: 'instructionSet' as const,
   folderName: id,
   displayName: id,
   statusFolders: createPromptStatusFolderLayouts({ categoryOrders: { active: {
     categories: [
       {
         categoryId: null,
-        entries: templateIds.map((id) => ({ kind: 'template' as const, id }))
+        entries: instructionSetIds.map((id) => ({ kind: 'instructionSet' as const, id }))
       }
     ]
   } } }),
   settings: { collectionDescription: null }
 })
 
-describe('prompt template mutations', () => {
+describe('instruction set mutations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mutatePacedRevisionUpdateTransaction.mockReturnValue(pacedTransaction)
-    for (const id of ['paced-template', 'new-template']) {
-      promptTemplatesCollection.utils.deleteAuthoritative(id)
-      if (promptTemplateClientStateCollection.has(id)) {
-        promptTemplateClientStateCollection.delete(id)
+    for (const id of ['paced-instruction-set', 'new-instruction-set']) {
+      promptInstructionSetsCollection.utils.deleteAuthoritative(id)
+      if (promptInstructionSetClientStateCollection.has(id)) {
+        promptInstructionSetClientStateCollection.delete(id)
       }
     }
     for (const id of ['source-collection', 'destination-collection']) {
       promptCollectionsCollection.utils.deleteAuthoritative(id)
     }
-    libraryCollection.utils.deleteAuthoritative('template-library')
+    libraryCollection.utils.deleteAuthoritative('instruction-set-library')
     promptCollectionsCollection.utils.upsertAuthoritative({
       id: 'source-collection',
       revision: 1,
-      data: templateCollection('source-collection', ['paced-template'])
+      data: instructionSetCollection('source-collection', ['paced-instruction-set'])
     })
     libraryCollection.utils.upsertAuthoritative({
-      id: 'template-library',
+      id: 'instruction-set-library',
       revision: 1,
       data: {
-        id: 'template-library',
+        id: 'instruction-set-library',
         libraryPath: 'C:\\Library',
         libraryName: 'Library',
         /** Existing fixtures start without user favorites. */
@@ -78,37 +78,37 @@ describe('prompt template mutations', () => {
     promptCollectionsCollection.utils.upsertAuthoritative({
       id: 'destination-collection',
       revision: 1,
-      data: templateCollection('destination-collection')
+      data: instructionSetCollection('destination-collection')
     })
-    promptTemplatesCollection.utils.upsertAuthoritative({
-      id: 'paced-template',
+    promptInstructionSetsCollection.utils.upsertAuthoritative({
+      id: 'paced-instruction-set',
       revision: 3,
-      data: createPromptTemplateFull({
-        id: 'paced-template',
-        title: 'Paced Template',
+      data: createPromptInstructionSetFull({
+        id: 'paced-instruction-set',
+        title: 'Paced Instruction Set',
         fallbackTitle: '',
         createdAt: '2026-07-24T10:00:00.000Z',
         modifiedAt: '2026-07-24T11:00:00.000Z',
-        templateText: 'Use {{value}}.'
+        instructionSetText: 'Use {{value}}.'
       })
     })
   })
 
-  it('registers a paced update that sends a single-target template domain command', async () => {
-    mutatePacedPromptTemplateAutosaveUpdate({
-      templateId: 'paced-template',
+  it('registers a paced update that sends a single-target instruction set domain command', async () => {
+    mutatePacedPromptInstructionSetAutosaveUpdate({
+      instructionSetId: 'paced-instruction-set',
       debounceMs: 2000,
-      mutateContent: (template) => {
-        template.title = 'Latest Paced Template'
-        template.modifiedAt = '2026-07-24T11:30:00Z'
-        template.templateText = 'Use the latest {{value}}.'
+      mutateContent: (instructionSet) => {
+        instructionSet.title = 'Latest Paced Instruction Set'
+        instructionSet.modifiedAt = '2026-07-24T11:30:00Z'
+        instructionSet.instructionSetText = 'Use the latest {{value}}.'
       }
     })
 
     const options = mutatePacedRevisionUpdateTransaction.mock.calls[0]?.[0]
     expect(options).toMatchObject({
-      collectionId: 'prompt-templates',
-      elementId: 'paced-template',
+      collectionId: 'prompt-instruction-sets',
+      elementId: 'paced-instruction-set',
       debounceMs: 2000
     })
 
@@ -119,19 +119,19 @@ describe('prompt template mutations', () => {
       transaction: pacedTransaction
     })
 
-    expect(invoke).toHaveBeenCalledWith('update-prompt-template', {
+    expect(invoke).toHaveBeenCalledWith('update-prompt-instruction-set', {
       payload: {
         command: {
-          contentId: 'paced-template',
-          title: 'Latest Paced Template',
+          contentId: 'paced-instruction-set',
+          title: 'Latest Paced Instruction Set',
           fallbackTitle: '',
           modifiedAt: '2026-07-24T11:30:00Z',
-          templateText: 'Use the latest {{value}}.'
+          instructionSetText: 'Use the latest {{value}}.'
         },
         expectations: [
           {
-            entityType: 'promptTemplate',
-            id: 'paced-template',
+            entityType: 'promptInstructionSet',
+            id: 'paced-instruction-set',
             expected: 'revision',
             revision: 3
           }
@@ -140,61 +140,61 @@ describe('prompt template mutations', () => {
     })
   })
 
-  it('creates a New Template through the domain mutation contract', async () => {
-    const template = createPromptTemplateFull({
-      id: 'new-template',
+  it('creates a New Instruction Set through the domain mutation contract', async () => {
+    const instructionSet = createPromptInstructionSetFull({
+      id: 'new-instruction-set',
       title: '',
       fallbackTitle: '',
       createdAt: '',
       modifiedAt: '',
-      templateText: ''
+      instructionSetText: ''
     })
 
-    await createPromptTemplate('source-collection', template, null)
+    await createPromptInstructionSet('source-collection', instructionSet, null)
 
     const options = runRevisionMutation.mock.calls[0]?.[0]
-    const insertedTemplates: object[] = []
+    const insertedInstructionSets: object[] = []
     const insertedClientStates: object[] = []
-    const sourceCollection = templateCollection('source-collection', ['paced-template'])
+    const sourceCollection = instructionSetCollection('source-collection', ['paced-instruction-set'])
     options.mutateOptimistically({
       collections: {
-        promptTemplate: { insert: (value: object) => insertedTemplates.push(value) },
-        promptTemplateClientState: {
+        promptInstructionSet: { insert: (value: object) => insertedInstructionSets.push(value) },
+        promptInstructionSetClientState: {
           insert: (value: object) => insertedClientStates.push(value)
         },
         promptCollection: {
           update: (
             _id: string,
-            mutate: (draft: ReturnType<typeof templateCollection>) => void
+            mutate: (draft: ReturnType<typeof instructionSetCollection>) => void
           ) => mutate(sourceCollection)
         }
       }
     })
-    expect(insertedTemplates[0]).toMatchObject({
-      id: 'new-template',
+    expect(insertedInstructionSets[0]).toMatchObject({
+      id: 'new-instruction-set',
       title: '',
-      fallbackTitle: 'New Template'
+      fallbackTitle: 'New Instruction Set'
     })
     expect(insertedClientStates[0]).toEqual({
-      id: 'new-template',
+      id: 'new-instruction-set',
       isEdited: true
     })
     expect(sourceCollection.statusFolders.active.categoryOrder.categories[0]?.entries).toEqual([
-      { kind: 'template', id: 'new-template' },
-      { kind: 'template', id: 'paced-template' }
+      { kind: 'instructionSet', id: 'new-instruction-set' },
+      { kind: 'instructionSet', id: 'paced-instruction-set' }
     ])
 
-    /** Generic invoke spy captures the template command and absent insertion expectation. */
+    /** Generic invoke spy captures the instruction set command and absent insertion expectation. */
     const invoke = vi.fn().mockResolvedValue({ success: false, error: 'stop before commit' })
     await options.persistMutations({ invoke, transaction: {} })
-    expect(invoke).toHaveBeenCalledWith('create-prompt-template', {
+    expect(invoke).toHaveBeenCalledWith('create-prompt-instruction-set', {
       payload: {
         command: {
           promptCollectionId: 'source-collection',
-          contentId: 'new-template',
+          contentId: 'new-instruction-set',
           title: '',
           fallbackTitle: '',
-          templateText: '',
+          instructionSetText: '',
           createdAt: expect.any(String),
           categoryId: null,
           previousEntryId: null
@@ -207,8 +207,8 @@ describe('prompt template mutations', () => {
             revision: 1
           },
           {
-            entityType: 'promptTemplate',
-            id: 'new-template',
+            entityType: 'promptInstructionSet',
+            id: 'new-instruction-set',
             expected: 'absent'
           }
         ]
@@ -216,73 +216,73 @@ describe('prompt template mutations', () => {
     })
   })
 
-  it('reconciles the latest template snapshot from a delete conflict', async () => {
-    await deletePromptTemplate('source-collection', 'paced-template')
+  it('reconciles the latest instruction set snapshot from a delete conflict', async () => {
+    await deletePromptInstructionSet('source-collection', 'paced-instruction-set')
     const deleteOptions = runRevisionMutation.mock.calls[0]?.[0]
 
     deleteOptions.handleSuccessOrConflictResponse({
       snapshots: [
         {
-          entityType: 'promptTemplate',
-          id: 'paced-template',
+          entityType: 'promptInstructionSet',
+          id: 'paced-instruction-set',
           revision: 4,
           data: {
-            id: 'paced-template',
-            title: 'Authoritative Template',
+            id: 'paced-instruction-set',
+            title: 'Authoritative Instruction Set',
             fallbackTitle: '',
             createdAt: '2026-07-24T10:00:00.000Z',
             modifiedAt: '2026-07-24T12:00:00.000Z',
-            templateText: 'Latest server text.'
+            instructionSetText: 'Latest server text.'
           }
         }
       ]
     })
 
-    expect(promptTemplatesCollection.utils.getAuthoritativeRevision('paced-template')).toBe(4)
-    expect(promptTemplatesCollection.get('paced-template')).toMatchObject({
-      title: 'Authoritative Template',
-      templateText: 'Latest server text.',
+    expect(promptInstructionSetsCollection.utils.getAuthoritativeRevision('paced-instruction-set')).toBe(4)
+    expect(promptInstructionSetsCollection.get('paced-instruction-set')).toMatchObject({
+      title: 'Authoritative Instruction Set',
+      instructionSetText: 'Latest server text.',
       loadingState: 'full'
     })
-    expect(promptTemplateClientStateCollection.get('paced-template')).toMatchObject({
-      id: 'paced-template',
+    expect(promptInstructionSetClientStateCollection.get('paced-instruction-set')).toMatchObject({
+      id: 'paced-instruction-set',
       isEdited: false
     })
-    expect(promptTemplateClientStateCollection.get('paced-template')).not.toHaveProperty(
-      'templateText'
+    expect(promptInstructionSetClientStateCollection.get('paced-instruction-set')).not.toHaveProperty(
+      'instructionSetText'
     )
   })
 
-  it('sends template deletion and location changes through their IPC channels', async () => {
-    await deletePromptTemplate('source-collection', 'paced-template')
+  it('sends instruction set deletion and location changes through their IPC channels', async () => {
+    await deletePromptInstructionSet('source-collection', 'paced-instruction-set')
     const deleteOptions = runRevisionMutation.mock.calls[0]?.[0]
-    const sourceAfterDelete = templateCollection('source-collection', ['paced-template'])
-    const deleteTemplate = vi.fn()
+    const sourceAfterDelete = instructionSetCollection('source-collection', ['paced-instruction-set'])
+    const deleteInstructionSet = vi.fn()
     const deleteClientState = vi.fn()
     deleteOptions.mutateOptimistically({
       collections: {
-        promptTemplate: { delete: deleteTemplate },
-        promptTemplateClientState: { delete: deleteClientState },
+        promptInstructionSet: { delete: deleteInstructionSet },
+        promptInstructionSetClientState: { delete: deleteClientState },
         promptCollection: {
           update: (
             _id: string,
-            mutate: (draft: ReturnType<typeof templateCollection>) => void
+            mutate: (draft: ReturnType<typeof instructionSetCollection>) => void
           ) => mutate(sourceAfterDelete)
         }
       }
     })
-    expect(deleteTemplate).toHaveBeenCalledWith('paced-template')
-    expect(deleteClientState).toHaveBeenCalledWith('paced-template')
+    expect(deleteInstructionSet).toHaveBeenCalledWith('paced-instruction-set')
+    expect(deleteClientState).toHaveBeenCalledWith('paced-instruction-set')
     expect(sourceAfterDelete.statusFolders.active.categoryOrder.categories[0]?.entries).toEqual([])
     /** Generic delete invoke spy captures the library-scoped deletion command. */
     const deleteInvoke = vi.fn().mockResolvedValue({ success: false, error: 'stop before commit' })
     await deleteOptions.persistMutations({ invoke: deleteInvoke, transaction: {} })
-    expect(deleteInvoke).toHaveBeenCalledWith('delete-prompt-template', {
+    expect(deleteInvoke).toHaveBeenCalledWith('delete-prompt-instruction-set', {
       payload: {
         command: {
-          libraryId: 'template-library',
+          libraryId: 'instruction-set-library',
           promptCollectionId: 'source-collection',
-          contentId: 'paced-template'
+          contentId: 'paced-instruction-set'
         },
         expectations: [
           {
@@ -292,8 +292,8 @@ describe('prompt template mutations', () => {
             revision: 1
           },
           {
-            entityType: 'promptTemplate',
-            id: 'paced-template',
+            entityType: 'promptInstructionSet',
+            id: 'paced-instruction-set',
             expected: 'revision',
             revision: 3
           }
@@ -301,18 +301,18 @@ describe('prompt template mutations', () => {
       }
     })
 
-    await setPromptLocation('source-collection', 'paced-template', {
+    await setPromptLocation('source-collection', 'paced-instruction-set', {
       promptCollectionId: 'destination-collection',
       categoryId: null,
       previousEntryId: null,
-      status: PromptTemplateStatus.Active
+      status: PromptInstructionSetStatus.Active
     })
     const moveOptions = runRevisionMutation.mock.calls[1]?.[0]
-    const sourceAfterMove = templateCollection('source-collection', ['paced-template'])
-    const destinationAfterMove = templateCollection('destination-collection')
-    const updateTemplate = vi.fn()
+    const sourceAfterMove = instructionSetCollection('source-collection', ['paced-instruction-set'])
+    const destinationAfterMove = instructionSetCollection('destination-collection')
+    const updateInstructionSet = vi.fn()
     const movedClientState = {
-      id: 'paced-template',
+      id: 'paced-instruction-set',
       isEdited: false
     }
     const updateClientState = vi.fn(
@@ -324,30 +324,30 @@ describe('prompt template mutations', () => {
         promptCollection: {
           update: (
             id: string,
-            mutate: (draft: ReturnType<typeof templateCollection>) => void
+            mutate: (draft: ReturnType<typeof instructionSetCollection>) => void
           ) => mutate(id === 'source-collection' ? sourceAfterMove : destinationAfterMove)
         },
-        promptTemplate: { update: updateTemplate },
-        promptTemplateClientState: { update: updateClientState }
+        promptInstructionSet: { update: updateInstructionSet },
+        promptInstructionSetClientState: { update: updateClientState }
       }
     })
     expect(sourceAfterMove.statusFolders.active.categoryOrder.categories[0]?.entries).toEqual([])
     expect(destinationAfterMove.statusFolders.active.categoryOrder.categories[0]?.entries).toEqual([
-      { kind: 'template', id: 'paced-template' }
+      { kind: 'instructionSet', id: 'paced-instruction-set' }
     ])
-    expect(updateTemplate).toHaveBeenCalledWith('paced-template', expect.any(Function))
-    expect(updateClientState).toHaveBeenCalledWith('paced-template', expect.any(Function))
+    expect(updateInstructionSet).toHaveBeenCalledWith('paced-instruction-set', expect.any(Function))
+    expect(updateClientState).toHaveBeenCalledWith('paced-instruction-set', expect.any(Function))
     expect(movedClientState.isEdited).toBe(true)
-    /** Generic move invoke spy captures the template command and complete target set. */
+    /** Generic move invoke spy captures the instruction set command and complete target set. */
     const moveInvoke = vi.fn().mockResolvedValue({ success: false, error: 'stop before commit' })
     await moveOptions.persistMutations({ invoke: moveInvoke, transaction: {} })
     expect(moveInvoke).toHaveBeenCalledWith('set-prompt-location', {
       payload: {
         command: {
-          kind: 'template',
+          kind: 'instructionSet',
           sourcePromptCollectionId: 'source-collection',
-          promptId: 'paced-template',
-          location: { promptCollectionId: 'destination-collection', categoryId: null, previousEntryId: null, status: PromptTemplateStatus.Active },
+          promptId: 'paced-instruction-set',
+          location: { promptCollectionId: 'destination-collection', categoryId: null, previousEntryId: null, status: PromptInstructionSetStatus.Active },
           modifiedAt: expect.any(String)
         },
         expectations: [
@@ -364,8 +364,8 @@ describe('prompt template mutations', () => {
             revision: 1
           },
           {
-            entityType: 'promptTemplate',
-            id: 'paced-template',
+            entityType: 'promptInstructionSet',
+            id: 'paced-instruction-set',
             expected: 'revision',
             revision: 3
           }

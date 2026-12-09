@@ -1,5 +1,5 @@
 import { createLibraryTab } from '../../src/shared/domain/ui-state/TabSession'
-import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import type {
@@ -19,8 +19,8 @@ import {
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
   planCreatePromptDomainMutation,
-  planCreatePromptTemplateDomainMutation,
-  planPromptTemplateUpdate,
+  planCreatePromptInstructionSetDomainMutation,
+  planPromptInstructionSetUpdate,
   planPromptUpdate,
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import {
@@ -82,7 +82,7 @@ const createDomainState = (
     category: [],
     prompt: [],
     note: [],
-    promptTemplate: [],
+    promptInstructionSet: [],
     userPersistence: [],
     /** Complete graph includes independently persisted attachment preferences. */
     attachedNoteUiState: [],
@@ -107,7 +107,7 @@ const createCollection = (
   categoryId: string | null,
   entryId?: string
 ): PromptCollection => {
-  /** Category order shared by the selected prompt status folder or template root. */
+  /** Category order shared by the selected prompt status folder or instruction set root. */
   const categoryOrder = {
     categories: [
       { categoryId: null, entries: [] },
@@ -121,7 +121,7 @@ const createCollection = (
           ])
     ]
   }
-  /** Common root fields shared across the prompt/template union. */
+  /** Common root fields shared across the prompt/instruction set union. */
   const baseCollection = {
     id,
     folderName: id,
@@ -140,7 +140,7 @@ const createCollection = (
 }
 
 describe('shared domain mutation planners', () => {
-  for (const ownerKind of ['prompt', 'template'] as const) {
+  for (const ownerKind of ['prompt', 'instructionSet'] as const) {
     it(`creates a visible ${ownerKind} note and its library preference in one plan`, () => {
       const owner = { id: 'owner', title: 'Owner', fallbackTitle: '', modifiedAt: 'old', status: PromptStatus.Todo }
       const collection = createCollection('root', ownerKind, 'category', owner.id)
@@ -152,7 +152,7 @@ describe('shared domain mutation planners', () => {
       const state = createDomainState({
         library: [library], promptCollection: [collection],
         ...(ownerKind === 'prompt' ? { prompt: [owner] } : {
-          promptTemplate: [{ ...owner, status: PromptTemplateStatus.Active }]
+          promptInstructionSet: [{ ...owner, status: PromptInstructionSetStatus.Active }]
         })
       })
       const command = { ownerKind, ownerId: owner.id, noteId: 'note', modifiedAt: '2026-10-27T12:00:00Z' }
@@ -170,11 +170,11 @@ describe('shared domain mutation planners', () => {
         data: { libraryId: 'library', noteId: 'note', visible: true } })
       expect(produce(owner, getUpdateRecipe<'prompt'>(plan[0]!))).toMatchObject({ attachedNoteId: 'note' })
       expect(planCreateAttachedNote(createDomainState({
-        prompt: [owner], promptTemplate: [{ ...owner, status: PromptTemplateStatus.Active }], promptCollection: [collection]
+        prompt: [owner], promptInstructionSet: [{ ...owner, status: PromptInstructionSetStatus.Active }], promptCollection: [collection]
       }), command)).toMatchObject({ status: 'conflict' })
       expect(planCreateAttachedNote(createDomainState({
         prompt: [{ ...owner, attachedNoteId: 'existing' }],
-        promptTemplate: [{ ...owner, status: PromptTemplateStatus.Active, attachedNoteId: 'existing' }]
+        promptInstructionSet: [{ ...owner, status: PromptInstructionSetStatus.Active, attachedNoteId: 'existing' }]
       }), command)).toMatchObject({ status: 'conflict' })
     })
   }
@@ -209,8 +209,8 @@ describe('shared domain mutation planners', () => {
   })
 
   it('rejects create and rename commands that reuse another collection type’s name in the project', () => {
-    /** Existing task and template in the same project. */
-    const collections = [createCollection('Tasks', 'prompt', null), createCollection('Guides', 'template', null)]
+    /** Existing task and instruction set in the same project. */
+    const collections = [createCollection('Tasks', 'prompt', null), createCollection('Guides', 'instructionSet', null)]
     /** Both shared planners validate against this project even when called without a dialog. */
     const state = createDomainState({
       promptCollection: collections,
@@ -360,7 +360,7 @@ describe('shared domain mutation planners', () => {
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
-    /** Planner state containing summary-compatible prompt and template projections. */
+    /** Planner state containing summary-compatible prompt and instruction set projections. */
     const state = createDomainState({
       library: [library],
       promptCollection: [collection],
@@ -377,10 +377,10 @@ describe('shared domain mutation planners', () => {
           status: PromptStatus.Todo
         }
       ],
-      promptTemplate: [
+      promptInstructionSet: [
         {
-          id: 'template',
-          title: 'Template',
+          id: 'instructionSet',
+          title: 'Instruction Set',
           fallbackTitle: '',
           modifiedAt: 'old',
           category: 'category'
@@ -400,17 +400,17 @@ describe('shared domain mutation planners', () => {
       'promptCollection:root',
       'category:category',
       'prompt:prompt',
-      'promptTemplate:template'
+      'promptInstructionSet:instructionSet'
     ])
 
     /** Prompt projection after applying the shared cleanup recipe. */
     const prompt = produce(state.get('prompt', 'prompt')!, getUpdateRecipe<'prompt'>(plan[2]!))
-    /** Template projection after applying the shared cleanup recipe. */
-    const template = produce(state.get('promptTemplate', 'template')!, getUpdateRecipe<'promptTemplate'>(plan[3]!))
+    /** Instruction set projection after applying the shared cleanup recipe. */
+    const instructionSet = produce(state.get('promptInstructionSet', 'instructionSet')!, getUpdateRecipe<'promptInstructionSet'>(plan[3]!))
     expect(prompt).not.toHaveProperty('category')
-    expect(template).not.toHaveProperty('category')
+    expect(instructionSet).not.toHaveProperty('category')
     expect(prompt.modifiedAt).toBe('renderer-time')
-    expect(template.modifiedAt).toBe('renderer-time')
+    expect(instructionSet.modifiedAt).toBe('renderer-time')
   })
 
   it('plans one deterministic multi-category save and rejects duplicate retained IDs', () => {
@@ -631,27 +631,27 @@ describe('shared domain mutation planners', () => {
       )
     ).toEqual([null, 'category-b', 'category-a'])
 
-    /** Template root proving status-free roots use the same category reorder planner. */
-    const templateCollection = createCollection('templates', 'template', 'category-a')
-    getMarkdownContentCategoryOrder(templateCollection).categories.push({
+    /** Instruction set root proving status-free roots use the same category reorder planner. */
+    const instructionSetCollection = createCollection('instructionSets', 'instructionSet', 'category-a')
+    getMarkdownContentCategoryOrder(instructionSetCollection).categories.push({
       categoryId: 'category-b',
       entries: []
     })
-    /** Shared template category reorder plan using its null status-folder identity. */
-    const templateMovePlan = planMoveCategoryDomainMutation(
-      createDomainState({ promptCollection: [templateCollection], category: categories }),
+    /** Shared instruction set category reorder plan using its null status-folder identity. */
+    const instructionSetMovePlan = planMoveCategoryDomainMutation(
+      createDomainState({ promptCollection: [instructionSetCollection], category: categories }),
       {
-        promptCollectionId: templateCollection.id,
+        promptCollectionId: instructionSetCollection.id,
         statusFolderId: null,
         categoryId: 'category-b',
         previousCategoryId: null
       }
     )
-    expect(Array.isArray(templateMovePlan)).toBe(true)
-    if (!Array.isArray(templateMovePlan)) return
+    expect(Array.isArray(instructionSetMovePlan)).toBe(true)
+    if (!Array.isArray(instructionSetMovePlan)) return
     expect(
       getMarkdownContentCategoryOrder(
-        produce(templateCollection, getUpdateRecipe<'promptCollection'>(templateMovePlan[0]!))
+        produce(instructionSetCollection, getUpdateRecipe<'promptCollection'>(instructionSetMovePlan[0]!))
       ).categories.map((group) => group.categoryId)
     ).toEqual([null, 'category-b', 'category-a'])
   })
@@ -703,11 +703,11 @@ describe('shared domain mutation planners', () => {
     })
   })
 
-  it('plans prompt and template creation with synchronized root placement', () => {
+  it('plans prompt and instruction set creation with synchronized root placement', () => {
     /** Prompt root receiving one newly created prompt. */
     const promptRoot = createCollection('prompts', 'prompt', null)
-    /** Template root receiving one newly created template. */
-    const templateRoot = createCollection('templates', 'template', null)
+    /** Instruction set root receiving one newly created instruction set. */
+    const instructionSetRoot = createCollection('instructionSets', 'instructionSet', null)
     /** Shared prompt creation plan. */
     const promptPlan = planCreatePromptDomainMutation(
       createDomainState({ promptCollection: [promptRoot] }),
@@ -737,42 +737,42 @@ describe('shared domain mutation planners', () => {
       ).categories[0]?.entries
     ).toEqual([{ kind: 'prompt', id: 'prompt' }])
 
-    /** Shared template creation plan. */
-    const templatePlan = planCreatePromptTemplateDomainMutation(
-      createDomainState({ promptCollection: [templateRoot] }),
+    /** Shared instruction set creation plan. */
+    const instructionSetPlan = planCreatePromptInstructionSetDomainMutation(
+      createDomainState({ promptCollection: [instructionSetRoot] }),
       {
-        promptCollectionId: templateRoot.id,
-        contentId: 'template',
+        promptCollectionId: instructionSetRoot.id,
+        contentId: 'instructionSet',
         title: '',
         fallbackTitle: '',
-        templateText: 'Template',
+        instructionSetText: 'Instruction Set',
         createdAt: '2026-08-30T12:00:00Z',
         categoryId: null,
         previousEntryId: null
       }
     )
-    expect(Array.isArray(templatePlan)).toBe(true)
-    if (!Array.isArray(templatePlan)) return
-    expect(templatePlan[1]).toMatchObject({
+    expect(Array.isArray(instructionSetPlan)).toBe(true)
+    if (!Array.isArray(instructionSetPlan)) return
+    expect(instructionSetPlan[1]).toMatchObject({
       type: 'insert',
-      entityType: 'promptTemplate',
-      id: 'template',
-      data: { fallbackTitle: 'New Template', templateText: 'Template' }
+      entityType: 'promptInstructionSet',
+      id: 'instructionSet',
+      data: { fallbackTitle: 'New Instruction Set', instructionSetText: 'Instruction Set' }
     })
   })
 
-  it('plans prompt and template autosaves as single content targets', () => {
+  it('plans prompt and instruction set autosaves as single content targets', () => {
     /** Prompt root owning the full prompt update target. */
     const promptRoot = createCollection('prompts', 'prompt', null)
     getMarkdownContentCategoryOrder(promptRoot).categories[0]!.entries.push({
       kind: 'prompt',
       id: 'prompt'
     })
-    /** Template root owning the full template update target. */
-    const templateRoot = createCollection('templates', 'template', null)
-    getMarkdownContentCategoryOrder(templateRoot).categories[0]!.entries.push({
-      kind: 'template',
-      id: 'template'
+    /** Instruction set root owning the full instruction set update target. */
+    const instructionSetRoot = createCollection('instructionSets', 'instructionSet', null)
+    getMarkdownContentCategoryOrder(instructionSetRoot).categories[0]!.entries.push({
+      kind: 'instructionSet',
+      id: 'instructionSet'
     })
     /** Full prompt whose immutable ownership and workflow fields must survive autosave. */
     const prompt = {
@@ -784,14 +784,14 @@ describe('shared domain mutation planners', () => {
       promptText: 'Old prompt.',
       status: PromptStatus.Todo
     }
-    /** Full template whose immutable creation data must survive autosave. */
-    const template = {
-      id: 'template',
-      title: 'Old Template',
+    /** Full instruction set whose immutable creation data must survive autosave. */
+    const instructionSet = {
+      id: 'instructionSet',
+      title: 'Old Instruction Set',
       fallbackTitle: '',
       createdAt: 'created',
       modifiedAt: 'old',
-      templateText: 'Old template.'
+      instructionSetText: 'Old instruction set.'
     }
     /** Shared prompt autosave plan. */
     const promptPlan = planPromptUpdate(
@@ -802,7 +802,7 @@ describe('shared domain mutation planners', () => {
         fallbackTitle: '',
         modifiedAt: '2026-08-30T12:00:00Z',
         promptText: 'Updated prompt.',
-        templates: [{ id: 'template' }]
+        instructionSets: [{ id: 'instructionSet' }]
       }
     )
     expect(Array.isArray(promptPlan)).toBe(true)
@@ -813,28 +813,28 @@ describe('shared domain mutation planners', () => {
       title: 'Updated Prompt',
       modifiedAt: '2026-08-30T12:00:00Z',
       promptText: 'Updated prompt.',
-      templates: [{ id: 'template' }]
+      instructionSets: [{ id: 'instructionSet' }]
     })
 
-    /** Shared prompt-template autosave plan. */
-    const templatePlan = planPromptTemplateUpdate(
-      createDomainState({ promptCollection: [templateRoot], promptTemplate: [template] }),
+    /** Shared instruction set autosave plan. */
+    const instructionSetPlan = planPromptInstructionSetUpdate(
+      createDomainState({ promptCollection: [instructionSetRoot], promptInstructionSet: [instructionSet] }),
       {
-        contentId: template.id,
-        title: 'Updated Template',
+        contentId: instructionSet.id,
+        title: 'Updated Instruction Set',
         fallbackTitle: '',
         modifiedAt: '2026-08-30T12:00:00Z',
-        templateText: 'Updated template.'
+        instructionSetText: 'Updated instruction set.'
       }
     )
-    expect(Array.isArray(templatePlan)).toBe(true)
-    if (!Array.isArray(templatePlan)) return
-    expect(templatePlan).toHaveLength(1)
-    expect(produce(template, getUpdateRecipe<'promptTemplate'>(templatePlan[0]!))).toEqual({
-      ...template,
-      title: 'Updated Template',
+    expect(Array.isArray(instructionSetPlan)).toBe(true)
+    if (!Array.isArray(instructionSetPlan)) return
+    expect(instructionSetPlan).toHaveLength(1)
+    expect(produce(instructionSet, getUpdateRecipe<'promptInstructionSet'>(instructionSetPlan[0]!))).toEqual({
+      ...instructionSet,
+      title: 'Updated Instruction Set',
       modifiedAt: '2026-08-30T12:00:00Z',
-      templateText: 'Updated template.'
+      instructionSetText: 'Updated instruction set.'
     })
   })
 
@@ -1136,61 +1136,61 @@ describe('shared domain mutation planners', () => {
     })
   })
 
-  it('plans cross-root template movement and destination fallback resolution', () => {
-    /** Source template root containing the blank-title template. */
-    const source = createCollection('source', 'template', null)
+  it('plans cross-root instruction set movement and destination fallback resolution', () => {
+    /** Source instruction set root containing the blank-title instruction set. */
+    const source = createCollection('source', 'instructionSet', null)
     getMarkdownContentCategoryOrder(source).categories[0]!.entries.push({
-      kind: 'template',
+      kind: 'instructionSet',
       id: 'moving'
     })
-    /** Destination template root already containing the preferred fallback title. */
-    const destination = createCollection('destination', 'template', null)
+    /** Destination instruction set root already containing the preferred fallback title. */
+    const destination = createCollection('destination', 'instructionSet', null)
     getMarkdownContentCategoryOrder(destination).categories[0]!.entries.push({
-      kind: 'template',
+      kind: 'instructionSet',
       id: 'existing'
     })
-    /** Shared template movement plan. */
+    /** Shared instruction set movement plan. */
     const plan = planSetPromptLocationDomainMutation(
       createDomainState({
         promptCollection: [source, destination],
-        promptTemplate: [
+        promptInstructionSet: [
           {
             id: 'moving',
             title: '',
-            fallbackTitle: 'New Template',
+            fallbackTitle: 'New Instruction Set',
             modifiedAt: 'now'
           },
           {
             id: 'existing',
             title: '',
-            fallbackTitle: 'New Template',
+            fallbackTitle: 'New Instruction Set',
             modifiedAt: 'now'
           }
         ]
       }),
       {
-        kind: 'template',
+        kind: 'instructionSet',
         sourcePromptCollectionId: 'source',
         promptId: 'moving',
-        location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: 'existing', status: PromptTemplateStatus.Active },
+        location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: 'existing', status: PromptInstructionSetStatus.Active },
         modifiedAt: '2026-08-30T12:00:00Z'
       }
     )
     expect(Array.isArray(plan)).toBe(true)
     if (!Array.isArray(plan)) return
-    /** Template projection after applying the shared movement recipe. */
-    const movedTemplate = produce(
+    /** Instruction set projection after applying the shared movement recipe. */
+    const movedInstructionSet = produce(
       {
         id: 'moving',
         title: '',
-        fallbackTitle: 'New Template',
+        fallbackTitle: 'New Instruction Set',
         modifiedAt: 'now'
       },
-      getUpdateRecipe<'promptTemplate'>(plan[2]!)
+      getUpdateRecipe<'promptInstructionSet'>(plan[2]!)
     )
-    expect(movedTemplate.fallbackTitle).toBe('New Template 1')
+    expect(movedInstructionSet.fallbackTitle).toBe('New Instruction Set 1')
     // Pure movement retains the domain timestamp; persisted snapshots use filesystem mtime.
-    expect(movedTemplate.modifiedAt).toBe('now')
+    expect(movedInstructionSet.modifiedAt).toBe('now')
   })
 })
 

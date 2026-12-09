@@ -81,7 +81,7 @@
     resolvePromptTreePromptMove
   } from './promptTreeDrag'
   import { createPromptInCollection } from '../prompt-collections/createPromptInCollection'
-  import { createPromptTemplateInCollection } from '../prompt-collections/createPromptTemplateInCollection'
+  import { createPromptInstructionSetInCollection } from '../prompt-collections/createPromptInstructionSetInCollection'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '../prompt-collections/promptCollectionScrollOffsets'
 
   type CollectionListState = 'no-library' | 'loading' | 'empty' | 'ready'
@@ -131,12 +131,12 @@
   const liveCollections = getLiveCollectionsContext()
   const promptClientStateQuery = liveCollections.promptClientStates
   const promptQuery = liveCollections.prompts
-  const promptTemplateQuery = liveCollections.promptTemplates
+  const promptInstructionSetQuery = liveCollections.promptInstructionSets
   /** Live category metadata used by the selected collection's tree projection. */
   const categoryQuery = liveCollections.categories
   const noteQuery = liveCollections.notes
   const noteClientStateQuery = liveCollections.noteClientStates
-  /** Standalone notes indexed by ID; they appear as italic entries beside prompts and templates. */
+  /** Standalone notes indexed by ID; they appear as italic entries beside prompts and instruction sets. */
   const standaloneNoteById = $derived.by<Record<string, StandaloneNote>>(() =>
     Object.fromEntries(noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [[note.id, note]] : []))
   )
@@ -151,8 +151,8 @@
 
       titlesById[prompt.id] = getPromptTitleText(prompt)
     }
-    for (const template of promptTemplateQuery.data) {
-      titlesById[template.id] = getPromptTitleText(template)
+    for (const instructionSet of promptInstructionSetQuery.data) {
+      titlesById[instructionSet.id] = getPromptTitleText(instructionSet)
     }
     for (const note of Object.values(standaloneNoteById)) {
       titlesById[note.id] = getPromptTitleText(note)
@@ -188,8 +188,8 @@
 
     return promptCollectionsById
   })
-  const templateById = $derived.by(() =>
-    Object.fromEntries(promptTemplateQuery.data.map((template) => [template.id, template]))
+  const instructionSetById = $derived.by(() =>
+    Object.fromEntries(promptInstructionSetQuery.data.map((instructionSet) => [instructionSet.id, instructionSet]))
   )
   /** Loaded category metadata indexed by stable ID. */
   const categoryById = $derived(
@@ -208,8 +208,8 @@
   })
   /** Registry metadata for this exact workflow tree. */
   const statusGroup = $derived(PROMPT_STATUS_FOLDER_REGISTRY[screenMode])
-  /** Template trees have their own selector namespace. */
-  const testIdGroup = $derived(screenCollection?.kind === 'template' && screenMode === 'active' ? 'template' : screenMode)
+  /** Instruction set trees have their own selector namespace. */
+  const testIdGroup = $derived(screenCollection?.kind === 'instructionSet' && screenMode === 'active' ? 'instruction-set' : screenMode)
   /** Virtualization test identity distinguishes simultaneously mounted trees. */
   const virtualWindowTestId = $derived(`prompt-tree-${testIdGroup}-virtual-window`)
   /** Final-status metadata for this tree, or null for a category-ordered tree. */
@@ -228,11 +228,11 @@
       return []
     }
 
-    return collectFinalizedPrompts(screenCollection, screenMode, { ...(screenCollection.kind === 'template' ? templateById : promptById), ...standaloneNoteById })
+    return collectFinalizedPrompts(screenCollection, screenMode, { ...(screenCollection.kind === 'instructionSet' ? instructionSetById : promptById), ...standaloneNoteById })
   })
-  /** Whether a loaded entry belongs to this category-ordered tree; templates have only Active. */
+  /** Whether a loaded entry belongs to this category-ordered tree; instruction sets have only Active. */
   const isEntryInTree = (entry: CollectionContentEntry): boolean => {
-    if (entry.kind === 'template') return Boolean(templateById[entry.id])
+    if (entry.kind === 'instructionSet') return Boolean(instructionSetById[entry.id])
     /** Prompts and notes carry the exact status that places them in this workflow. */
     const record = entry.kind === 'note' ? standaloneNoteById[entry.id] : promptById[entry.id]
     return record !== undefined && getPromptStatusFolderDefinition(record.status).id === screenMode
@@ -569,11 +569,11 @@
     isCreatingTreeContent = true
     /** Optimistic creation and its matching persistence promise. */
     const creation =
-      collection.kind === 'template'
-        ? createPromptTemplateInCollection(collection.id, null, categoryId)
+      collection.kind === 'instructionSet'
+        ? createPromptInstructionSetInCollection(collection.id, null, categoryId)
         : createPromptInCollection(collection.id, null, categoryId, screenMode)
-    /** Stable ID generated for the new prompt or template. */
-    const contentId = 'templateId' in creation ? creation.templateId : creation.promptId
+    /** Stable ID generated for the new prompt or instruction set. */
+    const contentId = 'instructionSetId' in creation ? creation.instructionSetId : creation.promptId
     /** Navigation row that selects the new content. */
     const row = promptIdToPromptNavigationRow(contentId)
 
@@ -763,7 +763,7 @@
         }
 
         if (
-          screenCollection.kind === 'template' &&
+          screenCollection.kind === 'instructionSet' &&
           uncategorizedEntries.length === 0 &&
           groups.length === 1
         ) {
@@ -836,7 +836,7 @@
   {:else if collectionListState === 'empty'}
     <div class="sidebarPromptTreeStatus px-2 text-sm">Create a collection to get started.</div>
   {:else if collectionListState === 'ready'}
-    {#if screenCollection && isSelectedStatusTreeEmpty && (screenCollection.kind !== 'template' || isFinalMode)}
+    {#if screenCollection && isSelectedStatusTreeEmpty && (screenCollection.kind !== 'instructionSet' || isFinalMode)}
       <DropTarget
         getOptions={() =>
           getPromptTreePromptDroppableOptions('empty-status', 'top', () => ({
@@ -930,8 +930,8 @@
   )}
   {@const isDragging = isPromptRowDragging(props.row.collection.id, props.row.promptId)}
   {@const note = standaloneNoteById[props.row.promptId]}
-  {@const promptContent = note ?? (props.row.collection.kind === 'template'
-    ? templateById[props.row.promptId]!
+  {@const promptContent = note ?? (props.row.collection.kind === 'instructionSet'
+    ? instructionSetById[props.row.promptId]!
     : promptById[props.row.promptId]!)}
   {@const promptTitle =
     promptTreeTitleById[props.row.promptId] ?? getPromptTitleText(promptContent)}
@@ -943,7 +943,7 @@
       collectionId={props.row.categoryId ?? props.row.collection.id}
       promptId={props.row.promptId}
       {promptTitle}
-      status={props.row.collection.kind === 'template' ? undefined : (note ?? promptById[props.row.promptId])?.status}
+      status={props.row.collection.kind === 'instructionSet' ? undefined : (note ?? promptById[props.row.promptId])?.status}
       isEdited={promptEditedById[props.row.promptId] ?? false}
       isNote={note !== undefined}
       {isActive}
@@ -1001,7 +1001,7 @@
   >
     {#snippet children({ isOver, isBlocked, edge })}
       <PromptTreeInlineActionRow
-        text={`${emptyItemsLabel('template')}. Click to add.`}
+        text={`${emptyItemsLabel('instructionSet')}. Click to add.`}
         testId={`prompt-tree-${testIdGroup}-empty-state`}
         onclick={() => handleTreeContentAddToTop(null)}
       />

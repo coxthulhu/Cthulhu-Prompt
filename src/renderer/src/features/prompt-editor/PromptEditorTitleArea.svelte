@@ -24,16 +24,16 @@
     onDelete,
     onArchive,
     onRestore,
-    onTemplateSelect,
-    onCopyWithTemplate,
+    onInstructionSetSelect,
+    onCopyWithInstructionSet,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
     onSelectionChange,
     onTitleEditorFocus,
     inputRef = $bindable(null),
-    metadataTemplateLabel = 'Template',
-    metadataTemplateState = 'not-selected',
+    metadataInstructionSetLabel = 'Instruction Set',
+    metadataInstructionSetState = 'not-selected',
     tokenCount,
     icon,
     copyLabel,
@@ -68,16 +68,16 @@
     {onDelete}
     {onArchive}
     {onRestore}
-    {onTemplateSelect}
-    {onCopyWithTemplate}
+    {onInstructionSetSelect}
+    {onCopyWithInstructionSet}
     {onCopySuccess}
     {onBeforeCopy}
     {onStatusChange}
     {onSelectionChange}
     {onTitleEditorFocus}
     bind:inputRef
-    {metadataTemplateLabel}
-    {metadataTemplateState}
+    {metadataInstructionSetLabel}
+    {metadataInstructionSetState}
     {tokenCount}
     {icon}
     {copyLabel}

@@ -7,7 +7,7 @@ export type FinalizedPromptWithOwner = {
   promptId: string
 }
 
-/** Projects the collection's shared final ordering onto the current prompt, template, and standalone note rows. */
+/** Projects the collection's shared final ordering onto the current prompt, instruction set, and standalone note rows. */
 export const collectFinalizedPrompts = (
   collection: PromptCollection,
   statusFolderId: PromptStatusFolderId,

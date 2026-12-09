@@ -5,13 +5,13 @@ import {
   createPromptSummary
 } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
-import { createPromptTemplateFull } from '@shared/domain/prompt-template/PromptTemplate'
+import { createPromptInstructionSetFull } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
-import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
+import { promptInstructionSetClientStateCollection } from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 
 /** Shared revision mutation mock exposes the deletion transaction contract. */
@@ -27,7 +27,7 @@ import {
   updateCategoryDetails
 } from '@renderer/data/Mutations/CategoryMutations'
 
-/** Stable category ID referenced across prompt and template content. */
+/** Stable category ID referenced across prompt and instruction set content. */
 const CATEGORY_ID = 'category-delete-test'
 /** Second stable category used to verify relative group movement. */
 const SIBLING_CATEGORY_ID = 'category-a'
@@ -37,8 +37,8 @@ const NEW_CATEGORY_ID = 'category-new'
 const ROOT_COLLECTION_ID = 'category-delete-root'
 /** Stable prompt ID affected by deletion. */
 const PROMPT_ID = 'category-delete-prompt'
-/** Stable template ID affected by deletion. */
-const TEMPLATE_ID = 'category-delete-template'
+/** Stable instruction set ID affected by deletion. */
+const INSTRUCTION_SET_ID = 'category-delete-instruction-set'
 /** Stable library ID owning the category root. */
 const LIBRARY_ID = 'category-delete-library'
 
@@ -51,11 +51,11 @@ describe('category mutations', () => {
     categoryCollection.utils.deleteAuthoritative(NEW_CATEGORY_ID)
     promptCollectionsCollection.utils.deleteAuthoritative(ROOT_COLLECTION_ID)
     promptsCollection.utils.deleteAuthoritative(PROMPT_ID)
-    promptTemplatesCollection.utils.deleteAuthoritative(TEMPLATE_ID)
+    promptInstructionSetsCollection.utils.deleteAuthoritative(INSTRUCTION_SET_ID)
     libraryCollection.utils.deleteAuthoritative(LIBRARY_ID)
     if (promptClientStateCollection.has(PROMPT_ID)) promptClientStateCollection.delete(PROMPT_ID)
-    if (promptTemplateClientStateCollection.has(TEMPLATE_ID)) {
-      promptTemplateClientStateCollection.delete(TEMPLATE_ID)
+    if (promptInstructionSetClientStateCollection.has(INSTRUCTION_SET_ID)) {
+      promptInstructionSetClientStateCollection.delete(INSTRUCTION_SET_ID)
     }
 
     categoryCollection.utils.upsertAuthoritative({
@@ -123,17 +123,17 @@ describe('category mutations', () => {
         status: PromptStatus.Todo
       })
     })
-    promptTemplatesCollection.utils.upsertAuthoritative({
-      id: TEMPLATE_ID,
+    promptInstructionSetsCollection.utils.upsertAuthoritative({
+      id: INSTRUCTION_SET_ID,
       revision: 5,
-      data: createPromptTemplateFull({
-        id: TEMPLATE_ID,
-        title: 'Template',
+      data: createPromptInstructionSetFull({
+        id: INSTRUCTION_SET_ID,
+        title: 'Instruction Set',
         fallbackTitle: '',
         createdAt: '2026-01-01T00:00:00.000Z',
         modifiedAt: '2026-01-01T00:00:00.000Z',
         category: CATEGORY_ID,
-        templateText: 'Template text.'
+        instructionSetText: 'Instruction set text.'
       })
     })
     runRevisionMutation.mockResolvedValue(undefined)
@@ -373,9 +373,9 @@ describe('category mutations', () => {
       category: CATEGORY_ID,
       modifiedAt: '2026-01-01T00:00:00.000Z'
     }
-    /** Mutable template state used to observe category and timestamp cleanup. */
-    const templateState = {
-      id: TEMPLATE_ID,
+    /** Mutable instruction set state used to observe category and timestamp cleanup. */
+    const instructionSetState = {
+      id: INSTRUCTION_SET_ID,
       category: CATEGORY_ID,
       modifiedAt: '2026-01-01T00:00:00.000Z'
     }
@@ -397,10 +397,10 @@ describe('category mutations', () => {
             update(promptState)
           }
         },
-        promptTemplate: {
-          update: (id: string, update: (draft: typeof templateState) => void) => {
-            expect(id).toBe(TEMPLATE_ID)
-            update(templateState)
+        promptInstructionSet: {
+          update: (id: string, update: (draft: typeof instructionSetState) => void) => {
+            expect(id).toBe(INSTRUCTION_SET_ID)
+            update(instructionSetState)
           }
         }
       }
@@ -413,9 +413,9 @@ describe('category mutations', () => {
     ])
     expect(deleteCategoryOptimistically).toHaveBeenCalledWith(CATEGORY_ID)
     expect(promptState).not.toHaveProperty('category')
-    expect(templateState).not.toHaveProperty('category')
+    expect(instructionSetState).not.toHaveProperty('category')
     expect(promptState.modifiedAt).not.toBe('2026-01-01T00:00:00.000Z')
-    expect(templateState.modifiedAt).toBe(promptState.modifiedAt)
+    expect(instructionSetState.modifiedAt).toBe(promptState.modifiedAt)
 
     /** IPC invocation spy returns a persistence failure before reconciliation. */
     const invoke = vi.fn().mockResolvedValue({ success: false, error: 'stop before commit' })
@@ -448,8 +448,8 @@ describe('category mutations', () => {
             revision: 4
           },
           {
-            entityType: 'promptTemplate',
-            id: TEMPLATE_ID,
+            entityType: 'promptInstructionSet',
+            id: INSTRUCTION_SET_ID,
             expected: 'revision',
             revision: 5
           }
@@ -460,7 +460,7 @@ describe('category mutations', () => {
 
   it('reconciles authoritative records and preserves edit markers after deletion', async () => {
     promptClientStateCollection.insert({ id: PROMPT_ID, isEdited: true })
-    promptTemplateClientStateCollection.insert({ id: TEMPLATE_ID, isEdited: true })
+    promptInstructionSetClientStateCollection.insert({ id: INSTRUCTION_SET_ID, isEdited: true })
     await deleteCategory(CATEGORY_ID)
 
     /** Revision mutation options registered by deleteCategory. */
@@ -501,16 +501,16 @@ describe('category mutations', () => {
           }
         },
         {
-          entityType: 'promptTemplate',
-          id: TEMPLATE_ID,
+          entityType: 'promptInstructionSet',
+          id: INSTRUCTION_SET_ID,
           revision: 6,
           data: {
-            id: TEMPLATE_ID,
-            title: 'Template',
+            id: INSTRUCTION_SET_ID,
+            title: 'Instruction Set',
             fallbackTitle: '',
             createdAt: '2026-01-01T00:00:00.000Z',
             modifiedAt: '2026-08-16T12:00:00.000Z',
-            templateText: 'Template text.'
+            instructionSetText: 'Instruction set text.'
           }
         }
       ]
@@ -534,15 +534,15 @@ describe('category mutations', () => {
       id: PROMPT_ID,
       isEdited: true
     })
-    expect(promptTemplateClientStateCollection.get(TEMPLATE_ID)).toMatchObject({
-      id: TEMPLATE_ID,
+    expect(promptInstructionSetClientStateCollection.get(INSTRUCTION_SET_ID)).toMatchObject({
+      id: INSTRUCTION_SET_ID,
       isEdited: true
     })
     expect(promptsCollection.get(PROMPT_ID)).toMatchObject({
       loadingState: 'full',
       modifiedAt: '2026-08-16T12:00:00.000Z'
     })
-    expect(promptTemplatesCollection.get(TEMPLATE_ID)).toMatchObject({
+    expect(promptInstructionSetsCollection.get(INSTRUCTION_SET_ID)).toMatchObject({
       loadingState: 'full',
       modifiedAt: '2026-08-16T12:00:00.000Z'
     })

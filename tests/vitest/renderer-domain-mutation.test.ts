@@ -7,8 +7,8 @@ import { createAttachedNote } from '@renderer/data/Mutations/NoteMutations'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
-import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
+import { promptInstructionSetClientStateCollection } from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
+import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
 import {
   SYSTEM_SETTINGS_CLIENT_STATE_ID,
   systemSettingsClientStateCollection
@@ -20,23 +20,23 @@ import {
 } from '@renderer/data/IpcFramework/RendererDomainMutation'
 import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
 import {
-  setPromptTemplates,
+  setPromptInstructionSets,
   setPromptText,
   setPromptTitle
 } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import {
-  setPromptTemplateText,
-  setPromptTemplateTitle
-} from '@renderer/data/UiState/client-state/PromptTemplateClientStateMutations.svelte.ts'
+  setPromptInstructionSetText,
+  setPromptInstructionSetTitle
+} from '@renderer/data/UiState/client-state/PromptInstructionSetClientStateMutations.svelte.ts'
 import { mutateSystemSettingsClientStateWithAutosave } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte.ts'
 import type { DomainPlanner } from '@shared/domain/DomainChanges'
 import type {
   UpdatePromptDomainCommand,
-  UpdatePromptTemplateDomainCommand
+  UpdatePromptInstructionSetDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import { createPromptFull, PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
-import { createPromptTemplateFull } from '@shared/domain/prompt-template/PromptTemplate'
+import { createPromptInstructionSetFull } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import {
   clearPromptEditorMeasuredHeight,
@@ -48,15 +48,15 @@ import {
 const CATEGORY_ID = 'renderer-domain-framework'
 /** Stable prompt ID used to verify authoritative editor cache reconciliation. */
 const PROMPT_ID = 'renderer-domain-prompt'
-/** Stable template ID used by autosave and reconciliation framework tests. */
-const TEMPLATE_ID = 'renderer-domain-template'
+/** Stable instruction set ID used by autosave and reconciliation framework tests. */
+const INSTRUCTION_SET_ID = 'renderer-domain-instruction-set'
 /** Prompt-collection ID establishing prompt ownership for shared update planning. */
 const PROMPT_COLLECTION_ID = 'renderer-domain-prompt-collection'
-/** Template-collection ID establishing template ownership for shared update planning. */
-const TEMPLATE_COLLECTION_ID = 'renderer-domain-template-collection'
+/** Instruction-set-collection ID establishing instruction set ownership for shared update planning. */
+const INSTRUCTION_SET_COLLECTION_ID = 'renderer-domain-instruction-set-collection'
 /** Absent prompt-collection UI-state ID used to verify optional renderer deletion. */
 const OPTIONAL_UI_STATE_ID = 'renderer-domain-library:absent-category'
-/** Editor measurement reused for prompt and template autosave assertions. */
+/** Editor measurement reused for prompt and instruction set autosave assertions. */
 const EDITOR_MEASUREMENT = {
   measuredHeightPx: 100,
   widthPx: 500,
@@ -176,19 +176,19 @@ describe('renderer domain mutation framework', () => {
     if (promptClientStateCollection.has(PROMPT_ID)) {
       promptClientStateCollection.delete(PROMPT_ID)
     }
-    if (promptTemplateClientStateCollection.has(TEMPLATE_ID)) {
-      promptTemplateClientStateCollection.delete(TEMPLATE_ID)
+    if (promptInstructionSetClientStateCollection.has(INSTRUCTION_SET_ID)) {
+      promptInstructionSetClientStateCollection.delete(INSTRUCTION_SET_ID)
     }
     if (systemSettingsClientStateCollection.has(SYSTEM_SETTINGS_CLIENT_STATE_ID)) {
       systemSettingsClientStateCollection.delete(SYSTEM_SETTINGS_CLIENT_STATE_ID)
     }
     promptsCollection.utils.deleteAuthoritative(PROMPT_ID)
-    promptTemplatesCollection.utils.deleteAuthoritative(TEMPLATE_ID)
+    promptInstructionSetsCollection.utils.deleteAuthoritative(INSTRUCTION_SET_ID)
     promptCollectionsCollection.utils.deleteAuthoritative(PROMPT_COLLECTION_ID)
-    promptCollectionsCollection.utils.deleteAuthoritative(TEMPLATE_COLLECTION_ID)
+    promptCollectionsCollection.utils.deleteAuthoritative(INSTRUCTION_SET_COLLECTION_ID)
     systemSettingsCollection.utils.deleteAuthoritative(SYSTEM_SETTINGS_ID)
     clearPromptEditorMeasuredHeight(PROMPT_ID)
-    clearPromptEditorMeasuredHeight(TEMPLATE_ID)
+    clearPromptEditorMeasuredHeight(INSTRUCTION_SET_ID)
     categoryCollection.utils.upsertAuthoritative({
       id: CATEGORY_ID,
       revision: 1,
@@ -253,7 +253,7 @@ describe('renderer domain mutation framework', () => {
     const touchedAcceptSpy = vi.spyOn(promptClientStateCollection.utils, 'acceptMutations')
     /** Untouched client-state collection that must not be accepted speculatively. */
     const untouchedAcceptSpy = vi.spyOn(
-      promptTemplateClientStateCollection.utils,
+      promptInstructionSetClientStateCollection.utils,
       'acceptMutations'
     )
     /** IPC invoke spy returning authoritative success. */
@@ -439,7 +439,7 @@ describe('renderer domain mutation framework', () => {
     expect(promptsCollection.get(PROMPT_ID)).toMatchObject({ promptText: 'Server text.' })
   })
 
-  it('merges prompt and template editor fields into their latest paced commands', async () => {
+  it('merges prompt and instruction set editor fields into their latest paced commands', async () => {
     promptsCollection.utils.upsertAuthoritative({
       id: PROMPT_ID,
       revision: 1,
@@ -453,16 +453,16 @@ describe('renderer domain mutation framework', () => {
         status: PromptStatus.Todo
       })
     })
-    promptTemplatesCollection.utils.upsertAuthoritative({
-      id: TEMPLATE_ID,
+    promptInstructionSetsCollection.utils.upsertAuthoritative({
+      id: INSTRUCTION_SET_ID,
       revision: 1,
-      data: createPromptTemplateFull({
-        id: TEMPLATE_ID,
-        title: 'Original Template',
+      data: createPromptInstructionSetFull({
+        id: INSTRUCTION_SET_ID,
+        title: 'Original Instruction Set',
         fallbackTitle: '',
         createdAt: '2026-08-30T10:00:00Z',
         modifiedAt: '2026-08-30T11:00:00Z',
-        templateText: 'Original template text.'
+        instructionSetText: 'Original instruction set text.'
       })
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
@@ -484,28 +484,28 @@ describe('renderer domain mutation framework', () => {
       }
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
-      id: TEMPLATE_COLLECTION_ID,
+      id: INSTRUCTION_SET_COLLECTION_ID,
       revision: 1,
       data: {
-        id: TEMPLATE_COLLECTION_ID,
-        kind: 'template',
-        folderName: 'Templates',
-        displayName: 'Templates',
+        id: INSTRUCTION_SET_COLLECTION_ID,
+        kind: 'instructionSet',
+        folderName: 'Instruction Sets',
+        displayName: 'Instruction Sets',
         statusFolders: createPromptStatusFolderLayouts({ categoryOrders: { active: {
           categories: [
-            { categoryId: null, entries: [{ kind: 'template', id: TEMPLATE_ID }] }
+            { categoryId: null, entries: [{ kind: 'instructionSet', id: INSTRUCTION_SET_ID }] }
           ]
         } } }),
         settings: { collectionDescription: null }
       }
     })
     promptClientStateCollection.insert({ id: PROMPT_ID, isEdited: false })
-    promptTemplateClientStateCollection.insert({ id: TEMPLATE_ID, isEdited: false })
+    promptInstructionSetClientStateCollection.insert({ id: INSTRUCTION_SET_ID, isEdited: false })
     /** IPC implementation echoing each complete editor replacement as authoritative truth. */
     const invoke = vi.fn(
       async (
         channel: string,
-        request: { payload: { command: UpdatePromptDomainCommand | UpdatePromptTemplateDomainCommand } }
+        request: { payload: { command: UpdatePromptDomainCommand | UpdatePromptInstructionSetDomainCommand } }
       ) => {
         if (channel === 'update-prompt') {
           /** Latest merged prompt command persisted by the paced transaction. */
@@ -525,7 +525,7 @@ describe('renderer domain mutation framework', () => {
                     createdAt: '2026-08-30T10:00:00Z',
                     modifiedAt: command.modifiedAt,
                     promptText: command.promptText,
-                    ...(command.templates !== undefined ? { templates: command.templates } : {}),
+                    ...(command.instructionSets !== undefined ? { instructionSets: command.instructionSets } : {}),
                     status: PromptStatus.Todo
                   }
                 }
@@ -533,23 +533,23 @@ describe('renderer domain mutation framework', () => {
             }
           }
         }
-        /** Latest merged template command persisted by the paced transaction. */
-        const command = request.payload.command as UpdatePromptTemplateDomainCommand
+        /** Latest merged instruction set command persisted by the paced transaction. */
+        const command = request.payload.command as UpdatePromptInstructionSetDomainCommand
         return {
           success: true,
           payload: {
             snapshots: [
               {
-                entityType: 'promptTemplate',
-                id: TEMPLATE_ID,
+                entityType: 'promptInstructionSet',
+                id: INSTRUCTION_SET_ID,
                 revision: 2,
                 data: {
-                  id: TEMPLATE_ID,
+                  id: INSTRUCTION_SET_ID,
                   title: command.title,
                   fallbackTitle: command.fallbackTitle,
                   createdAt: '2026-08-30T10:00:00Z',
                   modifiedAt: command.modifiedAt,
-                  templateText: command.templateText
+                  instructionSetText: command.instructionSetText
                 }
               }
             ]
@@ -564,9 +564,9 @@ describe('renderer domain mutation framework', () => {
 
     setPromptTitle(PROMPT_ID, 'Updated Prompt')
     setPromptText(PROMPT_ID, 'Updated prompt text.', EDITOR_MEASUREMENT)
-    setPromptTemplates(PROMPT_ID, [{ id: TEMPLATE_ID }])
-    setPromptTemplateTitle(TEMPLATE_ID, 'Updated Template')
-    setPromptTemplateText(TEMPLATE_ID, 'Updated template text.', EDITOR_MEASUREMENT)
+    setPromptInstructionSets(PROMPT_ID, [{ id: INSTRUCTION_SET_ID }])
+    setPromptInstructionSetTitle(INSTRUCTION_SET_ID, 'Updated Instruction Set')
+    setPromptInstructionSetText(INSTRUCTION_SET_ID, 'Updated instruction set text.', EDITOR_MEASUREMENT)
     await submitAllPacedUpdateTransactionsAndWait()
 
     expect(invoke).toHaveBeenCalledTimes(2)
@@ -578,7 +578,7 @@ describe('renderer domain mutation framework', () => {
             contentId: PROMPT_ID,
             title: 'Updated Prompt',
             promptText: 'Updated prompt text.',
-            templates: [{ id: TEMPLATE_ID }]
+            instructionSets: [{ id: INSTRUCTION_SET_ID }]
           }),
           expectations: [
             {
@@ -592,18 +592,18 @@ describe('renderer domain mutation framework', () => {
       })
     )
     expect(invoke).toHaveBeenCalledWith(
-      'update-prompt-template',
+      'update-prompt-instruction-set',
       expect.objectContaining({
         payload: expect.objectContaining({
           command: expect.objectContaining({
-            contentId: TEMPLATE_ID,
-            title: 'Updated Template',
-            templateText: 'Updated template text.'
+            contentId: INSTRUCTION_SET_ID,
+            title: 'Updated Instruction Set',
+            instructionSetText: 'Updated instruction set text.'
           }),
           expectations: [
             {
-              entityType: 'promptTemplate',
-              id: TEMPLATE_ID,
+              entityType: 'promptInstructionSet',
+              id: INSTRUCTION_SET_ID,
               expected: 'revision',
               revision: 1
             }
@@ -612,52 +612,52 @@ describe('renderer domain mutation framework', () => {
       })
     )
     expect(promptClientStateCollection.get(PROMPT_ID)?.isEdited).toBe(true)
-    expect(promptTemplateClientStateCollection.get(TEMPLATE_ID)?.isEdited).toBe(true)
+    expect(promptInstructionSetClientStateCollection.get(INSTRUCTION_SET_ID)?.isEdited).toBe(true)
     expect(lookupPromptEditorMeasuredHeight(PROMPT_ID, 500, 1)).toBe(100)
-    expect(lookupPromptEditorMeasuredHeight(TEMPLATE_ID, 500, 1)).toBe(100)
+    expect(lookupPromptEditorMeasuredHeight(INSTRUCTION_SET_ID, 500, 1)).toBe(100)
   })
 
-  it('clears cached editor measurements when authoritative template text differs', async () => {
-    promptTemplatesCollection.utils.upsertAuthoritative({
-      id: TEMPLATE_ID,
+  it('clears cached editor measurements when authoritative instruction set text differs', async () => {
+    promptInstructionSetsCollection.utils.upsertAuthoritative({
+      id: INSTRUCTION_SET_ID,
       revision: 1,
-      data: createPromptTemplateFull({
-        id: TEMPLATE_ID,
-        title: 'Template',
+      data: createPromptInstructionSetFull({
+        id: INSTRUCTION_SET_ID,
+        title: 'Instruction Set',
         fallbackTitle: '',
         createdAt: '2026-08-30T10:00:00Z',
         modifiedAt: '2026-08-30T11:00:00Z',
-        templateText: 'Local text.'
+        instructionSetText: 'Local text.'
       })
     })
-    recordPromptEditorMeasuredHeight(TEMPLATE_ID, EDITOR_MEASUREMENT, true)
-    /** Template update planner used to route one authoritative text snapshot. */
-    const planTemplateText: DomainPlanner<{ templateText: string }> = (_state, command) => [
+    recordPromptEditorMeasuredHeight(INSTRUCTION_SET_ID, EDITOR_MEASUREMENT, true)
+    /** Instruction set update planner used to route one authoritative text snapshot. */
+    const planInstructionSetText: DomainPlanner<{ instructionSetText: string }> = (_state, command) => [
       {
         type: 'update',
-        entityType: 'promptTemplate',
-        id: TEMPLATE_ID,
+        entityType: 'promptInstructionSet',
+        id: INSTRUCTION_SET_ID,
         recipe: (draft) => {
-          Object.assign(draft, { templateText: command.templateText })
+          Object.assign(draft, { instructionSetText: command.instructionSetText })
         }
       }
     ]
-    /** IPC response whose authoritative template text differs from the optimistic command. */
+    /** IPC response whose authoritative instruction set text differs from the optimistic command. */
     const invoke = vi.fn().mockResolvedValue({
       success: true,
       payload: {
         snapshots: [
           {
-            entityType: 'promptTemplate',
-            id: TEMPLATE_ID,
+            entityType: 'promptInstructionSet',
+            id: INSTRUCTION_SET_ID,
             revision: 2,
             data: {
-              id: TEMPLATE_ID,
-              title: 'Template',
+              id: INSTRUCTION_SET_ID,
+              title: 'Instruction Set',
               fallbackTitle: '',
               createdAt: '2026-08-30T10:00:00Z',
               modifiedAt: '2026-08-30T12:00:00Z',
-              templateText: 'Server text.'
+              instructionSetText: 'Server text.'
             }
           }
         ]
@@ -669,14 +669,14 @@ describe('renderer domain mutation framework', () => {
     })
 
     await runImmediateRendererDomainMutation({
-      mutation: { command: { templateText: 'Optimistic text.' }, plan: planTemplateText },
-      ipc: { channel: 'test-renderer-template-reconcile' },
+      mutation: { command: { instructionSetText: 'Optimistic text.' }, plan: planInstructionSetText },
+      ipc: { channel: 'test-renderer-instruction-set-reconcile' },
       renderer: {}
     })
 
-    expect(lookupPromptEditorMeasuredHeight(TEMPLATE_ID, 500, 1)).toBeNull()
-    expect(promptTemplatesCollection.get(TEMPLATE_ID)).toMatchObject({
-      templateText: 'Server text.'
+    expect(lookupPromptEditorMeasuredHeight(INSTRUCTION_SET_ID, 500, 1)).toBeNull()
+    expect(promptInstructionSetsCollection.get(INSTRUCTION_SET_ID)).toMatchObject({
+      instructionSetText: 'Server text.'
     })
   })
 

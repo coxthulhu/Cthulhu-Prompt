@@ -2,29 +2,29 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { focusMonacoEditor, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { stubClipboard } from '../helpers/ClipboardHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
-import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
 
 /** Real Electron coverage of temporary editor-driven sidebar selection. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated library used by both prompt and template variants. */
+/** Isolated library used by both prompt and instruction set variants. */
 const LIBRARY_PATH = '/libraries/editor-tree-selection'
 
 /** Builds enough short editors to scroll the sidebar independently of the main viewport. */
-const createSelectionLibrary = (kind: 'prompt' | 'template', categorized = false) => {
+const createSelectionLibrary = (kind: 'prompt' | 'instructionSet', categorized = false) => {
   /** Stable content identities allow the same assertions for both content kinds. */
   const entries = Array.from({ length: categorized ? 3 : 35 }, (_, index) => ({
     id: `entry-${index}`, title: `Entry ${index}`, text: `Body ${index}.`
   }))
-  if (kind === 'template') {
-    return createLibraryWithTemplateCollections(LIBRARY_PATH, [{
+  if (kind === 'instructionSet') {
+    return createLibraryWithInstructionSetCollections(LIBRARY_PATH, [{
       folderName: 'Content', displayName: 'Content', collectionId: 'content',
-      templates: entries.filter((_, index) => !categorized || index === 0).map((entry) => ({
-        id: entry.id, title: entry.title, templateText: entry.text
+      instructionSets: entries.filter((_, index) => !categorized || index === 0).map((entry) => ({
+        id: entry.id, title: entry.title, instructionSetText: entry.text
       })),
       categories: categorized ? [{
         categoryName: 'Category', displayName: 'Category', categoryId: 'category',
-        templates: entries.slice(1).map((entry) => ({
-          id: entry.id, title: entry.title, templateText: entry.text
+        instructionSets: entries.slice(1).map((entry) => ({
+          id: entry.id, title: entry.title, instructionSetText: entry.text
         }))
       }] : []
     }])
@@ -33,7 +33,7 @@ const createSelectionLibrary = (kind: 'prompt' | 'template', categorized = false
   const structure = createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Content', displayName: 'Content', promptCollectionId: 'content',
     prompts: entries.map((entry, index) => ({
-      id: entry.id, title: entry.title, promptText: entry.text, templates: [],
+      id: entry.id, title: entry.title, promptText: entry.text, instructionSets: [],
       ...(categorized && index > 0 ? { category: 'category' } : {})
     }))
   }])
@@ -47,7 +47,7 @@ const createSelectionLibrary = (kind: 'prompt' | 'template', categorized = false
 
 describe('Editor-driven prompt tree selection', () => {
   // Both wrappers must share edit, activation, and scroll-release behavior.
-  for (const kind of ['prompt', 'template'] as const) {
+  for (const kind of ['prompt', 'instructionSet'] as const) {
     test(`${kind} edits and toolbar activation hold selection until main scrolling or tree navigation`, async ({ testSetup }) => {
       testSetup.setLibraryFixtures(createSelectionLibrary(kind))
       testSetup.selectLibraryFixture(LIBRARY_PATH)
@@ -57,7 +57,7 @@ describe('Editor-driven prompt tree selection', () => {
       await testHelpers.navigateToPromptCollections('Content')
       await stubClipboard(mainWindow)
       /** Sidebar namespace distinguishes the two content kinds. */
-      const group = kind === 'template' ? 'template' : 'active'
+      const group = kind === 'instructionSet' ? 'instruction-set' : 'active'
       /** Initial overview selection belongs to the first editor. */
       const firstTreeRow = mainWindow.getByTestId(`prompt-tree-${group}-prompt-entry-0`)
       /** Second editor must take selection only after an actual interaction. */
@@ -109,7 +109,7 @@ describe('Editor-driven prompt tree selection', () => {
         await editor.getByTestId('prompt-previous-status-button').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
         await firstTreeRow.click()
-        await editor.getByTestId('prompt-template-button').click()
+        await editor.getByTestId('prompt-instruction-set-button').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
         await expect(mainWindow.getByRole('dialog')).toBeVisible()
         await mainWindow.keyboard.press('Escape')
@@ -119,13 +119,13 @@ describe('Editor-driven prompt tree selection', () => {
       await editor.getByTestId('prompt-copy-button').click()
       await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
 
-      if (kind === 'template') {
+      if (kind === 'instructionSet') {
         await firstTreeRow.click()
-        await editor.getByTestId('prompt-template-parameter-prompt-text').click()
+        await editor.getByTestId('prompt-instruction-set-parameter-prompt-text').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
         // A configured parameter only focuses Monaco, but activating its button still selects.
         await firstTreeRow.click()
-        await editor.getByTestId('prompt-template-parameter-prompt-text').click()
+        await editor.getByTestId('prompt-instruction-set-parameter-prompt-text').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
       }
     })
@@ -138,7 +138,7 @@ describe('Editor-driven prompt tree selection', () => {
       await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Content kind determines the sidebar test IDs. */
-      const group = kind === 'template' ? 'template' : 'active'
+      const group = kind === 'instructionSet' ? 'instruction-set' : 'active'
       /** Collapsing the sidebar must leave the main editors available. */
       const category = mainWindow.getByTestId(`prompt-tree-${group}-category-toggle-button-Category`)
       /** Editor under the collapsed category whose edits must retain the collapsed state. */
@@ -172,11 +172,11 @@ describe('Editor-driven prompt tree selection', () => {
     test(`${kind} internal Monaco scrolling retains the edited selection`, async ({ testSetup }) => {
       /** Long second body ensures that the editor has its own scrollbar. */
       const body = Array.from({ length: 100 }, (_, index) => `Line ${index}`).join('\n')
-      testSetup.setLibraryFixtures(kind === 'template'
-        ? createLibraryWithTemplateCollections(LIBRARY_PATH, [{
-            folderName: 'Content', displayName: 'Content', collectionId: 'content', templates: [
-              { id: 'first', title: 'First', templateText: 'Short.' },
-              { id: 'second', title: 'Second', templateText: body }
+      testSetup.setLibraryFixtures(kind === 'instructionSet'
+        ? createLibraryWithInstructionSetCollections(LIBRARY_PATH, [{
+            folderName: 'Content', displayName: 'Content', collectionId: 'content', instructionSets: [
+              { id: 'first', title: 'First', instructionSetText: 'Short.' },
+              { id: 'second', title: 'Second', instructionSetText: body }
             ]
           }])
         : createLibraryWithCollections(LIBRARY_PATH, [{
@@ -191,7 +191,7 @@ describe('Editor-driven prompt tree selection', () => {
       await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Sidebar namespace for the long editor's selected row. */
-      const group = kind === 'template' ? 'template' : 'active'
+      const group = kind === 'instructionSet' ? 'instruction-set' : 'active'
       await focusMonacoEditor(mainWindow, promptEditorSelector('second'))
       await mainWindow.getByTestId('prompt-editor-second').getByTestId('prompt-title').fill('Edited')
       await focusMonacoEditor(mainWindow, promptEditorSelector('second'))

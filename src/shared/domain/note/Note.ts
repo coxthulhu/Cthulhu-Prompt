@@ -13,7 +13,7 @@ export type NoteBase = {
   modifiedAt: string
 }
 
-/** Attachment metadata is supplied by its owning prompt or template. */
+/** Attachment metadata is supplied by its owning prompt or instruction set. */
 export type AttachedNote = NoteBase & { kind: 'attached' }
 
 /** Detached collection entry with its own title and workflow metadata. */
@@ -51,14 +51,14 @@ export const getCollectionNoteIds = (state: DomainState, collection: PromptColle
   ...getStandaloneNoteIds(collection),
   ...getMarkdownContentIds(collection).flatMap((id) => {
     /** Owner reference is the sole source of attachment membership. */
-    const owner = state.get(collection.kind === 'template' ? 'promptTemplate' : 'prompt', id)
+    const owner = state.get(collection.kind === 'instructionSet' ? 'promptInstructionSet' : 'prompt', id)
     return owner?.attachedNoteId ? [owner.attachedNoteId] : []
   })
 ]
 
-/** Resolves the prompt or template referencing an attached note. */
+/** Resolves the prompt or instruction set referencing an attached note. */
 export const findNoteOwner = (state: DomainState, noteId: string) => {
-  for (const entityType of ['prompt', 'promptTemplate'] as const) {
+  for (const entityType of ['prompt', 'promptInstructionSet'] as const) {
     /** Owner whose front matter references this note. */
     const owner = state.getAll(entityType).find((content) => content.attachedNoteId === noteId)
     if (owner) return { entityType, owner }

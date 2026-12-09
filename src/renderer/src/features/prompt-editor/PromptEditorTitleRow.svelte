@@ -22,10 +22,10 @@
     onDelete?: () => void
     /** Archives a prompt through the shared final-status mutation. */
     onArchive?: () => void
-    /** Restores an archived template to the top of Active. */
+    /** Restores an archived instruction set to the top of Active. */
     onRestore?: () => void
-    onTemplateSelect?: () => void
-    onCopyWithTemplate?: () => Promise<boolean>
+    onInstructionSetSelect?: () => void
+    onCopyWithInstructionSet?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
     /** Confirms prompt workflow changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
@@ -34,8 +34,8 @@
     /** Moves focus to the body, placing its caret at the start for ArrowDown. */
     onTitleEditorFocus?: (atStart: boolean) => void | Promise<void>
     inputRef?: HTMLInputElement | null
-    metadataTemplateLabel?: string | null
-    metadataTemplateState?: 'not-selected' | 'no-template' | 'selected'
+    metadataInstructionSetLabel?: string | null
+    metadataInstructionSetState?: 'not-selected' | 'no-instruction-set' | 'selected'
     tokenCount: number
     icon?: LucideIcon
     copyLabel?: string
@@ -87,16 +87,16 @@
     onDelete,
     onArchive,
     onRestore,
-    onTemplateSelect,
-    onCopyWithTemplate,
+    onInstructionSetSelect,
+    onCopyWithInstructionSet,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
     onSelectionChange,
     onTitleEditorFocus,
     inputRef = $bindable(null),
-    metadataTemplateLabel = 'Template',
-    metadataTemplateState = 'not-selected',
+    metadataInstructionSetLabel = 'Instruction Set',
+    metadataInstructionSetState = 'not-selected',
     tokenCount,
     icon = FileText,
     copyLabel,
@@ -399,17 +399,17 @@
             <span data-testid="prompt-modified-time" title={modifiedFullLabel}>{modifiedUpdatedLabel}</span>
           {/if}
         {:else}
-        {#if metadataTemplateLabel}
+        {#if metadataInstructionSetLabel}
           <span
-            class="prompt-editor-metadata-template"
-            data-template-state={metadataTemplateState}
-            title={metadataTemplateLabel}
+            class="prompt-editor-metadata-instruction-set"
+            data-instruction-set-state={metadataInstructionSetState}
+            title={metadataInstructionSetLabel}
           >
-            <Layers class="prompt-editor-metadata-template-icon h-3 w-3 shrink-0" />
-            {metadataTemplateLabel}
+            <Layers class="prompt-editor-metadata-instruction-set-icon h-3 w-3 shrink-0" />
+            {metadataInstructionSetLabel}
           </span>
         {/if}
-        {#if metadataTemplateLabel && modifiedAt}
+        {#if metadataInstructionSetLabel && modifiedAt}
           <SeparatorDot />
         {/if}
         {#if modifiedAt}
@@ -417,7 +417,7 @@
             {modifiedUpdatedLabel}
           </span>
         {/if}
-        {#if metadataTemplateLabel || modifiedAt}
+        {#if metadataInstructionSetLabel || modifiedAt}
           <SeparatorDot />
         {/if}
         <span data-testid="prompt-token-count">{tokenCountLabel}</span>
@@ -439,9 +439,9 @@
         <PromptEditorButtonBar
           {draftText}
           {copyText}
-          {onTemplateSelect}
-          {onCopyWithTemplate}
-          templateSelectionState={metadataTemplateState}
+          {onInstructionSetSelect}
+          {onCopyWithInstructionSet}
+          instructionSetSelectionState={metadataInstructionSetState}
           {copyLabel}
           {copyTitle}
           onCopySuccess={handleCopySuccess}
@@ -467,7 +467,7 @@
             icon={Undo2}
             label="Restore to Active"
             title="Restore to Active"
-            testId="template-restore-button"
+            testId="instruction-set-restore-button"
             onclick={onRestore}
           />
         {/if}
@@ -643,21 +643,21 @@
     color: var(--ui-normal-text);
   }
 
-  .prompt-editor-metadata-template {
+  .prompt-editor-metadata-instruction-set {
     align-items: center;
     display: inline-flex;
     gap: 4px;
   }
 
-  .prompt-editor-metadata-template[data-template-state='not-selected'] {
+  .prompt-editor-metadata-instruction-set[data-instruction-set-state='not-selected'] {
     color: var(--ui-secondary-text);
   }
 
-  .prompt-editor-metadata-template[data-template-state='no-template'] {
+  .prompt-editor-metadata-instruction-set[data-instruction-set-state='no-instruction-set'] {
     color: var(--ui-muted-text);
   }
 
-  .prompt-editor-metadata-template[data-template-state='selected'] {
+  .prompt-editor-metadata-instruction-set[data-instruction-set-state='selected'] {
     color: var(--ui-normal-text);
   }
 

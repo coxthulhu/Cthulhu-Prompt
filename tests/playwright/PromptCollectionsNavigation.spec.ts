@@ -6,7 +6,7 @@ import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import type { ConsoleMessage, Page } from 'playwright'
 import {
-  createLibraryWithTemplateCollections
+  createLibraryWithInstructionSetCollections
 } from '../fixtures/LibraryFixtures'
 import { readPromptNavigationHighlightAnimation } from '../helpers/PromptNavigationHighlightHelpers'
 import { typeInMonacoEditor } from '../helpers/MonacoHelpers'
@@ -30,36 +30,36 @@ const SIDEBAR_COLLECTION_OVERVIEW_BUTTON = '[data-testid="sidebar-collection-ove
 const PROMPT_COLLECTION_HOST = '[data-testid="prompt-collection-virtual-window"]'
 const SAMPLE_LIBRARY_PATH = '/libraries/sample'
 const CATEGORIES_LIBRARY_PATH = '/libraries/categories'
-const TEMPLATE_LIBRARY_PATH = '/libraries/templates'
+const INSTRUCTION_SET_LIBRARY_PATH = '/libraries/instruction-sets'
 
 
 describe('Prompt Collection Navigation (non-virtual)', () => {
 
-  test('opens template collections and renders template-specific controls', async ({ testSetup }) => {
+  test('opens instruction set collections and renders instruction-set-specific controls', async ({ testSetup }) => {
     testSetup.setLibraryFixtures(
-      createLibraryWithTemplateCollections(TEMPLATE_LIBRARY_PATH, [
+      createLibraryWithInstructionSetCollections(INSTRUCTION_SET_LIBRARY_PATH, [
         {
           folderName: 'CodeReview',
-          displayName: 'Code Review Templates',
-          collectionId: 'template-collection-1',
-          description: 'Templates for code reviews.',
-          templates: [
+          displayName: 'Code Review Instruction Sets',
+          collectionId: 'instruction-set-collection-1',
+          description: 'Instruction sets for code reviews.',
+          instructionSets: [
             {
-              id: 'template-1',
+              id: 'instruction-set-1',
               title: 'Review Pull Request',
-              templateText: 'Review {{diff}}.'
+              instructionSetText: 'Review {{diff}}.'
             }
           ],
           categories: [
             {
               categoryName: 'Category',
-              displayName: 'Category Templates',
-              categoryId: 'template-category',
-              templates: [
+              displayName: 'Category Instruction Sets',
+              categoryId: 'instruction-set-category',
+              instructionSets: [
                 {
-                  id: 'category-template',
-                  fallbackTitle: 'Category Template',
-                  templateText: 'Use {{category}}.'
+                  id: 'category-instruction-set',
+                  fallbackTitle: 'Category Instruction Set',
+                  instructionSetText: 'Use {{category}}.'
                 }
               ]
             }
@@ -67,7 +67,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
         }
       ])
     )
-    testSetup.selectLibraryFixture(TEMPLATE_LIBRARY_PATH)
+    testSetup.selectLibraryFixture(INSTRUCTION_SET_LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
@@ -77,14 +77,14 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await showCollectionBrowser(mainWindow)
     await expect(
       mainWindow
-        .locator('[data-testid="new-tab-collection-template-collection-1"]')
+        .locator('[data-testid="new-tab-collection-instruction-set-collection-1"]')
         .locator('.lucide-layers')
     ).toBeVisible()
     await mainWindow.keyboard.press('Escape')
-    await testHelpers.navigateToPromptCollections('Code Review Templates')
+    await testHelpers.navigateToPromptCollections('Code Review Instruction Sets')
 
     await expect(mainWindow.locator('[data-testid="prompt-collection-title"]')).toHaveText(
-      'Code Review Templates'
+      'Code Review Instruction Sets'
     )
     await expect(mainWindow.locator('[data-testid="prompt-collection-header-section"]')).toHaveText(
       'Active'
@@ -101,47 +101,47 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     )
     await mainWindow.keyboard.press('Escape')
     await expect(mainWindow.locator(MANAGE_CATEGORIES_SELECTED_PROMPT_COLLECTION_MENU_ITEM)).toHaveCount(0)
-    const templateEditor = mainWindow.locator('[data-testid="prompt-editor-template-1"]')
-    await expect(templateEditor).toBeVisible()
-    /** Template tree row uses the same direct-navigation animation path as prompts. */
-    const templateTreeRow = mainWindow.locator('[data-testid="prompt-tree-template-prompt-template-1"]')
-    /** Templates use the same full-height editor rail highlight as prompts. */
-    const templateHighlight = templateEditor.locator('[data-testid="prompt-sidebar-highlight"]')
-    await templateTreeRow.click()
-    await expect(templateHighlight).toHaveAttribute('data-navigation-highlight', 'true')
-    /** Template animation snapshot verifies the shared muted violet color and timing. */
-    const templateAnimation = await readPromptNavigationHighlightAnimation(templateHighlight)
-    expect(templateAnimation).toEqual({
+    const instructionSetEditor = mainWindow.locator('[data-testid="prompt-editor-instruction-set-1"]')
+    await expect(instructionSetEditor).toBeVisible()
+    /** Instruction set tree row uses the same direct-navigation animation path as prompts. */
+    const instructionSetTreeRow = mainWindow.locator('[data-testid="prompt-tree-instruction-set-prompt-instruction-set-1"]')
+    /** Instruction sets use the same full-height editor rail highlight as prompts. */
+    const instructionSetHighlight = instructionSetEditor.locator('[data-testid="prompt-sidebar-highlight"]')
+    await instructionSetTreeRow.click()
+    await expect(instructionSetHighlight).toHaveAttribute('data-navigation-highlight', 'true')
+    /** Instruction set animation snapshot verifies the shared muted violet color and timing. */
+    const instructionSetAnimation = await readPromptNavigationHighlightAnimation(instructionSetHighlight)
+    expect(instructionSetAnimation).toEqual({
       durationMs: 1000,
       keyframeTimesMs: [0, 50, 550, 1000],
-      holdColor: templateAnimation.accentColor,
-      accentColor: templateAnimation.accentColor,
-      finalKeyframeColor: templateAnimation.normalColor,
-      normalColor: templateAnimation.normalColor
+      holdColor: instructionSetAnimation.accentColor,
+      accentColor: instructionSetAnimation.accentColor,
+      finalKeyframeColor: instructionSetAnimation.normalColor,
+      normalColor: instructionSetAnimation.normalColor
     })
-    await expect(templateEditor.locator('[data-testid="prompt-move-up"]')).toHaveCount(0)
-    await expect(templateEditor.locator('[data-testid="prompt-drag-handle"]')).toBeVisible()
-    await expect(templateEditor.locator('[data-testid="prompt-move-down"]')).toHaveCount(0)
-    await expect(templateEditor.locator('[data-testid="prompt-modified-time"]')).toBeVisible()
-    await expect(templateEditor.locator('[data-testid="prompt-token-count"]')).toBeVisible()
-    await expect(mainWindow.locator('[data-testid="prompt-editor-category-template"]')).toBeVisible()
+    await expect(instructionSetEditor.locator('[data-testid="prompt-move-up"]')).toHaveCount(0)
+    await expect(instructionSetEditor.locator('[data-testid="prompt-drag-handle"]')).toBeVisible()
+    await expect(instructionSetEditor.locator('[data-testid="prompt-move-down"]')).toHaveCount(0)
+    await expect(instructionSetEditor.locator('[data-testid="prompt-modified-time"]')).toBeVisible()
+    await expect(instructionSetEditor.locator('[data-testid="prompt-token-count"]')).toBeVisible()
+    await expect(mainWindow.locator('[data-testid="prompt-editor-category-instruction-set"]')).toBeVisible()
     await expect(
       mainWindow
-        .locator('[data-testid="category-editor-template-category"]')
-        .getByText('Category Templates', { exact: true })
+        .locator('[data-testid="category-editor-instruction-set-category"]')
+        .getByText('Category Instruction Sets', { exact: true })
     ).toBeVisible()
     await expect(
       mainWindow
-        .locator('[data-testid="prompt-editor-category-template"]')
+        .locator('[data-testid="prompt-editor-category-instruction-set"]')
         .locator('[data-testid="prompt-title"]')
-    ).toHaveAttribute('placeholder', 'Category Template...')
-    await expect(mainWindow.locator('.prompt-editor-metadata-template')).toHaveCount(0)
+    ).toHaveAttribute('placeholder', 'Category Instruction Set...')
+    await expect(mainWindow.locator('.prompt-editor-metadata-instruction-set')).toHaveCount(0)
     await expect(mainWindow.locator('[data-testid="prompt-status-pill"]')).toHaveCount(0)
 
     const categoryEditor = mainWindow.locator(
-      '[data-testid="category-editor-template-category"]'
+      '[data-testid="category-editor-instruction-set-category"]'
     )
-    await expect(categoryEditor).toContainText('1 template')
+    await expect(categoryEditor).toContainText('1 instruction set')
     await expect(categoryEditor).not.toContainText(/completed/i)
     await expect(
       categoryEditor.locator('[data-testid="category-drag-handle"]')
@@ -178,7 +178,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
         start: input.selectionStart,
         end: input.selectionEnd
       }))
-    ).toEqual({ start: 0, end: 'Category Templates'.length })
+    ).toEqual({ start: 0, end: 'Category Instruction Sets'.length })
     await manageCategoriesDialog.locator('[data-testid="manage-categories-close-button"]').click()
     await expect(categoryContentToggle).toHaveAttribute('aria-expanded', 'true')
 
@@ -186,8 +186,8 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(manageCategoriesDialog).toBeVisible()
     await expect(
       manageCategoriesDialog.locator('[data-testid="dialog-subtitle"]')
-    ).toHaveText('Code Review Templates')
-    await expect(managedNameInput).toHaveValue('Category Templates')
+    ).toHaveText('Code Review Instruction Sets')
+    await expect(managedNameInput).toHaveValue('Category Instruction Sets')
     await manageCategoriesDialog.locator('[data-testid="manage-categories-close-button"]').click()
 
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 0)
@@ -200,21 +200,21 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       'Delete collection'
     )
     await mainWindow.locator('[data-testid="prompt-collection-title-edit"]').click()
-    const renameTemplateCollectionDialog = mainWindow.locator(
+    const renameInstructionSetCollectionDialog = mainWindow.locator(
       '[role="dialog"][aria-label="Rename Collection"]'
     )
-    await expect(renameTemplateCollectionDialog).toBeVisible()
-    await renameTemplateCollectionDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(renameInstructionSetCollectionDialog).toBeVisible()
+    await renameInstructionSetCollectionDialog.getByRole('button', { name: 'Cancel' }).click()
     await mainWindow.locator('[data-testid="prompt-collection-delete-button"]').click()
-    const deleteTemplateCollectionDialog = mainWindow.locator(
+    const deleteInstructionSetCollectionDialog = mainWindow.locator(
       '[role="dialog"][aria-label="Delete Collection"]'
     )
-    await expect(deleteTemplateCollectionDialog).toBeVisible()
-    await expect(deleteTemplateCollectionDialog.getByRole('textbox')).toHaveValue('')
-    await expect(deleteTemplateCollectionDialog.getByRole('button', { name: 'Delete collection' })).toBeDisabled()
-    await deleteTemplateCollectionDialog.getByRole('textbox').fill('confirm')
-    await expect(deleteTemplateCollectionDialog.getByRole('button', { name: 'Delete collection' })).toBeEnabled()
-    await deleteTemplateCollectionDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(deleteInstructionSetCollectionDialog).toBeVisible()
+    await expect(deleteInstructionSetCollectionDialog.getByRole('textbox')).toHaveValue('')
+    await expect(deleteInstructionSetCollectionDialog.getByRole('button', { name: 'Delete collection' })).toBeDisabled()
+    await deleteInstructionSetCollectionDialog.getByRole('textbox').fill('confirm')
+    await expect(deleteInstructionSetCollectionDialog.getByRole('button', { name: 'Delete collection' })).toBeEnabled()
+    await deleteInstructionSetCollectionDialog.getByRole('button', { name: 'Cancel' }).click()
 
   })
 
@@ -764,7 +764,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     expect(await testHelpers.getActiveScreen()).toBe('prompt-collection')
   })
 
-  test('creates and opens a prompt template collection', async ({
+  test('creates and opens an instruction set collection', async ({
     electronApp,
     testSetup
   }) => {
@@ -773,7 +773,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     })
 
     await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow, 'template')
+    await openCollectionCreation(mainWindow, 'instructionSet')
     const createCollectionDialog = mainWindow.locator(
       '[role="dialog"][aria-label="Create Collection"]'
     )
@@ -787,10 +787,10 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(mainWindow.locator('[data-testid="prompt-collection-title"]')).toHaveText(
       'Snippets'
     )
-    // The created template collection identifies its type in the subtitle.
+    // The created instruction set collection identifies its type in the subtitle.
     await expect(
       mainWindow.getByTestId('prompt-collection-subtitle')
-    ).toHaveText('Prompt Templates')
+    ).toHaveText('Instruction Sets')
     await expect(mainWindow.locator('[data-testid="prompt-collection-active-filter"]')).toHaveText(
       'Active 0'
     )
@@ -800,12 +800,12 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     )
     await mainWindow.keyboard.press('Escape')
     await expect(mainWindow.locator(MANAGE_CATEGORIES_SELECTED_PROMPT_COLLECTION_MENU_ITEM)).toHaveCount(0)
-    const templateCollection = (await findCollection(electronApp, 'Snippets', 'template'))!
-    expect(templateCollection.displayName).toBe('Snippets')
-    expect(templateCollection.statusFolders.active.categoryOrder.categories).toEqual([{ categoryId: null, entries: [] }])
-    expect((await readLibraryCollectionOrder(electronApp, SAMPLE_LIBRARY_PATH))?.entries[0].id).toBe(templateCollection.id)
+    const instructionSetCollection = (await findCollection(electronApp, 'Snippets', 'instructionSet'))!
+    expect(instructionSetCollection.displayName).toBe('Snippets')
+    expect(instructionSetCollection.statusFolders.active.categoryOrder.categories).toEqual([{ categoryId: null, entries: [] }])
+    expect((await readLibraryCollectionOrder(electronApp, SAMPLE_LIBRARY_PATH))?.entries[0].id).toBe(instructionSetCollection.id)
     await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow, 'template')
+    await openCollectionCreation(mainWindow, 'instructionSet')
     await mainWindow.locator('[data-testid="create-prompt-collection-name-input"]').fill('Snippets')
     await expect(
       mainWindow.locator('[data-testid="create-prompt-collection-name-error"]')

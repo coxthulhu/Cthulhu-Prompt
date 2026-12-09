@@ -54,8 +54,8 @@
   const liveCollections = getLiveCollectionsContext()
   /** Loaded prompts used to count category membership across every status. */
   const promptQuery = liveCollections.prompts
-  /** Loaded templates used to count category membership in template collections. */
-  const promptTemplateQuery = liveCollections.promptTemplates
+  /** Loaded instruction sets used to count category membership in instruction set collections. */
+  const promptInstructionSetQuery = liveCollections.promptInstructionSets
   /** Component-scoped identity prevents separate dialogs from sharing Monaco models. */
   const modelOwnerId = globalThis.crypto.randomUUID()
   /** Increasing identity gives every dialog opening fresh Monaco draft models. */
@@ -84,7 +84,7 @@
   /** Total cross-status content membership indexed by category ID. */
   const contentCountByCategoryId = $derived.by<Record<string, number>>(() => {
     /** Content records for the active collection kind. */
-    const content = contentKind === 'template' ? promptTemplateQuery.data : promptQuery.data
+    const content = contentKind === 'instructionSet' ? promptInstructionSetQuery.data : promptQuery.data
     /** Mutable count index assembled from loaded content metadata. */
     const counts: Record<string, number> = {}
     for (const entry of content) {

@@ -1,5 +1,5 @@
 ---
-title: "Example: Bug Fix Template"
+title: "Example: Bug Fix Instructions"
 ---
 In this session, we are investigating an issue. Here are the steps you should follow:
 1. Read over the relevant code. Try to find a root cause analytically.

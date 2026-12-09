@@ -10,7 +10,7 @@ import { createDefaultLibraryOnFirstLaunch } from './Library/createLibrary'
 import { setupLibraryMutationHandlers } from './Mutations/LibraryMutations'
 import { setupPromptCollectionMutationHandlers } from './Mutations/PromptCollectionMutations'
 import { setupPromptMutationHandlers } from './Mutations/PromptMutations'
-import { setupPromptTemplateMutationHandlers } from './Mutations/PromptTemplateMutations'
+import { setupPromptInstructionSetMutationHandlers } from './Mutations/PromptInstructionSetMutations'
 import { setupCategoryMutationHandlers } from './Mutations/CategoryMutations'
 import { setupSystemSettingsMutationHandlers } from './Mutations/SystemSettingsMutations'
 import { setupUserPersistenceMutationHandlers } from './Mutations/UserPersistenceMutations'
@@ -383,7 +383,7 @@ export function startupNormally(updateSource?: UpdateSource): void {
     setupProjectMutationHandlers()
     setupNoteMutationHandlers()
     setupPromptMutationHandlers()
-    setupPromptTemplateMutationHandlers()
+    setupPromptInstructionSetMutationHandlers()
     setupCategoryMutationHandlers()
     setupWindowControlHandlers()
     setupSecondInstanceHandler()

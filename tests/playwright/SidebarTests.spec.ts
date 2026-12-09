@@ -1,7 +1,7 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createLibraryWithCollections,
-  createLibraryWithTemplateCollections
+  createLibraryWithInstructionSetCollections
 } from '../fixtures/LibraryFixtures'
 import { readLibraryState, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 
@@ -98,14 +98,14 @@ test.describe('Sidebar Tests', () => {
 
   // Each collection mode restores its own collection and status view after other modes are displayed.
   test('restores the project collection selection across activity switches', async ({ testSetup }) => {
-    /** Library with distinct task and template collection names. */
+    /** Library with distinct task and instruction set collection names. */
     const path = '/libraries/sidebar-modes'
     testSetup.setLibraryFixtures({
       ...createLibraryWithCollections(path, ['Alpha', 'Beta'].map((name) => (
         { folderName: name, displayName: name, promptCollectionId: `prompt-${name}` }
       ))),
-      ...createLibraryWithTemplateCollections(path, ['Gamma', 'Delta'].map((name) => (
-        { folderName: name, displayName: name, collectionId: `template-${name}` }
+      ...createLibraryWithInstructionSetCollections(path, ['Gamma', 'Delta'].map((name) => (
+        { folderName: name, displayName: name, collectionId: `instruction-set-${name}` }
       )))
     })
     testSetup.selectLibraryFixture(path)

@@ -8,11 +8,11 @@
   type Props = {
     draftText: string
     copyText?: string
-    onTemplateSelect?: () => void
-    /** Opens the template picker that copies as soon as a template is chosen; resolves whether it copied. */
-    onCopyWithTemplate?: () => Promise<boolean>
-    // The prompt's template decision controls whether Copy first copies without a template.
-    templateSelectionState?: 'not-selected' | 'no-template' | 'selected'
+    onInstructionSetSelect?: () => void
+    /** Opens the instruction set picker that copies as soon as an instruction set is chosen; resolves whether it copied. */
+    onCopyWithInstructionSet?: () => Promise<boolean>
+    // The prompt's instruction set decision controls whether Copy first copies without an instruction set.
+    instructionSetSelectionState?: 'not-selected' | 'no-instruction-set' | 'selected'
     copyLabel?: string
     copyTitle?: string
     onCopySuccess?: () => void | Promise<void>
@@ -23,48 +23,48 @@
   let {
     draftText,
     copyText,
-    onTemplateSelect,
-    onCopyWithTemplate,
-    // Template editors omit Copy with Template and keep the standard Copy with this default state.
-    templateSelectionState = 'not-selected',
+    onInstructionSetSelect,
+    onCopyWithInstructionSet,
+    // Instruction set editors omit Copy with Instruction Set and keep the standard Copy with this default state.
+    instructionSetSelectionState = 'not-selected',
     copyLabel = 'Copy Task',
     copyTitle = 'Copy Task',
     onCopySuccess,
     onBeforeCopy
   }: Props = $props()
 
-  /** Undecided prompts copy without a template, which records No template and turns this into the standard Copy. */
-  const isCopyWithoutTemplate = $derived(onCopyWithTemplate !== undefined && templateSelectionState === 'not-selected')
+  /** Undecided prompts copy without an instruction set, which records No instruction set and turns this into the standard Copy. */
+  const isCopyWithoutInstructionSet = $derived(onCopyWithInstructionSet !== undefined && instructionSetSelectionState === 'not-selected')
 </script>
 
 <IconButtonBar>
   <CopyButton
     text={copyText ?? draftText}
-    icon={isCopyWithoutTemplate ? CopyMinus : Copy}
-    label={isCopyWithoutTemplate ? 'Copy without Template' : copyLabel}
-    title={isCopyWithoutTemplate ? 'Copy without Template' : copyTitle}
+    icon={isCopyWithoutInstructionSet ? CopyMinus : Copy}
+    label={isCopyWithoutInstructionSet ? 'Copy without Instruction Set' : copyLabel}
+    title={isCopyWithoutInstructionSet ? 'Copy without Instruction Set' : copyTitle}
     hoverVariant="accent"
     testId="prompt-copy-button"
     onCopied={onCopySuccess}
     {onBeforeCopy}
   />
-  {#if onCopyWithTemplate}
+  {#if onCopyWithInstructionSet}
     <!-- Shows the same copied state as Copy once its dialog finishes copying. -->
     <CopyButton
-      copy={onCopyWithTemplate}
+      copy={onCopyWithInstructionSet}
       icon={CopyLayersIcon}
-      label="Copy with Template"
-      title="Copy with Template"
-      testId="prompt-copy-with-template-button"
+      label="Copy with Instruction Set"
+      title="Copy with Instruction Set"
+      testId="prompt-copy-with-instruction-set-button"
     />
   {/if}
-  {#if onTemplateSelect}
+  {#if onInstructionSetSelect}
     <IconButton
       icon={Layers}
-      label="Set Template"
-      title="Set Template"
-      testId="prompt-template-button"
-      onclick={onTemplateSelect}
+      label="Set Instructions"
+      title="Set Instructions"
+      testId="prompt-instruction-set-button"
+      onclick={onInstructionSetSelect}
     />
   {/if}
 </IconButtonBar>

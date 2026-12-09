@@ -17,7 +17,7 @@ export const promptIdToPromptNavigationRow = (promptId: string): PromptNavigatio
 
 export type PromptNavigationSource =
   | 'tree-click'
-  /** Holds a prompt or template selected by editing or activating its controls. */
+  /** Holds a prompt or instruction set selected by editing or activating its controls. */
   | 'editor-interaction'
   | 'category-open'
   | 'restore'
@@ -42,7 +42,7 @@ type PromptNavigationState = {
 
 /** Replay identity for one prompt selected directly from the prompt tree. */
 export type PromptNavigationHighlight = {
-  /** Prompt or template selected by the tree click. */
+  /** Prompt or instruction set selected by the tree click. */
   promptId: string
   /** Generation changed on every click so an active prompt can replay its highlight. */
   generation: number
@@ -55,7 +55,7 @@ export type PromptNavigationTarget = {
 }
 
 export type PromptContentExpansionRequest = PromptNavigationTarget & {
-  /** Whether category navigation must expose the category's prompt/template content. */
+  /** Whether category navigation must expose the category's prompt/instruction set content. */
   expandContent: boolean
 }
 
@@ -89,7 +89,7 @@ type SelectPromptNavigationOptions = {
   navigationHighlightPromptId?: string
   forceRequest?: boolean
   contentReveal?: PromptContentRevealPlacement & {
-    /** Whether category navigation must expose the category's prompt/template content. */
+    /** Whether category navigation must expose the category's prompt/instruction set content. */
     expandContent?: boolean
   }
   focusPromptId?: string

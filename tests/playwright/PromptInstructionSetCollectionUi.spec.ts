@@ -16,50 +16,50 @@ import {
 } from '../helpers/PromptCollectionSelectors'
 import {
   createLibraryWithCollections,
-  createLibraryWithTemplateCollections
+  createLibraryWithInstructionSetCollections
 } from '../fixtures/LibraryFixtures'
 import { dragSidebarHandleBy } from '../helpers/PromptCollectionHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const LIBRARY_PATH = '/libraries/template-collection-ui'
-const TEMPLATE_COLLECTION_ID = 'template-ui-collection'
-const EMPTY_TEMPLATE_COLLECTION_ID = 'template-empty-collection'
-const TEMPLATE_ID = 'template-ui-existing'
-const TEMPLATE_EDITOR = promptEditorSelector(TEMPLATE_ID)
-const FIND_MATCH = 'template-collection-find-marker'
-/** Reading midline, as a fraction of the viewport height, used for sidebar template creation. */
-const TEMPLATE_CREATION_MIDLINE_RATIO = 0.35
-/** Smallest viewport fraction that midline centering leaves above the created template. */
-const TEMPLATE_CREATION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
+const LIBRARY_PATH = '/libraries/instruction-set-collection-ui'
+const INSTRUCTION_SET_COLLECTION_ID = 'instruction-set-ui-collection'
+const EMPTY_INSTRUCTION_SET_COLLECTION_ID = 'instruction-set-empty-collection'
+const INSTRUCTION_SET_ID = 'instruction-set-ui-existing'
+const INSTRUCTION_SET_EDITOR = promptEditorSelector(INSTRUCTION_SET_ID)
+const FIND_MATCH = 'instruction-set-collection-find-marker'
+/** Reading midline, as a fraction of the viewport height, used for sidebar instruction set creation. */
+const INSTRUCTION_SET_CREATION_MIDLINE_RATIO = 0.35
+/** Smallest viewport fraction that midline centering leaves above the created instruction set. */
+const INSTRUCTION_SET_CREATION_MIDLINE_MINIMUM_TOP_RATIO = 0.1
 
-const createTemplateUiLibrary = () =>
-  createLibraryWithTemplateCollections(LIBRARY_PATH, [
+const createInstructionSetUiLibrary = () =>
+  createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
     {
-      folderName: 'Templates',
-      displayName: 'Templates',
-      collectionId: TEMPLATE_COLLECTION_ID,
-      templates: [
+      folderName: 'Instruction Sets',
+      displayName: 'Instruction Sets',
+      collectionId: INSTRUCTION_SET_COLLECTION_ID,
+      instructionSets: [
         {
-          id: TEMPLATE_ID,
-          title: 'Existing Template',
-          templateText: Array.from(
+          id: INSTRUCTION_SET_ID,
+          title: 'Existing Instruction Set',
+          instructionSetText: Array.from(
             { length: 80 },
-            (_, index) => (index === 24 ? FIND_MATCH : `Template line ${index + 1}`)
+            (_, index) => (index === 24 ? FIND_MATCH : `Instruction set line ${index + 1}`)
           ).join('\n')
         }
       ],
       categories: [
         {
           categoryName: 'Category',
-          displayName: 'Category Templates',
-          categoryId: 'template-ui-category',
-          templates: [
+          displayName: 'Category Instruction Sets',
+          categoryId: 'instruction-set-ui-category',
+          instructionSets: [
             {
-              id: 'template-ui-category-template',
-              title: 'Category Template',
-              templateText: `Category ${FIND_MATCH}.`
+              id: 'instruction-set-ui-category-instruction-set',
+              title: 'Category Instruction Set',
+              instructionSetText: `Category ${FIND_MATCH}.`
             }
           ]
         }
@@ -67,8 +67,8 @@ const createTemplateUiLibrary = () =>
     },
     {
       folderName: 'Empty',
-      displayName: 'Empty Templates',
-      collectionId: EMPTY_TEMPLATE_COLLECTION_ID
+      displayName: 'Empty Instruction Sets',
+      collectionId: EMPTY_INSTRUCTION_SET_COLLECTION_ID
     }
   ])
 
@@ -131,26 +131,26 @@ const setEditorSelections = async (
   )
 }
 
-describe('Prompt template collection UI', () => {
-  // Verifies template wording and category ownership through collapse after creation.
-  test('creates and focuses a template from an expanded empty category', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(createLibraryWithTemplateCollections(LIBRARY_PATH, [{
-      folderName: 'Templates',
-      displayName: 'Templates',
-      collectionId: TEMPLATE_COLLECTION_ID,
-      categories: [{ categoryName: 'Empty', displayName: 'Empty', templates: [] }]
+describe('Instruction set collection UI', () => {
+  // Verifies instruction set wording and category ownership through collapse after creation.
+  test('creates and focuses an instruction set from an expanded empty category', async ({ testSetup }) => {
+    testSetup.setLibraryFixtures(createLibraryWithInstructionSetCollections(LIBRARY_PATH, [{
+      folderName: 'Instruction Sets',
+      displayName: 'Instruction Sets',
+      collectionId: INSTRUCTION_SET_COLLECTION_ID,
+      categories: [{ categoryName: 'Empty', displayName: 'Empty', instructionSets: [] }]
     }]))
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    /** Window and navigation helpers for a collection with one empty template category. */
+    /** Window and navigation helpers for a collection with one empty instruction set category. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
-    /** Template-specific action rendered under the expanded category. */
-    const action = mainWindow.getByTestId('prompt-tree-template-category-empty-action-Empty')
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    /** Instruction-set-specific action rendered under the expanded category. */
+    const action = mainWindow.getByTestId('prompt-tree-instruction-set-category-empty-action-Empty')
     /** Category toggle verifies both empty and populated child visibility. */
-    const toggle = mainWindow.getByTestId('prompt-tree-template-category-toggle-button-Empty')
+    const toggle = mainWindow.getByTestId('prompt-tree-instruction-set-category-toggle-button-Empty')
     await expect(action).toHaveText('Category is empty. Click to add.')
     await expect(action).toHaveCSS('font-size', '14px')
     await dragSidebarHandleBy(mainWindow, -100)
@@ -190,38 +190,38 @@ describe('Prompt template collection UI', () => {
     await expect(action).toHaveCount(0)
     await toggle.click()
     await action.click()
-    /** Generated template editor selected by its fallback title. */
+    /** Generated instruction set editor selected by its fallback title. */
     const editor = mainWindow.locator('[data-testid^="prompt-editor-"]').filter({
-      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Template"]`)
+      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Instruction Set"]`)
     })
     await expect(editor).toHaveCount(1)
-    /** Generated template ID used to check editor focus and tree membership. */
-    const templateId = (await editor.getAttribute('data-testid'))!.replace('prompt-editor-', '')
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(templateId))).toBe(true)
+    /** Generated instruction set ID used to check editor focus and tree membership. */
+    const instructionSetId = (await editor.getAttribute('data-testid'))!.replace('prompt-editor-', '')
+    await expect.poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(instructionSetId))).toBe(true)
     await expect(action).toHaveCount(0)
-    await expect(mainWindow.getByTestId(`prompt-tree-template-prompt-${templateId}`)).toBeVisible()
-    // Template creation holds sidebar selection after Monaco receives focus.
-    await expect(mainWindow.getByTestId(`prompt-tree-template-prompt-${templateId}`)).toHaveAttribute('aria-current', 'true')
+    await expect(mainWindow.getByTestId(`prompt-tree-instruction-set-prompt-${instructionSetId}`)).toBeVisible()
+    // Instruction set creation holds sidebar selection after Monaco receives focus.
+    await expect(mainWindow.getByTestId(`prompt-tree-instruction-set-prompt-${instructionSetId}`)).toHaveAttribute('aria-current', 'true')
     await toggle.click()
-    await expect(mainWindow.getByTestId(`prompt-tree-template-prompt-${templateId}`)).toHaveCount(0)
+    await expect(mainWindow.getByTestId(`prompt-tree-instruction-set-prompt-${instructionSetId}`)).toHaveCount(0)
     await toggle.click()
-    await expect(mainWindow.getByTestId(`prompt-tree-template-prompt-${templateId}`)).toBeVisible()
+    await expect(mainWindow.getByTestId(`prompt-tree-instruction-set-prompt-${instructionSetId}`)).toBeVisible()
   })
 
-  // Verifies the collection action creates and focuses the first uncategorized template.
-  test('creates a template from the empty-collection action', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+  // Verifies the collection action creates and focuses the first uncategorized instruction set.
+  test('creates an instruction set from the empty-collection action', async ({ testSetup }) => {
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    /** Window and navigation helpers for the collection with no templates or categories. */
+    /** Window and navigation helpers for the collection with no instruction sets or categories. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Empty Templates')
+    await testHelpers.navigateToPromptCollections('Empty Instruction Sets')
 
     /** Shared action replacing the former two-line empty indicator. */
-    const action = mainWindow.getByTestId('prompt-tree-template-empty-state')
-    await expect(action).toHaveText('No templates. Click to add.')
+    const action = mainWindow.getByTestId('prompt-tree-instruction-set-empty-state')
+    await expect(action).toHaveText('No instruction sets. Click to add.')
     await expect(action).toHaveCSS('font-size', '14px')
     /** Collection action geometry proving compact height, left alignment, and zero indentation. */
     const layout = await action.evaluate((button) => {
@@ -242,33 +242,33 @@ describe('Prompt template collection UI', () => {
     expect(layout.indentGuideCount).toBe(0)
     await action.click()
 
-    /** Generated collection template editor selected by its fallback title. */
+    /** Generated collection instruction set editor selected by its fallback title. */
     const editor = mainWindow.locator('[data-testid^="prompt-editor-"]').filter({
-      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Template"]`)
+      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Instruction Set"]`)
     })
     await expect(editor).toHaveCount(1)
-    /** Generated template identity used to verify focus and tree membership. */
-    const templateId = (await editor.getAttribute('data-testid'))!.replace('prompt-editor-', '')
+    /** Generated instruction set identity used to verify focus and tree membership. */
+    const instructionSetId = (await editor.getAttribute('data-testid'))!.replace('prompt-editor-', '')
     await expect
-      .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(templateId)))
+      .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(instructionSetId)))
       .toBe(true)
-    await expect(mainWindow.getByTestId(`prompt-tree-template-prompt-${templateId}`)).toBeVisible()
+    await expect(mainWindow.getByTestId(`prompt-tree-instruction-set-prompt-${instructionSetId}`)).toBeVisible()
   })
 
-  test('adds a template to the top of a category from the prompt tree', async ({
+  test('adds an instruction set to the top of a category from the prompt tree', async ({
     electronApp,
     testSetup
   }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
 
     await electronApp.evaluate(({ BrowserWindow }) => {
-      /** Active window enlarged enough to center a short template row on the midline without clamping. */
+      /** Active window enlarged enough to center a short instruction set row on the midline without clamping. */
       const window = BrowserWindow.getAllWindows()[0]
       if (!window) throw new Error('Missing main window')
       window.setSize(window.getBounds().width, 1000)
@@ -277,47 +277,47 @@ describe('Prompt template collection UI', () => {
       .poll(async () => await mainWindow.evaluate(() => window.innerHeight))
       .toBeGreaterThan(900)
 
-    /** Template-category action that creates content at its first boundary. */
+    /** Instruction-set-category action that creates content at its first boundary. */
     const categoryAddToTopButton = mainWindow.locator(
-      '[data-testid="prompt-tree-template-category-add-to-top-button-CategoryTemplates"]'
+      '[data-testid="prompt-tree-instruction-set-category-add-to-top-button-CategoryInstructionSets"]'
     )
     await mainWindow
-      .locator('[data-testid="prompt-tree-template-category-toggle-button-CategoryTemplates"]')
+      .locator('[data-testid="prompt-tree-instruction-set-category-toggle-button-CategoryInstructionSets"]')
       .hover()
     await categoryAddToTopButton.click()
 
-    /** Newly created template editor identified by its fallback-title placeholder. */
+    /** Newly created instruction set editor identified by its fallback-title placeholder. */
     const createdEditor = mainWindow
       .locator('[data-testid^="prompt-editor-"]')
-      .filter({ has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Template"]`) })
+      .filter({ has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Instruction Set"]`) })
     await expect(createdEditor).toHaveCount(1)
-    /** Stable generated template ID used for navigation and order assertions. */
-    const createdTemplateId = (await createdEditor.getAttribute('data-testid'))!.replace(
+    /** Stable generated instruction set ID used for navigation and order assertions. */
+    const createdInstructionSetId = (await createdEditor.getAttribute('data-testid'))!.replace(
       'prompt-editor-',
       ''
     )
     await expect
-      .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(createdTemplateId)))
+      .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(createdInstructionSetId)))
       .toBe(true)
     await expect
       .poll(async () => {
         return await mainWindow.evaluate(
           ({ hostSelector, targetSelector, midlineRatio, minimumTopRatio }) => {
-            /** Main virtual viewport containing the midline-centered template editor. */
+            /** Main virtual viewport containing the midline-centered instruction set editor. */
             const host = document.querySelector<HTMLElement>(hostSelector)
-            /** Newly created template editor targeted by navigation. */
+            /** Newly created instruction set editor targeted by navigation. */
             const target = document.querySelector<HTMLElement>(targetSelector)
             if (!host || !target) return Number.POSITIVE_INFINITY
 
             /** Viewport and target geometry proving midline centering can fit. */
             const hostRect = host.getBoundingClientRect()
             const targetRect = target.getBoundingClientRect()
-            /** Top offset that centers the template on the midline, held at the minimum top ratio. */
+            /** Top offset that centers the instruction set on the midline, held at the minimum top ratio. */
             const midlineTopPx = Math.max(
               hostRect.height * midlineRatio - targetRect.height / 2,
               hostRect.height * minimumTopRatio
             )
-            /** Symmetric space remaining around the complete template row. */
+            /** Symmetric space remaining around the complete instruction set row. */
             const symmetricTopPx = (hostRect.height - targetRect.height) / 2
             if (symmetricTopPx < midlineTopPx) {
               return Number.POSITIVE_INFINITY
@@ -326,58 +326,58 @@ describe('Prompt template collection UI', () => {
           },
           {
             hostSelector: PROMPT_COLLECTION_HOST_SELECTOR,
-            targetSelector: promptEditorSelector(createdTemplateId),
-            midlineRatio: TEMPLATE_CREATION_MIDLINE_RATIO,
-            minimumTopRatio: TEMPLATE_CREATION_MIDLINE_MINIMUM_TOP_RATIO
+            targetSelector: promptEditorSelector(createdInstructionSetId),
+            midlineRatio: INSTRUCTION_SET_CREATION_MIDLINE_RATIO,
+            minimumTopRatio: INSTRUCTION_SET_CREATION_MIDLINE_MINIMUM_TOP_RATIO
           }
         )
       })
       .toBeLessThanOrEqual(2)
 
-    /** Category template IDs in current tree order after adding at its top boundary. */
-    const categoryTemplateOrder = await mainWindow
+    /** Category instruction set IDs in current tree order after adding at its top boundary. */
+    const categoryInstructionSetOrder = await mainWindow
       .locator(
-        `[data-testid="prompt-tree-template-prompt-${createdTemplateId}"], [data-testid="prompt-tree-template-prompt-template-ui-category-template"]`
+        `[data-testid="prompt-tree-instruction-set-prompt-${createdInstructionSetId}"], [data-testid="prompt-tree-instruction-set-prompt-instruction-set-ui-category-instruction-set"]`
       )
       .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-testid')))
-    expect(categoryTemplateOrder).toEqual([
-      `prompt-tree-template-prompt-${createdTemplateId}`,
-      'prompt-tree-template-prompt-template-ui-category-template'
+    expect(categoryInstructionSetOrder).toEqual([
+      `prompt-tree-instruction-set-prompt-${createdInstructionSetId}`,
+      'prompt-tree-instruction-set-prompt-instruction-set-ui-category-instruction-set'
     ])
   })
 
-  test('shows template parameters and inserts Prompt Text at the default position', async ({
+  test('shows instruction set parameters and inserts Prompt Text at the default position', async ({
     testSetup
   }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
-    await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    await waitForMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
 
-    /** Category hover action whose label must reflect template-collection content. */
+    /** Category hover action whose label must reflect instruction-set-collection content. */
     const categoryAddToTopButton = mainWindow.locator(
-      '[data-testid="prompt-tree-template-category-add-to-top-button-CategoryTemplates"]'
+      '[data-testid="prompt-tree-instruction-set-category-add-to-top-button-CategoryInstructionSets"]'
     )
     await mainWindow
-      .locator('[data-testid="prompt-tree-template-category-toggle-button-CategoryTemplates"]')
+      .locator('[data-testid="prompt-tree-instruction-set-category-toggle-button-CategoryInstructionSets"]')
       .hover()
     await expect(categoryAddToTopButton).toHaveAttribute(
       'aria-label',
-      'Add Template to top of category Category Templates'
+      'Add Instruction Set to top of category Category Instruction Sets'
     )
     await expect(categoryAddToTopButton.locator('svg')).toHaveClass(/lucide-plus/)
 
     const toolbar = mainWindow.locator(
-      `${TEMPLATE_EDITOR} [data-testid="prompt-template-parameters-toolbar"]`
+      `${INSTRUCTION_SET_EDITOR} [data-testid="prompt-instruction-set-parameters-toolbar"]`
     )
     const promptTextButton = toolbar.locator(
-      '[data-testid="prompt-template-parameter-prompt-text"]'
+      '[data-testid="prompt-instruction-set-parameter-prompt-text"]'
     )
-    await expect(toolbar).toContainText('Template Parameters')
+    await expect(toolbar).toContainText('Instruction Set Parameters')
     await expect(toolbar).toContainText('0 of 1 configured')
     await expect(toolbar.locator('.lucide-layers')).toHaveCount(1)
     await expect(promptTextButton).toHaveText('Prompt Text')
@@ -385,7 +385,7 @@ describe('Prompt template collection UI', () => {
     await expect(promptTextButton.locator('.lucide-plus')).toHaveCount(1)
 
     const titleBox = await mainWindow
-      .locator(`${TEMPLATE_EDITOR} [data-testid="prompt-title"]`)
+      .locator(`${INSTRUCTION_SET_EDITOR} [data-testid="prompt-title"]`)
       .boundingBox()
     const parametersHeadingBox = await toolbar
       .locator('.editor-subtitle-bar-heading-copy')
@@ -397,8 +397,8 @@ describe('Prompt template collection UI', () => {
     await promptTextButton.click()
 
     await expect
-      .poll(() => getMonacoEditorText(mainWindow, TEMPLATE_EDITOR))
-      .toMatch(/^\[\[PROMPT_TEXT\]\]Template line 1/)
+      .poll(() => getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR))
+      .toMatch(/^\[\[PROMPT_TEXT\]\]Instruction set line 1/)
     await expect(toolbar).toContainText('1 of 1 configured')
     await expect(promptTextButton).toHaveAttribute('aria-pressed', 'true')
     await expect(promptTextButton).toHaveAttribute('data-has-pressed-hover-icon', 'false')
@@ -406,26 +406,26 @@ describe('Prompt template collection UI', () => {
     await promptTextButton.hover()
     await expect(promptTextButton.locator('.lucide-check')).toBeVisible()
     await expect(promptTextButton.locator('.lucide-trash-2')).toHaveCount(0)
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, TEMPLATE_EDITOR)).toBe(true)
+    await expect.poll(() => isMonacoEditorFocused(mainWindow, INSTRUCTION_SET_EDITOR)).toBe(true)
   })
 
   test('inserts at a Monaco cursor and detects only the exact Prompt Text token', async ({
     testSetup
   }) => {
-    const libraryPath = '/libraries/template-parameter-case'
-    const templateId = 'template-parameter-case'
-    const editorSelector = promptEditorSelector(templateId)
+    const libraryPath = '/libraries/instruction-set-parameter-case'
+    const instructionSetId = 'instruction-set-parameter-case'
+    const editorSelector = promptEditorSelector(instructionSetId)
     testSetup.setLibraryFixtures(
-      createLibraryWithTemplateCollections(libraryPath, [
+      createLibraryWithInstructionSetCollections(libraryPath, [
         {
           folderName: 'Case',
-          displayName: 'Case Templates',
-          collectionId: 'template-parameter-case-collection',
-          templates: [
+          displayName: 'Case Instruction Sets',
+          collectionId: 'instruction-set-parameter-case-collection',
+          instructionSets: [
             {
-              id: templateId,
-              title: 'Case-sensitive Template',
-              templateText: 'Case [[prompt_text]] value'
+              id: instructionSetId,
+              title: 'Case-sensitive Instruction Set',
+              instructionSetText: 'Case [[prompt_text]] value'
             }
           ]
         }
@@ -436,18 +436,18 @@ describe('Prompt template collection UI', () => {
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Case Templates')
+    await testHelpers.navigateToPromptCollections('Case Instruction Sets')
     await waitForMonacoEditor(mainWindow, editorSelector)
 
     const toolbar = mainWindow.locator(
-      `${editorSelector} [data-testid="prompt-template-parameters-toolbar"]`
+      `${editorSelector} [data-testid="prompt-instruction-set-parameters-toolbar"]`
     )
     await expect(toolbar).toContainText('0 of 1 configured')
     await setEditorSelections(mainWindow, editorSelector, [
       { startLineNumber: 1, startColumn: 6, endLineNumber: 1, endColumn: 6 }
     ])
 
-    await toolbar.locator('[data-testid="prompt-template-parameter-prompt-text"]').click()
+    await toolbar.locator('[data-testid="prompt-instruction-set-parameter-prompt-text"]').click()
 
     await expect
       .poll(() => getMonacoEditorText(mainWindow, editorSelector))
@@ -459,149 +459,149 @@ describe('Prompt template collection UI', () => {
   test('replaces the Monaco selection and does not add another configured token', async ({
     testSetup
   }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
-    await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    await waitForMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
 
     const toolbar = mainWindow.locator(
-      `${TEMPLATE_EDITOR} [data-testid="prompt-template-parameters-toolbar"]`
+      `${INSTRUCTION_SET_EDITOR} [data-testid="prompt-instruction-set-parameters-toolbar"]`
     )
     const promptTextButton = toolbar.locator(
-      '[data-testid="prompt-template-parameter-prompt-text"]'
+      '[data-testid="prompt-instruction-set-parameter-prompt-text"]'
     )
-    await setEditorSelections(mainWindow, TEMPLATE_EDITOR, [
+    await setEditorSelections(mainWindow, INSTRUCTION_SET_EDITOR, [
       {
         startLineNumber: 2,
-        startColumn: 10,
+        startColumn: 17,
         endLineNumber: 2,
-        endColumn: 14
+        endColumn: 21
       }
     ])
 
     await promptTextButton.click()
 
     await expect
-      .poll(() => getMonacoEditorText(mainWindow, TEMPLATE_EDITOR))
-      .toContain('Template [[PROMPT_TEXT]] 2')
-    await focusMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+      .poll(() => getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR))
+      .toContain('Instruction set [[PROMPT_TEXT]] 2')
+    await focusMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
     await mainWindow.keyboard.type(' [[PROMPT_TEXT]]')
     await expect(toolbar).toContainText('1 of 1 configured')
 
     await expect
       .poll(async () => {
-        const text = await getMonacoEditorText(mainWindow, TEMPLATE_EDITOR)
+        const text = await getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR)
         return text.match(/\[\[PROMPT_TEXT\]\]/g)?.length ?? 0
       })
       .toBe(2)
-    const textWithTwoTokens = await getMonacoEditorText(mainWindow, TEMPLATE_EDITOR)
+    const textWithTwoTokens = await getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR)
     await promptTextButton.click()
     await expect
-      .poll(() => getMonacoEditorText(mainWindow, TEMPLATE_EDITOR))
+      .poll(() => getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR))
       .toBe(textWithTwoTokens)
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, TEMPLATE_EDITOR)).toBe(true)
+    await expect.poll(() => isMonacoEditorFocused(mainWindow, INSTRUCTION_SET_EDITOR)).toBe(true)
   })
 
   test('does not insert Prompt Text when Monaco has multiple cursors', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
-    await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    await waitForMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
 
-    await setEditorSelections(mainWindow, TEMPLATE_EDITOR, [
+    await setEditorSelections(mainWindow, INSTRUCTION_SET_EDITOR, [
       { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 },
       { startLineNumber: 2, startColumn: 1, endLineNumber: 2, endColumn: 1 }
     ])
-    const initialText = await getMonacoEditorText(mainWindow, TEMPLATE_EDITOR)
+    const initialText = await getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR)
     await mainWindow
       .locator(
-        `${TEMPLATE_EDITOR} [data-testid="prompt-template-parameter-prompt-text"]`
+        `${INSTRUCTION_SET_EDITOR} [data-testid="prompt-instruction-set-parameter-prompt-text"]`
       )
       .click()
 
     await expect
-      .poll(() => getMonacoEditorText(mainWindow, TEMPLATE_EDITOR))
+      .poll(() => getMonacoEditorText(mainWindow, INSTRUCTION_SET_EDITOR))
       .toBe(initialText)
     await expect
       .poll(() =>
         mainWindow
-          .locator(`${TEMPLATE_EDITOR} [data-testid="prompt-template-parameters-toolbar"]`)
+          .locator(`${INSTRUCTION_SET_EDITOR} [data-testid="prompt-instruction-set-parameters-toolbar"]`)
           .textContent()
       )
       .toContain('0 of 1 configured')
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, TEMPLATE_EDITOR)).toBe(true)
+    await expect.poll(() => isMonacoEditorFocused(mainWindow, INSTRUCTION_SET_EDITOR)).toBe(true)
   })
 
-  test('creates, edits, copies, and deletes a template', async ({ electronApp, testSetup }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+  test('creates, edits, copies, and deletes an instruction set', async ({ electronApp, testSetup }) => {
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
     await stubClipboard(mainWindow)
 
-    // Each category's initial divider reuses this button test ID, and the 1440x900 window also renders Category Templates' one.
+    // Each category's initial divider reuses this button test ID, and the 1440x900 window also renders Category Instruction Sets' one.
     await mainWindow
       .locator(
-        `[data-testid="prompt-collection-divider-${TEMPLATE_COLLECTION_ID}-initial"] [data-testid="prompt-divider-add-initial"]`
+        `[data-testid="prompt-collection-divider-${INSTRUCTION_SET_COLLECTION_ID}-initial"] [data-testid="prompt-divider-add-initial"]`
       )
       .click()
     const editors = mainWindow.locator('[data-testid^="prompt-editor-"]')
     await expect(editors).toHaveCount(2)
-    const newEditor = editors.filter({ has: mainWindow.locator('[placeholder="New Template..."]') })
+    const newEditor = editors.filter({ has: mainWindow.locator('[placeholder="New Instruction Set..."]') })
     await expect(newEditor).toHaveCount(1)
     const newEditorTestId = await newEditor.getAttribute('data-testid')
-    const newTemplateId = newEditorTestId?.replace('prompt-editor-', '')
-    expect(newTemplateId).toBeTruthy()
-    const createdEditor = mainWindow.locator(promptEditorSelector(newTemplateId!))
+    const newInstructionSetId = newEditorTestId?.replace('prompt-editor-', '')
+    expect(newInstructionSetId).toBeTruthy()
+    const createdEditor = mainWindow.locator(promptEditorSelector(newInstructionSetId!))
 
     const titleInput = createdEditor.locator('[data-testid="prompt-title"]')
-    await titleInput.fill('UI Template')
-    await focusMonacoEditor(mainWindow, promptEditorSelector(newTemplateId!))
+    await titleInput.fill('UI Instruction Set')
+    await focusMonacoEditor(mainWindow, promptEditorSelector(newInstructionSetId!))
     await mainWindow.keyboard.type('Use {{selection}}.', { delay: 20 })
     await expect
-      .poll(() => getMonacoEditorText(mainWindow, promptEditorSelector(newTemplateId!)))
+      .poll(() => getMonacoEditorText(mainWindow, promptEditorSelector(newInstructionSetId!)))
       .toContain('Use {{selection}}.')
     await expect(
       createdEditor.locator('[data-testid="prompt-title-status-indicator"]')
     ).toHaveAttribute('data-edited', 'true')
 
-    await expect.poll(() => readRecord(electronApp, 'promptTemplate', newTemplateId!).then(Boolean)).toBe(true)
-    await expect.poll(async () => (await readRecord(electronApp, 'promptTemplate', newTemplateId!))?.templateText).toContain('Use {{selection}}.')
+    await expect.poll(() => readRecord(electronApp, 'promptInstructionSet', newInstructionSetId!).then(Boolean)).toBe(true)
+    await expect.poll(async () => (await readRecord(electronApp, 'promptInstructionSet', newInstructionSetId!))?.instructionSetText).toContain('Use {{selection}}.')
 
-    await createdEditor.getByRole('button', { name: 'Copy Template', exact: true }).click()
+    await createdEditor.getByRole('button', { name: 'Copy Instruction Set', exact: true }).click()
     await expect
       .poll(() => mainWindow.evaluate(() => window.navigator.clipboard.readText()))
       .toBe('Use {{selection}}.')
 
     await createdEditor.locator('[data-testid="prompt-delete-more-options-button"]').click()
     await mainWindow.getByTestId('prompt-delete-menu-item').click()
-    await expect(mainWindow.getByText('Delete Template', { exact: true })).toBeVisible()
+    await expect(mainWindow.getByText('Delete Instruction Set', { exact: true })).toBeVisible()
     await mainWindow.locator('[data-testid="prompt-confirm-delete-button"]').click()
-    await expect(mainWindow.locator(promptEditorSelector(newTemplateId!))).toHaveCount(0)
-    await expect.poll(() => readRecord(electronApp, 'promptTemplate', newTemplateId!).then(Boolean)).toBe(false)
+    await expect(mainWindow.locator(promptEditorSelector(newInstructionSetId!))).toHaveCount(0)
+    await expect.poll(() => readRecord(electronApp, 'promptInstructionSet', newInstructionSetId!).then(Boolean)).toBe(false)
   })
 
-  test('wraps template actions only below 480 pixels', async ({ electronApp, testSetup }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+  test('wraps instruction set actions only below 480 pixels', async ({ electronApp, testSetup }) => {
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
 
-    const titleRow = mainWindow.locator(`${TEMPLATE_EDITOR} .prompt-editor-title-row`)
+    const titleRow = mainWindow.locator(`${INSTRUCTION_SET_EDITOR} .prompt-editor-title-row`)
     // Use the supported minimum window width before narrowing the title row through the sidebar.
     await electronApp.evaluate(({ BrowserWindow }) => {
       // The active application window supplies the existing height to preserve.
@@ -667,20 +667,20 @@ describe('Prompt template collection UI', () => {
     await expect(titleRow.locator('.prompt-editor-title-actions-separator').last()).toBeHidden()
   })
 
-  test('finds template text and restores its persisted Monaco scroll state', async ({
+  test('finds instruction set text and restores its persisted Monaco scroll state', async ({
     electronApp,
     testSetup
   }) => {
-    testSetup.setLibraryFixtures(createTemplateUiLibrary())
+    testSetup.setLibraryFixtures(createInstructionSetUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Templates')
-    await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    await waitForMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
 
-    await focusMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+    await focusMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
     await mainWindow.keyboard.press('Control+F')
     await mainWindow.locator('[data-testid="prompt-find-input"]').fill(FIND_MATCH)
     await mainWindow.locator('[data-testid="prompt-find-input"]').press('Enter')
@@ -693,49 +693,49 @@ describe('Prompt template collection UI', () => {
     ).toHaveText('2 of 2')
     await mainWindow.locator('[data-testid="prompt-find-close"]').click()
 
-    await setEditorScrollTop(mainWindow, TEMPLATE_EDITOR, 240)
+    await setEditorScrollTop(mainWindow, INSTRUCTION_SET_EDITOR, 240)
     await expect
-      .poll(async () => Math.abs((await getEditorScrollTop(mainWindow, TEMPLATE_EDITOR))! - 240))
+      .poll(async () => Math.abs((await getEditorScrollTop(mainWindow, INSTRUCTION_SET_EDITOR))! - 240))
       .toBeLessThanOrEqual(2)
-    await testHelpers.navigateToPromptCollections('Empty Templates')
-    await expect(mainWindow.locator(TEMPLATE_EDITOR)).toHaveCount(0)
+    await testHelpers.navigateToPromptCollections('Empty Instruction Sets')
+    await expect(mainWindow.locator(INSTRUCTION_SET_EDITOR)).toHaveCount(0)
     await expect(mainWindow.locator('[data-testid="sidebar-prompt-status-accordion"]')).toHaveCount(
       1
     )
-    await expect(mainWindow.locator('[data-testid="prompt-tree-template-empty-state"]')).toHaveText(
-      'No templates. Click to add.'
+    await expect(mainWindow.locator('[data-testid="prompt-tree-instruction-set-empty-state"]')).toHaveText(
+      'No instruction sets. Click to add.'
     )
-    await expect(mainWindow.locator('[data-testid="prompt-tree-template-empty-state"]')).toHaveCSS(
+    await expect(mainWindow.locator('[data-testid="prompt-tree-instruction-set-empty-state"]')).toHaveCSS(
       'font-size',
       '14px'
     )
     await expect(mainWindow.locator('[data-testid="prompt-collection-virtual-window"]')).toContainText(
-      'No templates in this collection.'
+      'No instruction sets in this collection.'
     )
     await expect(mainWindow.locator('[data-testid="prompt-divider-add-initial"]')).toHaveText(
-      'Add Template'
+      'Add Instruction Set'
     )
     await expect
       .poll(async () => {
         /** Closed collection snapshot retains its editor location in the machine scope. */
         const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'tab-session-machine'")
-        return result.rows?.some((row) => Object.values(JSON.parse(String(row.data_json)).lastClosedCollections).some((view: any) => view.editorViewStates[TEMPLATE_ID])) ? TEMPLATE_ID : null
+        return result.rows?.some((row) => Object.values(JSON.parse(String(row.data_json)).lastClosedCollections).some((view: any) => view.editorViewStates[INSTRUCTION_SET_ID])) ? INSTRUCTION_SET_ID : null
       })
-      .toBe(TEMPLATE_ID)
+      .toBe(INSTRUCTION_SET_ID)
 
-    await testHelpers.navigateToPromptCollections('Templates')
-    await waitForMonacoEditor(mainWindow, TEMPLATE_EDITOR)
+    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    await waitForMonacoEditor(mainWindow, INSTRUCTION_SET_EDITOR)
     await expect
-      .poll(async () => Math.abs((await getEditorScrollTop(mainWindow, TEMPLATE_EDITOR))! - 240))
+      .poll(async () => Math.abs((await getEditorScrollTop(mainWindow, INSTRUCTION_SET_EDITOR))! - 240))
       .toBeLessThanOrEqual(2)
   })
 
   test('lists both collection kinds with their kind icons in the project selector and quick picks', async ({
     testSetup
   }) => {
-    const libraryPath = '/libraries/template-cross-kind-drag'
+    const libraryPath = '/libraries/instruction-set-cross-kind-drag'
     const promptCollectionId = 'cross-kind-prompts'
-    const templateCollectionId = 'cross-kind-templates'
+    const instructionSetCollectionId = 'cross-kind-instruction-sets'
     const filesystem = {
       ...createLibraryWithCollections(libraryPath, [
         {
@@ -745,13 +745,13 @@ describe('Prompt template collection UI', () => {
           prompts: [{ id: 'cross-kind-prompt', title: 'Prompt', promptText: 'Prompt text.' }]
         }
       ]),
-      ...createLibraryWithTemplateCollections(libraryPath, [
+      ...createLibraryWithInstructionSetCollections(libraryPath, [
         {
-          folderName: 'Templates',
-          displayName: 'Templates',
-          collectionId: templateCollectionId,
-          templates: [
-            { id: 'cross-kind-template', title: 'Template', templateText: 'Template text.' }
+          folderName: 'Instruction Sets',
+          displayName: 'Instruction Sets',
+          collectionId: instructionSetCollectionId,
+          instructionSets: [
+            { id: 'cross-kind-instruction-set', title: 'Instruction Set', instructionSetText: 'Instruction set text.' }
           ]
         }
       ])
@@ -766,8 +766,8 @@ describe('Prompt template collection UI', () => {
     await testHelpers.navigateToPromptCollections('Prompts')
     await mainWindow.locator(showAllCollectionsSelector).click()
     await expect(mainWindow.getByTestId(`new-tab-collection-${promptCollectionId}`).locator('svg').first()).toHaveClass(/lucide-file-text/)
-    await expect(mainWindow.getByTestId(`new-tab-collection-${templateCollectionId}`).locator('svg').first()).toHaveClass(/lucide-layers/)
-    await mainWindow.getByTestId(`new-tab-collection-${templateCollectionId}`).click()
-    await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Templates')
+    await expect(mainWindow.getByTestId(`new-tab-collection-${instructionSetCollectionId}`).locator('svg').first()).toHaveClass(/lucide-layers/)
+    await mainWindow.getByTestId(`new-tab-collection-${instructionSetCollectionId}`).click()
+    await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Instruction Sets')
   })
 })

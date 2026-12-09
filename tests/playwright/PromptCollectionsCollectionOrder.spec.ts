@@ -6,7 +6,7 @@ import type { ElectronApplication, Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createLibraryWithCollections,
-  createLibraryWithTemplateCollections
+  createLibraryWithInstructionSetCollections
 } from '../fixtures/LibraryFixtures'
 import {
   finishActiveDrag,
@@ -21,7 +21,7 @@ const COMBINED_REPAIR_LIBRARY_PATH = '/libraries/collection-order-combined-repai
 const PROMPT_COLLECTION_SELECTOR_MENU = '[data-testid="new-tab-screen"]'
 const PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX = 'new-tab-collection-'
 /** Combined fallback order sorts both kinds' folder names together; equal names keep tasks first. */
-const COMBINED_ALPHABETICAL_IDS = ['prompt-alpha', 'template-alpha', 'template-beta', 'prompt-zulu']
+const COMBINED_ALPHABETICAL_IDS = ['prompt-alpha', 'instruction-set-alpha', 'instruction-set-beta', 'prompt-zulu']
 
 /** Reads stable IDs from the user's persisted combined SQLite order. */
 const readLibraryPromptCollectionIds = async (
@@ -74,9 +74,9 @@ const createCombinedCollectionLibrary = (libraryPath: string) => ({
     { folderName: 'Zulu', displayName: 'Zulu', promptCollectionId: 'prompt-zulu' },
     { folderName: 'alpha', displayName: 'Prompt Alpha', promptCollectionId: 'prompt-alpha' }
   ]),
-  ...createLibraryWithTemplateCollections(libraryPath, [
-    { folderName: 'Beta', displayName: 'Template Beta', collectionId: 'template-beta' },
-    { folderName: 'Alpha', displayName: 'Template Alpha', collectionId: 'template-alpha' }
+  ...createLibraryWithInstructionSetCollections(libraryPath, [
+    { folderName: 'Beta', displayName: 'Instruction Set Beta', collectionId: 'instruction-set-beta' },
+    { folderName: 'Alpha', displayName: 'Instruction Set Alpha', collectionId: 'instruction-set-alpha' }
   ])
 })
 
@@ -119,7 +119,7 @@ describe('Prompt Collection Order', () => {
     expect(await readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual(originalOrder)
 
     await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow, 'template')
+    await openCollectionCreation(mainWindow, 'instructionSet')
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('New Collection')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
     await expect.poll(() => readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual([
@@ -239,7 +239,7 @@ describe('Prompt Collection Order', () => {
 
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     const routineId = (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id
-    const initial = ['prompt-alpha', 'template-alpha', 'template-beta', routineId, 'prompt-zulu']
+    const initial = ['prompt-alpha', 'instruction-set-alpha', 'instruction-set-beta', routineId, 'prompt-zulu']
     await expect
       .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
       .toEqual(initial)
@@ -247,14 +247,14 @@ describe('Prompt Collection Order', () => {
       .poll(async () => await readPromptCollectionDropdownItemTestIds(mainWindow))
       .toEqual(initial.map((id) => `${PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX}${id}`))
 
-    // A template collection can move ahead of task collections in the shared order.
-    await beginPromptCollectionDropdownDrag(mainWindow, 'template-beta')
+    // An instruction set collection can move ahead of task collections in the shared order.
+    await beginPromptCollectionDropdownDrag(mainWindow, 'instruction-set-beta')
     // The tile's left half drops before it.
     await moveActiveDragToTarget(mainWindow, promptCollectionDropdownItemSelector('prompt-alpha'), 'center', 'left')
     await finishActiveDrag(mainWindow)
     await expect
       .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
-      .toEqual(['template-beta', 'prompt-alpha', 'template-alpha', routineId, 'prompt-zulu'])
+      .toEqual(['instruction-set-beta', 'prompt-alpha', 'instruction-set-alpha', routineId, 'prompt-zulu'])
   })
 
   test('adds new collections to the top of the persisted collection order', async ({

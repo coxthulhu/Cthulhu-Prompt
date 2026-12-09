@@ -145,8 +145,8 @@ describe('Prompt collection card geometry', () => {
         row.querySelectorAll<HTMLElement>('.prompt-editor-title-actions-separator')
       ).map((separator) => separator.getBoundingClientRect())
       /** The first separator divides the copy buttons from the attached-note button. */
-      const setTemplateRect = row
-        .querySelector<HTMLElement>('[data-testid="prompt-template-button"]')!
+      const setInstructionSetRect = row
+        .querySelector<HTMLElement>('[data-testid="prompt-instruction-set-button"]')!
         .getBoundingClientRect()
       const noteRect = row
         .querySelector<HTMLElement>('[data-testid="attached-note-button"]')!
@@ -158,8 +158,8 @@ describe('Prompt collection card geometry', () => {
           row.querySelectorAll<HTMLElement>('.prompt-editor-title-actions-separator')
         ).every((separator) => getComputedStyle(separator).display !== 'none'),
         actionsBeforeStatus: buttonBarRect.right < statusRect.left,
-        copySeparatorBetweenTemplateAndNote:
-          separatorRects[0].left >= setTemplateRect.right && separatorRects[0].right <= noteRect.left,
+        copySeparatorBetweenInstructionSetAndNote:
+          separatorRects[0].left >= setInstructionSetRect.right && separatorRects[0].right <= noteRect.left,
         copySeparatorHeightDeltaPx: Math.abs(separatorRects[0].height - separatorRects[1].height),
         leadingSeparatorBetweenSections:
           separatorRects[1].left >= buttonBarRect.right &&
@@ -172,7 +172,7 @@ describe('Prompt collection card geometry', () => {
     expect(defaultActionLayout.separatorCount).toBe(3)
     expect(defaultActionLayout.separatorsVisible).toBe(true)
     expect(defaultActionLayout.actionsBeforeStatus).toBe(true)
-    expect(defaultActionLayout.copySeparatorBetweenTemplateAndNote).toBe(true)
+    expect(defaultActionLayout.copySeparatorBetweenInstructionSetAndNote).toBe(true)
     expect(defaultActionLayout.copySeparatorHeightDeltaPx).toBeLessThanOrEqual(1)
     expect(defaultActionLayout.leadingSeparatorBetweenSections).toBe(true)
     expect(defaultActionLayout.statusBeforeDelete).toBe(true)

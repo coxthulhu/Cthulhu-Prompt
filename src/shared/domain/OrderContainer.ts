@@ -1,13 +1,13 @@
 export type PromptEntryRef = { kind: 'prompt'; id: string }
 
-export type PromptTemplateEntryRef = { kind: 'template'; id: string }
+export type PromptInstructionSetEntryRef = { kind: 'instructionSet'; id: string }
 
 export type CollectionEntryRef = { kind: 'collection'; id: string }
 
 /** Ordered standalone note reference. */
 export type NoteEntryRef = { kind: 'note'; id: string }
 
-export type EntryRef = NoteEntryRef | PromptEntryRef | PromptTemplateEntryRef | CollectionEntryRef
+export type EntryRef = NoteEntryRef | PromptEntryRef | PromptInstructionSetEntryRef | CollectionEntryRef
 
 export interface OrderContainer<TEntry extends EntryRef> {
   entries: TEntry[]
@@ -15,8 +15,8 @@ export interface OrderContainer<TEntry extends EntryRef> {
 
 export const promptEntryRef = (id: string): PromptEntryRef => ({ kind: 'prompt', id })
 
-export const promptTemplateEntryRef = (id: string): PromptTemplateEntryRef => ({
-  kind: 'template',
+export const promptInstructionSetEntryRef = (id: string): PromptInstructionSetEntryRef => ({
+  kind: 'instructionSet',
   id
 })
 

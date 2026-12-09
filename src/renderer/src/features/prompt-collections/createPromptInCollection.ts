@@ -23,14 +23,14 @@ export const createPromptInCollection = (
   const promptId = compactGuid(window.crypto.randomUUID())
   /** Timestamp for the initial prompt representation. */
   const now = getCurrentIsoSecondTimestamp()
-  /** Owning collection determines the initial status, title, and template choice. */
+  /** Owning collection determines the initial status, title, and instruction set choice. */
   const kind = promptCollectionsCollection.get(promptCollectionId)!.kind
   /** Initial editor body and metadata using the group's entry status. */
   const optimisticPrompt: PromptFull = {
     id: promptId,
     title: '',
     fallbackTitle: `New ${collectionItemLabel[kind]}`,
-    ...(kind === 'routine' ? { templates: null } : {}),
+    ...(kind === 'routine' ? { instructionSets: null } : {}),
     createdAt: now,
     modifiedAt: now,
     status: getContentStatusFolderEntryStatus(kind, statusFolderId),

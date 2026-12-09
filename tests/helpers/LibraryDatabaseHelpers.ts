@@ -5,7 +5,7 @@ import type { PromptCollection, PromptCollectionKind } from '@shared/domain/prom
 import { runSqlQuery, runSqlStatement, toSqlText } from './UserPersistenceHelpers'
 
 /** Library entities that can be inspected independently of the renderer cache. */
-type Kind = 'prompt' | 'promptTemplate' | 'promptCollection' | 'note' | 'category'
+type Kind = 'prompt' | 'promptInstructionSet' | 'promptCollection' | 'note' | 'category'
 
 /** Reads committed SQL rows and surfaces database errors immediately. */
 export const rows = async (app: ElectronApplication, sql: string) => {
@@ -15,8 +15,20 @@ export const rows = async (app: ElectronApplication, sql: string) => {
   return result.rows!
 }
 
+/** Rewrites an attached current-format fixture with the template kinds and fields stored before version 8. */
+export const seedLegacyTemplateTerminology = async (app: ElectronApplication): Promise<void> => {
+  await runSqlStatement(app, `UPDATE fixture.records SET kind = 'promptTemplate',
+    data = json_set(json_remove(data, '$.instructionSetText'), '$.templateText', json_extract(data, '$.instructionSetText'))
+    WHERE kind = 'promptInstructionSet'`)
+  await runSqlStatement(app, `UPDATE fixture.records SET data = json_set(json_remove(data, '$.instructionSets'), '$.templates', data -> '$.instructionSets')
+    WHERE kind = 'prompt' AND json_type(data, '$.instructionSets') IS NOT NULL`)
+  await runSqlStatement(app, `UPDATE fixture.records SET data = replace(data, '"kind":"instructionSet"', '"kind":"template"')
+    WHERE kind = 'promptCollection'`)
+}
+
 /** Writes the actual pre-v4 collection format to an attached fixture before testing migration. */
 export const seedLegacyLibraryVersion = async (app: ElectronApplication, version: 2 | 3): Promise<void> => {
+  await seedLegacyTemplateTerminology(app)
   for (const row of await rows(app, "SELECT data FROM fixture.records WHERE kind = 'promptCollection'")) {
     /** The fixture builder produces current-format collection records. */
     const collection: PromptCollection = JSON.parse(String(row.data))

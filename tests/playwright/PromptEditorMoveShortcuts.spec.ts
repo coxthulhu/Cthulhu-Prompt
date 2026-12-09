@@ -1,24 +1,24 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { focusMonacoEditor, isMonacoEditorFocused, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 
 /** Real editor coverage for shortcut ownership and retained editing selections. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated library shared by the prompt and template variants. */
+/** Isolated library shared by the prompt and instruction set variants. */
 const LIBRARY_PATH = '/libraries/editor-move-shortcuts'
 
 /** Builds three short entries so both directions and collection boundaries are visible. */
-const createMoveLibrary = (kind: 'prompt' | 'template') => {
+const createMoveLibrary = (kind: 'prompt' | 'instructionSet') => {
   /** Stable identities and multiline bodies expose accidental Monaco editing commands. */
   const entries = ['first', 'second', 'third'].map((id) => ({
     id, title: `${id} title`, text: 'First line\nSecond line\nThird line'
   }))
-  return kind === 'template'
-    ? createLibraryWithTemplateCollections(LIBRARY_PATH, [{
+  return kind === 'instructionSet'
+    ? createLibraryWithInstructionSetCollections(LIBRARY_PATH, [{
         folderName: 'Content', displayName: 'Content',
-        templates: entries.map(({ id, title, text }) => ({ id, title, templateText: text }))
+        instructionSets: entries.map(({ id, title, text }) => ({ id, title, instructionSetText: text }))
       }])
     : createLibraryWithCollections(LIBRARY_PATH, [{
         folderName: 'Content', displayName: 'Content',
@@ -28,7 +28,7 @@ const createMoveLibrary = (kind: 'prompt' | 'template') => {
 
 describe('Editor move shortcuts', () => {
   // Both shared editor variants must keep the same field and selection through every move.
-  for (const kind of ['prompt', 'template'] as const) {
+  for (const kind of ['prompt', 'instructionSet'] as const) {
     for (const field of ['title', 'body', 'note'] as const) {
       test(`moves the focused ${kind} from its ${field} without changing selection or text`, async ({ testSetup }) => {
         testSetup.setLibraryFixtures(createMoveLibrary(kind))
@@ -115,7 +115,7 @@ describe('Editor move shortcuts', () => {
     await expect(mainWindow.getByTestId('prompt-find-input')).toBeFocused()
     await pressMoveShortcuts()
     await mainWindow.keyboard.press('Escape')
-    await mainWindow.locator(promptEditorSelector('dev-2')).getByTestId('prompt-template-button').focus()
+    await mainWindow.locator(promptEditorSelector('dev-2')).getByTestId('prompt-instruction-set-button').focus()
     await pressMoveShortcuts()
     await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
     await mainWindow.getByTestId('manage-categories-new-button').click()

@@ -22,7 +22,7 @@ import {
 } from '@shared/domain/prompt-collection/promptCollectionName'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 
-/** Renderer-authored command for creating one collection prompt or template collection. */
+/** Renderer-authored command for creating one collection prompt or instruction set collection. */
 export type CreatePromptCollectionDomainCommand = {
   libraryId: string
   /** Project receiving the new collection. */
@@ -33,7 +33,7 @@ export type CreatePromptCollectionDomainCommand = {
   kind: PromptCollectionKind
 }
 
-/** Renderer-authored command for renaming one collection prompt or template collection. */
+/** Renderer-authored command for renaming one collection prompt or instruction set collection. */
 export type RenamePromptCollectionDomainCommand = {
   promptCollectionId: string
   displayName: string
@@ -83,7 +83,7 @@ export const parseCreatePromptCollectionDomainCommand = (
     typeof record.promptCollectionId !== 'string' ||
     typeof record.displayName !== 'string' ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string') ||
-    (record.kind !== 'prompt' && record.kind !== 'template' && record.kind !== 'routine')
+    (record.kind !== 'prompt' && record.kind !== 'instructionSet' && record.kind !== 'routine')
   ) {
     return null
   }
@@ -139,7 +139,7 @@ export const parseMovePromptCollectionDomainCommand = (
   }
 }
 
-/** Resolves both task and template collections for project-wide name validation. */
+/** Resolves both task and instruction set collections for project-wide name validation. */
 const getProjectCollections = (state: DomainState, project: Project): PromptCollection[] =>
   project.collectionEntries.map((entry) => state.get('promptCollection', entry.id))
     .filter((collection) => collection !== undefined)
@@ -277,7 +277,7 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
       targets
     }
   }
-  /** Prompt or template IDs owned by the deleted collection. */
+  /** Prompt or instruction set IDs owned by the deleted collection. */
   const contentIds = getMarkdownContentIds(promptCollection)
   /** Category IDs owned by the deleted collection. */
   const categoryIds = getPromptCollectionCategoryIds(promptCollection)
@@ -300,7 +300,7 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
     ...contentIds.map(
       (contentId): DomainChange => ({
         type: 'delete',
-        entityType: promptCollection.kind === 'template' ? 'promptTemplate' : 'prompt',
+        entityType: promptCollection.kind === 'instructionSet' ? 'promptInstructionSet' : 'prompt',
         id: contentId
       }) as DomainChange
     ),

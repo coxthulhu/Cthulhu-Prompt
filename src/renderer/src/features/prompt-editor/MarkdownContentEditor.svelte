@@ -15,7 +15,7 @@
   import EditorSplitHandle from './EditorSplitHandle.svelte'
   import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
   import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-  import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
+  import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
   import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
   import { setSinglePromptNoteFractionWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
   import { createPromptEditorModelUri, monaco } from '@renderer/common/Monaco'
@@ -66,10 +66,10 @@
   } from './promptEditorSizing'
   import { getPromptTokenCount } from './promptEditorCounts'
   import { PromptCollectionScreenMode } from '../prompt-collections/promptCollectionScreenMode'
-  import { PROMPT_TEXT_TEMPLATE_PARAMETER } from './promptTemplateParameters'
-  import { applyPromptTemplates } from './promptTemplatingEngine'
+  import { PROMPT_TEXT_INSTRUCTION_SET_PARAMETER } from './promptInstructionSetParameters'
+  import { applyPromptInstructionSets } from './promptInstructionSetEngine'
 
-  // Shared editor implementation; prompt and template wrappers provide the variant behavior.
+  // Shared editor implementation; prompt and instruction set wrappers provide the variant behavior.
   let {
     layout = 'card',
     onOpen,
@@ -82,8 +82,8 @@
     promptDraftRecord,
     contentKind = 'prompt',
     isNote = false,
-    metadataTemplateLabel = 'Template',
-    metadataTemplateState = 'not-selected',
+    metadataInstructionSetLabel = 'Instruction Set',
+    metadataInstructionSetState = 'not-selected',
     modelUri = createPromptEditorModelUri(promptId),
     compactLayoutMaxWidthPx,
     rowId,
@@ -95,12 +95,12 @@
     shouldDehydrate,
     overlayRowElement,
     onHydrationChange,
-    copyTemplateTexts = [],
+    copyInstructionSetTexts = [],
     onTitleChange,
     onTextChange,
     onInteraction,
-    onTemplateSelect,
-    onCopyWithTemplate,
+    onInstructionSetSelect,
+    onCopyWithInstructionSet,
     onCopySuccess,
     onBeforeCopy,
     screenMode = PromptCollectionScreenMode.Active,
@@ -137,15 +137,15 @@
       fallbackTitle: string
       modifiedAt: string
       text: string
-      templateName?: string
-      templateState?: 'not-selected' | 'no-template' | 'selected'
+      instructionSetName?: string
+      instructionSetState?: 'not-selected' | 'no-instruction-set' | 'selected'
       isEdited: boolean
     }
     contentKind?: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
-    /** Renders a standalone note in its collection instead of the collection's prompt or template. */
+    /** Renders a standalone note in its collection instead of the collection's prompt or instruction set. */
     isNote?: boolean
-    metadataTemplateLabel?: string | null
-    metadataTemplateState?: 'not-selected' | 'no-template' | 'selected'
+    metadataInstructionSetLabel?: string | null
+    metadataInstructionSetState?: 'not-selected' | 'no-instruction-set' | 'selected'
     modelUri?: monaco.Uri
     compactLayoutMaxWidthPx?: number
     rowId: string
@@ -159,13 +159,13 @@
     shouldDehydrate: boolean
     overlayRowElement?: HTMLDivElement | null
     onHydrationChange?: (isHydrated: boolean) => void
-    copyTemplateTexts?: readonly string[]
+    copyInstructionSetTexts?: readonly string[]
     onTitleChange: (title: string) => void
     onTextChange: (text: string, measurement: TextMeasurement) => void
     /** Selects this editor after a content change or explicit control activation. */
     onInteraction?: () => void
-    onTemplateSelect?: () => void
-    onCopyWithTemplate?: () => Promise<boolean>
+    onInstructionSetSelect?: () => void
+    onCopyWithInstructionSet?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
     /** Confirms prompt workflow changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
@@ -180,7 +180,7 @@
     onDelete: () => void
     /** Archives this prompt without opening the delete confirmation dialog. */
     onArchive?: () => void
-    /** Restores an archived template to the top of Active. */
+    /** Restores an archived instruction set to the top of Active. */
     onRestore?: () => void
     onStatusChange?: (status: PromptStatus) => void
     onMoveUp: () => Promise<boolean>
@@ -190,10 +190,10 @@
     onSeparateNote?: (noteId: string) => void
   } = $props()
 
-  /** Names editor actions for the current task, template, routine, or note. */
+  /** Names editor actions for the current task, instruction set, routine, or note. */
   const itemLabel = $derived(isNote ? 'Note' : collectionItemLabel[contentKind])
-  /** Only templates themselves show the template parameter bar. */
-  const showsTemplateParameters = $derived(contentKind === 'template' && !isNote)
+  /** Only instruction sets themselves show the instruction set parameter bar. */
+  const showsInstructionSetParameters = $derived(contentKind === 'instructionSet' && !isNote)
   const systemSettings = getSystemSettingsContext()
   const promptNavigation = getPromptNavigationContext()
   /** Shared typography and line budget before the prompt and its note divide it. */
@@ -221,9 +221,9 @@
   const compactTitleLayout = $derived(
     isPromptEditorCompactLayout(titleAreaWidthPx, compactLayoutMaxWidthPx)
   )
-  // Derive the template-only parameter bar height for rendering and virtual-row sizing.
+  // Derive the instruction-set-only parameter bar height for rendering and virtual-row sizing.
   const subtitleBarHeightPx = $derived(
-    showsTemplateParameters ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+    showsInstructionSetParameters ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   )
   /** Editor locations remain bound to the screen that mounted this editor. */
   const editorViewStates = getTabStateContext()?.editorViewStates
@@ -259,10 +259,10 @@
   const tokenCount = $derived(getPromptTokenCount(draftText))
   // Derive configured state from the exact built-in token, regardless of occurrence count.
   const isPromptTextParameterConfigured = $derived(
-    draftText.includes(PROMPT_TEXT_TEMPLATE_PARAMETER.token)
+    draftText.includes(PROMPT_TEXT_INSTRUCTION_SET_PARAMETER.token)
   )
   const promptTreeTitle = $derived(getPromptTitleText(promptDraftRecord))
-  const copyText = $derived(applyPromptTemplates(draftText, copyTemplateTexts))
+  const copyText = $derived(applyPromptInstructionSets(draftText, copyInstructionSetTexts))
   // Track shared tree-entry drag state so both prompt drag entry points dim this row.
   const isDragging = $derived.by(() => {
     const draggedEntry = promptEntryDragState.draggedEntry
@@ -374,7 +374,7 @@
   const SCREEN_NOTE_OVERFLOW_PADDING = `${PROMPT_EDITOR_SEPARATOR_HEIGHT_PX * 2 + ATTACHED_NOTE_HEADER_HEIGHT_PX + PROMPT_EDITOR_BODY_PADDING_TOP_PX + MONACO_VERTICAL_PADDING_PX}px ${OVERFLOW_RIGHT_PADDING_PX}px ${OVERFLOW_BOTTOM_PADDING_PX}px ${PROMPT_EDITOR_BODY_PADDING_LEFT_PX}px`
   /** One rendered line, the minimum height of each screen-layout editor. */
   const lineHeightPx = $derived(getLineHeightPx(systemSettings.promptFontSize))
-  /** Header, optional template bar, separators, and body padding around the screen-layout body editor. */
+  /** Header, optional instruction set bar, separators, and body padding around the screen-layout body editor. */
   const screenBodyChromePx = $derived(
     titleAreaHeightPx +
       PROMPT_EDITOR_SEPARATOR_HEIGHT_PX +
@@ -540,10 +540,10 @@
         return
       }
 
-      editor.executeEdits('insert-prompt-text-template-parameter', [
+      editor.executeEdits('insert-prompt-text-instruction-set-parameter', [
         {
           range: selections?.[0] ?? new monaco.Selection(1, 1, 1, 1),
-          text: PROMPT_TEXT_TEMPLATE_PARAMETER.token
+          text: PROMPT_TEXT_INSTRUCTION_SET_PARAMETER.token
         }
       ])
     }
@@ -648,7 +648,7 @@
     })
   })
 
-  // Side effect: reveal newly created prompts/templates and focus the preferred field once hydrated,
+  // Side effect: reveal newly created prompts/instruction sets and focus the preferred field once hydrated,
   // unless the user focused another element while hydration was pending.
   $effect(() => {
     const request = promptNavigation.promptFocusRequests.pending
@@ -770,13 +770,13 @@
     {onDelete}
     {onArchive}
     {onRestore}
-    {onTemplateSelect}
-    {onCopyWithTemplate}
+    {onInstructionSetSelect}
+    {onCopyWithInstructionSet}
     {onCopySuccess}
     {onBeforeCopy}
     {onStatusChange}
-    {metadataTemplateLabel}
-    {metadataTemplateState}
+    {metadataInstructionSetLabel}
+    {metadataInstructionSetState}
     copyLabel={`Copy ${itemLabel}`}
     copyTitle={`Copy ${itemLabel}`}
     deleteLabel={`Delete ${itemLabel.toLowerCase()}`}
@@ -813,27 +813,27 @@
   </PromptEditorTitleArea>
 {/snippet}
 
-<!-- Template-only parameter bar shared by both layouts. -->
+<!-- Instruction-set-only parameter bar shared by both layouts. -->
 {#snippet subtitleBar()}
-  {#if showsTemplateParameters}
+  {#if showsInstructionSetParameters}
     <EditorSubtitleBar
       icon={Layers}
-      title="Template Parameters"
+      title="Instruction Set Parameters"
       configuredCount={isPromptTextParameterConfigured ? 1 : 0}
       totalCount={1}
-      actionsLabel="Template parameters"
-      testId="prompt-template-parameters-toolbar"
+      actionsLabel="Instruction set parameters"
+      testId="prompt-instruction-set-parameters-toolbar"
     >
       {#snippet actions()}
         <ToolbarButton
           icon={Plus}
           pressedIcon={Check}
-          text={PROMPT_TEXT_TEMPLATE_PARAMETER.name}
+          text={PROMPT_TEXT_INSTRUCTION_SET_PARAMETER.name}
           pressed={isPromptTextParameterConfigured}
           title={isPromptTextParameterConfigured
             ? 'Prompt text configured'
             : 'Add prompt text'}
-          testId="prompt-template-parameter-prompt-text"
+          testId="prompt-instruction-set-parameter-prompt-text"
           onclick={handlePromptTextParameterClick}
         />
       {/snippet}
@@ -843,7 +843,7 @@
   {/if}
 {/snippet}
 
-<!-- Main prompt or template text editor shared by both layouts. -->
+<!-- Main prompt or instruction set text editor shared by both layouts. -->
 {#snippet bodyEditor()}
   {#key promptId}
     <MonacoEditorSection
@@ -875,7 +875,7 @@
         findRowHandlers.requestImmediateHydration = request
       }}
       onViewStateCapture={(viewStateJson) => {
-        if (!libraryId || (!promptsCollection.has(promptId) && !promptTemplatesCollection.has(promptId) && !notesCollection.has(promptId))) return
+        if (!libraryId || (!promptsCollection.has(promptId) && !promptInstructionSetsCollection.has(promptId) && !notesCollection.has(promptId))) return
         if (editorViewStates && viewStateJson) editorViewStates[promptId] = viewStateJson
       }}
       onHydrationChange={handleHydrationChange}

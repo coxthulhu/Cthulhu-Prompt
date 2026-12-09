@@ -25,8 +25,8 @@ const ADD_PROMPT_BUTTON = '[data-testid="prompt-divider-add-initial"]'
 const TOGGLE_COMPLETED_BUTTON = '[data-testid="toggle-completed-prompts-button"]'
 // These stable names make the persisted canonical paths explicit in the assertions.
 const ALPHA_NAME = 'Alpha'
-/** Template collection created through the project's template create action. */
-const TEMPLATE_ALPHA_NAME = 'Template Alpha'
+/** Instruction set collection created through the project's instruction set create action. */
+const INSTRUCTION_SET_ALPHA_NAME = 'Instruction Set Alpha'
 const BETA_NAME = 'Beta'
 const FIRST_PROMPT_TITLE = 'Alpha First'
 const SECOND_PROMPT_TITLE = 'Alpha Second'
@@ -88,14 +88,14 @@ describe('Prompt collection storage', () => {
     expect(libraryOrder.entries).toContainEqual({ kind: 'collection', id: alphaId })
     await expect(readPromptCollectionEntryIds(electronApp, ALPHA_NAME)).resolves.toEqual([])
     await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow, 'template')
-    await mainWindow.locator(COLLECTION_NAME_INPUT).fill(TEMPLATE_ALPHA_NAME)
+    await openCollectionCreation(mainWindow, 'instructionSet')
+    await mainWindow.locator(COLLECTION_NAME_INPUT).fill(INSTRUCTION_SET_ALPHA_NAME)
     await mainWindow.locator(COLLECTION_CREATE_BUTTON).click()
-    await expect.poll(() => findCollection(electronApp, 'TemplateAlpha', 'template')).toMatchObject({ id: expect.any(String) })
+    await expect.poll(() => findCollection(electronApp, 'InstructionSetAlpha', 'instructionSet')).toMatchObject({ id: expect.any(String) })
     /** The committed collection's stable ID must lead the combined project order. */
-    const templateAlphaId = (await findCollection(electronApp, 'TemplateAlpha', 'template'))!.id
+    const instructionSetAlphaId = (await findCollection(electronApp, 'InstructionSetAlpha', 'instructionSet'))!.id
     await expect.poll(async () => (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!.entries[0])
-      .toEqual({ kind: 'collection', id: templateAlphaId })
+      .toEqual({ kind: 'collection', id: instructionSetAlphaId })
   })
 
   test('orders and moves active prompts and switches completed storage', async ({

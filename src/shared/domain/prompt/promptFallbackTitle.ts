@@ -1,5 +1,5 @@
 export const DEFAULT_PROMPT_FALLBACK_TITLE = 'New Task'
-export const DEFAULT_PROMPT_TEMPLATE_FALLBACK_TITLE = 'New Template'
+export const DEFAULT_PROMPT_INSTRUCTION_SET_FALLBACK_TITLE = 'New Instruction Set'
 
 export type PromptFallbackTitleCandidate = {
   id: string

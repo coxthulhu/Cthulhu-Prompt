@@ -1,9 +1,10 @@
 import { basename, join } from 'node:path'
 import { readFile, readdir, rename, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
+import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 import { createLegacyUnifiedStateDatabase } from '../fixtures/LegacyStateDatabase'
-import { findProject, readRecord, rows, seedLegacyLibraryVersion } from '../helpers/LibraryDatabaseHelpers'
+import { findProject, readRecord, rows, seedLegacyLibraryVersion, seedLegacyTemplateTerminology } from '../helpers/LibraryDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { migrateSqliteDatabase, readUserPersistence, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
@@ -118,7 +119,7 @@ describe('Managed library databases', () => {
     expect(await readRecord(electronApp, 'prompt', 'taken')).toMatchObject({ fallbackTitle: 'New Task' })
     expect(await readRecord(electronApp, 'prompt', 'named')).toMatchObject({ title: 'New Prompt' })
     expect(await readRecord(electronApp, 'prompt', 'archived')).toMatchObject({ fallbackTitle: 'New Task 4' })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 7 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 8 }])
     // A later user rename must survive another open after the upgrade has committed.
     await waitForRendererPersistence(mainWindow)
     await runSqlStatement(electronApp, `UPDATE content.records SET data = json_set(data, '$.displayName', 'My Prompts', '$.folderName', 'MyPrompts')
@@ -145,7 +146,66 @@ describe('Managed library databases', () => {
     expect(await readRecord(electronApp, 'category', 'review')).toEqual({
       id: 'review', displayName: 'Review', shortDescription: 'Code reviews', initialPromptText: ''
     })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 7 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 8 }])
+  })
+
+  test('renames stored templates to instruction sets when a version 7 library opens', async ({ testSetup, electronApp }) => {
+    /** Library from the release immediately before the instruction set terminology. */
+    const path = '/libraries/instruction-set-migration'
+    testSetup.setLibraryFixtures({
+      ...createLibraryWithInstructionSetCollections(path, [{
+        folderName: 'MyTemplates', displayName: 'My Templates', collectionId: 'starter', instructionSets: [
+          { id: 'wrapper', title: 'Wrapper', instructionSetText: 'Before [[PROMPT_TEXT]] after' },
+          { id: 'untitled', fallbackTitle: 'New Template 2', instructionSetText: '' }
+        ]
+      }]),
+      ...createLibraryWithCollections(path, [{
+        folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
+        prompts: [{ id: 'task', title: 'Plan', promptText: 'Body', instructionSets: [{ id: 'wrapper' }] }]
+      }])
+    })
+    testSetup.selectLibraryFixture(path)
+    /** Rewrite the current-format records with the version-7 template kinds and fields before opening the library through Home. */
+    const { path: databasePath } = await testSetup.prepareLibraryFixture()
+    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
+    await seedLegacyTemplateTerminology(electronApp)
+    /** Confirm the fixture holds the old names, so the assertions below can only pass through the migration. */
+    expect(await rows(electronApp, `SELECT kind, json_extract(data, '$.kind') AS collectionKind, data -> '$.templates' AS templates
+      FROM fixture.records WHERE id IN ('wrapper', 'starter', 'task') ORDER BY id`)).toEqual([
+      { kind: 'promptCollection', collectionKind: 'template', templates: null },
+      { kind: 'prompt', collectionKind: null, templates: '[{"id":"wrapper"}]' },
+      { kind: 'promptTemplate', collectionKind: null, templates: null }
+    ])
+    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 7')
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
+    await testHelpers.setupLibraryViaUI()
+    /** Every record keeps its identity and content under the instruction set kinds and fields. */
+    expect(await rows(electronApp, "SELECT kind, id FROM content.records WHERE kind IN ('promptTemplate', 'promptInstructionSet') ORDER BY id"))
+      .toEqual([{ kind: 'promptInstructionSet', id: 'untitled' }, { kind: 'promptInstructionSet', id: 'wrapper' }])
+    /** Migrated instruction set record that carried the old text field. */
+    const wrapper = await readRecord(electronApp, 'promptInstructionSet', 'wrapper')
+    expect(wrapper).toMatchObject({ title: 'Wrapper', instructionSetText: 'Before [[PROMPT_TEXT]] after' })
+    expect(wrapper).not.toHaveProperty('templateText')
+    expect(await readRecord(electronApp, 'promptInstructionSet', 'untitled')).toMatchObject({ title: '', fallbackTitle: 'New Instruction Set 2' })
+    /** Migrated task that referenced the instruction set through the old field. */
+    const task = await readRecord(electronApp, 'prompt', 'task')
+    expect(task).toMatchObject({ instructionSets: [{ id: 'wrapper' }] })
+    expect(task).not.toHaveProperty('templates')
+    expect(await readRecord(electronApp, 'promptCollection', 'starter')).toMatchObject({
+      kind: 'instructionSet', displayName: 'My Instruction Sets', folderName: 'MyInstructionSets',
+      statusFolders: { active: { categoryOrder: { categories: [{ categoryId: null, entries: [
+        { kind: 'instructionSet', id: 'wrapper' }, { kind: 'instructionSet', id: 'untitled' }
+      ] }] } } }
+    })
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 8 }])
+    /** The task still resolves its instruction set and copies the composed text. */
+    await testHelpers.navigateToPromptCollections('Tasks')
+    await stubClipboard(mainWindow)
+    await expect(mainWindow.locator('.prompt-editor-metadata-instruction-set')).toHaveText('Wrapper')
+    await mainWindow.getByTestId('prompt-copy-button').click()
+    await expect.poll(() => readClipboardText(mainWindow)).toBe('Before Body after')
   })
 
   test('removes stored project abbreviations when a version 4 library opens', async ({ testSetup, electronApp }) => {
@@ -167,7 +227,7 @@ describe('Managed library databases', () => {
       id: expect.any(String), name: 'Default Project', folderName: 'DefaultProject',
       shortDescription: 'Summary', description: 'Full description'
     })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 7 }])
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 8 }])
   })
 
   test('renames the default library file and restores its content and tabs at the new path', async ({ testSetup, electronApp }) => {
@@ -211,7 +271,7 @@ describe('Managed library databases', () => {
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('library-ready-path')).toHaveText(renamed)
     expect(await libraryIdentity()).toBe(originalId)
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Templates', 'New Tab'])
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Instruction Sets', 'New Tab'])
     await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('Keep this edit')
   })
@@ -226,7 +286,7 @@ describe('Managed library databases', () => {
     await testHelpers.navigateToHomeScreen()
     await mainWindow.getByTestId('open-library-button').click()
     const dialog = mainWindow.getByRole('dialog', { name: 'Open Library' })
-    /** The current tile leads and counts the seeded tasks, routine, and templates. */
+    /** The current tile leads and counts the seeded tasks, routine, and instruction sets. */
     const options = dialog.getByTestId('open-library-option')
     await expect(options).toHaveCount(2)
     await expect(options.first()).toHaveAttribute('aria-current', 'true')

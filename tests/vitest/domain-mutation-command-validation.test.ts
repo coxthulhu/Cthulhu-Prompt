@@ -1,4 +1,4 @@
-import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { describe, expect, it } from 'vitest'
 import {
   parseCreateCategoryDomainCommand,
@@ -9,10 +9,10 @@ import {
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
   parseCreatePromptDomainCommand,
-  parseCreatePromptTemplateDomainCommand,
+  parseCreatePromptInstructionSetDomainCommand,
   parseDeleteMarkdownContentDomainCommand,
   parseUpdatePromptDomainCommand,
-  parseUpdatePromptTemplateDomainCommand
+  parseUpdatePromptInstructionSetDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import {
   parseCreatePromptCollectionDomainCommand,
@@ -60,7 +60,7 @@ describe('domain mutation command validation', () => {
   it('accepts root and markdown deletion commands and rejects legacy entity payloads', () => {
     /** Valid root deletion command carrying only library ownership intent. */
     const rootCommand = { libraryId: 'library', promptCollectionId: 'root' }
-    /** Valid prompt or template deletion command carrying its exact owner. */
+    /** Valid prompt or instruction set deletion command carrying its exact owner. */
     const contentCommand = {
       libraryId: 'library',
       promptCollectionId: 'root',
@@ -157,10 +157,10 @@ describe('domain mutation command validation', () => {
     expect(parseMoveCategoryDomainCommand(moveCommand)).toEqual(moveCommand)
   })
 
-  it('accepts prompt and template creation commands with exact timestamps', () => {
+  it('accepts prompt and instruction set creation commands with exact timestamps', () => {
     /** Shared valid creation timestamp. */
     const createdAt = '2026-08-30T12:00:00Z'
-    /** Valid prompt creation command with ordered template references. */
+    /** Valid prompt creation command with ordered instruction set references. */
     const promptCommand = {
       statusFolderId: PromptStatusFolderId.Active,
       promptCollectionId: 'prompts',
@@ -171,30 +171,30 @@ describe('domain mutation command validation', () => {
       createdAt,
       categoryId: null,
       previousEntryId: null,
-      templates: [{ id: 'template' }]
+      instructionSets: [{ id: 'instructionSet' }]
     }
-    /** Valid template creation command without prompt-only fields. */
-    const templateCommand = {
-      promptCollectionId: 'templates',
-      contentId: 'template',
+    /** Valid instruction set creation command without prompt-only fields. */
+    const instructionSetCommand = {
+      promptCollectionId: 'instructionSets',
+      contentId: 'instructionSet',
       title: '',
-      fallbackTitle: 'New Template',
-      templateText: '',
+      fallbackTitle: 'New Instruction Set',
+      instructionSetText: '',
       createdAt,
       categoryId: null,
       previousEntryId: null
     }
     expect(parseCreatePromptDomainCommand(promptCommand)).toEqual(promptCommand)
-    expect(parseCreatePromptTemplateDomainCommand(templateCommand)).toEqual(templateCommand)
+    expect(parseCreatePromptInstructionSetDomainCommand(instructionSetCommand)).toEqual(instructionSetCommand)
     expect(parseCreatePromptDomainCommand({ ...promptCommand, createdAt: 'invalid' })).toBeNull()
-    /** Template command lacking the required explicit nullable category placement. */
-    const { categoryId: _categoryId, ...templateWithoutCategory } = templateCommand
-    expect(parseCreatePromptTemplateDomainCommand(templateWithoutCategory)).toBeNull()
+    /** Instruction set command lacking the required explicit nullable category placement. */
+    const { categoryId: _categoryId, ...instructionSetWithoutCategory } = instructionSetCommand
+    expect(parseCreatePromptInstructionSetDomainCommand(instructionSetWithoutCategory)).toBeNull()
     expect(
-      parseCreatePromptTemplateDomainCommand({ ...templateCommand, status: PromptStatus.Todo })
+      parseCreatePromptInstructionSetDomainCommand({ ...instructionSetCommand, status: PromptStatus.Todo })
     ).toBeNull()
     expect(
-      parseCreatePromptDomainCommand({ ...promptCommand, templates: ['template'] })
+      parseCreatePromptDomainCommand({ ...promptCommand, instructionSets: ['instructionSet'] })
     ).toBeNull()
   })
 
@@ -211,10 +211,10 @@ describe('domain mutation command validation', () => {
     expect(parseSetPromptLocationDomainCommand({ ...command, prompt: { id: 'legacy' } })).toBeNull()
   })
 
-  it.each([PromptTemplateStatus.Active, PromptTemplateStatus.Archived])('accepts template location status %s', (status) => {
-    /** Valid template location command sent through the same channel as prompts. */
+  it.each([PromptInstructionSetStatus.Active, PromptInstructionSetStatus.Archived])('accepts instruction set location status %s', (status) => {
+    /** Valid instruction set location command sent through the same channel as prompts. */
     const command = {
-      kind: 'template',
+      kind: 'instructionSet',
       sourcePromptCollectionId: 'source',
       promptId: 'content',
       location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: null, status },
@@ -224,11 +224,11 @@ describe('domain mutation command validation', () => {
   })
 
   it.each([
-    ['template', PromptStatus.Todo],
-    ['template', PromptStatus.InProgress],
-    ['template', PromptStatus.Backlog],
-    ['template', PromptStatus.Completed],
-    ['prompt', PromptTemplateStatus.Active]
+    ['instructionSet', PromptStatus.Todo],
+    ['instructionSet', PromptStatus.InProgress],
+    ['instructionSet', PromptStatus.Backlog],
+    ['instructionSet', PromptStatus.Completed],
+    ['prompt', PromptInstructionSetStatus.Active]
   ])('rejects %s location status %s', (kind, status) => {
     expect(parseSetPromptLocationDomainCommand({
       kind,
@@ -239,34 +239,34 @@ describe('domain mutation command validation', () => {
     })).toBeNull()
   })
 
-  it('accepts exact prompt and template update commands', () => {
-    /** Valid prompt replacement command with explicit template selection. */
+  it('accepts exact prompt and instruction set update commands', () => {
+    /** Valid prompt replacement command with explicit instruction set selection. */
     const promptCommand = {
       contentId: 'prompt',
       title: 'Prompt',
       fallbackTitle: '',
       modifiedAt: '2026-08-30T12:00:00Z',
       promptText: 'Updated prompt.',
-      templates: [{ id: 'template' }]
+      instructionSets: [{ id: 'instructionSet' }]
     }
-    /** Valid template replacement command without prompt-only fields. */
-    const templateCommand = {
-      contentId: 'template',
-      title: 'Template',
+    /** Valid instruction set replacement command without prompt-only fields. */
+    const instructionSetCommand = {
+      contentId: 'instructionSet',
+      title: 'Instruction Set',
       fallbackTitle: '',
       modifiedAt: '2026-08-30T12:00:00Z',
-      templateText: 'Updated template.'
+      instructionSetText: 'Updated instruction set.'
     }
     expect(parseUpdatePromptDomainCommand(promptCommand)).toEqual(promptCommand)
-    expect(parseUpdatePromptTemplateDomainCommand(templateCommand)).toEqual(templateCommand)
+    expect(parseUpdatePromptInstructionSetDomainCommand(instructionSetCommand)).toEqual(instructionSetCommand)
     /** Valid five-field prompt command used to expose unknown sixth-field acceptance. */
-    const { templates: _templates, ...promptWithoutTemplates } = promptCommand
+    const { instructionSets: _instructionSets, ...promptWithoutInstructionSets } = promptCommand
     expect(
-      parseUpdatePromptDomainCommand({ ...promptWithoutTemplates, status: PromptStatus.Todo })
+      parseUpdatePromptDomainCommand({ ...promptWithoutInstructionSets, status: PromptStatus.Todo })
     ).toBeNull()
     expect(
-      parseUpdatePromptTemplateDomainCommand({
-        ...templateCommand,
+      parseUpdatePromptInstructionSetDomainCommand({
+        ...instructionSetCommand,
         modifiedAt: '2026-08-30T12:00:00.000Z'
       })
     ).toBeNull()

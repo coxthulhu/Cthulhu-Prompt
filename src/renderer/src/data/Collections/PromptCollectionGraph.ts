@@ -1,6 +1,6 @@
 import { getStandaloneNoteIds } from '@shared/domain/note/Note'
 import { promptsCollection } from './PromptsCollection'
-import { promptTemplatesCollection } from './PromptTemplatesCollection'
+import { promptInstructionSetsCollection } from './PromptInstructionSetsCollection'
 import {
   MARKDOWN_CONTENT_KINDS,
   getMarkdownContentIds
@@ -23,7 +23,7 @@ export const collectPromptCollectionGraphIds = (
     promptCollectionIds: new Set<string>(),
     categoryIds: new Set<string>(),
     noteIds: new Set<string>(),
-    contentIds: { prompt: new Set<string>(), template: new Set<string>() }
+    contentIds: { prompt: new Set<string>(), instructionSet: new Set<string>() }
   }
   const visitCollection = (promptCollectionId: string): void => {
     if (graph.promptCollectionIds.has(promptCollectionId)) return
@@ -39,7 +39,7 @@ export const collectPromptCollectionGraphIds = (
       for (const contentId of getMarkdownContentIds(promptCollection, kind)) {
         graph.contentIds[kind].add(contentId)
         /** Attached notes remain reachable without independent ordering entries. */
-        const owner = (kind === 'prompt' ? promptsCollection : promptTemplatesCollection).get(contentId)
+        const owner = (kind === 'prompt' ? promptsCollection : promptInstructionSetsCollection).get(contentId)
         if (owner?.attachedNoteId) graph.noteIds.add(owner.attachedNoteId)
       }
     }

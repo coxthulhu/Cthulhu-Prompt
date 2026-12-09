@@ -1,7 +1,7 @@
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithTemplateCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 
@@ -11,30 +11,30 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 const LIBRARY_PATH = '/libraries/copy-confirmation'
 /** Task root used to verify physical status-folder moves. */
 
-/** Builds direct-copy and undecided prompts in the requested workflow with a usable template. */
+/** Builds direct-copy and undecided prompts in the requested workflow with a usable instruction set. */
 const createCopyLibrary = (status: PromptStatus) => {
-  /** Task data preserves an explicit no-template choice for the direct-copy prompt. */
+  /** Task data preserves an explicit no-instruction-set choice for the direct-copy prompt. */
   const tasks = createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'copy-tasks',
     prompts: [
-      { id: 'direct', title: 'Direct', promptText: 'Direct body', templates: null, status },
-      { id: 'quick-template', title: 'Quick Template', promptText: 'Template body', status },
+      { id: 'direct', title: 'Direct', promptText: 'Direct body', instructionSets: null, status },
+      { id: 'quick-instruction-set', title: 'Quick Instruction Set', promptText: 'Instruction set body', status },
       { id: 'quick-none', title: 'Quick None', promptText: 'Plain body', status }
     // Final statuses record when the prompt was finalized.
     ].map((prompt) => ({ ...prompt, finalizedAt: '2026-10-01T10:00:00.000Z' }))
   }])
-  /** Template fixture makes the selected choice observable in copied output. */
-  const templates = createLibraryWithTemplateCollections(LIBRARY_PATH, [{
+  /** Instruction set fixture makes the selected choice observable in copied output. */
+  const instructionSets = createLibraryWithInstructionSetCollections(LIBRARY_PATH, [{
     folderName: 'Library', displayName: 'Library', collectionId: 'copy-library',
-    templates: [{ id: 'wrapper', title: 'Wrapper', templateText: 'Wrapped [[PROMPT_TEXT]]' }]
+    instructionSets: [{ id: 'wrapper', title: 'Wrapper', instructionSetText: 'Wrapped [[PROMPT_TEXT]]' }]
   }])
-  return { ...tasks, ...templates }
+  return { ...tasks, ...instructionSets }
 }
 
 describe('Prompt copy confirmation', () => {
   // Exercise every non-active workflow because each owns a different physical status folder.
   for (const status of [PromptStatus.Backlog, PromptStatus.Completed, PromptStatus.Archived]) {
-    test(`${status}: confirms direct copy and keeps Set Template independent`, async ({ testSetup, electronApp }) => {
+    test(`${status}: confirms direct copy and keeps Set Instructions independent`, async ({ testSetup, electronApp }) => {
       testSetup.setLibraryFixtures(createCopyLibrary(status))
       testSetup.selectLibraryFixture(LIBRARY_PATH)
       /** Real window and navigation helpers exercise the visible status view. */
@@ -49,16 +49,16 @@ describe('Prompt copy confirmation', () => {
       /** Selected filter must remain selected even after its copied prompt leaves the view. */
       const filter = mainWindow.getByTestId(`prompt-collection-${status.toLowerCase()}-filter`)
       await filter.click()
-      /** Direct-copy editor begins with an explicit no-template choice. */
+      /** Direct-copy editor begins with an explicit no-instruction-set choice. */
       const editor = mainWindow.locator(promptEditorSelector('direct'))
       await expect(editor.getByTestId('prompt-copy-button')).toBeVisible()
-      await editor.getByTestId('prompt-template-button').click()
-      /** Set Template saves only the template decision, without invoking copy confirmation. */
-      const templateDialog = mainWindow.getByRole('dialog', { name: 'Set Template', exact: true })
-      await templateDialog.getByTestId('prompt-tree-template-prompt-wrapper').click()
-      await templateDialog.getByTestId('prompt-template-confirm-button').click()
+      await editor.getByTestId('prompt-instruction-set-button').click()
+      /** Set Instructions saves only the instruction set decision, without invoking copy confirmation. */
+      const instructionSetDialog = mainWindow.getByRole('dialog', { name: 'Set Instructions', exact: true })
+      await instructionSetDialog.getByTestId('prompt-tree-instruction-set-prompt-wrapper').click()
+      await instructionSetDialog.getByTestId('prompt-instruction-set-confirm-button').click()
       await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'direct')))
-        .toMatchObject({ status, templates: [{ id: 'wrapper' }] })
+        .toMatchObject({ status, instructionSets: [{ id: 'wrapper' }] })
       await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
       expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
       /** Byte comparison catches unintended timestamp or selection edits during cancellation. */
@@ -79,7 +79,7 @@ describe('Prompt copy confirmation', () => {
       await confirmation.getByTestId('prompt-confirm-copy-button').click()
       await expect.poll(() => readClipboardText(mainWindow)).toBe('Wrapped Direct body')
       await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'direct')))
-        .toMatchObject({ status: PromptStatus.InProgress, templates: [{ id: 'wrapper' }] })
+        .toMatchObject({ status: PromptStatus.InProgress, instructionSets: [{ id: 'wrapper' }] })
       await expect(filter).toHaveAttribute('aria-pressed', 'true')
       await expect(editor).toHaveCount(0)
       await expect(confirmation).toBeHidden()
@@ -101,24 +101,24 @@ describe('Prompt copy confirmation', () => {
         /** Source filter remains selected after both confirmed moves. */
         const filter = mainWindow.getByTestId(`prompt-collection-${status.toLowerCase()}-filter`)
         await filter.click()
-        // Both a real template and No template must wait for the same confirmation boundary.
+        // Both a real instruction set and No instruction set must wait for the same confirmation boundary.
         for (const choice of [
-          { id: 'quick-template', title: 'Quick Template', option: 'prompt-tree-template-prompt-wrapper', output: 'Wrapped Template body', templates: [{ id: 'wrapper' }] },
-          { id: 'quick-none', title: 'Quick None', option: 'prompt-template-option-none', output: 'Plain body', templates: null }
+          { id: 'quick-instruction-set', title: 'Quick Instruction Set', option: 'prompt-tree-instruction-set-prompt-wrapper', output: 'Wrapped Instruction set body', instructionSets: [{ id: 'wrapper' }] },
+          { id: 'quick-none', title: 'Quick None', option: 'prompt-instruction-set-option-none', output: 'Plain body', instructionSets: null }
         ]) {
           await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
-          /** Original bytes include the unset template decision and original workflow. */
+          /** Original bytes include the unset instruction set decision and original workflow. */
           const original = await readRecord(electronApp, 'prompt', choice.id)
-          /** Undecided editor exposes Copy without Template, Copy with Template, and Set Template just like an Active prompt. */
+          /** Undecided editor exposes Copy without Instruction Set, Copy with Instruction Set, and Set Instructions just like an Active prompt. */
           const editor = mainWindow.locator(promptEditorSelector(choice.id))
-          await expect(editor.getByTestId('prompt-template-button')).toBeVisible()
-          await expect(editor.getByTestId('prompt-copy-button')).toHaveAttribute('aria-label', 'Copy without Template')
+          await expect(editor.getByTestId('prompt-instruction-set-button')).toBeVisible()
+          await expect(editor.getByTestId('prompt-copy-button')).toHaveAttribute('aria-label', 'Copy without Instruction Set')
           await editor.getByTestId(selectionMode === 'quick'
-            ? 'prompt-copy-with-template-button'
-            : 'prompt-template-button').click()
+            ? 'prompt-copy-with-instruction-set-button'
+            : 'prompt-instruction-set-button').click()
           /** Picker appears before any copy confirmation. */
           const picker = mainWindow.getByRole('dialog', {
-            name: selectionMode === 'quick' ? 'Copy with Template' : 'Set Template', exact: true
+            name: selectionMode === 'quick' ? 'Copy with Instruction Set' : 'Set Instructions', exact: true
           })
           /** Confirmation must appear only after the chosen row is activated. */
           const confirmation = mainWindow.getByRole('dialog', { name: 'Copy Task', exact: true })
@@ -130,26 +130,26 @@ describe('Prompt copy confirmation', () => {
           await expect(confirmation).toBeVisible()
           expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
           expect(await readRecord(electronApp, 'prompt', choice.id)).toEqual(original)
-          if (choice.templates) await mainWindow.keyboard.press('Escape')
+          if (choice.instructionSets) await mainWindow.keyboard.press('Escape')
           else await confirmation.getByRole('button', { name: 'Close', exact: true }).click()
           await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
           // An immediate read catches a cancelled copy that wrongly shows the 1.5 s copied state.
           if (selectionMode === 'quick') {
-            expect(await editor.getByTestId('prompt-copy-with-template-button').getAttribute('aria-label')).toBe('Copy with Template')
+            expect(await editor.getByTestId('prompt-copy-with-instruction-set-button').getAttribute('aria-label')).toBe('Copy with Instruction Set')
           }
-          await expect(editor.locator('.prompt-editor-metadata-template')).toHaveText('Not selected')
+          await expect(editor.locator('.prompt-editor-metadata-instruction-set')).toHaveText('Not selected')
           await expect(editor.getByTestId('prompt-status-pill')).toHaveText(status)
           expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
           expect(await readRecord(electronApp, 'prompt', choice.id)).toEqual(original)
           await editor.getByTestId(selectionMode === 'quick'
-            ? 'prompt-copy-with-template-button'
-            : 'prompt-template-button').click()
+            ? 'prompt-copy-with-instruction-set-button'
+            : 'prompt-instruction-set-button').click()
           if (selectionMode === 'quick') await picker.getByTestId(choice.option).click()
           else await picker.getByTestId(choice.option).dblclick()
           await confirmation.getByTestId('prompt-confirm-copy-button').click()
           await expect.poll(() => readClipboardText(mainWindow)).toBe(choice.output)
           await expect.poll(async () => (await readRecord(electronApp, 'prompt', choice.id)))
-            .toMatchObject({ status: PromptStatus.InProgress, templates: choice.templates })
+            .toMatchObject({ status: PromptStatus.InProgress, instructionSets: choice.instructionSets })
           await expect(filter).toHaveAttribute('aria-pressed', 'true')
           await expect(editor).toHaveCount(0)
           await expect(confirmation).toBeHidden()

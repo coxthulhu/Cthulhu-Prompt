@@ -19,7 +19,7 @@ export type PromptCollectionScreenCategoryEditorRow = PromptCollectionScreenCont
   categoryId: string
 }
 
-/** Prompt or template editor row at one category placement. */
+/** Prompt or instruction set editor row at one category placement. */
 export type PromptCollectionScreenPromptEditorRow = PromptCollectionScreenContentRow & {
   kind: 'prompt-editor'
   promptId: string

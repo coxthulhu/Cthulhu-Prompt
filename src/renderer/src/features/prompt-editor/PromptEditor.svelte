@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TEMPLATE_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
+  import { INSTRUCTION_SET_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
   import type { ComponentProps } from 'svelte'
   import {
     setPromptText,
@@ -9,8 +9,8 @@
 
   type Props = Omit<
     ComponentProps<typeof MarkdownContentEditor>,
-    | 'metadataTemplateLabel'
-    | 'metadataTemplateState'
+    | 'metadataInstructionSetLabel'
+    | 'metadataInstructionSetState'
     | 'modelUri'
     | 'compactLayoutMaxWidthPx'
     | 'onTitleChange'
@@ -23,8 +23,8 @@
 <MarkdownContentEditor
   {...props}
   {promptId}
-  metadataTemplateLabel={props.promptDraftRecord.templateName ?? TEMPLATE_NOT_SELECTED_LABEL}
-  metadataTemplateState={props.promptDraftRecord.templateState ?? 'not-selected'}
+  metadataInstructionSetLabel={props.promptDraftRecord.instructionSetName ?? INSTRUCTION_SET_NOT_SELECTED_LABEL}
+  metadataInstructionSetState={props.promptDraftRecord.instructionSetState ?? 'not-selected'}
   onTitleChange={(title) => setPromptTitle(promptId, title)}
   onTextChange={(text, measurement) => setPromptText(promptId, text, measurement)}
 />

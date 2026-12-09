@@ -1,27 +1,27 @@
 import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
-import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { PromptStatus } from '../../src/shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  createLibraryWithTemplateCollections
+  createLibraryWithInstructionSetCollections
 } from '../fixtures/LibraryFixtures'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const LIBRARY_PATH = '/libraries/template-mutations'
+const LIBRARY_PATH = '/libraries/instruction-set-mutations'
 /** The file-backed fixture derives the library ID from its root path. */
 const LIBRARY_ID = createDeterministicId(LIBRARY_PATH)
-const SOURCE_COLLECTION_ID = 'template-source'
-const DESTINATION_COLLECTION_ID = 'template-destination'
+const SOURCE_COLLECTION_ID = 'instruction-set-source'
+const DESTINATION_COLLECTION_ID = 'instruction-set-destination'
 
-describe('Prompt template mutations', () => {
-  test('creates, updates, moves, and deletes a template through IPC', async ({
+describe('Instruction set mutations', () => {
+  test('creates, updates, moves, and deletes an instruction set through IPC', async ({
     electronApp,
     testSetup
   }) => {
     testSetup.setLibraryFixtures(
-      createLibraryWithTemplateCollections(LIBRARY_PATH, [
+      createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
         {
           folderName: 'Source',
           displayName: 'Source',
@@ -44,7 +44,7 @@ describe('Prompt template mutations', () => {
       await mainWindow.evaluate(
         async ({ ipcChannel, ipcPayload }) =>
           await window.electron.ipcRenderer.invoke(ipcChannel, {
-            requestId: `test-template-${ipcChannel}-${Date.now()}-${Math.random()}`,
+            requestId: `test-instruction-set-${ipcChannel}-${Date.now()}-${Math.random()}`,
             clientId: window.ipcClientId,
             payload: ipcPayload
           }),
@@ -64,14 +64,14 @@ describe('Prompt template mutations', () => {
     const destinationCollection = destinationLoad.promptCollections.find(
       (collection: { id: string }) => collection.id === DESTINATION_COLLECTION_ID
     )
-    const templateId = 'ipc-template'
-    const createResult = await invoke('create-prompt-template', {
+    const instructionSetId = 'ipc-instruction-set'
+    const createResult = await invoke('create-prompt-instruction-set', {
       command: {
         promptCollectionId: SOURCE_COLLECTION_ID,
-        contentId: templateId,
+        contentId: instructionSetId,
         title: '',
         fallbackTitle: '',
-        templateText: 'Initial {{value}}.',
+        instructionSetText: 'Initial {{value}}.',
         createdAt: '2026-08-30T12:00:00Z',
         previousEntryId: null,
         categoryId: null
@@ -84,8 +84,8 @@ describe('Prompt template mutations', () => {
           revision: sourceCollection.revision
         },
         {
-          entityType: 'promptTemplate',
-          id: templateId,
+          entityType: 'promptInstructionSet',
+          id: instructionSetId,
           expected: 'absent'
         }
       ]
@@ -97,53 +97,53 @@ describe('Prompt template mutations', () => {
         snapshots: expect.arrayContaining([
           expect.objectContaining({ entityType: 'promptCollection', id: SOURCE_COLLECTION_ID }),
           expect.objectContaining({
-            entityType: 'promptTemplate',
-            id: templateId,
+            entityType: 'promptInstructionSet',
+            id: instructionSetId,
             data: expect.objectContaining({
               title: '',
-              fallbackTitle: 'New Template',
-              templateText: 'Initial {{value}}.'
+              fallbackTitle: 'New Instruction Set',
+              instructionSetText: 'Initial {{value}}.'
             })
           })
         ])
       }
     })
-    /** Created template snapshot returned by the generic domain response. */
-    const createdTemplate = createResult.payload.snapshots.find(
+    /** Created instruction set snapshot returned by the generic domain response. */
+    const createdInstructionSet = createResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
-        snapshot.entityType === 'promptTemplate' && snapshot.id === templateId
+        snapshot.entityType === 'promptInstructionSet' && snapshot.id === instructionSetId
     )
-    /** Source collection snapshot after template creation. */
+    /** Source collection snapshot after instruction set creation. */
     const createdSourceCollection = createResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
         snapshot.entityType === 'promptCollection' && snapshot.id === SOURCE_COLLECTION_ID
     )
-    expect(createdTemplate.data.status).toBe(PromptTemplateStatus.Active)
+    expect(createdInstructionSet.data.status).toBe(PromptInstructionSetStatus.Active)
     expect(
-      (await readRecord(electronApp, 'promptTemplate', templateId))?.templateText
+      (await readRecord(electronApp, 'promptInstructionSet', instructionSetId))?.instructionSetText
     ).toContain('Initial {{value}}.')
     expect(
       await readOrder(electronApp, SOURCE_COLLECTION_ID)
     ).toEqual({
       categories: [
-        { categoryId: null, entries: [{ kind: 'template', id: templateId }] }
+        { categoryId: null, entries: [{ kind: 'instructionSet', id: instructionSetId }] }
       ]
     })
 
-    const updateResult = await invoke('update-prompt-template', {
+    const updateResult = await invoke('update-prompt-instruction-set', {
       command: {
-        contentId: createdTemplate.id,
-        title: 'Renamed Template',
+        contentId: createdInstructionSet.id,
+        title: 'Renamed Instruction Set',
         fallbackTitle: '',
         modifiedAt: '2026-07-24T12:00:00Z',
-        templateText: 'Updated {{value}}.'
+        instructionSetText: 'Updated {{value}}.'
       },
       expectations: [
         {
-          entityType: 'promptTemplate',
-          id: createdTemplate.id,
+          entityType: 'promptInstructionSet',
+          id: createdInstructionSet.id,
           expected: 'revision',
-          revision: createdTemplate.revision
+          revision: createdInstructionSet.revision
         }
       ]
     })
@@ -153,33 +153,33 @@ describe('Prompt template mutations', () => {
       payload: {
         snapshots: [
           {
-            entityType: 'promptTemplate',
-            id: createdTemplate.id,
+            entityType: 'promptInstructionSet',
+            id: createdInstructionSet.id,
             data: {
-              title: 'Renamed Template',
+              title: 'Renamed Instruction Set',
               fallbackTitle: '',
-              templateText: 'Updated {{value}}.'
+              instructionSetText: 'Updated {{value}}.'
             }
           }
         ]
       }
     })
-    /** Updated template snapshot returned by the single-target domain response. */
-    const updatedTemplate = updateResult.payload.snapshots[0]
+    /** Updated instruction set snapshot returned by the single-target domain response. */
+    const updatedInstructionSet = updateResult.payload.snapshots[0]
 
     expect(
-      (await readRecord(electronApp, 'promptTemplate', templateId))?.templateText
+      (await readRecord(electronApp, 'promptInstructionSet', instructionSetId))?.instructionSetText
     ).toContain('Updated {{value}}.')
 
-    /** Complete template destination accepted by the shared prompt-location channel. */
+    /** Complete instruction set destination accepted by the shared prompt-location channel. */
     const locationCommand = {
-      kind: 'template',
+      kind: 'instructionSet',
       sourcePromptCollectionId: SOURCE_COLLECTION_ID,
-      promptId: updatedTemplate.id,
-      location: { promptCollectionId: DESTINATION_COLLECTION_ID, categoryId: null, previousEntryId: null, status: PromptTemplateStatus.Active },
+      promptId: updatedInstructionSet.id,
+      location: { promptCollectionId: DESTINATION_COLLECTION_ID, categoryId: null, previousEntryId: null, status: PromptInstructionSetStatus.Active },
       modifiedAt: '2026-08-30T12:00:00Z'
     }
-    /** Invalid kinds, template statuses, and nested fields must fail before persistence. */
+    /** Invalid kinds, instruction set statuses, and nested fields must fail before persistence. */
     for (const command of [
       { ...locationCommand, kind: 'unknown' },
       ...[PromptStatus.Todo, PromptStatus.InProgress, PromptStatus.Backlog, PromptStatus.Completed].map((status) => ({
@@ -209,10 +209,10 @@ describe('Prompt template mutations', () => {
           revision: destinationCollection.revision
         },
         {
-          entityType: 'promptTemplate',
-          id: updatedTemplate.id,
+          entityType: 'promptInstructionSet',
+          id: updatedInstructionSet.id,
           expected: 'revision',
-          revision: updatedTemplate.revision
+          revision: updatedInstructionSet.revision
         }
       ]
     })
@@ -236,7 +236,7 @@ describe('Prompt template mutations', () => {
                 categories: [
                   {
                     categoryId: null,
-                    entries: [{ kind: 'template', id: 'ipc-template' }]
+                    entries: [{ kind: 'instructionSet', id: 'ipc-instruction-set' }]
                   }
                 ]
               } }) })
@@ -250,14 +250,14 @@ describe('Prompt template mutations', () => {
       (snapshot: { entityType: string; id: string }) =>
         snapshot.entityType === 'promptCollection' && snapshot.id === DESTINATION_COLLECTION_ID
     )
-    /** Moved template snapshot returned by the generic domain response. */
-    const movedTemplate = moveResult.payload.snapshots.find(
+    /** Moved instruction set snapshot returned by the generic domain response. */
+    const movedInstructionSet = moveResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
-        snapshot.entityType === 'promptTemplate' && snapshot.id === templateId
+        snapshot.entityType === 'promptInstructionSet' && snapshot.id === instructionSetId
     )
 
     expect(
-      (await readRecord(electronApp, 'promptTemplate', templateId))?.templateText
+      (await readRecord(electronApp, 'promptInstructionSet', instructionSetId))?.instructionSetText
     ).toContain('Updated {{value}}.')
     expect(
       await readOrder(electronApp, SOURCE_COLLECTION_ID)
@@ -266,17 +266,17 @@ describe('Prompt template mutations', () => {
       await readOrder(electronApp, DESTINATION_COLLECTION_ID)
     ).toEqual({
       categories: [
-        { categoryId: null, entries: [{ kind: 'template', id: templateId }] }
+        { categoryId: null, entries: [{ kind: 'instructionSet', id: instructionSetId }] }
       ]
     })
 
     /** Current session revision participates in atomic editor-state cleanup. */
     const session = await invoke('load-library-ui-state', { libraryId: LIBRARY_ID })
-    const deleteResult = await invoke('delete-prompt-template', {
+    const deleteResult = await invoke('delete-prompt-instruction-set', {
       command: {
         libraryId: LIBRARY_ID,
         promptCollectionId: DESTINATION_COLLECTION_ID,
-        contentId: templateId
+        contentId: instructionSetId
       },
       expectations: [
         { entityType: 'libraryUiState', id: LIBRARY_ID, expected: 'revision', revision: session.libraryUiState.revision },
@@ -287,15 +287,15 @@ describe('Prompt template mutations', () => {
           revision: movedDestinationCollection.revision
         },
         {
-          entityType: 'promptTemplate',
-          id: templateId,
+          entityType: 'promptInstructionSet',
+          id: instructionSetId,
           expected: 'revision',
-          revision: movedTemplate.revision
+          revision: movedInstructionSet.revision
         }
       ]
     })
 
-    expect(await readRecord(electronApp, 'promptTemplate', templateId)).toBeNull()
+    expect(await readRecord(electronApp, 'promptInstructionSet', instructionSetId)).toBeNull()
     expect(deleteResult).toMatchObject({
       success: true,
       payload: {
@@ -307,7 +307,7 @@ describe('Prompt template mutations', () => {
               statusFolders: expect.objectContaining({ active: expect.objectContaining({ categoryOrder: { categories: [{ categoryId: null, entries: [] }] } }) })
             })
           }),
-          { entityType: 'promptTemplate', id: templateId, deleted: true },
+          { entityType: 'promptInstructionSet', id: instructionSetId, deleted: true },
           expect.objectContaining({ entityType: 'libraryUiState', id: LIBRARY_ID })
         ])
       }

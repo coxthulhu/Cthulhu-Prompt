@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs'
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
-import { PromptTemplateStatus } from '@shared/domain/prompt-template/PromptTemplate'
+import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
 import { createStarterCollection, STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
 import { emptyContents, listLibraryPaths, publishLibrary, saveLibraryOrder } from '../Persistence/sqlite/LibraryDatabase'
 import { UserPersistenceDataAccess } from '../Persistence/sqlite/UserPersistenceDataAccess'
@@ -11,14 +11,14 @@ import { parseMarkdownFrontmatter } from '../Persistence/MarkdownFrontmatter'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import { promptEntryRef, promptTemplateEntryRef } from '@shared/domain/OrderContainer'
+import { promptEntryRef, promptInstructionSetEntryRef } from '@shared/domain/OrderContainer'
 import changelogRoutineSource from '../BundledPrompts/UpdateChangelog.md?raw'
 import example1PromptSource from '../BundledPrompts/Example1.md?raw'
 import example2PromptSource from '../BundledPrompts/Example2.md?raw'
 import example3PromptSource from '../BundledPrompts/Example3.md?raw'
-import exampleBugFixTemplateSource from '../BundledPrompts/ExampleBugFixTemplate.md?raw'
-import exampleFeatureTemplateSource from '../BundledPrompts/ExampleFeatureTemplate.md?raw'
-import exampleSimpleTemplateSource from '../BundledPrompts/ExampleSimpleTemplate.md?raw'
+import exampleBugFixInstructionsSource from '../BundledPrompts/ExampleBugFixInstructions.md?raw'
+import exampleFeatureInstructionsSource from '../BundledPrompts/ExampleFeatureInstructions.md?raw'
+import exampleSimpleInstructionsSource from '../BundledPrompts/ExampleSimpleInstructions.md?raw'
 import { createCollectionViewState, createLibraryTab } from '@shared/domain/ui-state/TabSession'
 import { createDefaultLibraryUiState } from '@shared/domain/ui-state/UiState'
 import { writeTabSession } from '../Persistence/sqlite/TabSessionPersistence'
@@ -28,24 +28,24 @@ const BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES = [
   'Features & Improvements',
   'Bug Fixes'
 ] as const
-type BundledTemplateKey = 'feature' | 'bugFix' | 'simple'
+type BundledInstructionSetKey = 'feature' | 'bugFix' | 'simple'
 // Ordered bundled prompt sources used when initializing a library with examples.
 const BUNDLED_PROMPT_SOURCES: Array<{
   source: string
-  templateKey?: BundledTemplateKey
+  instructionSetKey?: BundledInstructionSetKey
 }> = [
-  { source: example1PromptSource, templateKey: 'feature' },
+  { source: example1PromptSource, instructionSetKey: 'feature' },
   { source: example2PromptSource },
-  { source: example3PromptSource, templateKey: 'bugFix' }
+  { source: example3PromptSource, instructionSetKey: 'bugFix' }
 ]
-// Ordered bundled template sources used when initializing a library with examples.
-const BUNDLED_TEMPLATE_SOURCES: Array<{
-  key: BundledTemplateKey
+// Ordered bundled instruction set sources used when initializing a library with examples.
+const BUNDLED_INSTRUCTION_SET_SOURCES: Array<{
+  key: BundledInstructionSetKey
   source: string
 }> = [
-  { key: 'simple', source: exampleSimpleTemplateSource },
-  { key: 'feature', source: exampleFeatureTemplateSource },
-  { key: 'bugFix', source: exampleBugFixTemplateSource }
+  { key: 'simple', source: exampleSimpleInstructionsSource },
+  { key: 'feature', source: exampleFeatureInstructionsSource },
+  { key: 'bugFix', source: exampleBugFixInstructionsSource }
 ]
 
 /** Allocates a domain identity shared by library content and local session state. */
@@ -60,29 +60,29 @@ export const createLibrary = (libraryName: string, examples: boolean, firstLaunc
   /** Starter collections and tabs use the same order. */
   const collections = STARTER_COLLECTION_KINDS.map((kind) => createStarterCollection(newId(), kind))
   /** Each collection receives its own example content. */
-  const [prompts, routines, templates] = collections
+  const [prompts, routines, instructionSets] = collections
   source.promptCollection = collections
   source.projects.push({ id: newId(), name: 'Default Project', folderName: 'DefaultProject',
     collectionEntries: collections.map((collection) => collectionEntryRef(collection.id)) })
   if (examples) {
-    /** The bundled routine can be copied immediately without picking a template. */
+    /** The bundled routine can be copied immediately without picking an instruction set. */
     const changelog = parseMarkdownFrontmatter(changelogRoutineSource)
     /** The prompt record and its position share this identity. */
     const routineId = newId()
     source.prompt.push({ id: routineId, title: changelog.data.title, fallbackTitle: '', promptText: changelog.content.trimEnd(),
-      templates: null, status: PromptTemplateStatus.Active, createdAt: now, modifiedAt: now })
+      instructionSets: null, status: PromptInstructionSetStatus.Active, createdAt: now, modifiedAt: now })
     routines.statusFolders.active.categoryOrder.categories[0].entries.push(promptEntryRef(routineId))
-    /** Resolve bundled template keys to this library’s newly allocated IDs. */
-    const templateIds = new Map<BundledTemplateKey, string>()
-    for (const bundled of BUNDLED_TEMPLATE_SOURCES) {
+    /** Resolve bundled instruction set keys to this library’s newly allocated IDs. */
+    const instructionSetIds = new Map<BundledInstructionSetKey, string>()
+    for (const bundled of BUNDLED_INSTRUCTION_SET_SOURCES) {
       /** Read the packaged example’s front matter and editor text. */
       const { data, content } = parseMarkdownFrontmatter(bundled.source)
-      /** Stable identity used by the new template and its prompt references. */
+      /** Stable identity used by the new instruction set and its prompt references. */
       const id = newId()
-      templateIds.set(bundled.key, id)
-      source.promptTemplate.push({ id, title: data.title, fallbackTitle: '', templateText: content.replace(/\r?\n$/, ''),
-        status: PromptTemplateStatus.Active, createdAt: now, modifiedAt: now })
-      templates.statusFolders.active.categoryOrder.categories[0].entries.push(promptTemplateEntryRef(id))
+      instructionSetIds.set(bundled.key, id)
+      source.promptInstructionSet.push({ id, title: data.title, fallbackTitle: '', instructionSetText: content.replace(/\r?\n$/, ''),
+        status: PromptInstructionSetStatus.Active, createdAt: now, modifiedAt: now })
+      instructionSets.statusFolders.active.categoryOrder.categories[0].entries.push(promptInstructionSetEntryRef(id))
     }
     for (const displayName of BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES) {
       /** Each example category is shared by Active and Backlog. */
@@ -101,7 +101,7 @@ export const createLibrary = (libraryName: string, examples: boolean, firstLaunc
       const id = newId()
       source.prompt.push({ id, title: data.title, fallbackTitle: '', promptText: content.replace(/\r?\n$/, ''),
         category, status: PromptStatus.Todo, createdAt: now, modifiedAt: now,
-        ...(bundled.templateKey ? { templates: [{ id: templateIds.get(bundled.templateKey)! }] } : {}) })
+        ...(bundled.instructionSetKey ? { instructionSets: [{ id: instructionSetIds.get(bundled.instructionSetKey)! }] } : {}) })
       prompts.statusFolders.active.categoryOrder.categories.find((group) => group.categoryId === category)!.entries.push(promptEntryRef(id))
     }
   }

@@ -25,7 +25,7 @@ export const sidebarPromptStatusGroups = [
   ...promptStatusGroups.filter((group) => group.ordering === 'finalizedAt'),
   ...promptStatusGroups.filter((group) => group.ordering === 'category')
 ]
-/** Counts loaded prompts, templates, and standalone notes in each exact group owned by the selected collection. */
+/** Counts loaded prompts, instruction sets, and standalone notes in each exact group owned by the selected collection. */
 export const getPromptStatusGroupCounts = (
   collection: PromptCollection | null,
   entries: readonly { id: string; status: PromptContentStatus }[]

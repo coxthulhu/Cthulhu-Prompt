@@ -20,7 +20,7 @@
     icon?: LucideIcon
     /** Optional content count at the end of a collection row. */
     count?: number
-    /** Status or template namespace used by this reusable row. */
+    /** Status or instruction set namespace used by this reusable row. */
     testIdGroup?: import('./promptTreeTestIds').PromptTreeTestIdGroup
     collectionId: string
     promptId: string
@@ -49,7 +49,7 @@
     testId,
     icon: Icon,
     count,
-    testIdGroup = 'template',
+    testIdGroup = 'instruction-set',
     collectionId,
     promptId,
     promptTitle,
