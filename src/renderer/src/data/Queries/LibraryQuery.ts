@@ -16,6 +16,7 @@ import {
   upsertPromptCollectionClientStates
 } from '@renderer/data/UiState/client-state/PromptCollectionClientState'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
+import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { markdownContentQueryAdapters } from './MarkdownContentQueryAdapters'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 
@@ -38,6 +39,7 @@ export const loadLibraryByPath = async (libraryPath: string): Promise<string> =>
     : null
 
   libraryCollection.utils.upsertAuthoritative(result.library)
+  libraryUiStateCollection.utils.upsertAuthoritative(result.libraryUiState)
   categoryCollection.utils.upsertManyAuthoritative(result.categories)
 
   for (const promptCollection of result.promptCollections) {

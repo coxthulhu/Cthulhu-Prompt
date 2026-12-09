@@ -67,7 +67,7 @@ import { projectDomainTransitions } from '../../src/main/Data/DomainTransitions'
 describe('domain persistence planning', () => {
   beforeEach(() => mockDomainData.reset())
 
-  it('applies an update recipe once and retains complete before and after nodes', () => {
+  it.each(['main', 'renderer'] as const)('projects a %s update once with its committed revision', (origin) => {
     /** Current category record projected by one recipe-based update. */
     const category = {
       id: 'category',
@@ -98,7 +98,7 @@ describe('domain persistence planning', () => {
           }
         }
       ],
-      [{ entityType: 'category', id: category.id, expected: 'revision', revision: 1 }]
+      origin === 'main' ? undefined : [{ entityType: 'category', id: category.id, expected: 'revision', revision: 1 }]
     )
     expect(recipeInvocationCount).toBe(1)
     expect(projection.transitions[0]).toMatchObject({

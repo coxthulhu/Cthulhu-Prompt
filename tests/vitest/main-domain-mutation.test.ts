@@ -108,7 +108,7 @@ vi.mock('../../src/main/Data/DataSnapshotHelpers', () => ({
   })
 }))
 
-import { handleMainDomainMutation } from '../../src/main/Mutations/DomainMutation'
+import { handleMainDomainMutation, runMainDomainMutation } from '../../src/main/Mutations/DomainMutation'
 
 /** Minimal command used by generic handler tests. */
 type TestCommand = { collectionId: string }
@@ -169,6 +169,17 @@ describe('main domain mutation framework', () => {
       committed: promptCollection,
       persistenceFields: {}
     })
+  })
+
+  it('commits main-originated changes and skips storage for an empty plan', async () => {
+    const planner: DomainPlanner<string> = (state, id) => state.get('promptCollection', id)
+      ? [{ type: 'update', entityType: 'promptCollection', id, recipe: (draft) => { draft.displayName = 'Updated' } }]
+      : []
+    await runMainDomainMutation(planner, 'missing')
+    expect(runAtomicDomainTransitionTransaction).not.toHaveBeenCalled()
+    const result = await runMainDomainMutation(planner, 'root')
+    expect(result.success).toBe(true)
+    expect(runAtomicDomainTransitionTransaction).toHaveBeenCalledExactlyOnceWith(projectedDomainMutation, { mode: 'immediate' })
   })
 
   it('returns the main-computed target set when renderer targets differ', async () => {

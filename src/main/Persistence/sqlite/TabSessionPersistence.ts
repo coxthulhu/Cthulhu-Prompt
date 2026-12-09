@@ -89,11 +89,12 @@ export const readTabSession = (libraryId: string): LibraryUiState | null => {
   }
 }
 
-/** Imports the old collection state once; source rows survive any failed transaction for a later retry. */
-export const migrateTabSession = (libraryId: string, collections: PromptCollection[], libraryPath: string): void => {
-  if (readTabSession(libraryId)) return
+/** Loads the session or imports legacy state. Failed imports retain their source rows for retry. */
+export const loadOrMigrateTabSession = (libraryId: string, collections: PromptCollection[], libraryPath: string): LibraryUiState | null => {
+  const existing = readTabSession(libraryId)
+  if (existing) return existing
   try {
-    SqliteDataAccess.runTransaction(() => {
+    return SqliteDataAccess.runTransaction(() => {
       /** Destination stays unpublished until both storage scopes commit. */
       const state = createDefaultLibraryUiState(libraryId)
       /** Former library-wide screen selection. */
@@ -160,8 +161,10 @@ export const migrateTabSession = (libraryId: string, collections: PromptCollecti
         LibraryStateDataAccess.delete(libraryId, type, null)
         for (const id of LibraryStateDataAccess.listEntityIds(libraryId, type)) LibraryStateDataAccess.delete(libraryId, type, id)
       }
+      return state
     })
   } catch (error) {
     console.error('Failed to migrate library tab session; retained source state for retry.', error)
+    return null
   }
 }

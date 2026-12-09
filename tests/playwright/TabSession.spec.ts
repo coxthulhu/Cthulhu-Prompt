@@ -1,9 +1,10 @@
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { readTabSession, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryUiState } from '../helpers/UserPersistenceHelpers'
+import { readTabSession, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryUiState, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
+import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
 /** Integration coverage for the library-owned tab lifecycle. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -48,6 +49,68 @@ const reload = async (page: Page): Promise<void> => {
 }
 
 describe('Library tab sessions', () => {
+  test('repairs stale tab locations once and skips session writes on a clean reopen', async ({ testSetup, electronApp }) => {
+    const { mainWindow, testHelpers } = await start(testSetup)
+    await testHelpers.clearLibraryViaUI()
+    const { user, machine } = await readTabSession(electronApp, ID)
+    const tab = user!.tabs[0]
+    await seedLibraryState(electronApp, ID, 'tab-session-user', null, {
+      ...user,
+      tabs: [{ ...tab, collectionId: 'removed', openPromptId: 'missing', search: 'keep search' }],
+      lastClosedCollections: { tasks: { ...tab.view, contentOwnerId: 'old-category', selectedEntryId: 'category-details' } }
+    })
+    await seedLibraryState(electronApp, ID, 'tab-session-machine', null, {
+      ...machine,
+      lastClosedCollections: { tasks: { ...machine!.tabs[tab.id].view, editorViewStates: { p1: 'keep editor', missing: 'stale editor' } } }
+    }, 'machine-specific')
+    // Count both upserts, including one that writes identical JSON.
+    await runSqlStatement(electronApp, 'CREATE TEMP TABLE session_writes (state_type TEXT)')
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER track_session_writes BEFORE INSERT ON library_state
+      WHEN NEW.library_id = '${ID}' AND NEW.state_type LIKE 'tab-session-%'
+      BEGIN INSERT INTO session_writes VALUES (NEW.state_type); END`)
+    const writes = () => runSqlQuery(electronApp, 'SELECT state_type FROM session_writes ORDER BY state_type')
+
+    // Fail on the second row and verify that opening can retry from the original session.
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_session_repair BEFORE INSERT ON library_state
+      WHEN NEW.library_id = '${ID}' AND NEW.state_type = 'tab-session-machine'
+      BEGIN SELECT RAISE(ABORT, 'Session repair failed'); END`)
+    await mainWindow.getByTestId('open-library-button').click()
+    const { path } = await testSetup.prepareLibraryFixture(PATH)
+    await mainWindow.getByRole('dialog', { name: 'Open Library' }).getByTitle(path, { exact: true }).click()
+    await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Library' })).toContainText('Session repair failed')
+    await expect(tabs(mainWindow)).toHaveCount(0)
+    expect((await writes()).rows).toEqual([])
+    expect((await readTabSession(electronApp, ID)).user!.tabs[0].collectionId).toBe('removed')
+    testSetup.removeRendererErrorsContaining('IPC invocation error')
+    await mainWindow.keyboard.press('Escape')
+    await runSqlStatement(electronApp, 'DROP TRIGGER reject_session_repair')
+
+    // Opening completes with a repaired main revision even while renderer session writes are blocked.
+    await testSetup.pauseIpcChannel('set-library-ui-state')
+    try {
+      await testHelpers.setupLibraryViaUI()
+      await expect(tabs(mainWindow)).toHaveText(['New Tab'])
+      const session = await mainWindow.evaluate((libraryId) => window.electron.ipcRenderer.invoke('load-library-ui-state', {
+        requestId: 'repaired-session', clientId: window.ipcClientId, payload: { libraryId }
+      }), ID)
+      expect(session.libraryUiState).toMatchObject({ revision: 1, data: { tabs: [{ collectionId: null }] } })
+    } finally {
+      await testSetup.resumeIpcChannel('set-library-ui-state')
+    }
+    await waitForRendererPersistence(mainWindow)
+    const repaired = await readTabSession(electronApp, ID)
+    expect(repaired.user!.tabs[0]).toMatchObject({ id: tab.id, collectionId: null, openPromptId: null, search: 'keep search' })
+    expect(repaired.user!.lastClosedCollections.tasks).toMatchObject({ contentOwnerId: 'tasks', selectedEntryId: 'collection-header' })
+    expect(repaired.machine!.lastClosedCollections.tasks.editorViewStates).toEqual({ p1: 'keep editor' })
+    const repairWrites = [{ state_type: 'tab-session-machine' }, { state_type: 'tab-session-user' }]
+    expect((await writes()).rows).toEqual(repairWrites)
+
+    await reload(mainWindow)
+    await expect(tabs(mainWindow)).toHaveText(['New Tab'])
+    await waitForRendererPersistence(mainWindow)
+    expect((await writes()).rows).toEqual(repairWrites)
+  })
+
   test('copies the most recently accessed collection tab and restores independent positions after reload', async ({ electronApp, testSetup }) => {
     /** Independent collection tabs share one library and its content. */
     const { mainWindow, testHelpers } = await start(testSetup)

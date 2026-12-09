@@ -1,10 +1,9 @@
-import { migrateTabSession, readTabSession, writeTabSession } from '../Persistence/sqlite/TabSessionPersistence'
-import { removeCollectionFromTabSession, pruneCollectionTabViews } from '@shared/domain/ui-state/TabSession'
+import { loadLibraryTabSession } from './LibraryTabSession'
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { loadAttachedNoteUiStates } from '../Queries/AttachedNoteUiStateQuery'
 import { LibraryStateDataAccess } from '../Persistence/sqlite/LibraryStateDataAccess'
 import { createAttachedNoteUiStateKey } from '@shared/domain/ui-state/AttachedNoteUiState'
-import { getCollectionNoteIds, getStandaloneNoteIds } from '@shared/domain/note/Note'
+import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
@@ -128,19 +127,11 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
     ...loadedPromptTemplateIds
   ])
 
-  // Convert legacy navigation only after collection ownership has been loaded and repaired.
-  migrateTabSession(libraryId, promptCollections.map((entry) => entry.data), requestedPath)
-  /** Existing tabs whose collections disappeared externally return to their New Tab screens. */
-  const session = readTabSession(libraryId)
-  if (session) {
-    for (const id of new Set([...Object.keys(session.lastClosedCollections), ...session.tabs.flatMap((tab) => tab.collectionId ?? [])])) {
-      if (!loadedPromptCollectionIds.includes(id)) removeCollectionFromTabSession(session, id)
-    }
-    for (const { data: collection } of promptCollections) {
-      pruneCollectionTabViews(session, collection.id, getPromptCollectionCategoryIds(collection), [...getMarkdownContentIds(collection), ...getStandaloneNoteIds(collection)], notes.map((note) => note.id))
-    }
-    writeTabSession(session)
-  }
+  const libraryUiState = await loadLibraryTabSession(requestedPath, {
+    libraryId,
+    collections: promptCollections.map((entry) => entry.data),
+    noteIds: notes.map((note) => note.id)
+  })
 
   /** Live attachment identities prune preferences left by external deletes or detachments. */
   const attachedNoteIds = new Set(notes.filter((note) => note.data.kind === 'attached').map((note) => note.id))
@@ -153,6 +144,7 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
 
   return {
     library: librarySnapshot,
+    libraryUiState,
     promptCollections,
     categories,
     notes,

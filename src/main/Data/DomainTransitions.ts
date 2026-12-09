@@ -156,20 +156,24 @@ const copyDomainGraph = (graph: DomainGraph): DomainGraph =>
     libraryUiState: new Map(graph.entries.libraryUiState),
   })
 
-/** Finds the optional renderer expectation associated with one planned target. */
-const findExpectation = (
-  expectations: readonly DomainRevisionExpectation[],
-  entityType: DomainEntityType,
-  id: string
-): DomainRevisionExpectation | undefined =>
-  expectations.find(
-    (expectation) => expectation.entityType === entityType && expectation.id === id
+/** Main commands use the captured revision. Renderer commands use their validated expectations. */
+const getExpectedRevision = (
+  change: DomainChange,
+  expectations: readonly DomainRevisionExpectation[] | undefined,
+  committedRevision: number | undefined
+): number | undefined => {
+  if (change.type === 'insert') return 0
+  if (!expectations) return committedRevision
+  const expectation = expectations.find(
+    (target) => target.entityType === change.entityType && target.id === change.id
   )
+  return expectation?.expected === 'revision' ? expectation.revision : undefined
+}
 
 /** Projects validated domain changes into before/after graphs and executable transitions. */
 export const projectDomainTransitions = (
   changes: readonly DomainChange[],
-  expectations: readonly DomainRevisionExpectation[]
+  expectations?: readonly DomainRevisionExpectation[]
 ): DomainTransitionProjection => {
   /** Authoritative graph captured before any recipe is evaluated. */
   const beforeGraph = captureCommittedDomainGraph()
@@ -181,15 +185,7 @@ export const projectDomainTransitions = (
   for (const change of changes) {
     /** Current graph entry for the planned target. */
     const before = beforeGraph.get(change.entityType, change.id) ?? null
-    /** Renderer expectation selected for this transition, when required. */
-    const expectation = findExpectation(expectations, change.entityType, change.id)
-    /** Atomic CAS revision; inserts use zero together with a null before node. */
-    const expectedRevision =
-      change.type === 'insert'
-        ? 0
-        : expectation?.expected === 'revision'
-          ? expectation.revision
-          : undefined
+    const expectedRevision = getExpectedRevision(change, expectations, before?.revision)
 
     if (change.type === 'insert') {
       if (before) throw new Error(`Cannot insert existing ${change.entityType}:${change.id}`)

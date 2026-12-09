@@ -45,7 +45,6 @@
     setApplicationNavigationWithAutosave,
     setAppSidebarWidthWithAutosave
   } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
-  import { loadLibraryUiState } from '@renderer/data/Queries/LibraryUiStateQuery'
   import { loadLibraryByPath } from '@renderer/data/Queries/LibraryQuery'
   import {
     closeLibrary as closeLibraryMutation,
@@ -364,7 +363,6 @@
   const loadLibrarySelection = async (libraryPath: string): Promise<void> => {
     await closeSelectedLibrary()
     const libraryId = await loadLibraryByPath(libraryPath)
-    await loadLibraryUiState(libraryId)
     setSelectedLibraryId(libraryId)
     await restoreLibraryScreenFromPersistence()
     await syncLastLibraryPath(libraryPath)
@@ -454,8 +452,7 @@
     try {
       /** The main process returns the final filename after committing the change. */
       const { path } = await save()
-      await loadLibrarySelection(path)
-      return { success: true }
+      return await selectLibrary(path)
     } catch (error) {
       return { success: false, message: extractErrorMessage(error) ?? 'Failed to save library' }
     } finally {

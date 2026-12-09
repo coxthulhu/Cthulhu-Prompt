@@ -1,6 +1,7 @@
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { PromptSummaryData } from '@shared/domain/prompt/Prompt'
 import type { PromptTemplatePersisted } from '@shared/domain/prompt-template/PromptTemplate'
+import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
 import type { Project } from './Project'
@@ -63,6 +64,7 @@ export type LoadLibraryByPathRequest = {
 
 export type LoadLibraryByPathResult = IpcResult<{
   library: RevisionEnvelope<Library>
+  libraryUiState: RevisionEnvelope<LibraryUiState>
   promptCollections: Array<RevisionEnvelope<PromptCollection>>
   categories: Array<RevisionEnvelope<import('@shared/domain/category/Category').Category>>
   prompts: Array<RevisionEnvelope<PromptSummaryData>>

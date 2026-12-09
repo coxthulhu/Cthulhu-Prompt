@@ -160,14 +160,15 @@ const createDomainConflictResponse = (
   payload: { snapshots: buildMainAuthoritativeSnapshots(targets) }
 })
 
-/** Runs a validated command inside the main global queue and immediate atomic transaction. */
-const runMainDomainMutation = async <TCommand>(
-  mutation: MainDomainMutationDefinition<TCommand>,
-  request: DomainMutationRequest<TCommand>
+/** Plans against committed state inside the queue. IPC callers also supply their observed revisions. */
+export const runMainDomainMutation = async <TCommand>(
+  planner: DomainPlanner<TCommand>,
+  command: TCommand,
+  rendererExpectations?: readonly DomainRevisionExpectation[]
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> =>
   await enqueueGlobalMutation(async () => {
     /** Main-computed shared mutation plan based on latest committed state. */
-    const plan = mutation.plan(mainDomainState, request.command)
+    const plan = planner(mainDomainState, command)
     if (isDomainMutationConflict(plan)) {
       return createDomainConflictResponse(plan.targets)
     }
@@ -180,15 +181,16 @@ const runMainDomainMutation = async <TCommand>(
         change.type !== 'delete' ||
         data[change.entityType].targetPolicy !== 'deleteIfPresent'
     )
-    if (
-      !hasMatchingDomainTargetSet(request.expectations, expectedTargets) ||
-      !hasMatchingDomainRevisions(request.expectations)
-    ) {
+    if (rendererExpectations && (
+      !hasMatchingDomainTargetSet(rendererExpectations, expectedTargets) ||
+      !hasMatchingDomainRevisions(rendererExpectations)
+    )) {
       return createDomainConflictResponse(targets)
     }
+    if (plan.length === 0) return { success: true, payload: { snapshots: [] } }
 
     /** Immutable graphs and transitions produced by applying main domain recipes once. */
-    const projection = projectDomainTransitions(plan, request.expectations)
+    const projection = projectDomainTransitions(plan, rendererExpectations)
     /** Immediate atomic result because the main global queue is already held. */
     const outcome = await runAtomicDomainTransitionTransaction(projection, {
       mode: 'immediate'
@@ -209,7 +211,8 @@ export const handleMainDomainMutation = <TCommand>(
   ipcMain.handle(options.ipc.channel, async (_, request: unknown) => {
     return await runMutationIpcRequest(request, parseRequest, async (validated) => {
       try {
-        return await runMainDomainMutation(options.mutation, validated.payload)
+        const { command, expectations } = validated.payload
+        return await runMainDomainMutation(options.mutation.plan, command, expectations)
       } catch (error) {
         return {
           success: false,

@@ -1,3 +1,5 @@
+import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
+import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import {
   attachedNoteUiStateSqlitePersistence,
   userPersistenceSqlitePersistence,
@@ -22,6 +24,13 @@ export const libraryUiStateData = createRevisionData({
   emitCommittedRevisionChanged,
   targetPolicy: 'deleteIfPresent'
 })
+
+/** Returns the current session revision without reloading it from disk. */
+export const getLibraryUiStateSnapshot = (libraryId: string): RevisionEnvelope<LibraryUiState> => {
+  const entry = libraryUiStateData.committedStore.getEntry(libraryId)
+  if (!entry) throw new Error('Library tab session not loaded')
+  return { id: libraryId, revision: entry.revision, data: entry.committed }
+}
 
 /** Optional user preference deleted atomically with its attachment. */
 export const attachedNoteUiStateData = createRevisionData({

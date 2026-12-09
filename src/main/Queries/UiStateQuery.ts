@@ -4,11 +4,11 @@ import {
   LOAD_LIBRARY_UI_STATE_CHANNEL,
   type LoadLibraryUiStateResult
 } from '@shared/domain/ui-state/UiState'
-import { data } from '../Data/Data'
+import { getLibraryUiStateSnapshot, libraryUiStateData } from '../Data/UiStateData'
 import { parseLoadLibraryUiStateRequest } from '../IpcFramework/IpcValidation'
 import { runQueryIpcRequest } from '../IpcFramework/IpcRequest'
 
-/** Registers the library-scoped split UI-state startup query. */
+/** Returns the current revision, hydrating on demand for a library that has not been opened. */
 export const setupUiStateQueryHandlers = (): void => {
   ipcMain.handle(
     LOAD_LIBRARY_UI_STATE_CHANNEL,
@@ -18,28 +18,14 @@ export const setupUiStateQueryHandlers = (): void => {
         parseLoadLibraryUiStateRequest,
         async (validatedRequest) => {
           try {
-            /** Library whose split UI-state tables are being hydrated. */
-            const libraryId = validatedRequest.payload.libraryId
-            await data.libraryUiState.loadDataFromPersistence(libraryId, {})
-            if (!data.libraryUiState.committedStore.getEntry(libraryId)) {
-              data.libraryUiState.committedStore.setFromDisk(
-                libraryId,
-                createDefaultLibraryUiState(libraryId),
-                {}
-              )
+            const { libraryId } = validatedRequest.payload
+            if (!libraryUiStateData.committedStore.getEntry(libraryId)) {
+              const session = libraryUiStateData.persistence.query(libraryId, {}) ?? createDefaultLibraryUiState(libraryId)
+              libraryUiStateData.committedStore.setFromDisk(libraryId, session, {})
             }
-
-            /** Required library-level committed entry after default hydration. */
-            const libraryEntry = data.libraryUiState.committedStore.getEntry(libraryId)!
-
             return {
               success: true,
-              libraryUiState: {
-                id: libraryId,
-                revision: libraryEntry.revision,
-                data: libraryEntry.committed
-              },
-
+              libraryUiState: getLibraryUiStateSnapshot(libraryId)
             }
           } catch (error) {
             return {

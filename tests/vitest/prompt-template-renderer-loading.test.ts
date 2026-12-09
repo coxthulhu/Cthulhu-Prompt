@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { promptTemplatesCollection } from '@renderer/data/Collections/PromptTemplatesCollection'
 import { createPromptTemplateSummary } from '@shared/domain/prompt-template/PromptTemplate'
 import { loadLibraryByPath } from '@renderer/data/Queries/LibraryQuery'
+import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
+import { createDefaultLibraryUiState } from '@shared/domain/ui-state/UiState'
 import { loadPromptCollectionInitial } from '@renderer/data/Queries/PromptCollectionQuery'
 import { promptTemplateClientStateCollection } from '@renderer/data/Collections/PromptTemplateClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
@@ -31,6 +33,10 @@ describe('prompt template renderer loading', () => {
   it('stores full library templates and template edit markers in the renderer', async () => {
     ipcInvokeWithPayload.mockResolvedValue({
       success: true,
+      libraryUiState: {
+        id: 'renderer-template-library', revision: 1,
+        data: createDefaultLibraryUiState('renderer-template-library')
+      },
       library: {
         id: 'renderer-template-library',
         revision: 0,
@@ -89,6 +95,7 @@ describe('prompt template renderer loading', () => {
 
     await loadLibraryByPath('C:\\Templates\\Templates.cthulhuprompt')
 
+    expect(libraryUiStateCollection.utils.getAuthoritativeRevision('renderer-template-library')).toBe(1)
     expect(promptTemplatesCollection.get('renderer-template')).toMatchObject({
       id: 'renderer-template',
       title: 'Renderer Template',
