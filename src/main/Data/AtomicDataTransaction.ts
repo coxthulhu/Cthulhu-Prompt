@@ -36,7 +36,6 @@ export const runAtomicDomainTransitionTransaction = async (
         if (!before) store.committedStore.setFromDisk(id, after.data, {})
         store.committedStore.commitAfterWrite(id, after.data)
       } else store.committedStore.remove(id)
-      store.emitCommittedRevisionChanged(id)
     }
     return { status: 'success' }
   }

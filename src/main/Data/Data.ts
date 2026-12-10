@@ -22,7 +22,6 @@ export type RevisionData<TData, TPersistenceFields> = {
   committedStore: CommittedStore<TData, TPersistenceFields>
   persistence: PersistenceLayer<TData, TPersistenceFields>
   loadDataFromPersistence: (id: string, persistenceFields: TPersistenceFields) => Promise<void>
-  emitCommittedRevisionChanged: (id: string) => void
   /** Missing-target deletion behavior for this authoritative collection. */
   targetPolicy: DomainTargetPolicy
 }
