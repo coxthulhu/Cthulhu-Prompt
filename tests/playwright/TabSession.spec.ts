@@ -292,6 +292,8 @@ describe('Library tab sessions', () => {
     await waitForRendererPersistence(mainWindow)
     expect(await sourceRows()).toEqual(original)
     expect(await readTabSession(electronApp, ID)).toEqual({ user: null, machine: null })
+    // The first open's order repair shares the failed commit, so it rolls back with the import.
+    expect(await readLibraryState(electronApp, ID, 'project-order', null)).toBeNull()
     await runSqlStatement(electronApp, 'DROP TRIGGER reject_tab_import')
     testSetup.removeRendererErrorsContaining('Tab import failure')
     testSetup.removeRendererErrorsContaining('IPC invocation error')

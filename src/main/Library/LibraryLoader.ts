@@ -1,15 +1,15 @@
-import { loadLibraryTabSession } from './LibraryTabSession'
+import { prepareLibraryTabSession } from './LibraryTabSession'
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { loadAttachedNoteUiStates } from '../Queries/AttachedNoteUiStateQuery'
 import { listSavedAttachedNoteIds } from '../Persistence/sqlite/UiStateSqlitePersistence'
-import { planPruneAttachedNoteUiStates } from '@shared/domain/ui-state/AttachedNoteUiState'
 import { withMainDomainMutation, type MainDomainCommit } from '../Mutations/DomainMutation'
-import { planInitializePublishedLibrary } from '@shared/domain/library/LibraryDomainMutations'
+import { planRepairOpenedLibrary } from '@shared/domain/library/LibraryDomainMutations'
+import { getLibraryUiStateSnapshot } from '../Data/UiStateData'
 import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
-import type { LoadLibraryByPathResult } from '@shared/domain/library/Library'
+import type { Library, LoadLibraryByPathResult } from '@shared/domain/library/Library'
 import { attachLibrary, contentKinds, detachLibrary, needsLibraryOrderRepair, readLibraryContent } from '../Persistence/sqlite/LibraryDatabase'
 import { data } from '../Data/Data'
 import {
@@ -28,22 +28,18 @@ type LibraryLoadPayload = Omit<
   'success'
 >
 
-const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath: string, commit: MainDomainCommit): Promise<LibraryLoadPayload> => {
-  const libraryEntry = data.library.committedStore.getEntry(libraryId)
-
-  if (!libraryEntry) {
-    throw new Error('Library data must be loaded before building library payload')
-  }
-
+const buildLibraryLoadPayloadFromData = async (
+  library: Library, requestedPath: string, repairOrder: boolean, commit: MainDomainCommit
+): Promise<LibraryLoadPayload> => {
+  const libraryId = library.id
   const promptCollections: LibraryLoadPayload['promptCollections'] = []
   const categories: LibraryLoadPayload['categories'] = []
   const prompts: LibraryLoadPayload['prompts'] = []
   /** Full note records are available before any editor mounts. */
   const notes: LibraryLoadPayload['notes'] = []
   const promptRulesets: LibraryLoadPayload['promptRulesets'] = []
-  const librarySnapshot = buildLibrarySnapshot(libraryEntry)
   /** Every collection ID traversed while building the library payload, in project order. */
-  const loadedPromptCollectionIds = getLibraryCollectionEntries(librarySnapshot.data).map((entry) => entry.id)
+  const loadedPromptCollectionIds = getLibraryCollectionEntries(library).map((entry) => entry.id)
 
   for (const promptCollectionId of loadedPromptCollectionIds) {
     const promptCollectionEntry = data.promptCollection.committedStore.getEntry(promptCollectionId)
@@ -109,24 +105,24 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
     }
   }
 
-  const libraryUiState = await loadLibraryTabSession(requestedPath, {
-    libraryId, projects: librarySnapshot.data.projects,
+  /** New, imported or repaired tab session, or null when the saved one is current. */
+  const session = prepareLibraryTabSession(requestedPath, {
+    libraryId, projects: library.projects,
     collections: promptCollections.map((entry) => entry.data),
     noteIds: notes.map((note) => note.id)
-  }, commit)
+  })
 
   /** Live attachment identities prune preferences left by external deletes or detachments. */
   const attachedNoteIds = new Set(notes.filter((note) => note.data.kind === 'attached').map((note) => note.id))
   const staleNoteIds = listSavedAttachedNoteIds(libraryId)
     .filter((noteId) => !attachedNoteIds.has(noteId))
-  if (staleNoteIds.length > 0) {
-    const result = await commit(planPruneAttachedNoteUiStates, { libraryId, noteIds: staleNoteIds })
-    if (!result.success) throw new Error('Attached note preferences changed during cleanup')
-  }
+  // Every open-time repair commits in one SQLite transaction. A clean open plans no changes and writes nothing.
+  const result = await commit(planRepairOpenedLibrary, { libraryId, library: repairOrder ? library : null, session, staleNoteIds })
+  if (!result.success) throw new Error('Library changed during open')
 
   return {
-    library: librarySnapshot,
-    libraryUiState,
+    library: buildLibrarySnapshot(data.library.committedStore.getEntry(libraryId)!),
+    libraryUiState: getLibraryUiStateSnapshot(libraryId),
     promptCollections,
     categories,
     notes,
@@ -147,14 +143,12 @@ export const loadLibraryByPath = (libraryPath: string): Promise<LoadLibraryByPat
     for (const kind of contentKinds) {
       for (const row of readLibraryContent(kind)) data[kind].committedStore.setFromDisk(row.id, JSON.parse(row.data), {})
     }
-    if (needsLibraryOrderRepair(library)) {
-      // A direct reload starts a fresh revision history from the file just attached.
-      data.library.committedStore.remove(id)
-      /** Register the resolved library after its private order repairs commit. */
-      const result = await commit(planInitializePublishedLibrary, { library })
-      if (!result.success) throw new Error(result.conflict ? 'Library order changed during open' : result.error)
-    } else data.library.committedStore.setFromDisk(id, library, {})
-    const payload = await buildLibraryLoadPayloadFromData(id, libraryPath, commit)
+    /** Stale private order is rewritten by inserting the library in the open commit. */
+    const repairOrder = needsLibraryOrderRepair(library)
+    // A direct reload starts a fresh revision history from the file just attached.
+    if (repairOrder) data.library.committedStore.remove(id)
+    else data.library.committedStore.setFromDisk(id, library, {})
+    const payload = await buildLibraryLoadPayloadFromData(library, libraryPath, repairOrder, commit)
     return { success: true, ...payload }
   } catch (error) {
     detachLibrary()

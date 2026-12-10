@@ -4,11 +4,9 @@ import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownC
 import { getStandaloneNoteIds } from '@shared/domain/note/Note'
 import { getPromptCollectionCategoryIds, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import { createCollectionViewState, createLibraryTab, pruneCollectionTabViews, removeCollectionFromTabSession } from '@shared/domain/ui-state/TabSession'
-import { createDefaultLibraryUiState, type LibraryUiState } from '@shared/domain/ui-state/UiState'
-import { parseSetLibraryUiStateDomainCommand, planSetLibraryUiStateDomainMutation } from '@shared/domain/ui-state/UiStateDomainMutations'
-import type { RevisionEnvelope } from '@shared/ipc/Revision'
-import { getLibraryUiStateSnapshot, libraryUiStateData } from '../Data/UiStateData'
-import type { MainDomainCommit } from '../Mutations/DomainMutation'
+import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
+import { parseSetLibraryUiStateDomainCommand } from '@shared/domain/ui-state/UiStateDomainMutations'
+import { libraryUiStateData } from '../Data/UiStateData'
 import { hasLegacyTabSession, readLegacyTabSession } from '../Persistence/sqlite/TabSessionPersistence'
 
 /** Collections and notes verified by the open library's content load. */
@@ -37,12 +35,8 @@ const repairLibrarySession = (session: LibraryUiState, { collections, noteIds }:
   })
 }
 
-/** Loads or initializes the tab session and returns its current revision to the opening renderer. */
-export const loadLibraryTabSession = async (
-  libraryPath: string,
-  contents: LibrarySessionRepair,
-  commit: MainDomainCommit
-): Promise<RevisionEnvelope<LibraryUiState>> => {
+/** Hydrates a current saved session and returns null, or returns the new, imported or repaired session to insert. */
+export const prepareLibraryTabSession = (libraryPath: string, contents: LibrarySessionRepair): LibraryUiState | null => {
   const { libraryId, collections } = contents
   /** Rows in the old representation are consumed only when the replacement commits. */
   const legacy = hasLegacyTabSession(libraryId, libraryPath)
@@ -59,21 +53,13 @@ export const loadLibraryTabSession = async (
       id, { ...createCollectionViewState(), contentOwnerId: id }
     ]))
   }
-  if (saved && !legacy) {
+  if (saved && !legacy && session === saved) {
     libraryUiStateData.committedStore.setFromDisk(libraryId, saved, {})
-    if (session === saved) return getLibraryUiStateSnapshot(libraryId)
-  } else libraryUiStateData.committedStore.remove(libraryId)
+    return null
+  }
+  // A direct reload starts a fresh revision history from the session committed during open.
+  libraryUiStateData.committedStore.remove(libraryId)
   // Validate every converted session, including conversions without stale locations.
   if (!parseSetLibraryUiStateDomainCommand(session)) throw new Error('Invalid saved library tab session')
-  try {
-    /** The renderer receives only the committed session revision. */
-    const result = await commit(planSetLibraryUiStateDomainMutation, session)
-    if (!result.success) throw new Error('Library tab session changed during open')
-  } catch (error) {
-    // A failed import must stay unopened so renderer autosave cannot replace its source with an empty session.
-    if (previous || legacy) throw error
-    console.error('Failed to initialize library tab session.', error)
-    libraryUiStateData.committedStore.setFromDisk(libraryId, createDefaultLibraryUiState(libraryId), {})
-  }
-  return getLibraryUiStateSnapshot(libraryId)
+  return session
 }

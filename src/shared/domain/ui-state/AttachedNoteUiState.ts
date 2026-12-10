@@ -60,9 +60,3 @@ export const planSetAttachedNoteVisible: DomainPlanner<AttachedNoteUiState> = (s
 export const deleteAttachedNoteUiState = (libraryId: string, noteId: string): DomainChange => ({
   type: 'delete', entityType: 'attachedNoteUiState', id: createAttachedNoteUiStateKey(libraryId, noteId)
 })
-
-/** Rechecks open-time cleanup candidates against the attachments present when the mutation runs. */
-export const planPruneAttachedNoteUiStates: DomainPlanner<{ libraryId: string; noteIds: string[] }> =
-  (state, { libraryId, noteIds }) => noteIds
-    .filter((noteId) => !isAttachedNoteInLibrary(state, libraryId, noteId))
-    .map((noteId) => deleteAttachedNoteUiState(libraryId, noteId))
