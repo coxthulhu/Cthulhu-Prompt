@@ -57,7 +57,7 @@ describe('Managed library databases', () => {
     expect(await readFile(entry.path)).toEqual(originalFile)
   })
 
-  test('rolls back a failed starter session and retries creation with the previous library open', async ({ testSetup, electronApp }) => {
+  test('retries portable seeding and private initialization failures with the previous library open', async ({ testSetup, electronApp }) => {
     /** Keep a real library attached while the new file and its private state are created. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     await testHelpers.navigateToHomeScreen()
@@ -78,11 +78,22 @@ describe('Managed library databases', () => {
     const catalog = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'Libraries')
     /** Managed files present before Create is submitted. */
     const originalFiles = (await readdir(catalog)).sort()
+    await mainWindow.getByTestId('create-library-button').click()
+    await mainWindow.getByTestId('create-library-name-input').fill('Creation Retry')
+    // The fixture can create an empty file, but the domain connection cannot seed its attached database.
+    await runSqlStatement(electronApp, 'PRAGMA query_only = ON')
+    try {
+      await mainWindow.getByTestId('create-library-submit-button').click()
+      await expect(mainWindow.getByTestId('create-library-submit-error')).toContainText('readonly')
+      expect((await readdir(catalog)).sort()).toEqual(originalFiles)
+      expect(await rows(electronApp, privateSql)).toEqual(originalState)
+      expect(await rows(electronApp, projectsSql)).toEqual(originalProjects)
+    } finally {
+      await runSqlStatement(electronApp, 'PRAGMA query_only = OFF')
+    }
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_starter_tabs BEFORE INSERT ON library_state
       WHEN NEW.state_type = 'tab-session-machine' AND NEW.library_id != (SELECT id FROM content.library)
       BEGIN SELECT RAISE(ABORT, 'Starter tabs failed'); END`)
-    await mainWindow.getByTestId('create-library-button').click()
-    await mainWindow.getByTestId('create-library-name-input').fill('Creation Retry')
     await mainWindow.getByTestId('create-library-submit-button').click()
     await expect(mainWindow.getByTestId('create-library-submit-error')).toContainText('Starter tabs failed')
     testSetup.removeRendererErrorsContaining('IPC invocation error')

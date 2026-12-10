@@ -5,26 +5,14 @@ import {
 } from '@shared/domain/user-persistence/UserPersistence'
 import { SqliteDataAccess } from './SqliteDataAccess'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
+import type { LegacyWorkTabs, LibraryStateData } from './LibraryState'
 
-/** Main-process window geometry and display-mode persistence. */
-export type WindowPersistence = {
-  x: number | null
-  y: number | null
-  width: number | null
-  height: number | null
-  isMaximized: boolean | null
-  isFullScreen: boolean | null
-}
-
-/** Default window persistence used before SQLite contains saved bounds. */
-const DEFAULT_WINDOW_PERSISTENCE: WindowPersistence = {
-  x: null,
-  y: null,
-  width: null,
-  height: null,
-  isMaximized: null,
-  isFullScreen: null
-}
+/** Captures old blank tabs with their original owner before application navigation can change. */
+export const readLegacyWorkTabs = (
+  machine: LibraryStateData['application-machine'] | null
+): LegacyWorkTabs | undefined => machine?.legacyWorkTabs ?? (machine?.lastLibraryPath && machine.workTabs
+  ? { libraryPath: machine.lastLibraryPath, tabs: machine.workTabs, selectedTabId: machine.selectedTabId }
+  : undefined)
 
 /** Adapts independently stored user and machine state to the application's existing records. */
 export class UserPersistenceDataAccess {
@@ -46,12 +34,15 @@ export class UserPersistenceDataAccess {
       settingsScrollTopPx: Math.round(userPersistence.settingsScrollTopPx)
     }
     SqliteDataAccess.runTransaction(() => {
+      /** Unconverted tabs survive unrelated preference changes, including a return to Home after a failed import. */
+      const legacyWorkTabs = readLegacyWorkTabs(LibraryStateDataAccess.read(null, 'application-machine', null))
       LibraryStateDataAccess.write(null, 'application-user', null, {
         hasShownWelcome: next.hasShownWelcome,
         appSidebarExpanded: next.appSidebarExpanded,
         selectedMockupId: next.selectedMockupId
       })
       LibraryStateDataAccess.write(null, 'application-machine', null, {
+        ...(legacyWorkTabs && { legacyWorkTabs }),
         lastLibraryPath: next.lastLibraryPath,
         appSidebarWidthPx: next.appSidebarWidthPx,
         settingsCollapsedSectionIds: next.settingsCollapsedSectionIds,
@@ -61,21 +52,5 @@ export class UserPersistenceDataAccess {
       })
     })
     return next
-  }
-
-  /** Reads the saved geometry and display modes for this machine. */
-  static readWindowPersistence(): WindowPersistence {
-    return LibraryStateDataAccess.read(null, 'window', null) ?? DEFAULT_WINDOW_PERSISTENCE
-  }
-
-  /** Saves integer geometry together with its associated display modes. */
-  static updateWindowPersistence(windowPersistence: WindowPersistence): void {
-    LibraryStateDataAccess.write(null, 'window', null, {
-      ...windowPersistence,
-      x: windowPersistence.x === null ? null : Math.round(windowPersistence.x),
-      y: windowPersistence.y === null ? null : Math.round(windowPersistence.y),
-      width: windowPersistence.width === null ? null : Math.round(windowPersistence.width),
-      height: windowPersistence.height === null ? null : Math.round(windowPersistence.height)
-    })
   }
 }

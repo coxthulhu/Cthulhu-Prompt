@@ -3,7 +3,7 @@ import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset
 import { createStarterCollection, STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
 import { emptyContents, listLibraryPaths, publishInitializedLibrary } from '../Persistence/sqlite/LibraryDatabase'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
-import { planInitializePublishedLibrary } from '@shared/domain/library/LibraryDomainMutations'
+import { planInitializePublishedLibrary, planSeedLibrary } from '@shared/domain/library/LibraryDomainMutations'
 import { withMainDomainMutation } from '../Mutations/DomainMutation'
 import { data } from '../Data/Data'
 import { randomUUID } from 'crypto'
@@ -108,11 +108,21 @@ export const createLibrary = (libraryName: string, examples: boolean, firstLaunc
   const tabs = collections.map(({ id }) => ({ ...createLibraryTab(newId()), collectionId: id,
     view: { ...createCollectionViewState(), contentOwnerId: id } }))
   return withMainDomainMutation(async (commit) => {
+    /** Portable and private mutations refer to the same final path and project membership. */
+    const libraryAt = (libraryPath: string) => ({
+      id: source.id, libraryName: source.name, libraryPath, projects: source.projects, lastOpenedAt: null
+    })
     /** Publish without changing the current Windows file attachment. */
     const path = await publishInitializedLibrary(source, async (libraryPath) => {
+      /** The portable graph must commit before the temporary file becomes visible. */
+      const seeded = await commit(planSeedLibrary, { library: libraryAt(libraryPath), records: source })
+      if (!seeded.success) throw new Error(seeded.conflict ? 'Library changed during seeding' : seeded.error)
+      // Seed revisions belong to the unopened library. The next open hydrates them from its file.
+      for (const { entityType, id } of seeded.payload.snapshots) data[entityType].committedStore.remove(id)
+    }, async (libraryPath) => {
       /** Private order, both tab rows and the first-launch path share a SQLite transaction. */
       const result = await commit(planInitializePublishedLibrary, {
-        library: { id: source.id, libraryName: source.name, libraryPath, projects: source.projects, lastOpenedAt: null },
+        library: libraryAt(libraryPath),
         starterSession: { ...createDefaultLibraryUiState(source.id), tabs, selectedTabId: tabs[0].id },
         rememberPath: firstLaunch
       })

@@ -44,7 +44,7 @@ export const setupLibraryMutationHandlers = (): void => {
       await runMutationIpcRequest(request, parseCloseLibraryRequest, () => withMainDomainMutation(async () => {
         // Release registered library stores after flushing, preserving application-wide state.
         for (const [name, store] of Object.entries(data)) {
-          if (name === 'systemSettings' || name === 'userPersistence') continue
+          if (name === 'systemSettings' || name === 'userPersistence' || name === 'windowState') continue
           store.committedStore.clear()
         }
         detachLibrary()

@@ -8,6 +8,7 @@ import type {
 } from '@shared/domain/DomainChanges'
 import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
+import { WINDOW_STATE_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { data } from './Data'
 import type { DomainPersistenceFieldsMap } from '../Persistence/PersistenceTypes'
 
@@ -66,6 +67,7 @@ const createEmptyGraphEntries = (): DomainGraphEntries => ({
   prompt: new Map(),
   promptRuleset: new Map(),
   userPersistence: new Map(),
+  windowState: new Map(),
   attachedNoteUiState: new Map(),
   libraryUiState: new Map(),
 })
@@ -91,6 +93,8 @@ const getDomainEntityId = <TEntityType extends DomainEntityType>(
       return SYSTEM_SETTINGS_ID
     case 'userPersistence':
       return USER_PERSISTENCE_ID
+    case 'windowState':
+      return WINDOW_STATE_ID
     case 'libraryUiState':
       return (entity as DomainEntityMap['libraryUiState']).libraryId
     case 'attachedNoteUiState': {
@@ -117,6 +121,7 @@ const captureCommittedDomainGraph = (): DomainGraph => {
     'prompt',
     'promptRuleset',
     'userPersistence',
+    'windowState',
     'attachedNoteUiState',
     'libraryUiState',
   ]
@@ -152,13 +157,14 @@ const copyDomainGraph = (graph: DomainGraph): DomainGraph =>
     prompt: new Map(graph.entries.prompt),
     promptRuleset: new Map(graph.entries.promptRuleset),
     userPersistence: new Map(graph.entries.userPersistence),
+    windowState: new Map(graph.entries.windowState),
     attachedNoteUiState: new Map(graph.entries.attachedNoteUiState),
     libraryUiState: new Map(graph.entries.libraryUiState),
   })
 
 /** Main commands use the captured revision. Renderer commands use their validated expectations. */
 const getExpectedRevision = (
-  change: DomainChange,
+  change: DomainChange<DomainEntityType>,
   expectations: readonly DomainRevisionExpectation[] | undefined,
   committedRevision: number | undefined
 ): number | undefined => {
@@ -172,7 +178,7 @@ const getExpectedRevision = (
 
 /** Projects validated domain changes into before/after graphs and executable transitions. */
 export const projectDomainTransitions = (
-  changes: readonly DomainChange[],
+  changes: readonly DomainChange<DomainEntityType>[],
   expectations?: readonly DomainRevisionExpectation[]
 ): DomainTransitionProjection => {
   /** Authoritative graph captured before any recipe is evaluated. */

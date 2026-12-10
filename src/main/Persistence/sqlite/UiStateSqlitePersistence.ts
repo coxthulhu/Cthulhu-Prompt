@@ -1,4 +1,5 @@
 import type { AttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
+import type { WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import {
   USER_PERSISTENCE_ID,
   type UserPersistence
@@ -6,13 +7,23 @@ import {
 import type {
   LibraryUiState
 } from '@shared/domain/ui-state/UiState'
-import { readTabSession, writeTabSession } from './TabSessionPersistence'
+import { deleteLegacyTabSession, readTabSession, writeTabSession } from './TabSessionPersistence'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 import { UserPersistenceDataAccess } from './UserPersistenceDataAccess'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
 
 /** Empty location metadata used by authoritative records stored directly in SQLite. */
 export type SqlitePersistenceFields = Record<string, never>
+
+/** Persists the main process's native window independently of renderer preferences. */
+export const windowStatePersistence: SqlitePersistenceLayer<WindowPersistence, SqlitePersistenceFields> = {
+  kind: 'sqlite',
+  query: () => LibraryStateDataAccess.read(null, 'window', null),
+  command: (_, { after }) => {
+    if (after) LibraryStateDataAccess.write(null, 'window', null, after.data)
+    else LibraryStateDataAccess.delete(null, 'window', null)
+  }
+}
 
 /** Two library-scoped ID components decoded from a composite authoritative key. */
 type LibraryCompositeKey = {
@@ -52,8 +63,10 @@ export const libraryUiStateSqlitePersistence: SqlitePersistenceLayer<LibraryUiSt
   kind: 'sqlite',
   query: readTabSession,
   command: (libraryId, transition) => {
-    if (transition.after) writeTabSession(transition.after.data)
-    else {
+    if (transition.after) {
+      writeTabSession(transition.after.data)
+      if (!transition.before) deleteLegacyTabSession(libraryId)
+    } else {
       LibraryStateDataAccess.delete(libraryId, 'tab-session-user', null)
       LibraryStateDataAccess.delete(libraryId, 'tab-session-machine', null)
     }

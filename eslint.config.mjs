@@ -161,11 +161,11 @@ export default [
   {
     files: ['src/main/Library/LibraryLoader.ts'],
     rules: { 'no-restricted-imports': mainStorageImports('contentKinds', 'readLibraryContent', 'needsLibraryOrderRepair',
-      'listSavedAttachedNoteIds', 'LibraryUiStateDataAccess', 'MarkdownContentUiStateDataAccess') }
+      'listSavedAttachedNoteIds') }
   },
   {
     files: ['src/main/Library/LibraryTabSession.ts'],
-    rules: { 'no-restricted-imports': mainStorageImports('loadOrMigrateTabSession') }
+    rules: { 'no-restricted-imports': mainStorageImports('hasLegacyTabSession', 'readLegacyTabSession') }
   },
   // Hand-written mutation handlers are reserved for the three managed-file lifecycle operations.
   {

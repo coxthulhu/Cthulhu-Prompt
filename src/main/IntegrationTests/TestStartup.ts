@@ -1,4 +1,4 @@
-import { publishLibrary, type LibraryContents } from '../Persistence/sqlite/LibraryDatabase'
+import { publishFixtureLibrary, type LibraryContents } from '../Persistence/sqlite/LibraryDatabase'
 import { app, ipcMain, BrowserWindow, screen } from 'electron'
 import { Volume } from 'memfs'
 import { startupNormally } from '../NormalStartup'
@@ -270,8 +270,8 @@ export function setupTestStartupListener(): void {
     }
   })
   // Publish test records without disturbing the currently attached library.
-  ;(app as any).on('test-prepare-library', (source: LibraryContents, ready: (path: string) => void) => {
-    ready(publishLibrary(source))
+  ;(app as any).on('test-prepare-library', (source: LibraryContents, ready: (path: string) => void, failed: (error: unknown) => void) => {
+    void publishFixtureLibrary(source).then(ready, failed)
   })
   ;(app as any).on('test-setup-file-dialog', (results: string[] | null) => {
     testFixtures.fileDialogResults = results ?? undefined

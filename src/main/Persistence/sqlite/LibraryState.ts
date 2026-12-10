@@ -1,6 +1,6 @@
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
 import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
-import type { WindowPersistence } from './UserPersistenceDataAccess'
+import type { WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
 import type { LibraryScreenSelection } from '@shared/domain/user-persistence/UserPersistence'
 import type { TabSessionUserState, TabSessionMachineState } from './TabSessionPersistence'
@@ -20,6 +20,9 @@ type LegacyCollectionUiState = {
   shownFinalStatusGroups: Partial<Record<PromptStatusFolderId, boolean>>
 }
 
+/** Blank tabs originally belonged to the last open library and used the application's selection. */
+export type LegacyWorkTabs = { libraryPath: string; tabs: Array<{ id: string }>; selectedTabId: string | null }
+
 /** Whether a state type can follow the user to another machine. */
 export enum StorageScope {
   MachineSpecific = 'machine-specific',
@@ -36,6 +39,10 @@ export type LibraryStateData = {
     selectedMockupId?: string | null
   }
   'application-machine': {
+    /** Original representation in profiles awaiting tab import. */
+    workTabs?: Array<{ id: string }>
+    /** Preserves ownership and selection across preference edits before the owning library opens. */
+    legacyWorkTabs?: LegacyWorkTabs
     lastLibraryPath: string | null
     appSidebarWidthPx: number
     settingsCollapsedSectionIds: string[]

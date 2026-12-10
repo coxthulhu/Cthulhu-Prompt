@@ -2,7 +2,7 @@ import { attachedNoteUiStateCollection } from '@renderer/data/Collections/Attach
 import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import { deleteNoteClientStates } from '@renderer/data/UiState/client-state/NoteClientState'
 import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
-import type { DomainEntityType } from '@shared/domain/DomainChanges'
+import type { RendererDomainEntityType } from '@shared/domain/DomainChanges'
 import { createPromptFull, isPromptFull } from '@shared/domain/prompt/Prompt'
 import { createPromptRulesetFull, isPromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
@@ -18,7 +18,7 @@ import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiSt
 import { clearPromptEditorMeasuredHeight } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 
 /** Returns the renderer collection owning one registered entity's authoritative revision. */
-export const getRendererRevisionCollection = (entityType: DomainEntityType) => {
+export const getRendererRevisionCollection = (entityType: RendererDomainEntityType) => {
   switch (entityType) {
     case 'attachedNoteUiState':
       return attachedNoteUiStateCollection

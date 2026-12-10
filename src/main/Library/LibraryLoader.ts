@@ -11,8 +11,6 @@ import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownC
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
 import type { LoadLibraryByPathResult } from '@shared/domain/library/Library'
 import { attachLibrary, contentKinds, detachLibrary, needsLibraryOrderRepair, readLibraryContent } from '../Persistence/sqlite/LibraryDatabase'
-import { LibraryUiStateDataAccess } from '../Persistence/sqlite/LibraryUiStateDataAccess'
-import { MarkdownContentUiStateDataAccess } from '../Persistence/sqlite/MarkdownContentUiStateDataAccess'
 import { data } from '../Data/Data'
 import {
   buildNoteSnapshot,
@@ -46,8 +44,6 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
   const librarySnapshot = buildLibrarySnapshot(libraryEntry)
   /** Every collection ID traversed while building the library payload, in project order. */
   const loadedPromptCollectionIds = getLibraryCollectionEntries(librarySnapshot.data).map((entry) => entry.id)
-  const loadedPromptIds: string[] = []
-  const loadedPromptRulesetIds: string[] = []
 
   for (const promptCollectionId of loadedPromptCollectionIds) {
     const promptCollectionEntry = data.promptCollection.committedStore.getEntry(promptCollectionId)
@@ -77,7 +73,6 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
       /** Ruleset IDs in their category-view order. */
       const rulesetIds = getMarkdownContentIds(promptCollectionSnapshot.data, 'ruleset')
       for (const rulesetEntry of getLoadedPromptRulesetEntries(rulesetIds)) {
-        loadedPromptRulesetIds.push(rulesetEntry.committed.id)
         promptRulesets.push(buildPromptRulesetSnapshot(rulesetEntry))
       }
       continue
@@ -86,7 +81,6 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
     const promptIds = getMarkdownContentIds(promptCollectionSnapshot.data, 'prompt')
     const loadedPromptEntries = getLoadedPromptEntries(promptIds)
 
-    loadedPromptIds.push(...loadedPromptEntries.map((promptEntry) => promptEntry.committed.id))
     for (const promptEntry of loadedPromptEntries) {
       prompts.push({
         id: promptEntry.committed.id,
@@ -115,21 +109,8 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
     }
   }
 
-  // Side effect: drop stale per-collection UI state and clear invalid screen selections.
-  LibraryUiStateDataAccess.cleanupLibraryPromptCollectionUiState(
-    libraryId,
-    loadedPromptCollectionIds,
-    categories.map((category) => category.data.id),
-    librarySnapshot.data.projects
-  )
-  // Side effect: remove stale editor view-state rows for content no longer in the library.
-  MarkdownContentUiStateDataAccess.cleanupLibraryMarkdownContentUiState(libraryId, [
-    ...loadedPromptIds,
-    ...loadedPromptRulesetIds
-  ])
-
   const libraryUiState = await loadLibraryTabSession(requestedPath, {
-    libraryId,
+    libraryId, projects: librarySnapshot.data.projects,
     collections: promptCollections.map((entry) => entry.data),
     noteIds: notes.map((note) => note.id)
   }, commit)

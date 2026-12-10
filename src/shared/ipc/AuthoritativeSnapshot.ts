@@ -1,8 +1,8 @@
-import type { DomainEntityMap, DomainEntityType } from '@shared/domain/DomainChanges'
+import type { DomainEntityMap, RendererDomainEntityType } from '@shared/domain/DomainChanges'
 import type { IpcResult } from '@shared/ipc/IpcResult'
 
 /** Authoritative present or deleted snapshot for one registered domain entity type. */
-export type AuthoritativeSnapshotFor<TEntityType extends DomainEntityType> =
+export type AuthoritativeSnapshotFor<TEntityType extends RendererDomainEntityType> =
   | {
       entityType: TEntityType
       id: string
@@ -17,8 +17,8 @@ export type AuthoritativeSnapshotFor<TEntityType extends DomainEntityType> =
 
 /** Authoritative snapshot union shared by queries and mutations. */
 export type AuthoritativeSnapshot = {
-  [TEntityType in DomainEntityType]: AuthoritativeSnapshotFor<TEntityType>
-}[DomainEntityType]
+  [TEntityType in RendererDomainEntityType]: AuthoritativeSnapshotFor<TEntityType>
+}[RendererDomainEntityType]
 
 /** Generic authoritative snapshot payload shared by query and mutation responses. */
 export type AuthoritativeSnapshotPayload = {

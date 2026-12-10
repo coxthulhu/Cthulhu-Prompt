@@ -4,6 +4,7 @@ import {
   buildDomainTargetKey,
   isDomainMutationConflict,
   type DomainCommandParser,
+  type DomainChange,
   type DomainEntityType,
   type DomainMutationRequest,
   type DomainMutationResponsePayload,
@@ -117,7 +118,7 @@ const getAllMainDomainEntities = <TEntityType extends DomainEntityType>(
     .map((entry) => entry.committed) as Array<DomainPlannerEntityMap[TEntityType]>
 
 /** Shared domain state backed by authoritative main-process committed stores. */
-const mainDomainState: DomainState = {
+const mainDomainState: DomainState<DomainEntityType> = {
   get: getMainDomainEntity,
   getAll: getAllMainDomainEntities
 }
@@ -125,7 +126,7 @@ const mainDomainState: DomainState = {
 /** Reports whether renderer expectations exactly match main-computed target keys. */
 const hasMatchingDomainTargetSet = (
   expectations: readonly DomainRevisionExpectation[],
-  targets: readonly DomainTarget[]
+  targets: readonly Pick<DomainChange<DomainEntityType>, 'entityType' | 'id'>[]
 ): boolean => {
   /** Unique renderer expectation keys used to reject duplicates and omissions. */
   const expectationKeys = new Set(expectations.map(buildDomainTargetKey))
@@ -162,7 +163,7 @@ const createDomainConflictResponse = (
 
 /** Commits a domain command while the caller holds the main mutation queue. */
 const commitMainDomainMutation = async <TCommand>(
-  planner: DomainPlanner<TCommand>,
+  planner: DomainPlanner<TCommand, DomainEntityType>,
   command: TCommand,
   rendererExpectations?: readonly DomainRevisionExpectation[]
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> => {
@@ -173,7 +174,8 @@ const commitMainDomainMutation = async <TCommand>(
   }
   assertValidDomainChanges(plan)
   /** Correct target set derived exclusively from main-computed domain changes. */
-  const targets: DomainTarget[] = plan.map(({ entityType, id }) => ({ entityType, id }))
+  const targets: DomainTarget[] = plan.filter((change) => change.entityType !== 'windowState')
+    .map(({ entityType, id }) => ({ entityType, id }))
   /** Planned targets whose collection policy requires renderer concurrency expectations. */
   const expectedTargets = plan.filter(
     (change) =>
@@ -206,7 +208,7 @@ export const withMainDomainMutation = <T>(
 
 /** Serializes domain commands, including renderer commands with observed revisions. */
 export const runMainDomainMutation = <TCommand>(
-  planner: DomainPlanner<TCommand>,
+  planner: DomainPlanner<TCommand, DomainEntityType>,
   command: TCommand,
   rendererExpectations?: readonly DomainRevisionExpectation[]
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> =>

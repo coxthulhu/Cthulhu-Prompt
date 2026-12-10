@@ -111,7 +111,7 @@ const download = async (): Promise<void> => {
 }
 
 /** Registers the updater bridge and starts the shared startup/15-minute checking loop. */
-export const setupAppUpdater = (substitute?: UpdateSource): void => {
+export const setupAppUpdater = (saveWindow: (window: BrowserWindow) => Promise<void>, substitute?: UpdateSource): void => {
   source = substitute ?? createUpdateSource(updateFailed)
   state = {
     mode: source.mode, currentVersion: source.currentVersion, currentReleaseDate: null,
@@ -129,11 +129,16 @@ export const setupAppUpdater = (substitute?: UpdateSource): void => {
       publish({ notificationDismissed: true })
     }
   })
-  ipcMain.handle('app-updates-restart', () => {
+  ipcMain.handle('app-updates-restart', (event) => {
     if (state.status !== 'restarting' || restartTimer) return
-    restartTimer = setTimeout(() => {
-      installing = true
-      try { source.install() } catch (error) { updateFailed(error as Error) }
+    /** Capture geometry from the requesting window immediately before installer handoff. */
+    const window = BrowserWindow.fromWebContents(event.sender)!
+    restartTimer = setTimeout(async () => {
+      try {
+        await saveWindow(window)
+        installing = true
+        source.install()
+      } catch (error) { updateFailed(error as Error) }
     }, 1000)
   })
   app.on('before-quit', (event) => {

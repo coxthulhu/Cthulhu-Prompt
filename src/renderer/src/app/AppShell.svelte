@@ -548,7 +548,7 @@
         saveTabSession()
         captureRegisteredMonacoViewStates()
         await flushAllAutosaves()
-        await windowControls.confirmClose()
+        await windowControls.confirmClose().catch((error) => console.error('Failed to save window state before closing.', error))
       })()
     })
 

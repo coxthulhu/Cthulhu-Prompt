@@ -12,6 +12,7 @@ import type { DomainTargetPolicy } from '@shared/domain/DomainChanges'
 import {
   attachedNoteUiStateData,
   userPersistenceData,
+  windowStateData,
   libraryUiStateData
 } from './UiStateData'
 
@@ -35,6 +36,7 @@ export const data = {
   prompt: promptData,
   promptRuleset: promptRulesetData,
   userPersistence: userPersistenceData,
+  windowState: windowStateData,
   attachedNoteUiState: attachedNoteUiStateData,
   libraryUiState: libraryUiStateData,
 }

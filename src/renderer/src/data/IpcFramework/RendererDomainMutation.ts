@@ -6,7 +6,7 @@ import {
   buildDomainTargetKey,
   isDomainMutationConflict,
   type DomainChange,
-  type DomainEntityType,
+  type RendererDomainEntityType,
   type DomainMutationRequest,
   type DomainMutationResponsePayload,
   type DomainPlanner,
@@ -133,7 +133,7 @@ const toPromptRulesetDomainProjection = (
 }
 
 /** Reads one entity from the renderer's authoritative revision collections. */
-const getRendererDomainEntity = <TEntityType extends DomainEntityType>(
+const getRendererDomainEntity = <TEntityType extends RendererDomainEntityType>(
   entityType: TEntityType,
   id: string
 ): DomainPlannerEntityMap[TEntityType] | undefined => {
@@ -174,7 +174,7 @@ const getRendererDomainEntity = <TEntityType extends DomainEntityType>(
 }
 
 /** Reads every loaded entity of one type from renderer revision collections. */
-const getAllRendererDomainEntities = <TEntityType extends DomainEntityType>(
+const getAllRendererDomainEntities = <TEntityType extends RendererDomainEntityType>(
   entityType: TEntityType
 ): ReadonlyArray<DomainPlannerEntityMap[TEntityType]> => {
   switch (entityType) {

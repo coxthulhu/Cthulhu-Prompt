@@ -8,6 +8,7 @@ import type { PromptRulesetPersisted, PromptRulesetSummaryData } from '@shared/d
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
 import type { Library } from '@shared/domain/library/Library'
 import type { UserPersistence } from '@shared/domain/user-persistence/UserPersistence'
+import type { WindowPersistence } from './user-persistence/WindowPersistence'
 import type {
   LibraryUiState
 } from '@shared/domain/ui-state/UiState'
@@ -27,11 +28,16 @@ export type DomainEntityMap = {
   note: Note
   promptRuleset: PromptRulesetPersisted
   userPersistence: UserPersistence
+  /** Geometry is owned exclusively by the native window. */
+  windowState: WindowPersistence
   /** User-specific visibility independent of note content. */
   attachedNoteUiState: AttachedNoteUiState
   libraryUiState: LibraryUiState
 }
 export type DomainEntityType = keyof DomainEntityMap
+
+/** Entities that can be planned optimistically and reconciled over IPC. */
+export type RendererDomainEntityType = Exclude<DomainEntityType, 'windowState'>
 
 /** Entity projections that shared planners may read in either process. */
 export type DomainPlannerEntityMap = Omit<
@@ -67,17 +73,17 @@ export type DomainChangeFor<TEntityType extends DomainEntityType> =
       id: string
     }
 
-export type DomainChange = {
+export type DomainChange<K extends DomainEntityType = RendererDomainEntityType> = {
   [TEntityType in DomainEntityType]: DomainChangeFor<TEntityType>
-}[DomainEntityType]
+}[K]
 
 /** Read-only entity graph supplied by either renderer collections or main committed stores. */
-export type DomainState = {
-  get: <TEntityType extends DomainEntityType>(
+export type DomainState<K extends DomainEntityType = RendererDomainEntityType> = {
+  get: <TEntityType extends K>(
     entityType: TEntityType,
     id: string
   ) => DomainPlannerEntityMap[TEntityType] | undefined
-  getAll: <TEntityType extends DomainEntityType>(
+  getAll: <TEntityType extends K>(
     entityType: TEntityType
   ) => ReadonlyArray<DomainPlannerEntityMap[TEntityType]>
 }
@@ -90,13 +96,13 @@ export type DomainMutationConflict = {
 }
 
 /** Shared planner result containing executable changes or authoritative conflict targets. */
-export type DomainMutationPlan = DomainChange[] | DomainMutationConflict
+export type DomainMutationPlan<K extends DomainEntityType = RendererDomainEntityType> = DomainChange<K>[] | DomainMutationConflict
 
 /** Mutation-specific shared function run against renderer and main domain state. */
-export type DomainPlanner<TCommand> = (
-  state: DomainState,
+export type DomainPlanner<TCommand, K extends DomainEntityType = RendererDomainEntityType> = (
+  state: DomainState<K>,
   command: TCommand
-) => DomainMutationPlan
+) => DomainMutationPlan<K>
 
 /** Runtime parser for one mutation-specific command carried by a domain request. */
 export type DomainCommandParser<TCommand> = (value: unknown) => TCommand | null
@@ -104,12 +110,12 @@ export type DomainCommandParser<TCommand> = (value: unknown) => TCommand | null
 /** Expected authoritative state for one renderer-computed mutation target. */
 export type DomainRevisionExpectation =
   | {
-      entityType: DomainEntityType
+      entityType: RendererDomainEntityType
       id: string
       expected: 'absent'
     }
   | {
-      entityType: DomainEntityType
+      entityType: RendererDomainEntityType
       id: string
       expected: 'revision'
       revision: number
@@ -128,16 +134,16 @@ export type DomainMutationResponsePayload = AuthoritativeSnapshotPayload
 export type DomainTarget = Pick<DomainChange, 'entityType' | 'id'>
 
 /** Builds the stable key used to compare domain target sets. */
-export const buildDomainTargetKey = (target: DomainTarget): string =>
+export const buildDomainTargetKey = (target: Pick<DomainChange<DomainEntityType>, 'entityType' | 'id'>): string =>
   `${target.entityType}:${target.id}`
 
 /** Reports whether a planner result represents a business-invariant conflict. */
 export const isDomainMutationConflict = (
-  plan: DomainMutationPlan
+  plan: DomainMutationPlan<DomainEntityType>
 ): plan is DomainMutationConflict => !Array.isArray(plan)
 
 /** Rejects ambiguous plans before either process interprets their side effects. */
-export const assertValidDomainChanges = (changes: readonly DomainChange[]): void => {
+export const assertValidDomainChanges = (changes: readonly DomainChange<DomainEntityType>[]): void => {
   const targetKeys = new Set<string>()
 
   for (const change of changes) {

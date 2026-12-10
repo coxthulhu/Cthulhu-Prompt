@@ -119,14 +119,12 @@ Saved project order, saved collection order, starter tabs and the first-launch l
 
 The following operations have direct storage or lifecycle responsibilities. Keep each exception at its named entry point.
 
-- **Create and first launch** — `Persistence/sqlite/LibraryDatabase.ts#publishLibrary` publishes the portable file with its identity, projects, membership and starter content. `publishInitializedLibrary` removes that file if private initialization fails.
+- **Create and first launch** — A main domain mutation seeds identity, projects, membership and starter content in a temporary attached database. `publishInitializedLibrary` publishes the file after that commit and removes it if the private initialization mutation fails.
 - **Open** — `Library/LibraryLoader.ts` attaches and hydrates the database. Fresh tab initialization, tab repair, attached-note preference cleanup, last-opened time and remembered-path changes use domain mutations.
 - **Rename and close** — `Library/renameLibrary.ts` validates, moves, reattaches and restores the Windows file on failure. The library name, path and startup preference commit through one domain mutation while rename holds the main queue. The `close-library` handler flushes via its renderer caller, clears caches and detaches the file.
-- **Legacy import and upgrades** — `SqliteDataAccess.ts`, `LibraryStateMigration.ts`, `LibraryDirectory.ts` and `LibraryDatabase.ts#attachLibrary` create or upgrade databases and move older catalogs. `LibraryUiStateDataAccess.ts` and `MarkdownContentUiStateDataAccess.ts` clean legacy navigation and editor rows. `TabSessionPersistence.ts#loadOrMigrateTabSession` commits converted sessions and removes their source rows.
-- **Window close** — `NormalStartup.ts#persistWindowState` saves native geometry and display mode synchronously on confirmed close and installer handoff.
+- **Legacy import and upgrades** — `SqliteDataAccess.ts`, `LibraryStateMigration.ts`, `LibraryDirectory.ts` and `LibraryDatabase.ts#attachLibrary` create or upgrade databases and move older catalogs. Library open reads legacy navigation and editors in memory. The session mutation saves both storage scopes and removes their legacy rows in the same transaction.
+- **Window close** — Confirmed close and installer handoff await the main domain mutation for native geometry and display mode.
 - **Operational and test writes** — `PersistentLogWriter.ts` appends and rotates logs. `updates/UpdateSource.ts` downloads and installs Windows updates. Playwright profile setup, fixture publication and test SQL live in `main/index.ts`, `IntegrationTests/TestStartup.ts` and `SqliteDataAccess.ts`.
-
-The remaining current preference write outside the framework is native window state at shutdown. A migration must finish that save before both confirmed close and installer handoff.
 
 ### Writing Playwright Tests
 

@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { DomainEntityMap } from '@shared/domain/DomainChanges'
+import type { LibrarySeedRecords } from '@shared/domain/library/LibraryDomainMutations'
 import { prepareLibraryName, type Library, type LibraryListEntry, type LibraryPickerEntry } from '@shared/domain/library/Library'
 import type { Project } from '@shared/domain/library/Project'
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
@@ -17,18 +18,13 @@ import { librariesDirectory } from './LibraryDirectory'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
 
 /** Domain entities with independently editable records in a library file. */
-export type ContentKind = 'promptCollection' | 'category' | 'prompt' | 'promptRuleset' | 'note'
+export type ContentKind = keyof LibrarySeedRecords
 
 /** Parsed library content ready for a single database transaction. */
-export interface LibraryContents {
+export interface LibraryContents extends LibrarySeedRecords {
   id: string
   name: string
   projects: Project[]
-  promptCollection: DomainEntityMap['promptCollection'][]
-  category: DomainEntityMap['category'][]
-  prompt: DomainEntityMap['prompt'][]
-  promptRuleset: DomainEntityMap['promptRuleset'][]
-  note: DomainEntityMap['note'][]
 }
 
 /** Kinds stored independently from the project membership and identity tables. */
@@ -93,7 +89,7 @@ export const listLibraryPickerEntries = (): LibraryPickerEntry[] =>
     (right.lastOpenedAt ?? 0) - (left.lastOpenedAt ?? 0) || left.name.localeCompare(right.name))
 
 /** Persists public metadata and membership. Display ordering is owned by the main database. */
-const writeProjects = (db: Database.Database, schema: 'main' | 'content', projects: Project[]): void => {
+const writeProjects = (db: Database.Database, schema: 'main' | 'content' | 'starter', projects: Project[]): void => {
   db.exec(`DELETE FROM ${schema}.project_collections; DELETE FROM ${schema}.projects`)
   /** Project metadata excludes the machine-local collection order. */
   const insertProject = db.prepare(`INSERT INTO ${schema}.projects VALUES (?, ?)`)
@@ -105,8 +101,14 @@ const writeProjects = (db: Database.Database, schema: 'main' | 'content', projec
   }
 }
 
-/** Publishes a fully committed file. Validation and failed writes leave the catalog intact. */
-export const publishLibrary = (source: LibraryContents): string => {
+/** Only the queued seed mutation targets the unpublished database. Reads keep using the open library. */
+let writeSchema: 'content' | 'starter' = 'content'
+
+/** Publishes a fully seeded file. Playwright fixtures supply their own isolated database contents. */
+const publishLibrary = async (
+  source: LibraryContents,
+  seed: (temporary: string, libraryPath: string) => Promise<void>
+): Promise<string> => {
   /** Check identities even when filenames differ. */
   const catalog = listLibraries()
   const name = prepareLibraryName(source.name, catalog)
@@ -121,7 +123,7 @@ export const publishLibrary = (source: LibraryContents): string => {
   /** Keep the unfinished file beside the destination for atomic publication. */
   const temporary = join(librariesDirectory(), randomUUID() + '.tmp')
   try {
-    /** All initial rows are committed before the filename becomes visible. */
+    /** Create the current schema before its first domain mutation. */
     const db = new Database(temporary)
     try {
       db.transaction(() => {
@@ -130,17 +132,11 @@ export const publishLibrary = (source: LibraryContents): string => {
           CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
           CREATE TABLE project_collections (collection_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id));
           CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (kind, id));`)
-        db.prepare('INSERT INTO library VALUES (?, ?)').run(source.id, name.displayName)
-        writeProjects(db, 'main', source.projects)
-        /** One prepared statement writes all independent records. */
-        const insert = db.prepare('INSERT INTO records VALUES (?, ?, ?)')
-        for (const kind of contentKinds) {
-          for (const entity of source[kind]) insert.run(kind, entity.id, JSON.stringify(entity))
-        }
       })()
     } finally {
       db.close()
     }
+    await seed(temporary, path)
     renameSync(temporary, path)
     return path
   } finally {
@@ -148,10 +144,40 @@ export const publishLibrary = (source: LibraryContents): string => {
   }
 }
 
+/** Publishes test fixtures without loading their caller-supplied IDs into production committed stores. */
+export const publishFixtureLibrary = (source: LibraryContents): Promise<string> =>
+  publishLibrary(source, async (temporary) => {
+    /** Fixtures may be published before the main connection exists. */
+    const db = new Database(temporary)
+    try {
+      db.transaction(() => {
+        db.prepare('INSERT INTO library VALUES (?, ?)').run(source.id, source.name.trim())
+        writeProjects(db, 'main', source.projects)
+        /** Fixture records may intentionally reproduce obsolete data. */
+        const insert = db.prepare('INSERT INTO records VALUES (?, ?, ?)')
+        for (const kind of contentKinds) {
+          for (const entity of source[kind]) insert.run(kind, entity.id, JSON.stringify(entity))
+        }
+      })()
+    } finally { db.close() }
+  })
+
 /** Keeps a published file only after its private initialization commits, preserving the current attachment. */
-export const publishInitializedLibrary = async (source: LibraryContents, initialize: (path: string) => Promise<void>): Promise<string> => {
+export const publishInitializedLibrary = async (
+  source: LibraryContents, seed: (path: string) => Promise<void>, initialize: (path: string) => Promise<void>
+): Promise<string> => {
   /** Rollback can remove only the file created by this call. */
-  const path = publishLibrary(source)
+  const path = await publishLibrary(source, async (temporary, libraryPath) => {
+    /** The unpublished file participates in the existing main-process domain transaction. */
+    const db = SqliteDataAccess.getDatabase()
+    db.prepare('ATTACH DATABASE ? AS starter').run(temporary)
+    writeSchema = 'starter'
+    try { await seed(libraryPath) }
+    finally {
+      writeSchema = 'content'
+      db.exec('DETACH DATABASE starter')
+    }
+  })
   try {
     await initialize(path)
     return path
@@ -167,6 +193,10 @@ let activeDatabasePath: string | null = null
 /** Checks which managed file owns the current SQLite attachment on Windows. */
 export const isAttachedLibrary = (path: string): boolean =>
   path.toLowerCase() === activeDatabasePath?.toLowerCase()
+
+/** Matches the database being opened before consuming its former application-wide tab preferences. */
+export const ownsAttachedLibrary = (id: string, path: string): boolean => isAttachedLibrary(path) &&
+  !!SqliteDataAccess.getDatabase().prepare('SELECT 1 FROM content.library WHERE id = ?').get(id)
 
 /** Releases the active file after pending edits have flushed. */
 export const detachLibrary = (): void => {
@@ -405,6 +435,13 @@ export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<
   },
   command: (_, { before, after }) => {
     if (!after) throw new Error('Library deletion is unsupported')
+    if (writeSchema === 'starter') {
+      /** The private order is initialized only after the portable file is published. */
+      const db = SqliteDataAccess.getDatabase()
+      db.prepare('INSERT INTO starter.library VALUES (?, ?)').run(after.data.id, after.data.libraryName)
+      writeProjects(db, 'starter', after.data.projects)
+      return
+    }
     if (before && before.data.libraryName !== after.data.libraryName) {
       SqliteDataAccess.getDatabase().prepare('UPDATE content.library SET name = ? WHERE id = ?')
         .run(after.data.libraryName, after.data.id)
@@ -436,7 +473,7 @@ export const contentPersistence = <K extends ContentKind>(kind: K): SqlitePersis
   command: (id, { after }) => {
     /** Mutation commands run inside the caller’s transaction. */
     const db = SqliteDataAccess.getDatabase()
-    if (after) db.prepare('INSERT INTO content.records VALUES (?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET data = excluded.data').run(kind, id, JSON.stringify(after.data))
-    else db.prepare('DELETE FROM content.records WHERE kind = ? AND id = ?').run(kind, id)
+    if (after) db.prepare(`INSERT INTO ${writeSchema}.records VALUES (?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET data = excluded.data`).run(kind, id, JSON.stringify(after.data))
+    else db.prepare(`DELETE FROM ${writeSchema}.records WHERE kind = ? AND id = ?`).run(kind, id)
   }
 })

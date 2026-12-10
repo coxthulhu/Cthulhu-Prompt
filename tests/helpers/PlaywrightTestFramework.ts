@@ -159,8 +159,8 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
           const existing = prepared.get(key)
           if (existing) return existing
           const source = buildLibraryFixture(fixtureFiles, key, fixtureTimes)
-          const path = await electronApp.evaluate(({ app }, source) => new Promise<string>((ready) =>
-            app.emit('test-prepare-library', source, ready)), source)
+          const path = await electronApp.evaluate(({ app }, source) => new Promise<string>((ready, failed) =>
+            app.emit('test-prepare-library', source, ready, failed)), source)
           for (const project of source.projects) {
             const order = await readLibraryState<{ entries: CollectionEntryRef[] }>(electronApp, source.id, 'collection-order', project.id)
             const entries = order?.entries ?? []

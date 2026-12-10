@@ -3,6 +3,7 @@ import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import {
   attachedNoteUiStateSqlitePersistence,
   userPersistenceSqlitePersistence,
+  windowStatePersistence,
   libraryUiStateSqlitePersistence
 } from '../Persistence/sqlite/UiStateSqlitePersistence'
 import { createRevisionData } from './RevisionDataFactory'
@@ -17,6 +18,9 @@ export const userPersistenceData = createRevisionData({
   persistence: userPersistenceSqlitePersistence,
   emitCommittedRevisionChanged
 })
+
+/** Native geometry participates in main domain transactions across library switches. */
+export const windowStateData = createRevisionData({ persistence: windowStatePersistence, emitCommittedRevisionChanged })
 
 /** Authoritative library-level UI state backed by SQLite. */
 export const libraryUiStateData = createRevisionData({

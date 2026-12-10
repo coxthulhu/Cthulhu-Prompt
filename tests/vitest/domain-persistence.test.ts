@@ -18,6 +18,8 @@ const mockDomainData = vi.hoisted(() => {
     note: new Map<string, Entry>(),
     promptRuleset: new Map<string, Entry>(),
     userPersistence: new Map<string, Entry>(),
+    /** Native geometry is captured with the other main-process revisions. */
+    windowState: new Map<string, Entry>(),
     /** Optional visibility participates in the complete persistence graph. */
     attachedNoteUiState: new Map<string, Entry>(),
     libraryUiState: new Map<string, Entry>()
@@ -37,6 +39,7 @@ const mockDomainData = vi.hoisted(() => {
     note: { committedStore: createStore('note'), targetPolicy: 'requirePresent' },
     promptRuleset: { committedStore: createStore('promptRuleset') },
     userPersistence: { committedStore: createStore('userPersistence') },
+    windowState: { committedStore: createStore('windowState') },
     attachedNoteUiState: { committedStore: createStore('attachedNoteUiState'), targetPolicy: 'deleteIfPresent' },
     libraryUiState: { committedStore: createStore('libraryUiState') }
   }

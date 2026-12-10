@@ -1,7 +1,24 @@
-import type { DomainChange, DomainPlanner } from '../DomainChanges'
+import type { DomainChange, DomainEntityMap, DomainPlanner } from '../DomainChanges'
 import type { Library } from './Library'
 import type { LibraryUiState } from '../ui-state/UiState'
 import { USER_PERSISTENCE_ID } from '../user-persistence/UserPersistence'
+
+/** Portable records produced together when seeding a library file. */
+export type LibrarySeedRecords = {
+  [K in 'promptCollection' | 'category' | 'prompt' | 'promptRuleset' | 'note']: DomainEntityMap[K][]
+}
+
+/** Inserts the complete portable graph before the file is published to the catalog. */
+export const planSeedLibrary: DomainPlanner<{ library: Library; records: LibrarySeedRecords }> = (_state, { library, records }) => {
+  /** Each new record retains its generated ID and collection references. */
+  const changes: DomainChange[] = [{ type: 'insert', entityType: 'library', id: library.id, data: library }]
+  for (const data of records.promptCollection) changes.push({ type: 'insert', entityType: 'promptCollection', id: data.id, data })
+  for (const data of records.category) changes.push({ type: 'insert', entityType: 'category', id: data.id, data })
+  for (const data of records.prompt) changes.push({ type: 'insert', entityType: 'prompt', id: data.id, data })
+  for (const data of records.promptRuleset) changes.push({ type: 'insert', entityType: 'promptRuleset', id: data.id, data })
+  for (const data of records.note) changes.push({ type: 'insert', entityType: 'note', id: data.id, data })
+  return changes
+}
 
 /** The portable file already contains its content before its private library state is initialized. */
 type InitializePublishedLibrary = {

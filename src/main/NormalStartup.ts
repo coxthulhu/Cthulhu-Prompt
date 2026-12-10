@@ -21,10 +21,8 @@ import { setupSystemSettingsQueryHandlers } from './Queries/SystemSettingsQuery'
 import { setupUserPersistenceQueryHandlers } from './Queries/UserPersistenceQuery'
 import { setupUiStateQueryHandlers } from './Queries/UiStateQuery'
 import { SqliteDataAccess } from './Persistence/sqlite/SqliteDataAccess'
-import {
-  UserPersistenceDataAccess,
-  type WindowPersistence
-} from './Persistence/sqlite/UserPersistenceDataAccess'
+import { planSaveWindowState, WINDOW_STATE_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
+import { windowStateData } from './Data/UiStateData'
 import {
   RUNTIME_ARG_PREFIX,
   type RuntimeConfig,
@@ -89,10 +87,12 @@ function setupWindowControlHandlers(): void {
     withWindow(event)?.close()
   })
 
-  ipcMain.handle('window-confirm-close', (event) => {
+  ipcMain.handle('window-confirm-close', async (event) => {
     if (isUpdateRestarting()) return
     const window = withWindow(event)
     if (!window) return
+    await persistWindowState(window)
+    if (window.isDestroyed() || isUpdateRestarting()) return
     const guard = windowCloseGuards.get(window)
     if (guard) {
       guard.allowClose = true
@@ -185,12 +185,12 @@ const resolveWindowStartupState = (): {
   isMaximized: boolean
   isFullScreen: boolean
 } => {
-  const persistedWindow = UserPersistenceDataAccess.readWindowPersistence()
+  const persistedWindow = windowStateData.committedStore.getEntry(WINDOW_STATE_ID)?.committed
   const usePersistedBounds =
-    hasPersistedWindowBounds(persistedWindow) && arePersistedWindowBoundsValid(persistedWindow)
+    persistedWindow && hasPersistedWindowBounds(persistedWindow) && arePersistedWindowBoundsValid(persistedWindow)
 
-  const isFullScreen = persistedWindow.isFullScreen === true
-  const isMaximized = !isFullScreen && persistedWindow.isMaximized === true
+  const isFullScreen = persistedWindow?.isFullScreen === true
+  const isMaximized = !isFullScreen && persistedWindow?.isMaximized === true
 
   if (!usePersistedBounds) {
     return {
@@ -213,10 +213,13 @@ const resolveWindowStartupState = (): {
   }
 }
 
-const persistWindowState = (window: BrowserWindow): void => {
+/** Commits the final normal bounds and native display mode before close or installer handoff. */
+const persistWindowState = async (window: BrowserWindow): Promise<void> => {
+  /** Normal bounds survive maximizing and entering fullscreen. */
   const normalBounds = window.getNormalBounds()
 
-  UserPersistenceDataAccess.updateWindowPersistence({
+  /** Wait for the queued SQLite commit before releasing the native window. */
+  const result = await runMainDomainMutation(planSaveWindowState, {
     x: Math.round(normalBounds.x),
     y: Math.round(normalBounds.y),
     width: Math.round(normalBounds.width),
@@ -224,6 +227,7 @@ const persistWindowState = (window: BrowserWindow): void => {
     isMaximized: window.isMaximized(),
     isFullScreen: window.isFullScreen()
   })
+  if (!result.success) throw new Error(result.conflict ? 'Window state changed during close' : result.error)
 }
 
 function createWindow(runtimeConfig: RuntimeConfig): void {
@@ -269,18 +273,13 @@ function createWindow(runtimeConfig: RuntimeConfig): void {
   windowCloseGuards.set(mainWindow, closeGuard)
 
   mainWindow.on('close', (event) => {
-    if (isUpdateInstalling()) {
-      persistWindowState(mainWindow)
-      return
-    }
+    if (isUpdateInstalling()) return
     if (isUpdateRestarting()) {
       event.preventDefault()
       return
     }
     if (closeGuard.allowClose) {
       closeGuard.allowClose = false
-      // Side effect: capture final window geometry and state after autosaves complete.
-      persistWindowState(mainWindow)
       return
     }
 
@@ -390,7 +389,8 @@ export function startupNormally(updateSource?: UpdateSource): void {
 
     const runtimeConfig = buildRuntimeConfig()
 
-    setupAppUpdater(updateSource)
+    await windowStateData.loadDataFromPersistence(WINDOW_STATE_ID, {})
+    setupAppUpdater(persistWindowState, updateSource)
     createWindow(runtimeConfig)
 
     app.on('activate', function () {
