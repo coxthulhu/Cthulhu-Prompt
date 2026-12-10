@@ -3,7 +3,7 @@ import type { DomainPlanner } from '@shared/domain/DomainChanges'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getStandaloneNoteIds } from '@shared/domain/note/Note'
 import { getPromptCollectionCategoryIds, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import { pruneCollectionTabViews, removeCollectionFromTabSession } from '@shared/domain/ui-state/TabSession'
+import { createCollectionViewState, createLibraryTab, pruneCollectionTabViews, removeCollectionFromTabSession } from '@shared/domain/ui-state/TabSession'
 import { createDefaultLibraryUiState, type LibraryUiState } from '@shared/domain/ui-state/UiState'
 import { parseSetLibraryUiStateDomainCommand, planSetLibraryUiStateDomainMutation } from '@shared/domain/ui-state/UiStateDomainMutations'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
@@ -39,13 +39,36 @@ const planLibrarySessionRepair: DomainPlanner<LibrarySessionRepair> = (state, { 
   return planSetLibraryUiStateDomainMutation(state, command)
 }
 
-/** Hydrates the saved session and returns its committed snapshot after any open-time repair. */
+/** Loads or initializes the tab session and returns its current revision to the opening renderer. */
 export const loadLibraryTabSession = async (
   libraryPath: string,
   contents: LibrarySessionRepair
 ): Promise<RevisionEnvelope<LibraryUiState>> => {
   const { libraryId, collections } = contents
+  /** Existing or imported tabs are already persisted and only need to be checked for stale locations. */
   const saved = loadOrMigrateTabSession(libraryId, collections, libraryPath)
+  if (!saved) {
+    /** First visits select one empty tab and remember the header of each collection. */
+    const tab = createLibraryTab(`initial-${libraryId}`)
+    /** Each collection starts at its own header when opened from the new tab. */
+    const session: LibraryUiState = {
+      libraryId,
+      tabs: [tab],
+      selectedTabId: tab.id,
+      lastClosedCollections: Object.fromEntries(collections.map(({ id }) => [
+        id, { ...createCollectionViewState(), contentOwnerId: id }
+      ]))
+    }
+    try {
+      /** Publishing the mutation revision lets the renderer edit the freshly saved session immediately. */
+      const result = await runMainDomainMutation(planSetLibraryUiStateDomainMutation, session)
+      if (!result.success) throw new Error('Library tab session changed during initialization')
+      return getLibraryUiStateSnapshot(libraryId)
+    } catch (error) {
+      // Preserve the Home fallback when first-open persistence fails.
+      console.error('Failed to initialize library tab session.', error)
+    }
+  }
   libraryUiStateData.committedStore.setFromDisk(libraryId, saved ?? createDefaultLibraryUiState(libraryId), {})
   const result = await runMainDomainMutation(planLibrarySessionRepair, contents)
   if (!result.success) throw new Error('Library tab session changed during repair')

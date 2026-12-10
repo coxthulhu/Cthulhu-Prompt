@@ -89,20 +89,29 @@ export const readTabSession = (libraryId: string): LibraryUiState | null => {
   }
 }
 
-/** Loads the session or imports legacy state. Failed imports retain their source rows for retry. */
+/** Per-library source rows consumed by the legacy tab-session import. */
+const legacySessionStateTypes = ['library-navigation', 'collection-user', 'collection-machine', 'accordion-user', 'accordion-machine', 'markdown-editor'] as const
+
+/** Returns null for a fresh session. Failed legacy imports keep their source rows and open on Home. */
 export const loadOrMigrateTabSession = (libraryId: string, collections: PromptCollection[], libraryPath: string): LibraryUiState | null => {
   const existing = readTabSession(libraryId)
   if (existing) return existing
   try {
     return SqliteDataAccess.runTransaction(() => {
+      /** Legacy blank tabs belonged to the last open library. */
+      const application = LibraryStateDataAccess.read(null, 'application-machine', null) as (ReturnType<typeof LibraryStateDataAccess.read<'application-machine'>> & { workTabs?: Array<{ id: string }> })
+      /** A collection or editor preference can be the only legacy row in a library. */
+      const legacyRow = SqliteDataAccess.getDatabase().prepare(`SELECT 1 FROM library_state
+        WHERE library_id = ? AND state_type IN (${legacySessionStateTypes.map(() => '?').join(', ')}) LIMIT 1`)
+        .get(libraryId, ...legacySessionStateTypes)
+      if (!legacyRow && !(application?.lastLibraryPath === libraryPath && application.workTabs)) return null
+
       /** Destination stays unpublished until both storage scopes commit. */
       const state = createDefaultLibraryUiState(libraryId)
       /** Former library-wide screen selection. */
       const navigation = LibraryStateDataAccess.read(libraryId, 'library-navigation', null)
       /** Parsed legacy selection supplies the initial collection tab. */
       const selection = navigation && parseLibraryScreenSelection(navigation.selectedScreen, navigation.selectedScreenData)
-      /** Legacy blank tabs belonged to the last open library. */
-      const application = LibraryStateDataAccess.read(null, 'application-machine', null) as (ReturnType<typeof LibraryStateDataAccess.read<'application-machine'>> & { workTabs?: Array<{ id: string }> })
       /** Former shared accordion expansion becomes each collection's starting configuration. */
       const accordion = LibraryStateDataAccess.read(libraryId, 'accordion-user', 'sidebar-prompt-statuses')
       /** Legacy accordion heights remain machine-local. */
@@ -157,7 +166,7 @@ export const loadOrMigrateTabSession = (libraryId: string, collections: PromptCo
       }
       if (!['home', 'settings', 'mockups', 'test-screen', ...state.tabs.map((tab) => tab.id)].includes(state.selectedTabId)) state.selectedTabId = 'home'
       writeTabSession(state)
-      for (const type of ['library-navigation', 'collection-user', 'collection-machine', 'accordion-user', 'accordion-machine', 'markdown-editor'] as const) {
+      for (const type of legacySessionStateTypes) {
         LibraryStateDataAccess.delete(libraryId, type, null)
         for (const id of LibraryStateDataAccess.listEntityIds(libraryId, type)) LibraryStateDataAccess.delete(libraryId, type, id)
       }
@@ -165,6 +174,6 @@ export const loadOrMigrateTabSession = (libraryId: string, collections: PromptCo
     })
   } catch (error) {
     console.error('Failed to migrate library tab session; retained source state for retry.', error)
-    return null
+    return createDefaultLibraryUiState(libraryId)
   }
 }

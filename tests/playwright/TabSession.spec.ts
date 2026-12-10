@@ -49,6 +49,34 @@ const reload = async (page: Page): Promise<void> => {
 }
 
 describe('Library tab sessions', () => {
+  test('commits a fresh tab session during the first open before renderer autosave', async ({ testSetup, electronApp }) => {
+    // Hold autosave so the first committed revision and both SQLite rows must come from opening the library.
+    await testSetup.pauseIpcChannel('set-library-ui-state')
+    try {
+      /** Fresh fixture opened through the library picker. */
+      const { mainWindow } = await start(testSetup)
+      /** Stable tab identity used in both storage scopes. */
+      const tabId = `initial-${ID}`
+      await expect(tabs(mainWindow)).toHaveText(['New Tab'])
+      await expect(tabs(mainWindow)).toHaveAttribute('aria-selected', 'true')
+      /** The main query returns the revision committed during open. */
+      const session = await mainWindow.evaluate((libraryId) => window.electron.ipcRenderer.invoke('load-library-ui-state', {
+        requestId: 'fresh-session', clientId: window.ipcClientId, payload: { libraryId }
+      }), ID)
+      expect(session.libraryUiState).toMatchObject({ revision: 1, data: { selectedTabId: tabId, tabs: [{ id: tabId }] } })
+      /** Navigation and geometry are initialized for the same tab and collection. */
+      const { user, machine } = await readTabSession(electronApp, ID)
+      expect(user).toMatchObject({
+        selectedTabId: tabId, tabs: [{ id: tabId, collectionId: null }],
+        lastClosedCollections: { tasks: { contentOwnerId: 'tasks', selectedEntryId: 'collection-header' } }
+      })
+      expect(machine?.tabs[tabId].scrollTop).toBe(0)
+      expect(machine?.lastClosedCollections.tasks.scrollTopByMode).toEqual({})
+    } finally {
+      await testSetup.resumeIpcChannel('set-library-ui-state')
+    }
+  })
+
   test('repairs stale tab locations once and skips session writes on a clean reopen', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await start(testSetup)
     await testHelpers.clearLibraryViaUI()
