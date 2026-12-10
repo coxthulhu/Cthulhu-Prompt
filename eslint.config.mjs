@@ -9,15 +9,27 @@ const directStorageImports = {
 }
 
 /** Reads and queue flushes remain available to renderer features. */
-const rendererMutationImports = [
+const rendererImports = (...restrictions) => ['error', { patterns: [
   directStorageImports,
   { regex: '/(RevisionCollections|RevisionMutation|RevisionMutationTransactionRegistry)(\\.ts)?$',
     importNames: ['runRevisionMutation', 'mutatePacedRevisionUpdateTransaction', 'mutatePacedUpdateTransaction',
       'createRevisionMutationRunner', 'createPacedRevisionUpdateMutationRunner'],
     message: 'Dispatch edits through RendererDomainMutation.' },
   { group: ['@tanstack/svelte-db', '@tanstack/db'], importNames: ['createTransaction', 'createOptimisticAction', 'createPacedMutations'],
-    message: 'Dispatch edits through RendererDomainMutation.' }
-]
+    message: 'Dispatch edits through RendererDomainMutation.' },
+  ...restrictions
+] }]
+
+const domainDispatch = {
+  regex: '/(RendererDomainMutation|MarkdownContentMutations)(\\.ts)?$',
+  message: 'Import a named operation from data/Mutations. Define domain mutations there.'
+}
+
+const rawIpc = {
+  regex: '/(Ipc(Request)?Invoke|AuthoritativeQuery)(\\.ts)?$',
+  importNames: ['ipcInvoke', 'ipcInvokeWithPayload', 'runRendererAuthoritativeQuery'],
+  message: 'Use a named query, library operation, or domain mutation.'
+}
 
 /** Feature code may query an entity's adapter. Only the framework can write through it. */
 const directStorageCommand = {
@@ -26,10 +38,11 @@ const directStorageCommand = {
 }
 
 /** Each lifecycle entry point may import only the storage operations it uses. */
-const mainStorageImports = (allowImportNames) => ['error', { patterns: [
+const mainStorageImports = (allowImportNames, ...restrictions) => ['error', { patterns: [
   { regex: '(^|/)Persistence/', ...(allowImportNames && { allowImportNames }),
     message: 'Use a domain mutation to persist feature data.' },
-  directStorageImports
+  directStorageImports,
+  ...restrictions
 ] }]
 
 export default [
@@ -164,43 +177,38 @@ export default [
     files: [`src/main/${file}`],
     rules: { 'no-restricted-imports': mainStorageImports(imports) }
   })),
-  // Hand-written mutation handlers are reserved for the three managed-file lifecycle operations.
+  // The framework and managed-library lifecycle own raw mutation handlers.
   {
     files: ['src/main/Mutations/**/*.ts'],
-    ignores: ['src/main/Mutations/DomainMutation.ts'],
+    ignores: ['src/main/Mutations/{DomainMutation,LibraryMutations}.ts'],
     rules: {
-      'no-restricted-syntax': ['error', directStorageCommand,
-        { selector: "CallExpression[callee.object.name='ipcMain'][callee.property.name='handle']:not([arguments.0.value=/^(create-library|rename-library|close-library)$/])",
-          message: 'Register feature commands with handleMainDomainMutation.' }
-      ]
+      'no-restricted-imports': mainStorageImports(undefined, {
+        group: ['electron', 'electron/main'], importNames: ['ipcMain', 'default'],
+        message: 'Register feature commands with handleMainDomainMutation.'
+      })
     }
   },
-  // Renderer queries, native dialogs and managed-file operations are the only direct feature IPC calls.
+  // UI code uses named operations. Reads and autosave flushes stay available throughout the renderer.
   {
     files: ['src/renderer/src/**/*.{ts,svelte}'],
     ignores: ['src/renderer/src/data/IpcFramework/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...rendererMutationImports,
-        { regex: '/Ipc(Request)?Invoke(\\.ts)?$', importNames: ['ipcInvoke', 'ipcInvokeWithPayload'],
-          message: 'Use a feature query or domain mutation instead of calling IPC directly.' }
-      ] }],
+      'no-restricted-imports': rendererImports(domainDispatch, rawIpc),
       'no-restricted-globals': ['error', { globals: ['localStorage', 'indexedDB'], checkGlobalObject: true }],
       'no-restricted-syntax': ['error',
-        { selector: "MemberExpression[property.name='ipcRenderer']", message: 'Use a domain mutation or the renderer IPC query helpers.' },
-        { selector: "CallExpression[callee.name=/^ipcInvoke(WithPayload)?$/]:not([arguments.0.value=/^(create-library|rename-library|close-library|load-library-by-path|load-prompt-collection-initial|list-libraries|list-library-picker-entries|open-library-folder|select-library-folder)$/])",
-          message: 'Dispatch persisted edits through RendererDomainMutation.' }
+        { selector: "MemberExpression[property.name='ipcRenderer']", message: 'Use a domain mutation or the renderer IPC query helpers.' }
       ]
     }
   },
-  // These call sites use only the explicit read, dialog and lifecycle channels allowed above.
-  {
-    files: [
-      'src/renderer/src/data/Queries/{LibraryQuery,PromptCollectionQuery}.ts',
-      'src/renderer/src/data/Mutations/LibraryMutations.ts',
-      'src/renderer/src/{features/home/HomeScreen,features/library/LibrarySummary,common/cthulhu-ui/FolderInput}.svelte'
-    ],
-    rules: { 'no-restricted-imports': ['error', { patterns: rendererMutationImports }] }
-  },
+  // Queries and library lifecycle operations call IPC. Only mutation modules dispatch domain edits.
+  ...[
+    ['Queries/**/*.ts', rendererImports(domainDispatch)],
+    ['Mutations/**/*.ts', rendererImports(rawIpc)],
+    ['Mutations/LibraryMutations.ts', rendererImports()]
+  ].map(([path, rule]) => ({
+    files: [`src/renderer/src/data/${path}`],
+    rules: { 'no-restricted-imports': rule }
+  })),
   // Add specific configuration for test files
   {
     files: ['tests/**/*.ts', 'tests/**/*.tsx'],

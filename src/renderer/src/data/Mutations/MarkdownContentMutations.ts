@@ -1,4 +1,5 @@
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
+import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { produce, type Draft } from 'immer'
 import {
   planPromptDelete,
@@ -97,6 +98,22 @@ export const createMarkdownContentRendererMutations = <
     })
   }
 
+  /** Saves a title immediately using the same replacement command as the editor. */
+  const rename = async (contentId: string, title: string): Promise<void> => {
+    const content = config.getFullPersisted(contentId)
+    if (!content) throw new Error(`${config.label} not loaded`)
+    const command = config.updateDomain.createCommand({
+      ...content,
+      title,
+      modifiedAt: getCurrentIsoSecondTimestamp()
+    })
+    await runImmediateRendererDomainMutation({
+      mutation: { command, plan: config.updateDomain.plan },
+      ipc: { channel: config.channels.update },
+      renderer: {}
+    })
+  }
+
   /** Paced autosave options shared by prompts and rulesets. */
   type PacedOptions = {
     contentId: string
@@ -165,5 +182,5 @@ export const createMarkdownContentRendererMutations = <
     })
   }
 
-  return { create, mutatePacedAutosaveUpdate, delete: deleteContent }
+  return { create, rename, mutatePacedAutosaveUpdate, delete: deleteContent }
 }

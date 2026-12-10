@@ -1,15 +1,10 @@
 <script lang="ts">
   import { FolderOpen } from '@lucide/svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
-  import { ipcInvoke, runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { selectLibraryFolder } from '@renderer/data/Queries/LibraryDialog'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
-
-  /** Native folder-picker response returned through the preload bridge. */
-  type OpenFolderDialogResult = {
-    dialogCancelled: boolean
-    filePaths: string[]
-  }
 
   /** Display and browse-button options for the compound folder field. */
   type Props = {
@@ -42,25 +37,14 @@
   /** Whether the native folder picker is currently open. */
   let isBrowsing = $state(false)
 
-  /** Opens the native folder picker while tracking its pending state. */
-  const openFolderDialog = async (): Promise<OpenFolderDialogResult> => {
+  /** Copies the selected folder into the field and disables Browse while the dialog is open. */
+  const handleBrowse = async () => {
     isBrowsing = true
     try {
-      return await ipcInvoke<OpenFolderDialogResult>('select-library-folder')
+      const path = await runIpcBestEffort(selectLibraryFolder, () => null)
+      if (path !== null) value = path
     } finally {
       isBrowsing = false
-    }
-  }
-
-  /** Copies a successful folder selection into the bound path value. */
-  const handleBrowse = async () => {
-    const result = await runIpcBestEffort(openFolderDialog, () => ({
-      dialogCancelled: true,
-      filePaths: []
-    }))
-
-    if (!result.dialogCancelled && result.filePaths.length > 0) {
-      value = result.filePaths[0]
     }
   }
 </script>

@@ -83,6 +83,7 @@ const mutations = createMarkdownContentRendererMutations<
 })
 
 export const createPromptRuleset = mutations.create
+export const renamePromptRuleset = mutations.rename
 export const mutatePacedPromptRulesetAutosaveUpdate = (
   options: Omit<Parameters<typeof mutations.mutatePacedAutosaveUpdate>[0], 'contentId'> & {
     rulesetId: string

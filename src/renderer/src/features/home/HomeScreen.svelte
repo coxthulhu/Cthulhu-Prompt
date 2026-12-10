@@ -19,7 +19,7 @@
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import type { LibraryListEntry, LibraryPickerEntry } from '@shared/domain/library/Library'
-  import { ipcInvoke } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { listLibraries, listLibraryPickerEntries } from '@renderer/data/Queries/LibraryDialog'
   import type { LibrarySelectionResult } from '@renderer/features/library/types'
   import LibrarySummary from '@renderer/features/library/LibrarySummary.svelte'
   import LibraryNameDialog from './LibraryNameDialog.svelte'
@@ -105,9 +105,9 @@
     isSelectingLibrary = true
     try {
       if (dialog === 'open') {
-        pickerEntries = await ipcInvoke<LibraryPickerEntry[]>('list-library-picker-entries')
+        pickerEntries = await listLibraryPickerEntries()
       } else {
-        libraries = await ipcInvoke<LibraryListEntry[]>('list-libraries')
+        libraries = await listLibraries()
         nameDialog = dialog
       }
     } catch (error) { showLibraryOpenError(getErrorMessage(error)) }

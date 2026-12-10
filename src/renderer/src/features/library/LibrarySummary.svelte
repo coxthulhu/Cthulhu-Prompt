@@ -2,7 +2,8 @@
   import { ExternalLink, FolderOpen, Pencil } from '@lucide/svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
-  import { ipcInvoke, runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { openLibraryFolder } from '@renderer/data/Queries/LibraryDialog'
 
   /** Current library and distinct selectors for each summary surface. */
   let { libraryName, libraryPath, pathTestId, openFolderTestId, renameDisabled, onRename } = $props<{
@@ -15,11 +16,6 @@
     /** Opens the Rename Library dialog for the open library. */
     onRename: () => void
   }>()
-
-  /** Reveals the selected library database in Windows Explorer. */
-  const openLibraryFolder = (): void => {
-    void runIpcBestEffort(() => ipcInvoke<void>('open-library-folder'))
-  }
 </script>
 
 <!-- Library details, rename pencil, and Explorer action for the Home screen. -->
@@ -56,7 +52,7 @@
       title="Open Library Folder"
       testId={openFolderTestId}
       disabled={!libraryPath}
-      onclick={openLibraryFolder}
+      onclick={() => void runIpcBestEffort(openLibraryFolder)}
     />
   {/snippet}
 </Row>
