@@ -40,6 +40,7 @@ import {
   planRenamePromptCollectionDomainMutation
 } from '@shared/domain/prompt-collection/PromptCollectionDomainMutations'
 import { planSetPromptLocationDomainMutation } from '@shared/domain/prompt/PromptDomainMutations'
+import { parseRecordLibraryOpenCommand, planRecordLibraryOpen } from '@shared/domain/library/LibraryDomainMutations'
 import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import {
   planInitializeSystemSettingsDomainMutation,
@@ -149,7 +150,7 @@ describe('shared domain mutation planners', () => {
       const owner = { id: 'owner', title: 'Owner', fallbackTitle: '', modifiedAt: 'old', status: PromptStatus.Todo }
       const collection = createCollection('root', ownerKind, 'category', owner.id)
       const library = {
-        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library',
+        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null,
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: 'root' }] }]
       }
@@ -187,7 +188,7 @@ describe('shared domain mutation planners', () => {
     const collection = createCollection('root', 'prompt', 'category', 'owner')
     const state = createDomainState({
       library: [{
-        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library',
+        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null,
         projects: [{ id: 'project', name: 'Project', folderName: 'Project', collectionEntries: [{ kind: 'collection', id: collection.id }] }]
       }],
       promptCollection: [collection],
@@ -210,7 +211,7 @@ describe('shared domain mutation planners', () => {
     const library = {
       id: 'library',
       libraryPath: 'C:\\Library',
-      libraryName: 'Library',
+      libraryName: 'Library', lastOpenedAt: null,
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
@@ -239,7 +240,7 @@ describe('shared domain mutation planners', () => {
     const state = createDomainState({
       promptCollection: collections,
       library: [{
-        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library',
+        id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null,
         projects: [{
           id: 'project', name: 'Default Project', folderName: 'DefaultProject',
           collectionEntries: collections.map(({ id }) => ({ kind: 'collection', id }))
@@ -262,7 +263,7 @@ describe('shared domain mutation planners', () => {
     const library = {
       id: 'library',
       libraryPath: 'C:\\Library',
-      libraryName: 'Library',
+      libraryName: 'Library', lastOpenedAt: null,
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: sibling.id }] }]
@@ -379,7 +380,7 @@ describe('shared domain mutation planners', () => {
     const library = {
       id: 'library',
       libraryPath: 'C:\\Library',
-      libraryName: 'Library',
+      libraryName: 'Library', lastOpenedAt: null,
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
@@ -448,7 +449,7 @@ describe('shared domain mutation planners', () => {
     const library = {
       id: 'library',
       libraryPath: 'C:\\Library',
-      libraryName: 'Library',
+      libraryName: 'Library', lastOpenedAt: null,
       /** Existing fixtures start without user favorites. */
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
@@ -568,7 +569,7 @@ describe('shared domain mutation planners', () => {
     /** Collection and category shared by independent tab locations. */
     const collection = createCollection('root', 'prompt', 'category')
     /** Owning library graph used by the domain planner. */
-    const library = { id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', projects: [{
+    const library = { id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null, projects: [{
       id: 'project', name: 'Default Project', folderName: 'DefaultProject',
       collectionEntries: [{ kind: 'collection' as const, id: collection.id }]
     }] }
@@ -689,6 +690,38 @@ describe('shared domain mutation planners', () => {
     }])
     const initialized = createDomainState({ systemSettings: [DEFAULT_SYSTEM_SETTINGS] })
     expect(planInitializeSystemSettingsDomainMutation(initialized)).toEqual([])
+  })
+
+  it('records an open of the loaded library while keeping its projects reference', () => {
+    const library = {
+      id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null,
+      projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject', collectionEntries: [] }]
+    }
+    const plan = planRecordLibraryOpen(createDomainState({ library: [library] }), { libraryId: 'library', openedAt: 1234 })
+    expect(Array.isArray(plan)).toBe(true)
+    if (!Array.isArray(plan)) return
+    expect(plan).toHaveLength(1)
+    expect(plan[0]).toMatchObject({ type: 'update', entityType: 'library', id: 'library' })
+    /** Library projection after applying the shared recipe. */
+    const opened = produce(library, getUpdateRecipe<'library'>(plan[0]!))
+    expect(opened).toEqual({ ...library, lastOpenedAt: 1234 })
+    // Persistence skips the portable project tables when this reference is unchanged.
+    expect(opened.projects).toBe(library.projects)
+    expect(planRecordLibraryOpen(createDomainState({}), { libraryId: 'library', openedAt: 1234 })).toEqual({
+      status: 'conflict', reason: 'Library not loaded', targets: [{ entityType: 'library', id: 'library' }]
+    })
+  })
+
+  it('accepts only an exact library-open command with a non-negative integer time', () => {
+    expect(parseRecordLibraryOpenCommand({ libraryId: 'library', openedAt: 1234 }))
+      .toEqual({ libraryId: 'library', openedAt: 1234 })
+    for (const value of [
+      null, [], { libraryId: 'library' }, { libraryId: 1, openedAt: 1234 }, { libraryId: 'library', openedAt: '1234' },
+      { libraryId: 'library', openedAt: -1 }, { libraryId: 'library', openedAt: 1.5 },
+      { libraryId: 'library', openedAt: 1234, extra: true }
+    ]) {
+      expect(parseRecordLibraryOpenCommand(value)).toBeNull()
+    }
   })
 
   it('plans normalized system settings as a single target', () => {

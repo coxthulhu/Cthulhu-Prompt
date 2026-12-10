@@ -6,6 +6,7 @@ import {
   parseMovePromptCollectionDomainCommand,
   planMovePromptCollectionDomainMutation
 } from '@shared/domain/prompt-collection/PromptCollectionDomainMutations'
+import { parseRecordLibraryOpenCommand, planRecordLibraryOpen } from '@shared/domain/library/LibraryDomainMutations'
 import { createLibrary } from '../Library/createLibrary'
 import {
   parseCloseLibraryRequest,
@@ -49,6 +50,11 @@ export const setupLibraryMutationHandlers = (): void => {
         return { success: true }
       })
   )
+
+  handleMainDomainMutation({
+    ipc: { channel: 'record-library-open' },
+    mutation: { parseCommand: parseRecordLibraryOpenCommand, plan: planRecordLibraryOpen }
+  })
 
   handleMainDomainMutation({
     ipc: { channel: 'move-prompt-collection' },

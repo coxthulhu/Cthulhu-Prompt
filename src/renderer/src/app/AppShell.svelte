@@ -49,9 +49,10 @@
   import {
     closeLibrary as closeLibraryMutation,
     createLibrary,
+    recordLibraryOpen,
     renameLibrary
   } from '@renderer/data/Mutations/LibraryMutations'
-  import { ipcInvoke, runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import {
     setLibrarySelectionContext,
     type LibrarySelectionContext
@@ -367,7 +368,7 @@
     await restoreLibraryScreenFromPersistence()
     await syncLastLibraryPath(libraryPath)
     // Startup restores and manual selections both reach this point after the library opens.
-    await runIpcBestEffort(() => ipcInvoke<void>('record-library-open', libraryId))
+    await runIpcBestEffort(() => recordLibraryOpen(libraryId))
   }
 
   /** Restores this library's tabs and selected screen for every library-opening route. */

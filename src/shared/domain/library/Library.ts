@@ -16,6 +16,8 @@ export interface LibraryCollections {
 export interface Library extends LibraryCollections {
   libraryPath: string
   libraryName: string
+  /** Last successful open on this machine, in epoch milliseconds. */
+  lastOpenedAt: number | null
 }
 
 /** Managed library identity used for discovery and name validation. */

@@ -66,7 +66,7 @@ describe('instruction set mutations', () => {
       data: {
         id: 'instruction-set-library',
         libraryPath: 'C:\\Library',
-        libraryName: 'Library',
+        libraryName: 'Library', lastOpenedAt: null,
         /** Existing fixtures start without user favorites. */
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [

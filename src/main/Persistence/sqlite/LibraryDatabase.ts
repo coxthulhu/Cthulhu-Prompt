@@ -389,12 +389,21 @@ export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<
   query: (id) => {
     /** The library row is independent of its path and project preferences. */
     const identity = SqliteDataAccess.getDatabase().prepare('SELECT name FROM content.library WHERE id = ?').get(id) as { name: string } | undefined
-    return identity ? { id, libraryName: identity.name, libraryPath: activeDatabasePath!, projects: readLibraryProjects(id) } : null
+    return identity ? {
+      id, libraryName: identity.name, libraryPath: activeDatabasePath!, projects: readLibraryProjects(id),
+      lastOpenedAt: LibraryStateDataAccess.read(id, 'library-last-opened', null)?.lastOpenedAt ?? null
+    } : null
   },
   command: (_, { before, after }) => {
     if (!after) throw new Error('Library deletion is unsupported')
-    writeProjects(SqliteDataAccess.getDatabase(), 'content', after.data.projects)
-    saveLibraryOrder(after.data, before?.data.projects)
+    // Immer keeps the projects reference when a recipe leaves them alone, so recording an open never rewrites the portable file.
+    if (before?.data.projects !== after.data.projects) {
+      writeProjects(SqliteDataAccess.getDatabase(), 'content', after.data.projects)
+      saveLibraryOrder(after.data, before?.data.projects)
+    }
+    if (after.data.lastOpenedAt !== null && after.data.lastOpenedAt !== before?.data.lastOpenedAt) {
+      LibraryStateDataAccess.write(after.data.id, 'library-last-opened', null, { lastOpenedAt: after.data.lastOpenedAt })
+    }
   }
 }
 

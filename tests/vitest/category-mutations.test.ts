@@ -105,7 +105,7 @@ describe('category mutations', () => {
       data: {
         id: LIBRARY_ID,
         libraryPath: 'C:\\Library',
-        libraryName: 'Library',
+        libraryName: 'Library', lastOpenedAt: null,
         /** Existing fixtures start without user favorites. */
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: ROOT_COLLECTION_ID }] }]

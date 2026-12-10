@@ -59,7 +59,7 @@ describe('prompt-collection domain mutations', () => {
       data: {
         id: LIBRARY_ID,
         libraryPath: 'C:\\Library',
-        libraryName: 'Library',
+        libraryName: 'Library', lastOpenedAt: null,
         /** Existing fixtures start without user favorites. */
         projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [

@@ -8,6 +8,7 @@ import {
   planDeletePromptCollectionDomainMutation,
   planMovePromptCollectionDomainMutation
 } from '@shared/domain/prompt-collection/PromptCollectionDomainMutations'
+import { planRecordLibraryOpen } from '@shared/domain/library/LibraryDomainMutations'
 import { runLoad } from '@renderer/data/IpcFramework/Load'
 import { ipcInvokeWithPayload } from '@renderer/data/IpcFramework/IpcRequestInvoke'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
@@ -48,6 +49,15 @@ export const closeLibrary = async (): Promise<void> => {
   )
   setSelectedLibraryId(null)
   clearLibraryData()
+}
+
+/** Stamps the loaded library's last open on this machine for the Open Library dialog. */
+export const recordLibraryOpen = async (libraryId: string): Promise<void> => {
+  await runImmediateRendererDomainMutation({
+    mutation: { command: { libraryId, openedAt: Date.now() }, plan: planRecordLibraryOpen },
+    ipc: { channel: 'record-library-open' },
+    renderer: {}
+  })
 }
 
 /** Deletes one prompt collection and every entity it owns. */

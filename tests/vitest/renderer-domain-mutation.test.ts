@@ -221,7 +221,7 @@ describe('renderer domain mutation framework', () => {
       } } })
     } })
     libraryCollection.utils.upsertAuthoritative({ id: 'note-library', revision: 1, data: {
-      id: 'note-library', libraryPath: 'C:\\Library', libraryName: 'Library',
+      id: 'note-library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null,
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection', id: PROMPT_COLLECTION_ID }] }]
     } })
