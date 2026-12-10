@@ -1,7 +1,7 @@
 import type { AuthoritativeSnapshotQueryResult } from '@shared/ipc/AuthoritativeSnapshot'
 
 /** Screens a work tab can show; each one selects the tab's icon. */
-export const WORK_TAB_SCREENS = ['new-tab', 'prompt-collection', 'instructionSet-collection', 'routine-collection'] as const
+export const WORK_TAB_SCREENS = ['new-tab', 'prompt-collection', 'ruleset-collection', 'routine-collection'] as const
 
 /** Screen currently shown by a work tab. */
 export type WorkTabScreen = (typeof WORK_TAB_SCREENS)[number]
@@ -62,7 +62,7 @@ export type ProjectLibraryScreenSelection = {
     promptCollectionId: string | null
     /** collection or category owner containing the selected prompt-collection screen row. */
     contentOwnerId: string | null
-    /** Prompt or instruction set shown in the single-prompt editor, or null for the collection view. */
+    /** Prompt or ruleset shown in the single-prompt editor, or null for the collection view. */
     openPromptId: string | null
   }
 }

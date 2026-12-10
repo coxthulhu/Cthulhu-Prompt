@@ -1,27 +1,27 @@
 import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
-import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import { PromptStatus } from '../../src/shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  createLibraryWithInstructionSetCollections
+  createLibraryWithRulesetCollections
 } from '../fixtures/LibraryFixtures'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const LIBRARY_PATH = '/libraries/instruction-set-mutations'
+const LIBRARY_PATH = '/libraries/ruleset-mutations'
 /** The file-backed fixture derives the library ID from its root path. */
 const LIBRARY_ID = createDeterministicId(LIBRARY_PATH)
-const SOURCE_COLLECTION_ID = 'instruction-set-source'
-const DESTINATION_COLLECTION_ID = 'instruction-set-destination'
+const SOURCE_COLLECTION_ID = 'ruleset-source'
+const DESTINATION_COLLECTION_ID = 'ruleset-destination'
 
-describe('Instruction set mutations', () => {
-  test('creates, updates, moves, and deletes an instruction set through IPC', async ({
+describe('Ruleset mutations', () => {
+  test('creates, updates, moves, and deletes a ruleset through IPC', async ({
     electronApp,
     testSetup
   }) => {
     testSetup.setLibraryFixtures(
-      createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
+      createLibraryWithRulesetCollections(LIBRARY_PATH, [
         {
           folderName: 'Source',
           displayName: 'Source',
@@ -44,7 +44,7 @@ describe('Instruction set mutations', () => {
       await mainWindow.evaluate(
         async ({ ipcChannel, ipcPayload }) =>
           await window.electron.ipcRenderer.invoke(ipcChannel, {
-            requestId: `test-instruction-set-${ipcChannel}-${Date.now()}-${Math.random()}`,
+            requestId: `test-ruleset-${ipcChannel}-${Date.now()}-${Math.random()}`,
             clientId: window.ipcClientId,
             payload: ipcPayload
           }),
@@ -64,14 +64,14 @@ describe('Instruction set mutations', () => {
     const destinationCollection = destinationLoad.promptCollections.find(
       (collection: { id: string }) => collection.id === DESTINATION_COLLECTION_ID
     )
-    const instructionSetId = 'ipc-instruction-set'
-    const createResult = await invoke('create-prompt-instruction-set', {
+    const rulesetId = 'ipc-ruleset'
+    const createResult = await invoke('create-prompt-ruleset', {
       command: {
         promptCollectionId: SOURCE_COLLECTION_ID,
-        contentId: instructionSetId,
+        contentId: rulesetId,
         title: '',
         fallbackTitle: '',
-        instructionSetText: 'Initial {{value}}.',
+        rulesetText: 'Initial {{value}}.',
         createdAt: '2026-08-30T12:00:00Z',
         previousEntryId: null,
         categoryId: null
@@ -84,8 +84,8 @@ describe('Instruction set mutations', () => {
           revision: sourceCollection.revision
         },
         {
-          entityType: 'promptInstructionSet',
-          id: instructionSetId,
+          entityType: 'promptRuleset',
+          id: rulesetId,
           expected: 'absent'
         }
       ]
@@ -97,53 +97,53 @@ describe('Instruction set mutations', () => {
         snapshots: expect.arrayContaining([
           expect.objectContaining({ entityType: 'promptCollection', id: SOURCE_COLLECTION_ID }),
           expect.objectContaining({
-            entityType: 'promptInstructionSet',
-            id: instructionSetId,
+            entityType: 'promptRuleset',
+            id: rulesetId,
             data: expect.objectContaining({
               title: '',
-              fallbackTitle: 'New Instruction Set',
-              instructionSetText: 'Initial {{value}}.'
+              fallbackTitle: 'New Ruleset',
+              rulesetText: 'Initial {{value}}.'
             })
           })
         ])
       }
     })
-    /** Created instruction set snapshot returned by the generic domain response. */
-    const createdInstructionSet = createResult.payload.snapshots.find(
+    /** Created ruleset snapshot returned by the generic domain response. */
+    const createdRuleset = createResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
-        snapshot.entityType === 'promptInstructionSet' && snapshot.id === instructionSetId
+        snapshot.entityType === 'promptRuleset' && snapshot.id === rulesetId
     )
-    /** Source collection snapshot after instruction set creation. */
+    /** Source collection snapshot after ruleset creation. */
     const createdSourceCollection = createResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
         snapshot.entityType === 'promptCollection' && snapshot.id === SOURCE_COLLECTION_ID
     )
-    expect(createdInstructionSet.data.status).toBe(PromptInstructionSetStatus.Active)
+    expect(createdRuleset.data.status).toBe(PromptRulesetStatus.Active)
     expect(
-      (await readRecord(electronApp, 'promptInstructionSet', instructionSetId))?.instructionSetText
+      (await readRecord(electronApp, 'promptRuleset', rulesetId))?.rulesetText
     ).toContain('Initial {{value}}.')
     expect(
       await readOrder(electronApp, SOURCE_COLLECTION_ID)
     ).toEqual({
       categories: [
-        { categoryId: null, entries: [{ kind: 'instructionSet', id: instructionSetId }] }
+        { categoryId: null, entries: [{ kind: 'ruleset', id: rulesetId }] }
       ]
     })
 
-    const updateResult = await invoke('update-prompt-instruction-set', {
+    const updateResult = await invoke('update-prompt-ruleset', {
       command: {
-        contentId: createdInstructionSet.id,
-        title: 'Renamed Instruction Set',
+        contentId: createdRuleset.id,
+        title: 'Renamed Ruleset',
         fallbackTitle: '',
         modifiedAt: '2026-07-24T12:00:00Z',
-        instructionSetText: 'Updated {{value}}.'
+        rulesetText: 'Updated {{value}}.'
       },
       expectations: [
         {
-          entityType: 'promptInstructionSet',
-          id: createdInstructionSet.id,
+          entityType: 'promptRuleset',
+          id: createdRuleset.id,
           expected: 'revision',
-          revision: createdInstructionSet.revision
+          revision: createdRuleset.revision
         }
       ]
     })
@@ -153,33 +153,33 @@ describe('Instruction set mutations', () => {
       payload: {
         snapshots: [
           {
-            entityType: 'promptInstructionSet',
-            id: createdInstructionSet.id,
+            entityType: 'promptRuleset',
+            id: createdRuleset.id,
             data: {
-              title: 'Renamed Instruction Set',
+              title: 'Renamed Ruleset',
               fallbackTitle: '',
-              instructionSetText: 'Updated {{value}}.'
+              rulesetText: 'Updated {{value}}.'
             }
           }
         ]
       }
     })
-    /** Updated instruction set snapshot returned by the single-target domain response. */
-    const updatedInstructionSet = updateResult.payload.snapshots[0]
+    /** Updated ruleset snapshot returned by the single-target domain response. */
+    const updatedRuleset = updateResult.payload.snapshots[0]
 
     expect(
-      (await readRecord(electronApp, 'promptInstructionSet', instructionSetId))?.instructionSetText
+      (await readRecord(electronApp, 'promptRuleset', rulesetId))?.rulesetText
     ).toContain('Updated {{value}}.')
 
-    /** Complete instruction set destination accepted by the shared prompt-location channel. */
+    /** Complete ruleset destination accepted by the shared prompt-location channel. */
     const locationCommand = {
-      kind: 'instructionSet',
+      kind: 'ruleset',
       sourcePromptCollectionId: SOURCE_COLLECTION_ID,
-      promptId: updatedInstructionSet.id,
-      location: { promptCollectionId: DESTINATION_COLLECTION_ID, categoryId: null, previousEntryId: null, status: PromptInstructionSetStatus.Active },
+      promptId: updatedRuleset.id,
+      location: { promptCollectionId: DESTINATION_COLLECTION_ID, categoryId: null, previousEntryId: null, status: PromptRulesetStatus.Active },
       modifiedAt: '2026-08-30T12:00:00Z'
     }
-    /** Invalid kinds, instruction set statuses, and nested fields must fail before persistence. */
+    /** Invalid kinds, ruleset statuses, and nested fields must fail before persistence. */
     for (const command of [
       { ...locationCommand, kind: 'unknown' },
       ...[PromptStatus.Todo, PromptStatus.InProgress, PromptStatus.Backlog, PromptStatus.Completed].map((status) => ({
@@ -209,10 +209,10 @@ describe('Instruction set mutations', () => {
           revision: destinationCollection.revision
         },
         {
-          entityType: 'promptInstructionSet',
-          id: updatedInstructionSet.id,
+          entityType: 'promptRuleset',
+          id: updatedRuleset.id,
           expected: 'revision',
-          revision: updatedInstructionSet.revision
+          revision: updatedRuleset.revision
         }
       ]
     })
@@ -236,7 +236,7 @@ describe('Instruction set mutations', () => {
                 categories: [
                   {
                     categoryId: null,
-                    entries: [{ kind: 'instructionSet', id: 'ipc-instruction-set' }]
+                    entries: [{ kind: 'ruleset', id: 'ipc-ruleset' }]
                   }
                 ]
               } }) })
@@ -250,14 +250,14 @@ describe('Instruction set mutations', () => {
       (snapshot: { entityType: string; id: string }) =>
         snapshot.entityType === 'promptCollection' && snapshot.id === DESTINATION_COLLECTION_ID
     )
-    /** Moved instruction set snapshot returned by the generic domain response. */
-    const movedInstructionSet = moveResult.payload.snapshots.find(
+    /** Moved ruleset snapshot returned by the generic domain response. */
+    const movedRuleset = moveResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
-        snapshot.entityType === 'promptInstructionSet' && snapshot.id === instructionSetId
+        snapshot.entityType === 'promptRuleset' && snapshot.id === rulesetId
     )
 
     expect(
-      (await readRecord(electronApp, 'promptInstructionSet', instructionSetId))?.instructionSetText
+      (await readRecord(electronApp, 'promptRuleset', rulesetId))?.rulesetText
     ).toContain('Updated {{value}}.')
     expect(
       await readOrder(electronApp, SOURCE_COLLECTION_ID)
@@ -266,17 +266,17 @@ describe('Instruction set mutations', () => {
       await readOrder(electronApp, DESTINATION_COLLECTION_ID)
     ).toEqual({
       categories: [
-        { categoryId: null, entries: [{ kind: 'instructionSet', id: instructionSetId }] }
+        { categoryId: null, entries: [{ kind: 'ruleset', id: rulesetId }] }
       ]
     })
 
     /** Current session revision participates in atomic editor-state cleanup. */
     const session = await invoke('load-library-ui-state', { libraryId: LIBRARY_ID })
-    const deleteResult = await invoke('delete-prompt-instruction-set', {
+    const deleteResult = await invoke('delete-prompt-ruleset', {
       command: {
         libraryId: LIBRARY_ID,
         promptCollectionId: DESTINATION_COLLECTION_ID,
-        contentId: instructionSetId
+        contentId: rulesetId
       },
       expectations: [
         { entityType: 'libraryUiState', id: LIBRARY_ID, expected: 'revision', revision: session.libraryUiState.revision },
@@ -287,15 +287,15 @@ describe('Instruction set mutations', () => {
           revision: movedDestinationCollection.revision
         },
         {
-          entityType: 'promptInstructionSet',
-          id: instructionSetId,
+          entityType: 'promptRuleset',
+          id: rulesetId,
           expected: 'revision',
-          revision: movedInstructionSet.revision
+          revision: movedRuleset.revision
         }
       ]
     })
 
-    expect(await readRecord(electronApp, 'promptInstructionSet', instructionSetId)).toBeNull()
+    expect(await readRecord(electronApp, 'promptRuleset', rulesetId)).toBeNull()
     expect(deleteResult).toMatchObject({
       success: true,
       payload: {
@@ -307,7 +307,7 @@ describe('Instruction set mutations', () => {
               statusFolders: expect.objectContaining({ active: expect.objectContaining({ categoryOrder: { categories: [{ categoryId: null, entries: [] }] } }) })
             })
           }),
-          { entityType: 'promptInstructionSet', id: instructionSetId, deleted: true },
+          { entityType: 'promptRuleset', id: rulesetId, deleted: true },
           expect.objectContaining({ entityType: 'libraryUiState', id: LIBRARY_ID })
         ])
       }

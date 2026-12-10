@@ -1,7 +1,7 @@
 import type { Note } from '@shared/domain/note/Note'
 import type { PromptPersisted } from '@shared/domain/prompt/Prompt'
 import type { CategoryOrder, CollectionContentEntry, PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import type { PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { Library } from '@shared/domain/library/Library'
@@ -12,8 +12,8 @@ import { data } from './Data'
 export type LibraryCommittedEntry = CommittedEntry<Library, Record<string, never>>
 export type PromptCollectionCommittedEntry = CommittedEntry<PromptCollection, Record<string, never>>
 export type PromptCommittedEntry = CommittedEntry<PromptPersisted, Record<string, never>>
-export type PromptInstructionSetCommittedEntry = CommittedEntry<
-  PromptInstructionSetPersisted,
+export type PromptRulesetCommittedEntry = CommittedEntry<
+  PromptRulesetPersisted,
   Record<string, never>
 >
 /** Category and revision loaded from the library database. */
@@ -32,7 +32,7 @@ const getLoadedEntries = <TData, TPersistenceFields>(
 
 /** Keeps references backed by a committed record of the corresponding kind. */
 const isLoadedEntry = (entry: CollectionContentEntry): boolean =>
-  data[entry.kind === 'instructionSet' ? 'promptInstructionSet' : entry.kind].committedStore.getEntry(entry.id) !== null
+  data[entry.kind === 'ruleset' ? 'promptRuleset' : entry.kind].committedStore.getEntry(entry.id) !== null
 
 /** Filters category groups and entries to entities loaded in authoritative stores. */
 const filterLoadedCategoryOrder = (categoryOrder: CategoryOrder): CategoryOrder => ({
@@ -56,11 +56,11 @@ export const getLoadedPromptEntries = (promptIds: string[]): PromptCommittedEntr
   return getLoadedEntries(promptIds, (promptId) => data.prompt.committedStore.getEntry(promptId))
 }
 
-export const getLoadedPromptInstructionSetEntries = (
-  promptInstructionSetIds: string[]
-): PromptInstructionSetCommittedEntry[] => {
-  return getLoadedEntries(promptInstructionSetIds, (promptInstructionSetId) =>
-    data.promptInstructionSet.committedStore.getEntry(promptInstructionSetId)
+export const getLoadedPromptRulesetEntries = (
+  promptRulesetIds: string[]
+): PromptRulesetCommittedEntry[] => {
+  return getLoadedEntries(promptRulesetIds, (promptRulesetId) =>
+    data.promptRuleset.committedStore.getEntry(promptRulesetId)
   )
 }
 
@@ -128,12 +128,12 @@ export const buildPromptSnapshot = (
   }
 }
 
-export const buildPromptInstructionSetSnapshot = (
-  promptInstructionSetEntry: PromptInstructionSetCommittedEntry
-): RevisionEnvelope<PromptInstructionSetPersisted> => ({
-  id: promptInstructionSetEntry.committed.id,
-  revision: promptInstructionSetEntry.revision,
-  data: promptInstructionSetEntry.committed
+export const buildPromptRulesetSnapshot = (
+  promptRulesetEntry: PromptRulesetCommittedEntry
+): RevisionEnvelope<PromptRulesetPersisted> => ({
+  id: promptRulesetEntry.committed.id,
+  revision: promptRulesetEntry.revision,
+  data: promptRulesetEntry.committed
 })
 
 /** Builds a renderer revision envelope for one category. */

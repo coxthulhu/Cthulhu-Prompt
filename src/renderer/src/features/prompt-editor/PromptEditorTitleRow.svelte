@@ -22,10 +22,10 @@
     onDelete?: () => void
     /** Archives a prompt through the shared final-status mutation. */
     onArchive?: () => void
-    /** Restores an archived instruction set to the top of Active. */
+    /** Restores an archived ruleset to the top of Active. */
     onRestore?: () => void
-    onInstructionSetSelect?: () => void
-    onCopyWithInstructionSet?: () => Promise<boolean>
+    onRulesetSelect?: () => void
+    onCopyWithRuleset?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
     /** Confirms prompt workflow changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
@@ -34,8 +34,8 @@
     /** Moves focus to the body, placing its caret at the start for ArrowDown. */
     onTitleEditorFocus?: (atStart: boolean) => void | Promise<void>
     inputRef?: HTMLInputElement | null
-    metadataInstructionSetLabel?: string | null
-    metadataInstructionSetState?: 'not-selected' | 'no-instruction-set' | 'selected'
+    metadataRulesetLabel?: string | null
+    metadataRulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
     tokenCount: number
     icon?: LucideIcon
     copyLabel?: string
@@ -87,16 +87,16 @@
     onDelete,
     onArchive,
     onRestore,
-    onInstructionSetSelect,
-    onCopyWithInstructionSet,
+    onRulesetSelect,
+    onCopyWithRuleset,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
     onSelectionChange,
     onTitleEditorFocus,
     inputRef = $bindable(null),
-    metadataInstructionSetLabel = 'Instruction Set',
-    metadataInstructionSetState = 'not-selected',
+    metadataRulesetLabel = 'Ruleset',
+    metadataRulesetState = 'not-selected',
     tokenCount,
     icon = FileText,
     copyLabel,
@@ -399,17 +399,17 @@
             <span data-testid="prompt-modified-time" title={modifiedFullLabel}>{modifiedUpdatedLabel}</span>
           {/if}
         {:else}
-        {#if metadataInstructionSetLabel}
+        {#if metadataRulesetLabel}
           <span
-            class="prompt-editor-metadata-instruction-set"
-            data-instruction-set-state={metadataInstructionSetState}
-            title={metadataInstructionSetLabel}
+            class="prompt-editor-metadata-ruleset"
+            data-ruleset-state={metadataRulesetState}
+            title={metadataRulesetLabel}
           >
-            <Layers class="prompt-editor-metadata-instruction-set-icon h-3 w-3 shrink-0" />
-            {metadataInstructionSetLabel}
+            <Layers class="prompt-editor-metadata-ruleset-icon h-3 w-3 shrink-0" />
+            {metadataRulesetLabel}
           </span>
         {/if}
-        {#if metadataInstructionSetLabel && modifiedAt}
+        {#if metadataRulesetLabel && modifiedAt}
           <SeparatorDot />
         {/if}
         {#if modifiedAt}
@@ -417,7 +417,7 @@
             {modifiedUpdatedLabel}
           </span>
         {/if}
-        {#if metadataInstructionSetLabel || modifiedAt}
+        {#if metadataRulesetLabel || modifiedAt}
           <SeparatorDot />
         {/if}
         <span data-testid="prompt-token-count">{tokenCountLabel}</span>
@@ -439,9 +439,9 @@
         <PromptEditorButtonBar
           {draftText}
           {copyText}
-          {onInstructionSetSelect}
-          {onCopyWithInstructionSet}
-          instructionSetSelectionState={metadataInstructionSetState}
+          {onRulesetSelect}
+          {onCopyWithRuleset}
+          rulesetSelectionState={metadataRulesetState}
           {copyLabel}
           {copyTitle}
           onCopySuccess={handleCopySuccess}
@@ -467,7 +467,7 @@
             icon={Undo2}
             label="Restore to Active"
             title="Restore to Active"
-            testId="instruction-set-restore-button"
+            testId="ruleset-restore-button"
             onclick={onRestore}
           />
         {/if}
@@ -643,21 +643,21 @@
     color: var(--ui-normal-text);
   }
 
-  .prompt-editor-metadata-instruction-set {
+  .prompt-editor-metadata-ruleset {
     align-items: center;
     display: inline-flex;
     gap: 4px;
   }
 
-  .prompt-editor-metadata-instruction-set[data-instruction-set-state='not-selected'] {
+  .prompt-editor-metadata-ruleset[data-ruleset-state='not-selected'] {
     color: var(--ui-secondary-text);
   }
 
-  .prompt-editor-metadata-instruction-set[data-instruction-set-state='no-instruction-set'] {
+  .prompt-editor-metadata-ruleset[data-ruleset-state='no-ruleset'] {
     color: var(--ui-muted-text);
   }
 
-  .prompt-editor-metadata-instruction-set[data-instruction-set-state='selected'] {
+  .prompt-editor-metadata-ruleset[data-ruleset-state='selected'] {
     color: var(--ui-normal-text);
   }
 

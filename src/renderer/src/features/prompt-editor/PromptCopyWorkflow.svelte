@@ -1,46 +1,46 @@
 <script lang="ts">
   import { Copy } from '@lucide/svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
-  import { setPromptInstructionSets } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
+  import { setPromptRulesets } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
   import {
     isPromptStatus,
     PROMPT_STATUS_BEHAVIORS,
     PromptStatus,
     type PromptContentStatus,
-    type PromptInstructionSetReference
+    type PromptRulesetReference
   } from '@shared/domain/prompt/Prompt'
-  import PromptInstructionSetSelectionDialog, { type InstructionSetDialogMode } from './PromptInstructionSetSelectionDialog.svelte'
-  import { applyPromptInstructionSets } from './promptInstructionSetEngine'
+  import PromptRulesetSelectionDialog, { type RulesetDialogMode } from './PromptRulesetSelectionDialog.svelte'
+  import { applyPromptRulesets } from './promptRulesetEngine'
   import type { MarkdownContentDraftRecord } from './markdownContentDraftRecord'
 
-  /** Instruction set selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
+  /** Ruleset selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
   let {
     libraryId,
     contentKind,
     promptDraftById,
-    promptInstructionSetTextById,
+    promptRulesetTextById,
     getStatus,
     onSetPromptStatus
   }: {
     libraryId: string | null
-    /** Instruction sets are copied verbatim and never select instruction sets of their own. */
+    /** Rulesets are copied verbatim and never select rulesets of their own. */
     contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
     /** Editor view models for every prompt that can open these dialogs. */
     promptDraftById: Record<string, MarkdownContentDraftRecord>
-    /** Full instruction set text applied to copied prompts. */
-    promptInstructionSetTextById: Record<string, string>
+    /** Full ruleset text applied to copied prompts. */
+    promptRulesetTextById: Record<string, string>
     /** Current workflow status of one prompt. */
     getStatus: (promptId: string) => PromptContentStatus
     /** Applies the status change that follows a successful copy. */
     onSetPromptStatus: (promptId: string, status: PromptContentStatus) => void
   } = $props()
 
-  let isInstructionSetSelectionDialogOpen = $state(false)
-  /** Prompt whose instruction sets the open selection dialog edits. */
-  let instructionSetSelectionPromptId = $state<string | null>(null)
-  let instructionSetSelectionMode = $state<InstructionSetDialogMode>('set-instruction-set')
-  /** Settles the open dialog's pending copy so Copy with Instruction Set can show its copied state. */
-  let resolveInstructionSetCopy: ((copied: boolean) => void) | null = null
+  let isRulesetSelectionDialogOpen = $state(false)
+  /** Prompt whose rulesets the open selection dialog edits. */
+  let rulesetSelectionPromptId = $state<string | null>(null)
+  let rulesetSelectionMode = $state<RulesetDialogMode>('set-ruleset')
+  /** Settles the open dialog's pending copy so Copy with Ruleset can show its copied state. */
+  let resolveRulesetCopy: ((copied: boolean) => void) | null = null
   /** Suspends either copy action until the user accepts its status change. */
   let pendingCopyConfirmation = $state<{
     status: PromptContentStatus
@@ -65,64 +65,64 @@
     pendingCopyConfirmation = null
   }
 
-  /** Returns the full text of each selected instruction set that is still available. */
-  export const getCopyInstructionSetTexts = (
-    selectedInstructionSets: PromptInstructionSetReference[] | null | undefined
+  /** Returns the full text of each selected ruleset that is still available. */
+  export const getCopyRulesetTexts = (
+    selectedRulesets: PromptRulesetReference[] | null | undefined
   ): string[] => {
-    if (contentKind === 'instructionSet') return []
-    return (selectedInstructionSets ?? []).flatMap((instructionSet) => {
-      const selectedInstructionSetText = promptInstructionSetTextById[instructionSet.id]
-      return selectedInstructionSetText === undefined ? [] : [selectedInstructionSetText]
+    if (contentKind === 'ruleset') return []
+    return (selectedRulesets ?? []).flatMap((ruleset) => {
+      const selectedRulesetText = promptRulesetTextById[ruleset.id]
+      return selectedRulesetText === undefined ? [] : [selectedRulesetText]
     })
   }
 
-  /** Opens Set Instructions or Copy with Instruction Set for one prompt; resolves whether the dialog copied it. */
-  export const openInstructionSetSelection = (promptId: string, mode: InstructionSetDialogMode): Promise<boolean> => {
-    instructionSetSelectionPromptId = promptId
-    instructionSetSelectionMode = mode
-    isInstructionSetSelectionDialogOpen = true
+  /** Opens Set Ruleset or Copy with Ruleset for one prompt; resolves whether the dialog copied it. */
+  export const openRulesetSelection = (promptId: string, mode: RulesetDialogMode): Promise<boolean> => {
+    rulesetSelectionPromptId = promptId
+    rulesetSelectionMode = mode
+    isRulesetSelectionDialogOpen = true
     return new Promise((resolve) => {
-      resolveInstructionSetCopy = resolve
+      resolveRulesetCopy = resolve
     })
   }
 
   // Side effect: a dialog that closes without starting a copy settles its pending copy as not copied.
   $effect(() => {
-    if (isInstructionSetSelectionDialogOpen) return
-    resolveInstructionSetCopy?.(false)
-    resolveInstructionSetCopy = null
+    if (isRulesetSelectionDialogOpen) return
+    resolveRulesetCopy?.(false)
+    resolveRulesetCopy = null
   })
 
-  /** Copy without Instruction Set records No instruction set, which turns the button into the standard Copy. */
+  /** Copy without Ruleset records No ruleset, which turns the button into the standard Copy. */
   export const handlePromptCopySuccess = (promptId: string): void => {
-    if (promptDraftById[promptId]!.instructionSets === undefined) {
-      setPromptInstructionSets(promptId, null)
+    if (promptDraftById[promptId]!.rulesets === undefined) {
+      setPromptRulesets(promptId, null)
     }
   }
 
-  const handleInstructionSetSelect = (instructionSets: PromptInstructionSetReference[] | null): void => {
-    if (!instructionSetSelectionPromptId) return
-    setPromptInstructionSets(instructionSetSelectionPromptId, instructionSets)
+  const handleRulesetSelect = (rulesets: PromptRulesetReference[] | null): void => {
+    if (!rulesetSelectionPromptId) return
+    setPromptRulesets(rulesetSelectionPromptId, rulesets)
   }
 
-  const handleInstructionSetSelectAndCopy = async (
-    instructionSets: PromptInstructionSetReference[] | null
+  const handleRulesetSelectAndCopy = async (
+    rulesets: PromptRulesetReference[] | null
   ): Promise<void> => {
-    if (!instructionSetSelectionPromptId) return
+    if (!rulesetSelectionPromptId) return
     /** Retains the selected prompt while confirmation is open. */
-    const promptId = instructionSetSelectionPromptId
+    const promptId = rulesetSelectionPromptId
     /** Claimed before the dialog closes, so closing does not settle this copy as not copied. */
-    const resolveCopied = resolveInstructionSetCopy
-    resolveInstructionSetCopy = null
+    const resolveCopied = resolveRulesetCopy
+    resolveRulesetCopy = null
     if (!(await confirmPromptCopy(promptId))) {
       resolveCopied?.(false)
       return
     }
     const promptDraft = promptDraftById[promptId]!
     await window.navigator.clipboard.writeText(
-      applyPromptInstructionSets(promptDraft.text, getCopyInstructionSetTexts(instructionSets))
+      applyPromptRulesets(promptDraft.text, getCopyRulesetTexts(rulesets))
     )
-    setPromptInstructionSets(promptId, instructionSets)
+    setPromptRulesets(promptId, rulesets)
     /** Both copy actions share the same successful-copy status transition. */
     const status = getStatus(promptId)
     const nextStatus = contentKind === 'prompt' && isPromptStatus(status) ? PROMPT_STATUS_BEHAVIORS[status].copyStatus : undefined
@@ -131,19 +131,19 @@
   }
 </script>
 
-<PromptInstructionSetSelectionDialog
-  bind:open={isInstructionSetSelectionDialogOpen}
+<PromptRulesetSelectionDialog
+  bind:open={isRulesetSelectionDialogOpen}
   itemLabel={contentKind === 'routine' ? 'routine' : 'task'}
   {libraryId}
-  mode={instructionSetSelectionMode}
-  selectedInstructionSets={instructionSetSelectionPromptId
-    ? promptDraftById[instructionSetSelectionPromptId]?.instructionSets
+  mode={rulesetSelectionMode}
+  selectedRulesets={rulesetSelectionPromptId
+    ? promptDraftById[rulesetSelectionPromptId]?.rulesets
     : undefined}
-  onselect={handleInstructionSetSelect}
-  onselectandcopy={handleInstructionSetSelectAndCopy}
+  onselect={handleRulesetSelect}
+  onselectandcopy={handleRulesetSelectAndCopy}
 />
 
-<!-- Informational confirmation is shared by Copy and both instruction set dialogs' copy actions. -->
+<!-- Informational confirmation is shared by Copy and both ruleset dialogs' copy actions. -->
 <ConfirmationDialog
   open={pendingCopyConfirmation !== null}
   variant="informational"

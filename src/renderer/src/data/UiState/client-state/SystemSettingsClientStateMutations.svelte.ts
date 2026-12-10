@@ -79,7 +79,7 @@ export const setSystemSettingsClientStateAttachedNoteReservedLinesInput = (value
 export const setSystemSettingsClientStateShowLineNumbers = (value: boolean): void =>
   setSystemSettingsClientStateField('showLineNumbers', value)
 
-/** Updates the preferred initial focus for new prompts and instruction sets. */
+/** Updates the preferred initial focus for new prompts and rulesets. */
 export const setSystemSettingsClientStateNewPromptFocus = (value: NewPromptFocus): void =>
   setSystemSettingsClientStateField('newPromptFocus', value)
 

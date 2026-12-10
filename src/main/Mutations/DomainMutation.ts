@@ -67,7 +67,7 @@ const parseDomainRevisionExpectation: Parser<DomainRevisionExpectation> = (value
     record.entityType === 'category' ||
     record.entityType === 'note' ||
     record.entityType === 'prompt' ||
-    record.entityType === 'promptInstructionSet' ||
+    record.entityType === 'promptRuleset' ||
     record.entityType === 'userPersistence' ||
     record.entityType === 'attachedNoteUiState' ||
     record.entityType === 'libraryUiState'

@@ -6,7 +6,7 @@ import {
   buildCategorySnapshot,
   buildPromptCollectionSnapshot,
   buildPromptSnapshot,
-  buildPromptInstructionSetSnapshot,
+  buildPromptRulesetSnapshot,
   buildLibrarySnapshot
 } from '../Data/DataSnapshotHelpers'
 
@@ -59,12 +59,12 @@ const buildMainAuthoritativeSnapshot = (target: DomainTarget): AuthoritativeSnap
         ? { entityType: 'prompt', ...buildPromptSnapshot(entry) }
         : { entityType: 'prompt', id: target.id, deleted: true }
     }
-    case 'promptInstructionSet': {
-      /** Current instruction set entry used by the established modified-time snapshot adapter. */
-      const entry = data.promptInstructionSet.committedStore.getEntry(target.id)
+    case 'promptRuleset': {
+      /** Current ruleset entry used by the established modified-time snapshot adapter. */
+      const entry = data.promptRuleset.committedStore.getEntry(target.id)
       return entry
-        ? { entityType: 'promptInstructionSet', ...buildPromptInstructionSetSnapshot(entry) }
-        : { entityType: 'promptInstructionSet', id: target.id, deleted: true }
+        ? { entityType: 'promptRuleset', ...buildPromptRulesetSnapshot(entry) }
+        : { entityType: 'promptRuleset', id: target.id, deleted: true }
     }
     case 'userPersistence':
     case 'attachedNoteUiState':

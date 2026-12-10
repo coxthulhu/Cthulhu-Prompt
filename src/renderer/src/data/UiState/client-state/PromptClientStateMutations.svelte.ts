@@ -1,7 +1,7 @@
 import { getPromptStatusFolderDefinition } from '@shared/domain/prompt/Prompt'
 import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
 import { getPromptStatusFolderContentIds } from '@shared/domain/markdown-content/MarkdownContent'
-import type { PromptFull, PromptPersisted, PromptInstructionSetReference } from '@shared/domain/prompt/Prompt'
+import type { PromptFull, PromptPersisted, PromptRulesetReference } from '@shared/domain/prompt/Prompt'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import type { Draft } from 'immer'
 import { resolvePromptTitleUpdateForPromptIds } from '@shared/domain/prompt/promptFallbackTitle'
@@ -24,7 +24,7 @@ const getPromptModifiedAt = (): string => getCurrentIsoSecondTimestamp()
 /** Finds sibling IDs and the owning workflow's fallback title for an optimistic rename. */
 const getPromptTitleContext = (promptId: string) => {
   for (const promptCollection of promptCollectionsCollection.values()) {
-    if (promptCollection.kind === 'instructionSet') continue
+    if (promptCollection.kind === 'ruleset') continue
     /** Siblings in the edited prompt's exact status group. */
     const promptIds = getPromptStatusFolderContentIds(
       promptCollection, getPromptStatusFolderDefinition(promptsCollection.get(promptId)!.status).id
@@ -100,15 +100,15 @@ export const setPromptText = (
   })
 }
 
-/** Replaces a prompt's ordered instruction set selection and schedules its autosave. */
-export const setPromptInstructionSets = (
+/** Replaces a prompt's ordered ruleset selection and schedules its autosave. */
+export const setPromptRulesets = (
   promptId: string,
-  instructionSets: PromptInstructionSetReference[] | null
+  rulesets: PromptRulesetReference[] | null
 ): void => {
   const modifiedAt = getPromptModifiedAt()
   mutatePromptOptimistically(promptId, {
     mutatePrompt: (draft) => {
-      draft.instructionSets = instructionSets
+      draft.rulesets = rulesets
       draft.modifiedAt = modifiedAt
     }
   })

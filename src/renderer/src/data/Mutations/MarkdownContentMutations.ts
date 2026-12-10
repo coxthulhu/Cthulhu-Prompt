@@ -2,9 +2,9 @@ import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { produce, type Draft } from 'immer'
 import {
   planPromptDelete,
-  planPromptInstructionSetDelete,
+  planPromptRulesetDelete,
   type CreatePromptDomainCommand,
-  type CreatePromptInstructionSetDomainCommand
+  type CreatePromptRulesetDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import type { DomainPlanner } from '@shared/domain/DomainChanges'
 import { type MarkdownContentPersisted } from '@shared/domain/markdown-content/MarkdownContent'
@@ -55,11 +55,11 @@ export type MarkdownContentRendererMutationConfig<
   markClientStateEdited: (collections: OptimisticCollections, contentId: string) => void
 }
 
-/** Creates category-aware prompt or instruction set renderer mutations. */
+/** Creates category-aware prompt or ruleset renderer mutations. */
 export const createMarkdownContentRendererMutations = <
   TPersisted extends MarkdownContentPersisted,
   TFull extends TPersisted,
-  TCreateCommand extends CreatePromptDomainCommand | CreatePromptInstructionSetDomainCommand,
+  TCreateCommand extends CreatePromptDomainCommand | CreatePromptRulesetDomainCommand,
   TUpdateCommand
 >(
   config: MarkdownContentRendererMutationConfig<
@@ -70,9 +70,9 @@ export const createMarkdownContentRendererMutations = <
   >
 ) => {
   /** Delete planner selected by the renderer channel's configured markdown-content kind. */
-  const deletePlanner = config.kind === 'prompt' ? planPromptDelete : planPromptInstructionSetDelete
+  const deletePlanner = config.kind === 'prompt' ? planPromptDelete : planPromptRulesetDelete
   /** Domain entity type selected by the configured content kind. */
-  const entityType = config.kind === 'prompt' ? 'prompt' : 'promptInstructionSet'
+  const entityType = config.kind === 'prompt' ? 'prompt' : 'promptRuleset'
 
   /** Creates content at one exact position in Uncategorized or a category. */
   const create = async (
@@ -104,7 +104,7 @@ export const createMarkdownContentRendererMutations = <
     })
   }
 
-  /** Paced autosave options shared by prompts and instruction sets. */
+  /** Paced autosave options shared by prompts and rulesets. */
   type PacedOptions = {
     contentId: string
     debounceMs: number
@@ -165,7 +165,7 @@ export const createMarkdownContentRendererMutations = <
           if (config.kind === 'prompt') {
             collections.promptClientState.delete(contentId)
           } else {
-            collections.promptInstructionSetClientState.delete(contentId)
+            collections.promptRulesetClientState.delete(contentId)
           }
         }
       }

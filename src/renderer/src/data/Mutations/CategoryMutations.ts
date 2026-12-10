@@ -94,7 +94,7 @@ export const moveCategory = async (
   const promptCollection = promptCollectionsCollection.get(promptCollectionId)
   if (!promptCollection) throw new Error('prompt collection not loaded')
 
-  /** Ordered status-folder identity, omitted only for status-free instruction set collections. */
+  /** Ordered status-folder identity, omitted only for status-free ruleset collections. */
   const resolvedStatusFolderId = promptCollection.kind === 'prompt' ? statusFolderId : null
   /** Shared category movement command scoped to one independent category order. */
   const command = {
@@ -110,7 +110,7 @@ export const moveCategory = async (
   })
 }
 
-/** Deletes a category and clears every matching prompt and instruction set reference. */
+/** Deletes a category and clears every matching prompt and ruleset reference. */
 export const deleteCategory = async (categoryId: string): Promise<void> => {
   /** collection that currently owns the category. */
   const promptCollection = promptCollectionsCollection.toArray.find((collection) =>

@@ -30,7 +30,7 @@
     /** Creation action beneath an expanded category with no visible content. */
     | {
         kind: 'empty-category'
-        /** Category that receives the new prompt or instruction set. */
+        /** Category that receives the new prompt or ruleset. */
         category: Category
         /** Number of prompt-tree guide levels before the action. */
         indentCount: number

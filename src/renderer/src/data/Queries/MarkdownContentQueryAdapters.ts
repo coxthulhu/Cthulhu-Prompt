@@ -1,22 +1,22 @@
 import { createPromptFull, createPromptSummary, isPromptFull, type PromptFull } from '@shared/domain/prompt/Prompt'
 import {
-  createPromptInstructionSetFull,
-  isPromptInstructionSetFull,
-  type PromptInstructionSetFull
-} from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+  createPromptRulesetFull,
+  isPromptRulesetFull,
+  type PromptRulesetFull
+} from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { LoadPromptCollectionInitialResult } from '@shared/domain/prompt-collection/PromptCollection'
 import type { LoadLibraryByPathResult } from '@shared/domain/library/Library'
 import type { PromptCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
+import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
 import {
   deletePromptClientStates,
   upsertPromptClientStates
 } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import {
-  deletePromptInstructionSetClientStates,
-  upsertPromptInstructionSetClientStates
-} from '@renderer/data/UiState/client-state/PromptInstructionSetClientStateMutations.svelte.ts'
+  deletePromptRulesetClientStates,
+  upsertPromptRulesetClientStates
+} from '@renderer/data/UiState/client-state/PromptRulesetClientStateMutations.svelte.ts'
 import { clearPromptEditorMeasuredHeights } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 
 /** Clears prompt measurements whose canonical full text is changing. */
@@ -32,19 +32,19 @@ const clearChangedPromptMeasurements = (prompts: PromptFull[]): void => {
   clearPromptEditorMeasuredHeights(changedPromptIds)
 }
 
-/** Clears instruction set measurements whose canonical full text is changing. */
-const clearChangedInstructionSetMeasurements = (instructionSets: PromptInstructionSetFull[]): void => {
-  /** Instruction Set IDs whose cached editor height no longer matches canonical text. */
-  const changedInstructionSetIds = instructionSets.flatMap((instructionSet) => {
-    /** Canonical instruction set record present before this authoritative load. */
-    const current = promptInstructionSetsCollection.get(instructionSet.id)
+/** Clears ruleset measurements whose canonical full text is changing. */
+const clearChangedRulesetMeasurements = (rulesets: PromptRulesetFull[]): void => {
+  /** Ruleset IDs whose cached editor height no longer matches canonical text. */
+  const changedRulesetIds = rulesets.flatMap((ruleset) => {
+    /** Canonical ruleset record present before this authoritative load. */
+    const current = promptRulesetsCollection.get(ruleset.id)
     return !current ||
-      !isPromptInstructionSetFull(current) ||
-      current.instructionSetText !== instructionSet.instructionSetText
-      ? [instructionSet.id]
+      !isPromptRulesetFull(current) ||
+      current.rulesetText !== ruleset.rulesetText
+      ? [ruleset.id]
       : []
   })
-  clearPromptEditorMeasuredHeights(changedInstructionSetIds)
+  clearPromptEditorMeasuredHeights(changedRulesetIds)
 }
 
 type MarkdownContentQueryAdapter = {
@@ -80,29 +80,29 @@ export const markdownContentQueryAdapters: readonly MarkdownContentQueryAdapter[
     }
   },
   {
-    kind: 'instructionSet',
-    getLibraryIds: (result) => new Set(result.promptInstructionSets.map((instructionSet) => instructionSet.id)),
+    kind: 'ruleset',
+    getLibraryIds: (result) => new Set(result.promptRulesets.map((ruleset) => ruleset.id)),
     applyLibraryResult: (result) => {
-      const snapshots = result.promptInstructionSets.map((instructionSet) => ({
-        ...instructionSet,
-        data: createPromptInstructionSetFull(instructionSet.data)
+      const snapshots = result.promptRulesets.map((ruleset) => ({
+        ...ruleset,
+        data: createPromptRulesetFull(ruleset.data)
       }))
-      clearChangedInstructionSetMeasurements(snapshots.map((instructionSet) => instructionSet.data))
-      promptInstructionSetsCollection.utils.upsertManyAuthoritative(snapshots)
-      upsertPromptInstructionSetClientStates(snapshots.map((instructionSet) => instructionSet.data))
+      clearChangedRulesetMeasurements(snapshots.map((ruleset) => ruleset.data))
+      promptRulesetsCollection.utils.upsertManyAuthoritative(snapshots)
+      upsertPromptRulesetClientStates(snapshots.map((ruleset) => ruleset.data))
     },
     applyCollectionResult: (result) => {
-      const snapshots = result.promptInstructionSets.map((instructionSet) => ({
-        ...instructionSet,
-        data: createPromptInstructionSetFull(instructionSet.data)
+      const snapshots = result.promptRulesets.map((ruleset) => ({
+        ...ruleset,
+        data: createPromptRulesetFull(ruleset.data)
       }))
-      clearChangedInstructionSetMeasurements(snapshots.map((instructionSet) => instructionSet.data))
-      promptInstructionSetsCollection.utils.upsertManyAuthoritative(snapshots)
-      upsertPromptInstructionSetClientStates(snapshots.map((instructionSet) => instructionSet.data))
+      clearChangedRulesetMeasurements(snapshots.map((ruleset) => ruleset.data))
+      promptRulesetsCollection.utils.upsertManyAuthoritative(snapshots)
+      upsertPromptRulesetClientStates(snapshots.map((ruleset) => ruleset.data))
     },
-    delete: (instructionSetIds) => {
-      promptInstructionSetsCollection.utils.deleteManyAuthoritative(instructionSetIds)
-      deletePromptInstructionSetClientStates(instructionSetIds)
+    delete: (rulesetIds) => {
+      promptRulesetsCollection.utils.deleteManyAuthoritative(rulesetIds)
+      deletePromptRulesetClientStates(rulesetIds)
     }
   }
 ]

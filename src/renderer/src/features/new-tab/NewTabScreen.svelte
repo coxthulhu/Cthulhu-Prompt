@@ -54,7 +54,7 @@
   const liveCollections = getLiveCollectionsContext()
   const promptCollectionQuery = liveCollections.promptCollections
   const promptQuery = liveCollections.prompts
-  const promptInstructionSetQuery = liveCollections.promptInstructionSets
+  const promptRulesetQuery = liveCollections.promptRulesets
 
   /** Scroll host restored once after the tab's filtered content mounts. */
   let scrollHost: HTMLElement
@@ -80,7 +80,7 @@
   const projectGroups = $derived.by((): ProjectGroup[] => {
     const collectionById = new Map(promptCollectionQuery.data.map((collection) => [collection.id, collection]))
     const promptById = new Map(promptQuery.data.map((prompt) => [prompt.id, prompt]))
-    const instructionSetById = new Map(promptInstructionSetQuery.data.map((instructionSet) => [instructionSet.id, instructionSet]))
+    const rulesetById = new Map(promptRulesetQuery.data.map((ruleset) => [ruleset.id, ruleset]))
 
     return library.projects.map((project) => ({
       id: project.id,
@@ -88,7 +88,7 @@
       collections: project.collectionEntries.flatMap((entry) => {
         const collection = collectionById.get(entry.id)
         return collection
-          ? [{ id: collection.id, collection, details: getPromptCollectionDetails(collection, promptById, instructionSetById, nowMs) }]
+          ? [{ id: collection.id, collection, details: getPromptCollectionDetails(collection, promptById, rulesetById, nowMs) }]
           : []
       })
     }))

@@ -31,7 +31,7 @@
     sizingConfig: PromptEditorSizingConfig
     /** Optional exact editor height that disables content-based vertical resizing. */
     fixedHeightPx?: number
-    /** Checks focus across related fields when this editor belongs to a prompt or instruction set. */
+    /** Checks focus across related fields when this editor belongs to a prompt or ruleset. */
     hasEditingFocus?: () => boolean
     /** Accessible name announced for the Monaco text field. */
     ariaLabel?: string

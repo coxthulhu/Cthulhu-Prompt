@@ -16,7 +16,7 @@ const mockDomainData = vi.hoisted(() => {
     category: new Map<string, Entry>(),
     prompt: new Map<string, Entry>(),
     note: new Map<string, Entry>(),
-    promptInstructionSet: new Map<string, Entry>(),
+    promptRuleset: new Map<string, Entry>(),
     userPersistence: new Map<string, Entry>(),
     /** Optional visibility participates in the complete persistence graph. */
     attachedNoteUiState: new Map<string, Entry>(),
@@ -35,7 +35,7 @@ const mockDomainData = vi.hoisted(() => {
     category: { committedStore: createStore('category') },
     prompt: { committedStore: createStore('prompt') },
     note: { committedStore: createStore('note'), targetPolicy: 'requirePresent' },
-    promptInstructionSet: { committedStore: createStore('promptInstructionSet') },
+    promptRuleset: { committedStore: createStore('promptRuleset') },
     userPersistence: { committedStore: createStore('userPersistence') },
     attachedNoteUiState: { committedStore: createStore('attachedNoteUiState'), targetPolicy: 'deleteIfPresent' },
     libraryUiState: { committedStore: createStore('libraryUiState') }

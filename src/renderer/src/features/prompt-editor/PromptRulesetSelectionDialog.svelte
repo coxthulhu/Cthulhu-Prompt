@@ -1,12 +1,12 @@
 <script module lang="ts">
-  /** Set Instructions stages a choice for confirmation; Copy with Instruction Set sets and copies the clicked choice. */
-  export type InstructionSetDialogMode = 'set-instruction-set' | 'copy-with-instruction-set'
+  /** Set Ruleset stages a choice for confirmation; Copy with Ruleset sets and copies the clicked choice. */
+  export type RulesetDialogMode = 'set-ruleset' | 'copy-with-ruleset'
 </script>
 
 <script lang="ts">
   import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
-  import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
-  import { NO_INSTRUCTION_SET_LABEL } from '@renderer/common/emptyStateText'
+  import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+  import { NO_RULESET_LABEL } from '@renderer/common/emptyStateText'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import { SvelteSet } from 'svelte/reactivity'
   import { Ban, Check, Copy, FolderOpen, Layers } from '@lucide/svelte'
@@ -16,7 +16,7 @@
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import SelectionIndicator from '@renderer/common/cthulhu-ui/forms/SelectionIndicator.svelte'
-  import { type PromptInstructionSetReference } from '@shared/domain/prompt/Prompt'
+  import { type PromptRulesetReference } from '@shared/domain/prompt/Prompt'
   import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
   import type { Category } from '@shared/domain/category/Category'
   import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
@@ -28,15 +28,15 @@
     type VirtualWindowItem,
     type VirtualWindowRowComponentProps
   } from '@renderer/common/virtual-window/virtualWindowTypes'
-  import { hasPromptTextToken } from './promptInstructionSetEngine'
+  import { hasPromptTextToken } from './promptRulesetEngine'
   import { getMarkdownContentCategoryOrder } from '@shared/domain/markdown-content/MarkdownContent'
 
   // Virtual rows used to render complete collection cards and their category entries.
-  type InstructionSetDialogRow =
+  type RulesetDialogRow =
     | {
         kind: 'base-collection-header'
         collection: PromptCollection
-        instructionSetCount: number
+        rulesetCount: number
       }
     | {
         kind: 'base-collection-header-spacer'
@@ -49,9 +49,9 @@
         endsVisibleBranch: boolean
       }
     | {
-        kind: 'instructionSet'
+        kind: 'ruleset'
         collectionId: string
-        instructionSetId: string
+        rulesetId: string
         indentCount: number
         isLastRow: boolean
       }
@@ -62,27 +62,27 @@
 
   // Props received by a virtualized base-collection header snippet.
   type BaseCollectionHeaderRowProps = VirtualWindowRowComponentProps<
-    Extract<InstructionSetDialogRow, { kind: 'base-collection-header' }>
+    Extract<RulesetDialogRow, { kind: 'base-collection-header' }>
   >
 
   // Props received by the spacing row between a base-collection header and its content.
   type BaseCollectionHeaderSpacerRowProps = VirtualWindowRowComponentProps<
-    Extract<InstructionSetDialogRow, { kind: 'base-collection-header-spacer' }>
+    Extract<RulesetDialogRow, { kind: 'base-collection-header-spacer' }>
   >
 
   // Props received by a virtualized category snippet.
   type CategoryRowProps = VirtualWindowRowComponentProps<
-    Extract<InstructionSetDialogRow, { kind: 'category' }>
+    Extract<RulesetDialogRow, { kind: 'category' }>
   >
 
-  // Props received by a virtualized instruction-set-option snippet.
-  type InstructionSetRowProps = VirtualWindowRowComponentProps<
-    Extract<InstructionSetDialogRow, { kind: 'instructionSet' }>
+  // Props received by a virtualized ruleset-option snippet.
+  type RulesetRowProps = VirtualWindowRowComponentProps<
+    Extract<RulesetDialogRow, { kind: 'ruleset' }>
   >
 
   // Props received by a virtualized base-collection footer snippet.
   type BaseCollectionFooterRowProps = VirtualWindowRowComponentProps<
-    Extract<InstructionSetDialogRow, { kind: 'base-collection-footer' }>
+    Extract<RulesetDialogRow, { kind: 'base-collection-footer' }>
   >
 
   // Public inputs and ordered-selection callback for the two dialog variants.
@@ -91,49 +91,49 @@
     libraryId: string | null
     /** Identifies the item being copied in the picker instructions. */
     itemLabel: 'task' | 'routine'
-    selectedInstructionSets?: PromptInstructionSetReference[] | null
-    mode?: InstructionSetDialogMode
-    onselect: (instructionSets: PromptInstructionSetReference[] | null) => void | Promise<void>
+    selectedRulesets?: PromptRulesetReference[] | null
+    mode?: RulesetDialogMode
+    onselect: (rulesets: PromptRulesetReference[] | null) => void | Promise<void>
     /** Applies a choice and copies the composed prompt from either dialog mode. */
-    onselectandcopy: (instructionSets: PromptInstructionSetReference[] | null) => void | Promise<void>
+    onselectandcopy: (rulesets: PromptRulesetReference[] | null) => void | Promise<void>
   }
 
   let {
     open = $bindable(false),
     libraryId,
     itemLabel,
-    selectedInstructionSets,
-    mode = 'set-instruction-set',
+    selectedRulesets,
+    mode = 'set-ruleset',
     onselect,
     onselectandcopy
   }: Props = $props()
 
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
-  // Reactive libraries determine which instruction set collections appear in the dialog.
+  // Reactive libraries determine which ruleset collections appear in the dialog.
   const libraryQuery = liveCollections.libraries
-  // Reactive collections provide the complete instruction-set-category hierarchy.
+  // Reactive collections provide the complete ruleset-category hierarchy.
   const promptCollectionQuery = liveCollections.promptCollections
-  // Reactive authoritative instruction sets keep picker titles and token eligibility current.
-  const promptInstructionSetQuery = liveCollections.promptInstructionSets
-  // Reactive category metadata supplies category rows inside each instruction set collection.
+  // Reactive authoritative rulesets keep picker titles and token eligibility current.
+  const promptRulesetQuery = liveCollections.promptRulesets
+  // Reactive category metadata supplies category rows inside each ruleset collection.
   const categoryQuery = liveCollections.categories
   // Collection expansion is local to one opening of the dialog.
-  /** Category IDs collapsed within the instruction set picker. */
+  /** Category IDs collapsed within the ruleset picker. */
   const collapsedCategoryIds = new SvelteSet<string>()
   // Ordered available IDs stage full-dialog edits until confirmation.
-  let stagedInstructionSetIds = $state<string[]>([])
+  let stagedRulesetIds = $state<string[]>([])
   // Tracks the opening edge so staging is initialized exactly once per opening.
   let wasOpen = $state(false)
   /** Distinguishes confirming an existing hidden selection from choosing a replacement. */
   let selectionChanged = $state(false)
   /** Archived references retained invisibly until an explicit choice replaces them. */
-  const hasArchivedSelection = $derived((selectedInstructionSets ?? []).some((reference) =>
-    promptInstructionSetQuery.data.some((instructionSet) => instructionSet.id === reference.id && instructionSet.status === PromptInstructionSetStatus.Archived)))
-  // Calculated virtual row extent lets short instruction set collections size the dialog to their content.
-  let instructionSetTreeContentHeightPx = $state(0)
+  const hasArchivedSelection = $derived((selectedRulesets ?? []).some((reference) =>
+    promptRulesetQuery.data.some((ruleset) => ruleset.id === reference.id && ruleset.status === PromptRulesetStatus.Archived)))
+  // Calculated virtual row extent lets short ruleset collections size the dialog to their content.
+  let rulesetTreeContentHeightPx = $state(0)
 
-  // Library currently supplying the instruction set collections.
+  // Library currently supplying the ruleset collections.
   const selectedLibrary = $derived(
     libraryQuery.data.find((library) => library.id === libraryId) ?? null
   )
@@ -145,28 +145,28 @@
   const categoryById = $derived.by(() =>
     Object.fromEntries(categoryQuery.data.map((category) => [category.id, category]))
   )
-  // Titles for instruction sets that can actually wrap prompt text.
-  const instructionSetTitleById = $derived.by(() =>
+  // Titles for rulesets that can actually wrap prompt text.
+  const rulesetTitleById = $derived.by(() =>
     Object.fromEntries(
-      promptInstructionSetQuery.data.flatMap((instructionSet) =>
-        instructionSet.status !== PromptInstructionSetStatus.Archived && instructionSet.loadingState === 'full' && hasPromptTextToken(instructionSet.instructionSetText)
-          ? [[instructionSet.id, getPromptDisplayTitle(instructionSet)] as const]
+      promptRulesetQuery.data.flatMap((ruleset) =>
+        ruleset.status !== PromptRulesetStatus.Archived && ruleset.loadingState === 'full' && hasPromptTextToken(ruleset.rulesetText)
+          ? [[ruleset.id, getPromptDisplayTitle(ruleset)] as const]
           : []
       )
     )
   )
-  // Recursive usable-instruction-set totals drive both collection visibility and header summaries.
-  const availableInstructionSetCountByCollectionId = $derived.by(() => {
+  // Recursive usable-ruleset totals drive both collection visibility and header summaries.
+  const availableRulesetCountByCollectionId = $derived.by(() => {
     const counts: Record<string, number> = {}
 
-    const countAvailableInstructionSets = (collection: PromptCollection): number => {
+    const countAvailableRulesets = (collection: PromptCollection): number => {
       if (counts[collection.id] !== undefined) return counts[collection.id]
 
       const count = getMarkdownContentCategoryOrder(collection).categories
         .flatMap((group) => group.entries)
         .reduce(
           (total, entry) =>
-            total + (entry.kind === 'instructionSet' && instructionSetTitleById[entry.id] ? 1 : 0),
+            total + (entry.kind === 'ruleset' && rulesetTitleById[entry.id] ? 1 : 0),
           0
         )
       counts[collection.id] = count
@@ -174,50 +174,50 @@
     }
 
     for (const collection of promptCollectionQuery.data) {
-      if (collection.kind === 'instructionSet') countAvailableInstructionSets(collection)
+      if (collection.kind === 'ruleset') countAvailableRulesets(collection)
     }
     return counts
   })
-  // instruction set collections with usable descendants retain library ordering.
-  const instructionSetCollections = $derived.by(() =>
+  // ruleset collections with usable descendants retain library ordering.
+  const rulesetCollections = $derived.by(() =>
     (selectedLibrary ? getLibraryCollectionEntries(selectedLibrary) : []).flatMap((entry) => {
       const collection = promptCollectionById[entry.id]
-      return collection?.kind === 'instructionSet' && availableInstructionSetCountByCollectionId[collection.id] > 0
+      return collection?.kind === 'ruleset' && availableRulesetCountByCollectionId[collection.id] > 0
         ? [collection]
         : []
     })
   )
   // Dialog icon matches the editor button that opened it.
-  const dialogIcon = $derived(mode === 'copy-with-instruction-set' ? CopyLayersIcon : Layers)
+  const dialogIcon = $derived(mode === 'copy-with-ruleset' ? CopyLayersIcon : Layers)
   // Title used for display and the accessible dialog name.
-  const dialogTitle = $derived(mode === 'copy-with-instruction-set' ? 'Copy with Instruction Set' : 'Set Instructions')
+  const dialogTitle = $derived(mode === 'copy-with-ruleset' ? 'Copy with Ruleset' : 'Set Ruleset')
   // Subtitle explains whether selection is staged or immediate.
   const dialogSubtitle = $derived(
-    mode === 'copy-with-instruction-set'
-      ? `Click an instruction set to set it and copy this ${itemLabel}.`
-      : `Choose one instruction set, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
+    mode === 'copy-with-ruleset'
+      ? `Click a ruleset to set it and copy this ${itemLabel}.`
+      : `Choose one ruleset, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
   )
-  // Shared row control switches from single-choice markers to copy glyphs in Copy with Instruction Set.
-  const selectionControl = $derived(mode === 'copy-with-instruction-set' ? 'copy' : 'radio')
+  // Shared row control switches from single-choice markers to copy glyphs in Copy with Ruleset.
+  const selectionControl = $derived(mode === 'copy-with-ruleset' ? 'copy' : 'radio')
 
-  // Keeps only the first occurrence of each currently available instruction set ID.
-  const normalizeInstructionSetIds = (instructionSetIds: Iterable<string>): string[] => {
+  // Keeps only the first occurrence of each currently available ruleset ID.
+  const normalizeRulesetIds = (rulesetIds: Iterable<string>): string[] => {
     const normalizedIds: string[] = []
     const seenIds = new SvelteSet<string>()
-    for (const instructionSetId of instructionSetIds) {
-      if (seenIds.has(instructionSetId) || !instructionSetTitleById[instructionSetId]) continue
-      seenIds.add(instructionSetId)
-      normalizedIds.push(instructionSetId)
+    for (const rulesetId of rulesetIds) {
+      if (seenIds.has(rulesetId) || !rulesetTitleById[rulesetId]) continue
+      seenIds.add(rulesetId)
+      normalizedIds.push(rulesetId)
     }
     return normalizedIds
   }
 
-  // Staged selection projected against the instruction sets currently available in the instruction set collections.
-  const normalizedStagedInstructionSetIds = $derived(normalizeInstructionSetIds(stagedInstructionSetIds))
-  // The no-instruction-set row is the active choice only while setting an instruction set with nothing staged.
-  const isNoInstructionSetActive = $derived(
-    mode === 'set-instruction-set' &&
-      normalizedStagedInstructionSetIds.length === 0 &&
+  // Staged selection projected against the rulesets currently available in the ruleset collections.
+  const normalizedStagedRulesetIds = $derived(normalizeRulesetIds(stagedRulesetIds))
+  // The no-ruleset row is the active choice only while setting a ruleset with nothing staged.
+  const isNoRulesetActive = $derived(
+    mode === 'set-ruleset' &&
+      normalizedStagedRulesetIds.length === 0 &&
       (!hasArchivedSelection || selectionChanged)
   )
 
@@ -226,9 +226,9 @@
     if (open && !wasOpen) {
       collapsedCategoryIds.clear()
       selectionChanged = false
-      stagedInstructionSetIds =
-        mode === 'set-instruction-set' && !hasArchivedSelection
-          ? normalizeInstructionSetIds((selectedInstructionSets ?? []).map((instructionSet) => instructionSet.id)).slice(
+      stagedRulesetIds =
+        mode === 'set-ruleset' && !hasArchivedSelection
+          ? normalizeRulesetIds((selectedRulesets ?? []).map((ruleset) => ruleset.id)).slice(
               0,
               1
             )
@@ -237,52 +237,52 @@
     wasOpen = open
   })
 
-  // Reports whether one instruction set category is expanded.
-  /** Returns whether an instruction set category is expanded. */
+  // Reports whether one ruleset category is expanded.
+  /** Returns whether a ruleset category is expanded. */
   const getCategoryExpanded = (categoryId: string): boolean =>
     !collapsedCategoryIds.has(categoryId)
 
   // Updates local expansion without changing prompt-tree persistence.
-  /** Updates instruction set category expansion without affecting prompt collections. */
+  /** Updates ruleset category expansion without affecting prompt collections. */
   const handleCategoryExpandedChange = (categoryId: string, isExpanded: boolean): void => {
     if (isExpanded) collapsedCategoryIds.delete(categoryId)
     else collapsedCategoryIds.add(categoryId)
   }
 
-  // Filters one category group to usable instruction set drafts.
+  // Filters one category group to usable ruleset drafts.
   const getAvailableEntries = (collection: PromptCollection, categoryId: string | null) =>
     getMarkdownContentCategoryOrder(collection).categories
       .find((group) => group.categoryId === categoryId)
       ?.entries.filter(
-        (entry) => entry.kind === 'instructionSet' && Boolean(instructionSetTitleById[entry.id])
+        (entry) => entry.kind === 'ruleset' && Boolean(rulesetTitleById[entry.id])
       ) ?? []
 
-  /** Copies with the chosen instruction set, or no instruction sets, and closes the selector. */
-  const handleSelectAndCopy = (instructionSetId: string | null): void => {
-    void onselectandcopy(instructionSetId === null ? null : [{ id: instructionSetId }])
+  /** Copies with the chosen ruleset, or no rulesets, and closes the selector. */
+  const handleSelectAndCopy = (rulesetId: string | null): void => {
+    void onselectandcopy(rulesetId === null ? null : [{ id: rulesetId }])
     open = false
   }
 
-  // Copies with the clicked instruction set immediately or replaces the staged single selection.
-  const handleInstructionSetSelect = (instructionSetId: string): void => {
-    if (mode === 'copy-with-instruction-set') {
-      handleSelectAndCopy(instructionSetId)
+  // Copies with the clicked ruleset immediately or replaces the staged single selection.
+  const handleRulesetSelect = (rulesetId: string): void => {
+    if (mode === 'copy-with-ruleset') {
+      handleSelectAndCopy(rulesetId)
       return
     }
 
     selectionChanged = true
-    stagedInstructionSetIds = [instructionSetId]
+    stagedRulesetIds = [rulesetId]
   }
 
-  // Selects the explicit no-instruction-set option, copying immediately only in Copy with Instruction Set.
-  const handleNoInstructionSetSelect = (): void => {
-    if (mode === 'copy-with-instruction-set') {
+  // Selects the explicit no-ruleset option, copying immediately only in Copy with Ruleset.
+  const handleNoRulesetSelect = (): void => {
+    if (mode === 'copy-with-ruleset') {
       handleSelectAndCopy(null)
       return
     }
 
     selectionChanged = true
-    stagedInstructionSetIds = []
+    stagedRulesetIds = []
   }
 
   // Persists the normalized staged selection and closes the full dialog.
@@ -291,32 +291,32 @@
       open = false
       return
     }
-    const instructionSets = normalizedStagedInstructionSetIds.map((id) => ({ id }))
-    void onselect(instructionSets.length > 0 ? instructionSets : null)
+    const rulesets = normalizedStagedRulesetIds.map((id) => ({ id }))
+    void onselect(rulesets.length > 0 ? rulesets : null)
     open = false
   }
 
   /** Copies with the staged choice, or the unchanged hidden archived selection, and closes the full dialog. */
   const handleConfirmAndCopy = (): void => {
     if (hasArchivedSelection && !selectionChanged) {
-      void onselectandcopy(selectedInstructionSets ?? null)
+      void onselectandcopy(selectedRulesets ?? null)
       open = false
       return
     }
-    handleSelectAndCopy(normalizedStagedInstructionSetIds[0] ?? null)
+    handleSelectAndCopy(normalizedStagedRulesetIds[0] ?? null)
   }
 
   // Complete virtual row stream including card headers, bordered gutters, and footer caps.
-  const virtualItems = $derived.by((): VirtualWindowItem<InstructionSetDialogRow>[] => {
-    const items: VirtualWindowItem<InstructionSetDialogRow>[] = []
+  const virtualItems = $derived.by((): VirtualWindowItem<RulesetDialogRow>[] => {
+    const items: VirtualWindowItem<RulesetDialogRow>[] = []
 
-    for (const collection of instructionSetCollections) {
+    for (const collection of rulesetCollections) {
       items.push({
         id: `${collection.id}:header`,
         row: {
           kind: 'base-collection-header',
           collection: collection,
-          instructionSetCount: availableInstructionSetCountByCollectionId[collection.id]
+          rulesetCount: availableRulesetCountByCollectionId[collection.id]
         }
       })
       items.push({
@@ -327,11 +327,11 @@
       const uncategorizedEntries = getAvailableEntries(collection, null)
       for (const [entryIndex, entry] of uncategorizedEntries.entries()) {
         items.push({
-          id: `${collection.id}:instructionSet:${entry.id}`,
+          id: `${collection.id}:ruleset:${entry.id}`,
           row: {
-            kind: 'instructionSet',
+            kind: 'ruleset',
             collectionId: collection.id,
-            instructionSetId: entry.id,
+            rulesetId: entry.id,
             indentCount: 0,
             isLastRow: entryIndex === uncategorizedEntries.length - 1
           }
@@ -358,11 +358,11 @@
         if (!isExpanded) continue
         for (const [entryIndex, entry] of categoryEntries.entries()) {
           items.push({
-            id: `${category.id}:instructionSet:${entry.id}`,
+            id: `${category.id}:ruleset:${entry.id}`,
             row: {
-              kind: 'instructionSet',
+              kind: 'ruleset',
               collectionId: collection.id,
-              instructionSetId: entry.id,
+              rulesetId: entry.id,
               indentCount: 1,
               isLastRow: entryIndex === categoryEntries.length - 1
             }
@@ -380,7 +380,7 @@
   })
 
   // Fixed-height registry lets all base-collection structure participate in virtualization.
-  const rowRegistry = defineVirtualWindowRowRegistry<InstructionSetDialogRow>({
+  const rowRegistry = defineVirtualWindowRowRegistry<RulesetDialogRow>({
     'base-collection-header': {
       estimateHeight: () => 51,
       snippet: baseCollectionHeaderRow
@@ -393,9 +393,9 @@
       estimateHeight: () => 32,
       snippet: categoryRow
     },
-    instructionSet: {
+    ruleset: {
       estimateHeight: () => 32,
-      snippet: instructionSetRow
+      snippet: rulesetRow
     },
     'base-collection-footer': {
       estimateHeight: () => 18,
@@ -406,68 +406,68 @@
 
 <Dialog
   bind:open
-  class="promptInstructionSetSelectionDialog w-full max-w-[580px]"
+  class="promptRulesetSelectionDialog w-full max-w-[580px]"
   icon={dialogIcon}
   title={dialogTitle}
   subtitle={dialogSubtitle}
-  submitText="Set Instructions"
+  submitText="Set Ruleset"
   submitIcon={Check}
-  submitTestId="prompt-instruction-set-confirm-button"
-  showSubmitButton={mode === 'set-instruction-set'}
+  submitTestId="prompt-ruleset-confirm-button"
+  showSubmitButton={mode === 'set-ruleset'}
   onsubmit={handleConfirm}
 >
   {#snippet secondaryActions()}
-    {#if mode === 'set-instruction-set'}
+    {#if mode === 'set-ruleset'}
       <Button
         icon={Copy}
-        text="Set Instructions and Copy"
-        testId="prompt-instruction-set-confirm-and-copy-button"
+        text="Set Ruleset and Copy"
+        testId="prompt-ruleset-confirm-and-copy-button"
         onclick={handleConfirmAndCopy}
       />
     {/if}
   {/snippet}
   <!-- Picker rows suppress native text highlighting during double-click selection. -->
-  <div class="prompt-instruction-set-selection-body select-none" data-mode={mode}>
-    <div class="prompt-instruction-set-no-instruction-set-panel">
+  <div class="prompt-ruleset-selection-body select-none" data-mode={mode}>
+    <div class="prompt-ruleset-no-ruleset-panel">
       <button
         type="button"
-        class="prompt-instruction-set-no-instruction-set-option"
-        data-row-state={isNoInstructionSetActive ? 'active' : 'idle'}
-        aria-pressed={mode === 'set-instruction-set' ? isNoInstructionSetActive : undefined}
-        data-testid="prompt-instruction-set-option-none"
-        onclick={handleNoInstructionSetSelect}
-        ondblclick={mode === 'set-instruction-set' ? () => handleSelectAndCopy(null) : undefined}
+        class="prompt-ruleset-no-ruleset-option"
+        data-row-state={isNoRulesetActive ? 'active' : 'idle'}
+        aria-pressed={mode === 'set-ruleset' ? isNoRulesetActive : undefined}
+        data-testid="prompt-ruleset-option-none"
+        onclick={handleNoRulesetSelect}
+        ondblclick={mode === 'set-ruleset' ? () => handleSelectAndCopy(null) : undefined}
       >
-        <IconCell icon={Ban} variant="standard" class="prompt-instruction-set-no-instruction-set-icon" />
-        <span class="prompt-instruction-set-no-instruction-set-copy">
-          <strong class="text-sm font-semibold">{NO_INSTRUCTION_SET_LABEL}</strong>
+        <IconCell icon={Ban} variant="standard" class="prompt-ruleset-no-ruleset-icon" />
+        <span class="prompt-ruleset-no-ruleset-copy">
+          <strong class="text-sm font-semibold">{NO_RULESET_LABEL}</strong>
           <small class="text-xs">Use the {itemLabel} exactly as written</small>
         </span>
         <SelectionIndicator
           control={selectionControl}
-          checked={isNoInstructionSetActive}
-          class="prompt-instruction-set-no-instruction-set-control"
+          checked={isNoRulesetActive}
+          class="prompt-ruleset-no-ruleset-control"
         />
       </button>
     </div>
 
-    <div class="prompt-instruction-set-tree-label">
-      <span class="text-base">Instruction Set Collections</span>
+    <div class="prompt-ruleset-tree-label">
+      <span class="text-base">Ruleset Collections</span>
     </div>
     <Separator class="mb-2" />
 
     <div
-      class="prompt-instruction-set-selection-tree sidebarPromptTree"
-      style={`--instruction-set-tree-content-height:${instructionSetTreeContentHeightPx}px;`}
+      class="prompt-ruleset-selection-tree sidebarPromptTree"
+      style={`--ruleset-tree-content-height:${rulesetTreeContentHeightPx}px;`}
     >
       <SvelteVirtualWindow
         items={virtualItems}
         {rowRegistry}
-        bind:contentHeightPx={instructionSetTreeContentHeightPx}
+        bind:contentHeightPx={rulesetTreeContentHeightPx}
         leftScrollPaddingPx={0}
         rightScrollPaddingPx={4}
-        testId="prompt-instruction-set-selection-tree"
-        spacerTestId="prompt-instruction-set-selection-tree-spacer"
+        testId="prompt-ruleset-selection-tree"
+        spacerTestId="prompt-ruleset-selection-tree-spacer"
       />
     </div>
   </div>
@@ -475,27 +475,27 @@
 
 {#snippet baseCollectionHeaderRow({ row }: BaseCollectionHeaderRowProps)}
   <div
-    class="prompt-instruction-set-base-collection-header"
-    data-testid={`prompt-instruction-set-base-collection-header-${row.collection.id}`}
+    class="prompt-ruleset-base-collection-header"
+    data-testid={`prompt-ruleset-base-collection-header-${row.collection.id}`}
   >
-    <IconCell icon={FolderOpen} variant="standard" class="prompt-instruction-set-base-collection-icon" />
-    <span class="prompt-instruction-set-base-collection-copy">
-      <span class="prompt-instruction-set-base-collection-name truncate text-sm">{row.collection.displayName}</span>
-      <span class="prompt-instruction-set-base-collection-count text-xs">{row.instructionSetCount} {row.instructionSetCount === 1 ? 'instruction set' : 'instruction sets'}</span>
+    <IconCell icon={FolderOpen} variant="standard" class="prompt-ruleset-base-collection-icon" />
+    <span class="prompt-ruleset-base-collection-copy">
+      <span class="prompt-ruleset-base-collection-name truncate text-sm">{row.collection.displayName}</span>
+      <span class="prompt-ruleset-base-collection-count text-xs">{row.rulesetCount} {row.rulesetCount === 1 ? 'ruleset' : 'rulesets'}</span>
     </span>
   </div>
 {/snippet}
 
 {#snippet baseCollectionHeaderSpacerRow({ row }: BaseCollectionHeaderSpacerRowProps)}
   <div
-    class="prompt-instruction-set-base-collection-header-spacer"
-    data-testid={`prompt-instruction-set-base-collection-header-spacer-${row.collectionId}`}
+    class="prompt-ruleset-base-collection-header-spacer"
+    data-testid={`prompt-ruleset-base-collection-header-spacer-${row.collectionId}`}
     aria-hidden="true"
   ></div>
 {/snippet}
 
 {#snippet categoryRow({ row }: CategoryRowProps)}
-  <div class="prompt-instruction-set-base-collection-content-row">
+  <div class="prompt-ruleset-base-collection-content-row">
     <PromptTreeCategoryRow
       category={row.category}
       isActive={false}
@@ -512,21 +512,21 @@
   </div>
 {/snippet}
 
-{#snippet instructionSetRow({ row }: InstructionSetRowProps)}
-  <div class="prompt-instruction-set-base-collection-content-row">
+{#snippet rulesetRow({ row }: RulesetRowProps)}
+  <div class="prompt-ruleset-base-collection-content-row">
     <PromptTreePromptRow
       collectionId={row.collectionId}
-      promptId={row.instructionSetId}
-      promptTitle={instructionSetTitleById[row.instructionSetId]!}
-      isActive={mode === 'set-instruction-set' && normalizedStagedInstructionSetIds.includes(row.instructionSetId)}
+      promptId={row.rulesetId}
+      promptTitle={rulesetTitleById[row.rulesetId]!}
+      isActive={mode === 'set-ruleset' && normalizedStagedRulesetIds.includes(row.rulesetId)}
       isDragging={false}
       isPromptDragActive={false}
       indentCount={row.indentCount}
       isLastRow={row.isLastRow}
       {selectionControl}
-      onPromptSelect={(_collectionId, instructionSetId) => handleInstructionSetSelect(instructionSetId)}
-      onPromptDoubleClick={mode === 'set-instruction-set'
-        ? (_collectionId, instructionSetId) => handleSelectAndCopy(instructionSetId)
+      onPromptSelect={(_collectionId, rulesetId) => handleRulesetSelect(rulesetId)}
+      onPromptDoubleClick={mode === 'set-ruleset'
+        ? (_collectionId, rulesetId) => handleSelectAndCopy(rulesetId)
         : undefined}
     />
   </div>
@@ -534,38 +534,38 @@
 
 {#snippet baseCollectionFooterRow({ row }: BaseCollectionFooterRowProps)}
   <div
-    class="prompt-instruction-set-base-collection-footer"
-    data-testid={`prompt-instruction-set-base-collection-footer-${row.collectionId}`}
+    class="prompt-ruleset-base-collection-footer"
+    data-testid={`prompt-ruleset-base-collection-footer-${row.collectionId}`}
     aria-hidden="true"
   ></div>
 {/snippet}
 
 <style>
-  :global(.promptInstructionSetSelectionDialog) {
+  :global(.promptRulesetSelectionDialog) {
     min-height: 0;
   }
 
-  .prompt-instruction-set-selection-body {
+  .prompt-ruleset-selection-body {
     min-width: 0;
     padding-top: 14px;
   }
 
-  /* Copy with Instruction Set options set and copy immediately, so the dialog keeps the pointer there; Set Instructions options use
+  /* Copy with Ruleset options set and copy immediately, so the dialog keeps the pointer there; Set Ruleset options use
      the arrow because choosing the selected option again does nothing. */
-  .prompt-instruction-set-selection-body[data-mode='copy-with-instruction-set']
+  .prompt-ruleset-selection-body[data-mode='copy-with-ruleset']
     :is(
-      .prompt-instruction-set-no-instruction-set-option,
+      .prompt-ruleset-no-ruleset-option,
       :global(.sidebarPromptTreeSettingsButton),
       :global(.sidebarPromptTreeToggleButton)
     ) {
     cursor: pointer;
   }
 
-  .prompt-instruction-set-no-instruction-set-panel {
+  .prompt-ruleset-no-ruleset-panel {
     margin-bottom: 15px;
   }
 
-  .prompt-instruction-set-no-instruction-set-option {
+  .prompt-ruleset-no-ruleset-option {
     align-items: center;
     border: 1px solid var(--ui-neutral-normal-border);
     border-radius: var(--cthulhu-ui-radius-control);
@@ -582,59 +582,59 @@
     width: 100%;
   }
 
-  .prompt-instruction-set-no-instruction-set-option:hover {
+  .prompt-ruleset-no-ruleset-option:hover {
     background: var(--ui-neutral-subtle-action-hover-fill);
     color: var(--ui-normal-text);
   }
 
   /* Choosing the selected option again does nothing, so it keeps the brighter accent fill while hovered. */
-  .prompt-instruction-set-no-instruction-set-option[data-row-state='active'] {
+  .prompt-ruleset-no-ruleset-option[data-row-state='active'] {
     background: var(--ui-accent-action-hover-fill);
     border-color: var(--ui-accent-muted-border);
     color: var(--ui-normal-text);
   }
 
-  .prompt-instruction-set-no-instruction-set-option :global(.prompt-instruction-set-no-instruction-set-icon) {
+  .prompt-ruleset-no-ruleset-option :global(.prompt-ruleset-no-ruleset-icon) {
     color: var(--ui-normal-text);
   }
 
-  .prompt-instruction-set-no-instruction-set-copy {
+  .prompt-ruleset-no-ruleset-copy {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  .prompt-instruction-set-no-instruction-set-copy strong {
+  .prompt-ruleset-no-ruleset-copy strong {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-instruction-set-no-instruction-set-copy small {
+  .prompt-ruleset-no-ruleset-copy small {
     color: var(--ui-muted-text);
   }
 
-  .prompt-instruction-set-tree-label {
+  .prompt-ruleset-tree-label {
     align-items: flex-end;
     display: flex;
     justify-content: space-between;
     padding: 0 3px 8px;
   }
 
-  .prompt-instruction-set-tree-label > span:first-child {
+  .prompt-ruleset-tree-label > span:first-child {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-instruction-set-tree-label span:last-child:not(:first-child) {
+  .prompt-ruleset-tree-label span:last-child:not(:first-child) {
     color: var(--ui-muted-text);
   }
 
-  .prompt-instruction-set-selection-tree {
-    height: min(var(--instruction-set-tree-content-height), 470px, calc(100vh - 295px));
+  .prompt-ruleset-selection-tree {
+    height: min(var(--ruleset-tree-content-height), 470px, calc(100vh - 295px));
     width: 100%;
   }
 
-  .prompt-instruction-set-base-collection-header {
+  .prompt-ruleset-base-collection-header {
     align-items: center;
     background: var(--ui-card-normal-surface);
     border: 1px solid var(--ui-card-nested-border);
@@ -646,39 +646,39 @@
     padding: 7px 12px;
   }
 
-  .prompt-instruction-set-base-collection-copy {
+  .prompt-ruleset-base-collection-copy {
     display: grid;
     flex: 1 1 auto;
     gap: 1px;
     min-width: 0;
   }
 
-  .prompt-instruction-set-base-collection-name {
+  .prompt-ruleset-base-collection-name {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-instruction-set-base-collection-count {
+  .prompt-ruleset-base-collection-count {
     color: var(--ui-muted-text);
   }
 
-  .prompt-instruction-set-base-collection-header-spacer,
-  .prompt-instruction-set-base-collection-content-row {
+  .prompt-ruleset-base-collection-header-spacer,
+  .prompt-ruleset-base-collection-content-row {
     background: var(--ui-card-solid-surface);
     border-left: 1px solid var(--ui-card-nested-border);
     border-right: 1px solid var(--ui-card-nested-border);
   }
 
-  .prompt-instruction-set-base-collection-header-spacer {
+  .prompt-ruleset-base-collection-header-spacer {
     height: 6px;
   }
 
-  .prompt-instruction-set-base-collection-content-row {
+  .prompt-ruleset-base-collection-content-row {
     height: 32px;
     padding-inline: 5px;
   }
 
-  .prompt-instruction-set-base-collection-footer {
+  .prompt-ruleset-base-collection-footer {
     background: var(--ui-card-solid-surface);
     border: 1px solid var(--ui-card-nested-border);
     border-radius: 0 0 var(--cthulhu-ui-radius-card) var(--cthulhu-ui-radius-card);

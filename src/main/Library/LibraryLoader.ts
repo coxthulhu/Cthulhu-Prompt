@@ -18,11 +18,11 @@ import {
   buildNoteSnapshot,
   buildCategorySnapshot,
   buildPromptCollectionSnapshot,
-  buildPromptInstructionSetSnapshot,
+  buildPromptRulesetSnapshot,
   buildLibrarySnapshot,
   getLoadedCategoryEntries,
   getLoadedPromptEntries,
-  getLoadedPromptInstructionSetEntries
+  getLoadedPromptRulesetEntries
 } from '../Data/DataSnapshotHelpers'
 
 type LibraryLoadPayload = Omit<
@@ -42,12 +42,12 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
   const prompts: LibraryLoadPayload['prompts'] = []
   /** Full note records are available before any editor mounts. */
   const notes: LibraryLoadPayload['notes'] = []
-  const promptInstructionSets: LibraryLoadPayload['promptInstructionSets'] = []
+  const promptRulesets: LibraryLoadPayload['promptRulesets'] = []
   const librarySnapshot = buildLibrarySnapshot(libraryEntry)
   /** Every collection ID traversed while building the library payload, in project order. */
   const loadedPromptCollectionIds = getLibraryCollectionEntries(librarySnapshot.data).map((entry) => entry.id)
   const loadedPromptIds: string[] = []
-  const loadedPromptInstructionSetIds: string[] = []
+  const loadedPromptRulesetIds: string[] = []
 
   for (const promptCollectionId of loadedPromptCollectionIds) {
     const promptCollectionEntry = data.promptCollection.committedStore.getEntry(promptCollectionId)
@@ -73,12 +73,12 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
       categories.push(buildCategorySnapshot(categoryEntry))
     }
 
-    if (promptCollectionSnapshot.data.kind === 'instructionSet') {
-      /** Instruction Set IDs in their category-view order. */
-      const instructionSetIds = getMarkdownContentIds(promptCollectionSnapshot.data, 'instructionSet')
-      for (const instructionSetEntry of getLoadedPromptInstructionSetEntries(instructionSetIds)) {
-        loadedPromptInstructionSetIds.push(instructionSetEntry.committed.id)
-        promptInstructionSets.push(buildPromptInstructionSetSnapshot(instructionSetEntry))
+    if (promptCollectionSnapshot.data.kind === 'ruleset') {
+      /** Ruleset IDs in their category-view order. */
+      const rulesetIds = getMarkdownContentIds(promptCollectionSnapshot.data, 'ruleset')
+      for (const rulesetEntry of getLoadedPromptRulesetEntries(rulesetIds)) {
+        loadedPromptRulesetIds.push(rulesetEntry.committed.id)
+        promptRulesets.push(buildPromptRulesetSnapshot(rulesetEntry))
       }
       continue
     }
@@ -100,8 +100,8 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
           ...(promptEntry.committed.category !== undefined
             ? { category: promptEntry.committed.category }
             : {}),
-          ...(promptEntry.committed.instructionSets !== undefined
-            ? { instructionSets: promptEntry.committed.instructionSets }
+          ...(promptEntry.committed.rulesets !== undefined
+            ? { rulesets: promptEntry.committed.rulesets }
             : {}),
           status: promptEntry.committed.status,
           ...(isFinalPromptStatus(promptEntry.committed.status) &&
@@ -125,7 +125,7 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
   // Side effect: remove stale editor view-state rows for content no longer in the library.
   MarkdownContentUiStateDataAccess.cleanupLibraryMarkdownContentUiState(libraryId, [
     ...loadedPromptIds,
-    ...loadedPromptInstructionSetIds
+    ...loadedPromptRulesetIds
   ])
 
   const libraryUiState = await loadLibraryTabSession(requestedPath, {
@@ -151,7 +151,7 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
     notes,
     attachedNoteUiStates: await loadAttachedNoteUiStates(libraryId, [...attachedNoteIds]),
     prompts,
-    promptInstructionSets
+    promptRulesets
   }
 }
 

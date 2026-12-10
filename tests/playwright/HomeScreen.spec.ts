@@ -4,7 +4,7 @@ import { runSqlStatement, readTabSession, readLibraryCollectionOrder } from '../
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createLibraryWithCollections,
-  createLibraryWithInstructionSetCollections
+  createLibraryWithRulesetCollections
 } from '../fixtures/LibraryFixtures'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 
@@ -190,14 +190,14 @@ describe('Home Screen', () => {
             ]
           }
         ]),
-        ...createLibraryWithInstructionSetCollections(libraryPath, [
+        ...createLibraryWithRulesetCollections(libraryPath, [
           {
-            folderName: 'Instruction Sets',
-            displayName: 'Instruction Sets',
-            collectionId: 'home-instruction-set-collection',
-            instructionSets: [
-              { id: 'home-instruction-set-one', title: 'Instruction Set One', instructionSetText: 'First instruction set' },
-              { id: 'home-instruction-set-two', title: 'Instruction Set Two', instructionSetText: 'Second instruction set' }
+            folderName: 'Rulesets',
+            displayName: 'Rulesets',
+            collectionId: 'home-ruleset-collection',
+            rulesets: [
+              { id: 'home-ruleset-one', title: 'Ruleset One', rulesetText: 'First ruleset' },
+              { id: 'home-ruleset-two', title: 'Ruleset Two', rulesetText: 'Second ruleset' }
             ]
           }
         ])
@@ -305,7 +305,7 @@ describe('Home Screen', () => {
       expect(setupResult.libraryReady).toBe(true)
       /** All three collection tabs open as part of library creation. */
       const tabs = mainWindow.getByTestId('work-tab').getByRole('tab')
-      await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Instruction Sets'])
+      await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
@@ -313,7 +313,7 @@ describe('Home Screen', () => {
       // The newly created session survives a reload with the same selected collection.
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
-      await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Instruction Sets'])
+      await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
       await testHelpers.navigateToHomeScreen()
@@ -327,7 +327,7 @@ describe('Home Screen', () => {
       await tabs.nth(1).click()
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
       await mainWindow.getByTestId('work-tab-close').nth(0).press('Enter')
-      await expect(tabs).toHaveText(['My Routines', 'My Instruction Sets'])
+      await expect(tabs).toHaveText(['My Routines', 'My Rulesets'])
       await expect.poll(async () => {
         /** Observe the saved two remaining tabs before reloading the renderer. */
         const saved = (await readTabSession(electronApp, libraryId)).user
@@ -335,7 +335,7 @@ describe('Home Screen', () => {
       }).toEqual([2, true])
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
-      await expect(tabs).toHaveText(['My Routines', 'My Instruction Sets'])
+      await expect(tabs).toHaveText(['My Routines', 'My Rulesets'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
     })
@@ -395,7 +395,7 @@ describe('Home Screen', () => {
         mainWindow.locator('[data-testid="create-library-submit-button"]')
       ).toBeEnabled()
       await mainWindow.click('[data-testid="create-library-submit-button"]')
-      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Instruction Sets'])
+      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'visible',
@@ -424,7 +424,7 @@ describe('Home Screen', () => {
       expect(secondPrompt.found).toBe(true)
       expect(thirdPrompt.found).toBe(true)
 
-      const getInstructionSetLabel = (promptTitle: string): Promise<string | null> =>
+      const getRulesetLabel = (promptTitle: string): Promise<string | null> =>
         mainWindow.locator('[data-testid="prompt-title"]').evaluateAll((titleInputs, title) => {
           const titleInput = titleInputs.find(
             (element) => (element as HTMLInputElement).value === title
@@ -432,16 +432,16 @@ describe('Home Screen', () => {
           return (
             titleInput
               ?.closest('[data-testid^="prompt-editor-"]')
-              ?.querySelector('.prompt-editor-metadata-instruction-set')
+              ?.querySelector('.prompt-editor-metadata-ruleset')
               ?.textContent?.trim() ?? null
           )
         }, promptTitle)
       await expect
-        .poll(() => getInstructionSetLabel('Example: Define Example Tasks in Files'))
+        .poll(() => getRulesetLabel('Example: Define Example Tasks in Files'))
         .toBe('Example: Q&A with Implementation & Testing')
       await expect
-        .poll(() => getInstructionSetLabel('Example: Investigate Category Persistence Bug'))
-        .toBe('Example: Bug Fix Instructions')
+        .poll(() => getRulesetLabel('Example: Investigate Category Persistence Bug'))
+        .toBe('Example: Bug Fix Ruleset')
 
       const screenInfo = await testHelpers.getPromptCollectionScreenInfo()
       expect(screenInfo.promptCount).toBe(3)
@@ -492,18 +492,18 @@ describe('Home Screen', () => {
       ).toHaveText(/My Routines\s*1 Routine/)
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
-      ).toHaveText(/My Instruction Sets\s*3 Instruction Sets/)
+      ).toHaveText(/My Rulesets\s*3 Rulesets/)
       await mainWindow
         .locator('[data-testid^="new-tab-collection-"]')
         .nth(2)
         .click()
-      // The tree lists every instruction set, unlike the virtualized editors below the viewport.
+      // The tree lists every ruleset, unlike the virtualized editors below the viewport.
       await expect(
-        mainWindow.locator('[data-testid^="prompt-tree-instruction-set-prompt-"]')
+        mainWindow.locator('[data-testid^="prompt-tree-ruleset-prompt-"]')
       ).toHaveText([
-        'Example: Simple Instructions',
+        'Example: Simple Ruleset',
         'Example: Q&A with Implementation & Testing',
-        'Example: Bug Fix Instructions'
+        'Example: Bug Fix Ruleset'
       ])
       await mainWindow.getByRole('tab', { name: 'My Routines', exact: true }).click()
       await expect(mainWindow.getByTestId('prompt-title')).toHaveValue('Update the Changelog')
@@ -529,7 +529,7 @@ describe('Home Screen', () => {
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'false')
 
       await mainWindow.click('[data-testid="create-library-submit-button"]')
-      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Instruction Sets'])
+      await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {
         state: 'visible',
@@ -560,14 +560,14 @@ describe('Home Screen', () => {
       ).toHaveText(/My Routines\s*0 Routines/)
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]').nth(2)
-      ).toHaveText(/My Instruction Sets\s*0 Instruction Sets/)
+      ).toHaveText(/My Rulesets\s*0 Rulesets/)
 
       await mainWindow
         .locator('[data-testid^="new-tab-collection-"]')
         .nth(2)
         .click()
       await expect(mainWindow.locator('[data-testid="prompt-collection-header-collection"]')).toHaveText(
-        'My Instruction Sets'
+        'My Rulesets'
       )
       expect((await testHelpers.getPromptCollectionScreenInfo()).promptCount).toBe(0)
     })

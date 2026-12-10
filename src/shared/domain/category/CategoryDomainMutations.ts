@@ -315,9 +315,9 @@ const collectCategoryDeletionTargets = (
       addUniqueTarget(targets, { entityType: 'prompt', id: prompt.id })
     }
   }
-  for (const promptInstructionSet of state.getAll('promptInstructionSet')) {
-    if (promptInstructionSet.category === categoryId) {
-      addUniqueTarget(targets, { entityType: 'promptInstructionSet', id: promptInstructionSet.id })
+  for (const promptRuleset of state.getAll('promptRuleset')) {
+    if (promptRuleset.category === categoryId) {
+      addUniqueTarget(targets, { entityType: 'promptRuleset', id: promptRuleset.id })
     }
   }
   for (const note of state.getAll('note')) {
@@ -498,17 +498,17 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
       }
     })
   }
-  for (const promptInstructionSet of state.getAll('promptInstructionSet')) {
+  for (const promptRuleset of state.getAll('promptRuleset')) {
     if (
-      !promptInstructionSet.category ||
-      !deletedCategoryIds.includes(promptInstructionSet.category)
+      !promptRuleset.category ||
+      !deletedCategoryIds.includes(promptRuleset.category)
     ) {
       continue
     }
     changes.push({
       type: 'update',
-      entityType: 'promptInstructionSet',
-      id: promptInstructionSet.id,
+      entityType: 'promptRuleset',
+      id: promptRuleset.id,
       recipe: (draft) => {
         delete draft.category
         draft.modifiedAt = command.modifiedAt
@@ -614,10 +614,10 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
         }
       })
     }
-    if (target.entityType === 'promptInstructionSet') {
+    if (target.entityType === 'promptRuleset') {
       changes.push({
         type: 'update',
-        entityType: 'promptInstructionSet',
+        entityType: 'promptRuleset',
         id: target.id,
         recipe: (draft) => {
           delete draft.category
@@ -696,7 +696,7 @@ export const planMoveCategoryDomainMutation: DomainPlanner<MoveCategoryDomainCom
   ]
   if (!promptCollection) return createConflict('Category move conflict', targets)
 
-  /** Category order selected by the instruction set collection or prompt status-folder identity. */
+  /** Category order selected by the ruleset collection or prompt status-folder identity. */
   const currentCategoryOrder =
     promptCollection.kind !== 'prompt'
       ? command.statusFolderId === null

@@ -15,7 +15,7 @@ export const saveProjects = async (libraryId: string, projects: ProjectInfo[]): 
   const command: SaveProjectsCommand = { libraryId, projects: projects.map((project) => ({
     project: getProjectInfo(project),
     starterCollections: library.projects.some((existing) => existing.id === project.id) ? null : {
-      promptCollectionId: compactGuid(crypto.randomUUID()), instructionSetCollectionId: compactGuid(crypto.randomUUID()),
+      promptCollectionId: compactGuid(crypto.randomUUID()), rulesetCollectionId: compactGuid(crypto.randomUUID()),
       routineCollectionId: compactGuid(crypto.randomUUID())
     }
   })) }
@@ -23,7 +23,7 @@ export const saveProjects = async (libraryId: string, projects: ProjectInfo[]): 
     mutate: ({ collections }) => {
       for (const { starterCollections } of command.projects) {
         if (!starterCollections) continue
-        for (const id of [starterCollections.promptCollectionId, starterCollections.instructionSetCollectionId]) {
+        for (const id of [starterCollections.promptCollectionId, starterCollections.rulesetCollectionId]) {
           collections.promptCollectionClientState.insert({ id, hasLoadedInitialData: false })
         }
       }

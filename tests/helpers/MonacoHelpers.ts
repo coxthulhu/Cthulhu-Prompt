@@ -300,7 +300,7 @@ export async function setMonacoSelections(
   /** Successful registry update proves the requested selection state reached Monaco. */
   const didSetSelections = await page.evaluate(
     ({ selector, nextSelections }) => {
-      /** Owning editor row scopes registry lookup to the requested prompt or instruction set. */
+      /** Owning editor row scopes registry lookup to the requested prompt or ruleset. */
       const row = document.querySelector(selector)
       if (!row) return false
 

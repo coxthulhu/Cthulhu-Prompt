@@ -4,7 +4,7 @@ import type { Category } from '@shared/domain/category/Category'
 import type { Draft } from 'immer'
 import type { PromptPersisted, PromptSummaryData } from '@shared/domain/prompt/Prompt'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import type { PromptInstructionSetPersisted, PromptInstructionSetSummaryData } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import type { PromptRulesetPersisted, PromptRulesetSummaryData } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
 import type { Library } from '@shared/domain/library/Library'
 import type { UserPersistence } from '@shared/domain/user-persistence/UserPersistence'
@@ -25,7 +25,7 @@ export type DomainEntityMap = {
   prompt: PromptPersisted
   /** Attached and standalone note records. */
   note: Note
-  promptInstructionSet: PromptInstructionSetPersisted
+  promptRuleset: PromptRulesetPersisted
   userPersistence: UserPersistence
   /** User-specific visibility independent of note content. */
   attachedNoteUiState: AttachedNoteUiState
@@ -36,10 +36,10 @@ export type DomainEntityType = keyof DomainEntityMap
 /** Entity projections that shared planners may read in either process. */
 export type DomainPlannerEntityMap = Omit<
   DomainEntityMap,
-  'prompt' | 'promptInstructionSet'
+  'prompt' | 'promptRuleset'
 > & {
   prompt: PromptPersisted | PromptSummaryData
-  promptInstructionSet: PromptInstructionSetPersisted | PromptInstructionSetSummaryData
+  promptRuleset: PromptRulesetPersisted | PromptRulesetSummaryData
 }
 
 /** Immer recipe applied to either a renderer projection or a full main-process entity. */

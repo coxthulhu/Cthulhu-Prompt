@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_PROMPT_INSTRUCTION_SET_FALLBACK_TITLE,
+  DEFAULT_PROMPT_RULESET_FALLBACK_TITLE,
   getPromptDisplayTitle,
   resolvePromptTitleUpdate,
   resolvePromptTitleUpdateForPromptIds,
@@ -98,17 +98,17 @@ describe('prompt fallback title helpers', () => {
     ).toEqual({ title: '', fallbackTitle: 'New Task 1' })
   })
 
-  it('numbers instruction set fallback titles from New Instruction Set', () => {
+  it('numbers ruleset fallback titles from New Ruleset', () => {
     expect(
       resolvePromptTitleUpdate({
         prompts: [
-          { id: 'instruction-set-1', title: '', fallbackTitle: 'New Instruction Set' },
-          { id: 'instruction-set-2', title: '', fallbackTitle: 'New Instruction Set 1' }
+          { id: 'ruleset-1', title: '', fallbackTitle: 'New Ruleset' },
+          { id: 'ruleset-2', title: '', fallbackTitle: 'New Ruleset 1' }
         ],
-        promptId: 'instruction-set-3',
+        promptId: 'ruleset-3',
         nextTitle: '',
-        defaultFallbackTitle: DEFAULT_PROMPT_INSTRUCTION_SET_FALLBACK_TITLE
+        defaultFallbackTitle: DEFAULT_PROMPT_RULESET_FALLBACK_TITLE
       })
-    ).toEqual({ title: '', fallbackTitle: 'New Instruction Set 2' })
+    ).toEqual({ title: '', fallbackTitle: 'New Ruleset 2' })
   })
 })

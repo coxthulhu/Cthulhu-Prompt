@@ -1,10 +1,10 @@
 import { submitPacedUpdateTransactionAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
 
-/** Shared shape for prompt and instruction set client-state records. */
+/** Shared shape for prompt and ruleset client-state records. */
 type ClientStateRecord = { id: string; isEdited: boolean }
 type ContentRecord = { id: string }
 
-/** Collection adapters shared by prompt and instruction set client-state helpers. */
+/** Collection adapters shared by prompt and ruleset client-state helpers. */
 type MarkdownContentClientStateConfig<TClientState extends ClientStateRecord> = {
   authoritativeCollectionId: string
   getClientState: (contentId: string) => TClientState | undefined
@@ -16,7 +16,7 @@ type MarkdownContentClientStateConfig<TClientState extends ClientStateRecord> = 
   beforeDelete?: (contentIds: string[]) => void
 }
 
-/** Creates shared lifecycle helpers for local prompt and instruction set client state. */
+/** Creates shared lifecycle helpers for local prompt and ruleset client state. */
 export const createMarkdownContentClientState = <TClientState extends ClientStateRecord>(
   config: MarkdownContentClientStateConfig<TClientState>
 ) => {

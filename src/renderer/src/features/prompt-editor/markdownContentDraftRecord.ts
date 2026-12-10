@@ -1,9 +1,9 @@
-import { NO_INSTRUCTION_SET_LABEL, INSTRUCTION_SET_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
-import type { PromptFull, PromptInstructionSetReference } from '@shared/domain/prompt/Prompt'
-import type { PromptInstructionSetFull } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { NO_RULESET_LABEL, RULESET_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
+import type { PromptFull, PromptRulesetReference } from '@shared/domain/prompt/Prompt'
+import type { PromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { StandaloneNote } from '@shared/domain/note/Note'
 
-/** Editor view model for one full prompt, instruction set, or standalone note, shared by the collection and single-prompt screens. */
+/** Editor view model for one full prompt, ruleset, or standalone note, shared by the collection and single-prompt screens. */
 export type MarkdownContentDraftRecord = {
   id: string
   /** Marks a standalone note, whose text is its note body. */
@@ -14,25 +14,25 @@ export type MarkdownContentDraftRecord = {
   fallbackTitle: string
   modifiedAt: string
   text: string
-  instructionSets?: PromptInstructionSetReference[] | null
-  instructionSetName?: string
-  instructionSetState?: 'not-selected' | 'no-instruction-set' | 'selected'
+  rulesets?: PromptRulesetReference[] | null
+  rulesetName?: string
+  rulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
   isEdited: boolean
 }
 
-/** Projects a full prompt with its resolved instruction set label and session edit marker. */
+/** Projects a full prompt with its resolved ruleset label and session edit marker. */
 export const buildPromptDraftRecord = (
   prompt: PromptFull,
-  instructionSetTitleById: Record<string, string>,
+  rulesetTitleById: Record<string, string>,
   isEdited: boolean
 ): MarkdownContentDraftRecord => {
-  // Resolved names drive both the compact label and its additional-instruction-set count.
-  const instructionSetNames = (prompt.instructionSets ?? []).flatMap((instructionSet) => {
-    const title = instructionSetTitleById[instructionSet.id]
+  // Resolved names drive both the compact label and its additional-ruleset count.
+  const rulesetNames = (prompt.rulesets ?? []).flatMap((ruleset) => {
+    const title = rulesetTitleById[ruleset.id]
     return title === undefined ? [] : [title]
   })
-  // Missing references are skipped so the first available instruction set names the selection.
-  const instructionSetName = instructionSetNames[0]
+  // Missing references are skipped so the first available ruleset names the selection.
+  const rulesetName = rulesetNames[0]
   return {
     id: prompt.id,
     attachedNoteId: prompt.attachedNoteId,
@@ -40,21 +40,21 @@ export const buildPromptDraftRecord = (
     fallbackTitle: prompt.fallbackTitle,
     modifiedAt: prompt.modifiedAt,
     text: prompt.promptText,
-    ...(prompt.instructionSets !== undefined ? { instructionSets: prompt.instructionSets } : {}),
-    instructionSetName:
-      prompt.instructionSets === undefined
-        ? INSTRUCTION_SET_NOT_SELECTED_LABEL
-        : instructionSetName === undefined
-          ? NO_INSTRUCTION_SET_LABEL
-          : instructionSetNames.length > 1
-            ? `${instructionSetName} + ${instructionSetNames.length - 1} More`
-            : instructionSetName,
-    // Missing instruction set ids use the same indicator treatment as No Instruction Set.
-    instructionSetState:
-      prompt.instructionSets === undefined
+    ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
+    rulesetName:
+      prompt.rulesets === undefined
+        ? RULESET_NOT_SELECTED_LABEL
+        : rulesetName === undefined
+          ? NO_RULESET_LABEL
+          : rulesetNames.length > 1
+            ? `${rulesetName} + ${rulesetNames.length - 1} More`
+            : rulesetName,
+    // Missing ruleset ids use the same indicator treatment as No Ruleset.
+    rulesetState:
+      prompt.rulesets === undefined
         ? 'not-selected'
-        : instructionSetName === undefined
-          ? 'no-instruction-set'
+        : rulesetName === undefined
+          ? 'no-ruleset'
           : 'selected',
     isEdited
   }
@@ -71,16 +71,16 @@ export const buildNoteDraftRecord = (note: StandaloneNote, isEdited: boolean): M
   isEdited
 })
 
-/** Projects a full instruction set with its session edit marker. */
-export const buildInstructionSetDraftRecord = (
-  instructionSet: PromptInstructionSetFull,
+/** Projects a full ruleset with its session edit marker. */
+export const buildRulesetDraftRecord = (
+  ruleset: PromptRulesetFull,
   isEdited: boolean
 ): MarkdownContentDraftRecord => ({
-  id: instructionSet.id,
-  attachedNoteId: instructionSet.attachedNoteId,
-  title: instructionSet.title,
-  fallbackTitle: instructionSet.fallbackTitle,
-  modifiedAt: instructionSet.modifiedAt,
-  text: instructionSet.instructionSetText,
+  id: ruleset.id,
+  attachedNoteId: ruleset.attachedNoteId,
+  title: ruleset.title,
+  fallbackTitle: ruleset.fallbackTitle,
+  modifiedAt: ruleset.modifiedAt,
+  text: ruleset.rulesetText,
   isEdited
 })

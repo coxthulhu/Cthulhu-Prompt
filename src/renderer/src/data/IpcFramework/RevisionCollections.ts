@@ -6,8 +6,8 @@ import {
   createRevisionMutationRunner
 } from './RevisionMutation'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
-import { promptInstructionSetClientStateCollection } from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
+import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptRulesetClientStateCollection } from '@renderer/data/Collections/PromptRulesetClientStateCollection'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptCollectionClientStateCollection } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
@@ -33,7 +33,7 @@ const revisionCollections = {
   category: categoryCollection,
   note: notesCollection,
   prompt: promptsCollection,
-  promptInstructionSet: promptInstructionSetsCollection,
+  promptRuleset: promptRulesetsCollection,
   attachedNoteUiState: attachedNoteUiStateCollection,
   libraryUiState: libraryUiStateCollection,
 }
@@ -41,7 +41,7 @@ const revisionCollections = {
 const clientStateCollections = {
   noteClientState: noteClientStateCollection,
   promptClientState: promptClientStateCollection,
-  promptInstructionSetClientState: promptInstructionSetClientStateCollection,
+  promptRulesetClientState: promptRulesetClientStateCollection,
   promptCollectionClientState: promptCollectionClientStateCollection,
   systemSettingsClientState: systemSettingsClientStateCollection
 }

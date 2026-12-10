@@ -1,5 +1,5 @@
 import type { PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
-import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
 
 export enum PromptStatus {
   Todo = 'Todo',
@@ -10,8 +10,8 @@ export enum PromptStatus {
   Archived = 'Archived'
 }
 
-/** Status accepted by shared task/instruction set layout and movement infrastructure. */
-export type PromptContentStatus = PromptStatus | PromptInstructionSetStatus
+/** Status accepted by shared task/ruleset layout and movement infrastructure. */
+export type PromptContentStatus = PromptStatus | PromptRulesetStatus
 
 /** Stable identifier for one code-defined prompt status folder. */
 export enum PromptStatusFolderId {
@@ -115,7 +115,7 @@ export const isPromptStatus = (value: unknown): value is PromptStatus =>
 export const getPromptStatusFolderDefinition = (
   status: PromptContentStatus
 ): PromptStatusFolderDefinition => {
-  if (status === PromptInstructionSetStatus.Active) return PROMPT_STATUS_FOLDER_REGISTRY.active
+  if (status === PromptRulesetStatus.Active) return PROMPT_STATUS_FOLDER_REGISTRY.active
   /** Registry entry whose status set contains the requested status. */
   const definition = PROMPT_STATUS_FOLDERS.find((candidate) =>
     candidate.statuses.some((candidateStatus) => candidateStatus === status)
@@ -128,8 +128,8 @@ export const getPromptStatusFolderDefinition = (
 export const isFinalPromptStatus = (status: PromptContentStatus): boolean =>
   getPromptStatusFolderDefinition(status).isFinal
 
-// Ordered reference to an instruction set selected for a prompt.
-export type PromptInstructionSetReference = {
+// Ordered reference to a ruleset selected for a prompt.
+export type PromptRulesetReference = {
   id: string
 }
 
@@ -141,7 +141,7 @@ export type PromptSummary = {
   fallbackTitle: string
   modifiedAt: string
   category?: string
-  instructionSets?: PromptInstructionSetReference[] | null
+  rulesets?: PromptRulesetReference[] | null
   status: PromptContentStatus
   finalizedAt?: string
   loadingState: 'summary'
@@ -157,7 +157,7 @@ export type PromptFull = {
   category?: string
   promptText: string
   fallbackTitle: string
-  instructionSets?: PromptInstructionSetReference[] | null
+  rulesets?: PromptRulesetReference[] | null
   status: PromptContentStatus
   finalizedAt?: string
   loadingState: 'full'
@@ -177,7 +177,7 @@ export type PromptSummaryData = Pick<
   | 'fallbackTitle'
   | 'modifiedAt'
   | 'category'
-  | 'instructionSets'
+  | 'rulesets'
   | 'status'
   | 'finalizedAt'
 >
@@ -189,7 +189,7 @@ export const createPromptSummary = (prompt: PromptSummaryData): PromptSummary =>
   fallbackTitle: prompt.fallbackTitle,
   modifiedAt: prompt.modifiedAt,
   ...(prompt.category !== undefined ? { category: prompt.category } : {}),
-  ...(prompt.instructionSets !== undefined ? { instructionSets: prompt.instructionSets } : {}),
+  ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
   status: prompt.status,
   ...(isFinalPromptStatus(prompt.status) && prompt.finalizedAt
     ? { finalizedAt: prompt.finalizedAt }
@@ -206,7 +206,7 @@ export const createPromptFull = (prompt: PromptPersisted): PromptFull => ({
   ...(prompt.category !== undefined ? { category: prompt.category } : {}),
   promptText: prompt.promptText,
   fallbackTitle: prompt.fallbackTitle,
-  ...(prompt.instructionSets !== undefined ? { instructionSets: prompt.instructionSets } : {}),
+  ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
   status: prompt.status,
   ...(isFinalPromptStatus(prompt.status) && prompt.finalizedAt
     ? { finalizedAt: prompt.finalizedAt }
@@ -218,7 +218,7 @@ export const isPromptFull = (prompt: Prompt): prompt is PromptFull => {
   return prompt.loadingState === 'full'
 }
 
-/** Complete location of a prompt or instruction set; final statuses have no manual predecessor. */
+/** Complete location of a prompt or ruleset; final statuses have no manual predecessor. */
 export type PromptLocation = {
   promptCollectionId: string
   categoryId: string | null
@@ -232,14 +232,14 @@ export const getContentStatusFolderEntryStatus = (
   folderId: PromptStatusFolderId
 ): PromptContentStatus => {
   if (kind !== 'prompt') {
-    if (folderId === PromptStatusFolderId.Active) return PromptInstructionSetStatus.Active
-    if (folderId === PromptStatusFolderId.Archived) return PromptInstructionSetStatus.Archived
+    if (folderId === PromptStatusFolderId.Active) return PromptRulesetStatus.Active
+    if (folderId === PromptStatusFolderId.Archived) return PromptRulesetStatus.Archived
     throw new Error(`Unsupported ${kind} status folder: ${folderId}`)
   }
   return PROMPT_STATUS_FOLDER_REGISTRY[folderId].entryStatus
 }
 
-/** Returns workflow groups exposed by a task or instruction set collection. */
+/** Returns workflow groups exposed by a task or ruleset collection. */
 export const getContentStatusFolders = (kind: PromptCollectionKind): PromptStatusFolderDefinition[] =>
   PROMPT_STATUS_FOLDERS.filter((group) => kind === 'prompt' ||
     group.id === PromptStatusFolderId.Active || group.id === PromptStatusFolderId.Archived)

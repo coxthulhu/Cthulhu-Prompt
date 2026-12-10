@@ -1,4 +1,4 @@
-import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import { describe, expect, it } from 'vitest'
 import {
   parseCreateCategoryDomainCommand,
@@ -9,10 +9,10 @@ import {
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
   parseCreatePromptDomainCommand,
-  parseCreatePromptInstructionSetDomainCommand,
+  parseCreatePromptRulesetDomainCommand,
   parseDeleteMarkdownContentDomainCommand,
   parseUpdatePromptDomainCommand,
-  parseUpdatePromptInstructionSetDomainCommand
+  parseUpdatePromptRulesetDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import {
   parseCreatePromptCollectionDomainCommand,
@@ -60,7 +60,7 @@ describe('domain mutation command validation', () => {
   it('accepts root and markdown deletion commands and rejects legacy entity payloads', () => {
     /** Valid root deletion command carrying only library ownership intent. */
     const rootCommand = { libraryId: 'library', promptCollectionId: 'root' }
-    /** Valid prompt or instruction set deletion command carrying its exact owner. */
+    /** Valid prompt or ruleset deletion command carrying its exact owner. */
     const contentCommand = {
       libraryId: 'library',
       promptCollectionId: 'root',
@@ -157,10 +157,10 @@ describe('domain mutation command validation', () => {
     expect(parseMoveCategoryDomainCommand(moveCommand)).toEqual(moveCommand)
   })
 
-  it('accepts prompt and instruction set creation commands with exact timestamps', () => {
+  it('accepts prompt and ruleset creation commands with exact timestamps', () => {
     /** Shared valid creation timestamp. */
     const createdAt = '2026-08-30T12:00:00Z'
-    /** Valid prompt creation command with ordered instruction set references. */
+    /** Valid prompt creation command with ordered ruleset references. */
     const promptCommand = {
       statusFolderId: PromptStatusFolderId.Active,
       promptCollectionId: 'prompts',
@@ -171,30 +171,30 @@ describe('domain mutation command validation', () => {
       createdAt,
       categoryId: null,
       previousEntryId: null,
-      instructionSets: [{ id: 'instructionSet' }]
+      rulesets: [{ id: 'ruleset' }]
     }
-    /** Valid instruction set creation command without prompt-only fields. */
-    const instructionSetCommand = {
-      promptCollectionId: 'instructionSets',
-      contentId: 'instructionSet',
+    /** Valid ruleset creation command without prompt-only fields. */
+    const rulesetCommand = {
+      promptCollectionId: 'rulesets',
+      contentId: 'ruleset',
       title: '',
-      fallbackTitle: 'New Instruction Set',
-      instructionSetText: '',
+      fallbackTitle: 'New Ruleset',
+      rulesetText: '',
       createdAt,
       categoryId: null,
       previousEntryId: null
     }
     expect(parseCreatePromptDomainCommand(promptCommand)).toEqual(promptCommand)
-    expect(parseCreatePromptInstructionSetDomainCommand(instructionSetCommand)).toEqual(instructionSetCommand)
+    expect(parseCreatePromptRulesetDomainCommand(rulesetCommand)).toEqual(rulesetCommand)
     expect(parseCreatePromptDomainCommand({ ...promptCommand, createdAt: 'invalid' })).toBeNull()
-    /** Instruction set command lacking the required explicit nullable category placement. */
-    const { categoryId: _categoryId, ...instructionSetWithoutCategory } = instructionSetCommand
-    expect(parseCreatePromptInstructionSetDomainCommand(instructionSetWithoutCategory)).toBeNull()
+    /** Ruleset command lacking the required explicit nullable category placement. */
+    const { categoryId: _categoryId, ...rulesetWithoutCategory } = rulesetCommand
+    expect(parseCreatePromptRulesetDomainCommand(rulesetWithoutCategory)).toBeNull()
     expect(
-      parseCreatePromptInstructionSetDomainCommand({ ...instructionSetCommand, status: PromptStatus.Todo })
+      parseCreatePromptRulesetDomainCommand({ ...rulesetCommand, status: PromptStatus.Todo })
     ).toBeNull()
     expect(
-      parseCreatePromptDomainCommand({ ...promptCommand, instructionSets: ['instructionSet'] })
+      parseCreatePromptDomainCommand({ ...promptCommand, rulesets: ['ruleset'] })
     ).toBeNull()
   })
 
@@ -211,10 +211,10 @@ describe('domain mutation command validation', () => {
     expect(parseSetPromptLocationDomainCommand({ ...command, prompt: { id: 'legacy' } })).toBeNull()
   })
 
-  it.each([PromptInstructionSetStatus.Active, PromptInstructionSetStatus.Archived])('accepts instruction set location status %s', (status) => {
-    /** Valid instruction set location command sent through the same channel as prompts. */
+  it.each([PromptRulesetStatus.Active, PromptRulesetStatus.Archived])('accepts ruleset location status %s', (status) => {
+    /** Valid ruleset location command sent through the same channel as prompts. */
     const command = {
-      kind: 'instructionSet',
+      kind: 'ruleset',
       sourcePromptCollectionId: 'source',
       promptId: 'content',
       location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: null, status },
@@ -224,11 +224,11 @@ describe('domain mutation command validation', () => {
   })
 
   it.each([
-    ['instructionSet', PromptStatus.Todo],
-    ['instructionSet', PromptStatus.InProgress],
-    ['instructionSet', PromptStatus.Backlog],
-    ['instructionSet', PromptStatus.Completed],
-    ['prompt', PromptInstructionSetStatus.Active]
+    ['ruleset', PromptStatus.Todo],
+    ['ruleset', PromptStatus.InProgress],
+    ['ruleset', PromptStatus.Backlog],
+    ['ruleset', PromptStatus.Completed],
+    ['prompt', PromptRulesetStatus.Active]
   ])('rejects %s location status %s', (kind, status) => {
     expect(parseSetPromptLocationDomainCommand({
       kind,
@@ -239,34 +239,34 @@ describe('domain mutation command validation', () => {
     })).toBeNull()
   })
 
-  it('accepts exact prompt and instruction set update commands', () => {
-    /** Valid prompt replacement command with explicit instruction set selection. */
+  it('accepts exact prompt and ruleset update commands', () => {
+    /** Valid prompt replacement command with explicit ruleset selection. */
     const promptCommand = {
       contentId: 'prompt',
       title: 'Prompt',
       fallbackTitle: '',
       modifiedAt: '2026-08-30T12:00:00Z',
       promptText: 'Updated prompt.',
-      instructionSets: [{ id: 'instructionSet' }]
+      rulesets: [{ id: 'ruleset' }]
     }
-    /** Valid instruction set replacement command without prompt-only fields. */
-    const instructionSetCommand = {
-      contentId: 'instructionSet',
-      title: 'Instruction Set',
+    /** Valid ruleset replacement command without prompt-only fields. */
+    const rulesetCommand = {
+      contentId: 'ruleset',
+      title: 'Ruleset',
       fallbackTitle: '',
       modifiedAt: '2026-08-30T12:00:00Z',
-      instructionSetText: 'Updated instruction set.'
+      rulesetText: 'Updated ruleset.'
     }
     expect(parseUpdatePromptDomainCommand(promptCommand)).toEqual(promptCommand)
-    expect(parseUpdatePromptInstructionSetDomainCommand(instructionSetCommand)).toEqual(instructionSetCommand)
+    expect(parseUpdatePromptRulesetDomainCommand(rulesetCommand)).toEqual(rulesetCommand)
     /** Valid five-field prompt command used to expose unknown sixth-field acceptance. */
-    const { instructionSets: _instructionSets, ...promptWithoutInstructionSets } = promptCommand
+    const { rulesets: _rulesets, ...promptWithoutRulesets } = promptCommand
     expect(
-      parseUpdatePromptDomainCommand({ ...promptWithoutInstructionSets, status: PromptStatus.Todo })
+      parseUpdatePromptDomainCommand({ ...promptWithoutRulesets, status: PromptStatus.Todo })
     ).toBeNull()
     expect(
-      parseUpdatePromptInstructionSetDomainCommand({
-        ...instructionSetCommand,
+      parseUpdatePromptRulesetDomainCommand({
+        ...rulesetCommand,
         modifiedAt: '2026-08-30T12:00:00.000Z'
       })
     ).toBeNull()

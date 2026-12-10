@@ -65,11 +65,11 @@ export const createPromptEditorModelUri = (promptId: string): monaco.Uri => {
   return monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/prompts/${promptId}.md`)
 }
 
-export const createPromptInstructionSetEditorModelUri = (instructionSetId: string): monaco.Uri => {
-  return monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/instruction-sets/${instructionSetId}.md`)
+export const createPromptRulesetEditorModelUri = (rulesetId: string): monaco.Uri => {
+  return monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/rulesets/${rulesetId}.md`)
 }
 
-/** Keeps note models independent of their owning prompt or instruction set. */
+/** Keeps note models independent of their owning prompt or ruleset. */
 export const createNoteEditorModelUri = (noteId: string): monaco.Uri =>
   monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/notes/${noteId}.md`)
 

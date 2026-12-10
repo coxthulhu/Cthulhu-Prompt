@@ -1,7 +1,7 @@
 import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 
-/** Namespace identifying one prompt workflow, the status-free instruction set tree, or the settings tree. */
-export type PromptTreeTestIdGroup = `${PromptStatusFolderId}` | 'instruction-set' | 'settings'
+/** Namespace identifying one prompt workflow, the status-free ruleset tree, or the settings tree. */
+export type PromptTreeTestIdGroup = `${PromptStatusFolderId}` | 'ruleset' | 'settings'
 
 /** Minimal display identity used by category selectors. */
 type PromptTreeCategoryIdentity = { displayName: string }
@@ -26,7 +26,7 @@ export const categoryToggleTestId = (category: PromptTreeCategoryIdentity, group
 export const categoryAddToTopTestId = (category: PromptTreeCategoryIdentity, group: PromptTreeTestIdGroup): string =>
   `prompt-tree-${group}-category-add-to-top-button-${getCategoryTestKey(category)}`
 
-/** Returns a prompt or instruction set row's group-qualified identity. */
+/** Returns a prompt or ruleset row's group-qualified identity. */
 export const collectionPromptTestId = (promptId: string, group: PromptTreeTestIdGroup): string => `prompt-tree-${group}-prompt-${promptId}`
 
 /** Returns the creation button identity for an expanded empty category. */

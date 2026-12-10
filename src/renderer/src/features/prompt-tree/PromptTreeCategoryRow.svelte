@@ -25,7 +25,7 @@
 
   /** Inputs and callbacks for one category in the prompt sidebar tree. */
   type Props = {
-    /** Status or instruction set namespace used by this reusable row. */
+    /** Status or ruleset namespace used by this reusable row. */
     testIdGroup?: import('./promptTreeTestIds').PromptTreeTestIdGroup
     /** Category, or another folder-like group such as a settings section. */
     category: Pick<Category, 'id' | 'displayName'>
@@ -38,7 +38,7 @@
     endsVisibleBranch?: boolean
     showActions?: boolean
     /** Singular content label used by this category's add action. */
-    contentLabel?: 'Task' | 'Instruction Set' | 'Routine'
+    contentLabel?: 'Task' | 'Ruleset' | 'Routine'
     /** Whether the category add action is waiting for persistence. */
     isAddToTopDisabled?: boolean
     // Gives picker reuse rounded rows without changing the sidebar tree.
@@ -53,12 +53,12 @@
     openLabel?: string
     /** Adds the category settings action to the context menu when supplied. */
     onCategorySettingsOpen?: (categoryId: string) => void
-    /** Creates a prompt or instruction set at the start of this category when supplied. */
+    /** Creates a prompt or ruleset at the start of this category when supplied. */
     onCategoryAddToTop?: (categoryId: string) => void
   }
 
   let {
-    testIdGroup = 'instruction-set',
+    testIdGroup = 'ruleset',
     category,
     isActive,
     isDragging,

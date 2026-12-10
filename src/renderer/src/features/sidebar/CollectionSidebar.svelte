@@ -2,7 +2,7 @@
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
   import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
   import { findCollectionProject } from '@shared/domain/library/Project'
-  import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+  import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
   import { getPromptStatusFolderDefinition } from '@shared/domain/prompt/Prompt'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import type {
@@ -110,7 +110,7 @@
   const promptCollectionQuery = liveCollections.promptCollections
   const categoryQuery = liveCollections.categories
   const promptQuery = liveCollections.prompts
-  const promptInstructionSetQuery = liveCollections.promptInstructionSets
+  const promptRulesetQuery = liveCollections.promptRulesets
   /** Standalone notes count toward their status groups. */
   const noteQuery = liveCollections.notes
 
@@ -177,11 +177,11 @@
   )
   /** The selected collection determines the sidebar icon, names, and visible status groups. */
   const collectionKind = $derived(screenCollection?.kind ?? 'prompt')
-  /** Selects instruction set records only for instruction set collections. */
-  const isInstructionSetCollection = $derived(collectionKind === 'instructionSet')
+  /** Selects ruleset records only for ruleset collections. */
+  const isRulesetCollection = $derived(collectionKind === 'ruleset')
   /** Exact group counts shown in the accordion headers, including standalone notes. */
   const selectedPromptStatusCounts = $derived(getPromptStatusGroupCounts(screenCollection, [
-    ...(isInstructionSetCollection ? promptInstructionSetQuery.data.map((instructionSet) => ({ ...instructionSet, status: instructionSet.status ?? PromptInstructionSetStatus.Active })) : promptQuery.data),
+    ...(isRulesetCollection ? promptRulesetQuery.data.map((ruleset) => ({ ...ruleset, status: ruleset.status ?? PromptRulesetStatus.Active })) : promptQuery.data),
     ...noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [note] : [])
   ]))
   /** Category workflows are always present; finalized groups follow their toggles. */
@@ -318,7 +318,7 @@
     const draggedEntry = promptEntryDragState.draggedEntry
     return {
       collectionId: screenCollectionId,
-      // The drag location already resolves prompt and instruction set categories, including retained final ones.
+      // The drag location already resolves prompt and ruleset categories, including retained final ones.
       categoryId: draggedEntry?.kind === 'content' ? draggedEntry.location.categoryId : null,
       targetEntryId: null,
       position: 'before',

@@ -17,7 +17,7 @@ import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { setSelectedLibraryId } from '@renderer/app/librarySelection.svelte.ts'
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
-import { promptInstructionSetClientStateCollection } from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
+import { promptRulesetClientStateCollection } from '@renderer/data/Collections/PromptRulesetClientStateCollection'
 import { promptCollectionClientStateCollection } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
 import { clearLibraryData } from '@renderer/data/UiState/library/clearLibraryData'
 import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
@@ -77,9 +77,9 @@ export const deletePromptCollection = async (
   const promptClientStateIds = [...graph.contentIds.prompt].filter((id) =>
     promptClientStateCollection.has(id)
   )
-  /** Loaded instruction set client-state IDs removed alongside authoritative collection ownership. */
-  const instructionSetClientStateIds = [...graph.contentIds.instructionSet].filter((id) =>
-    promptInstructionSetClientStateCollection.has(id)
+  /** Loaded ruleset client-state IDs removed alongside authoritative collection ownership. */
+  const rulesetClientStateIds = [...graph.contentIds.ruleset].filter((id) =>
+    promptRulesetClientStateCollection.has(id)
   )
   /** Loaded collection client-state ID removed after the collection mutation succeeds. */
   const hasPromptCollectionClientState = promptCollectionClientStateCollection.has(promptCollectionId)
@@ -96,8 +96,8 @@ export const deletePromptCollection = async (
         if (promptClientStateIds.length > 0) {
           collections.promptClientState.delete(promptClientStateIds)
         }
-        if (instructionSetClientStateIds.length > 0) {
-          collections.promptInstructionSetClientState.delete(instructionSetClientStateIds)
+        if (rulesetClientStateIds.length > 0) {
+          collections.promptRulesetClientState.delete(rulesetClientStateIds)
         }
         if (hasPromptCollectionClientState) {
           collections.promptCollectionClientState.delete(promptCollectionId)

@@ -17,7 +17,7 @@ import { librariesDirectory } from './LibraryDirectory'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
 
 /** Domain entities with independently editable records in a library file. */
-export type ContentKind = 'promptCollection' | 'category' | 'prompt' | 'promptInstructionSet' | 'note'
+export type ContentKind = 'promptCollection' | 'category' | 'prompt' | 'promptRuleset' | 'note'
 
 /** Parsed library content ready for a single database transaction. */
 export interface LibraryContents {
@@ -27,19 +27,19 @@ export interface LibraryContents {
   promptCollection: DomainEntityMap['promptCollection'][]
   category: DomainEntityMap['category'][]
   prompt: DomainEntityMap['prompt'][]
-  promptInstructionSet: DomainEntityMap['promptInstructionSet'][]
+  promptRuleset: DomainEntityMap['promptRuleset'][]
   note: DomainEntityMap['note'][]
 }
 
 /** Kinds stored independently from the project membership and identity tables. */
-export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptInstructionSet', 'note']
+export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptRuleset', 'note']
 
-/** Version 8 renames prompt templates and their stored fields to instruction sets. */
-const libraryDatabaseVersion = 8
+/** Version 9 renames instruction sets, which were templates before version 8, and their stored fields to rulesets. */
+const libraryDatabaseVersion = 9
 
 /** Initial records for a new library. */
 export const emptyContents = (id: string, name: string): LibraryContents => ({
-  id, name, projects: [], promptCollection: [], category: [], prompt: [], promptInstructionSet: [], note: []
+  id, name, projects: [], promptCollection: [], category: [], prompt: [], promptRuleset: [], note: []
 })
 
 /** The native database lives on the real filesystem, including in isolated Playwright profiles. */
@@ -78,9 +78,9 @@ export const listLibraries = (): LibraryListEntry[] =>
 /** Pins the current library, then orders the rest by most recent open and name. */
 export const listLibraryPickerEntries = (): LibraryPickerEntry[] =>
   readLibraryCatalog((db, entry) => {
-    /** Indexed record counts include tasks, routines and instruction sets in every status; unopened pre-version-8 files use 'promptTemplate'. */
+    /** Indexed record counts include tasks, routines and rulesets in every status; unopened older files use their legacy ruleset kinds. */
     const counts = db.prepare(`SELECT
-      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptInstructionSet', 'promptTemplate')) AS promptCount,
+      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptRuleset', 'promptInstructionSet', 'promptTemplate')) AS promptCount,
       (SELECT COUNT(*) FROM records WHERE kind = 'promptCollection') AS collectionCount,
       (SELECT COUNT(*) FROM projects) AS projectCount`).get() as Pick<LibraryPickerEntry, 'promptCount' | 'collectionCount' | 'projectCount'>
     return {
@@ -170,8 +170,8 @@ export const attachLibrary = (path: string): { id: string; name: string } => {
   const version = Number(db.pragma('content.user_version', { simple: true }))
   if (version < 2 || version > libraryDatabaseVersion) throw new Error('Unsupported library database version')
   if (version < libraryDatabaseVersion) SqliteDataAccess.runTransaction(() => {
-    // Older upgrades derive entry kinds from the collection kind, so the instruction set names must exist first.
-    if (version < 8) upgradeInstructionSetTerminology(db)
+    // Older upgrades derive entry kinds from the collection kind, so the ruleset names must exist first.
+    if (version < 9) upgradeRulesetTerminology(db, version < 8 ? legacyTemplateNames : legacyInstructionSetNames)
     if (version < 4) upgradeFinalizedEntries(db)
     if (version === 2) upgradeTaskNames(db)
     if (version < 5) db.exec("UPDATE content.projects SET data = json_remove(data, '$.abbreviation') WHERE json_type(data, '$.abbreviation') IS NOT NULL")
@@ -286,7 +286,7 @@ const availableStarterSuffix = (db: Database.Database, projectId: string, folder
 /** Version 2 and 3 files kept notes and prompt-like entries in separate final-folder lists. */
 type LegacyFinalFolder = { promptIds: string[]; noteIds: string[] }
 
-/** Seeds the tie order with existing tasks, routines, or instruction sets followed by existing notes. */
+/** Seeds the tie order with existing tasks, routines, or rulesets followed by existing notes. */
 const upgradeFinalizedEntries = (db: Database.Database): void => {
   /** Only the two final folders of each collection need a replacement. */
   const collections = db.prepare(`SELECT id, json_extract(data, '$.kind') AS kind,
@@ -313,29 +313,42 @@ const upgradeFinalizedEntries = (db: Database.Database): void => {
   }
 }
 
-/** Renames stored template kinds and fields, untitled template defaults, and the template starter collection to instruction sets. */
-const upgradeInstructionSetTerminology = (db: Database.Database): void => {
+/** Stored ruleset names before version 8, when rulesets were templates. */
+const legacyTemplateNames = {
+  kind: 'promptTemplate', text: 'templateText', references: 'templates', collectionKind: 'template',
+  untitled: 'New Template', starter: 'My Templates'
+}
+
+/** Stored ruleset names in version 8, when rulesets were instruction sets. */
+const legacyInstructionSetNames: typeof legacyTemplateNames = {
+  kind: 'promptInstructionSet', text: 'instructionSetText', references: 'instructionSets', collectionKind: 'instructionSet',
+  untitled: 'New Instruction Set', starter: 'My Instruction Sets'
+}
+
+/** Renames one earlier version's stored kinds and fields, untitled defaults, and starter collection to rulesets. */
+const upgradeRulesetTerminology = (db: Database.Database, legacy: typeof legacyTemplateNames): void => {
   // SQLite writes minified JSON, so the collection kind and every entry reference match the replaced text exactly.
-  db.exec(`UPDATE content.records SET kind = 'promptInstructionSet',
-      data = json_set(json_remove(data, '$.templateText'), '$.instructionSetText', json_extract(data, '$.templateText'))
-    WHERE kind = 'promptTemplate';
-    UPDATE content.records SET data = json_set(data, '$.fallbackTitle', 'New Instruction Set' || substr(json_extract(data, '$.fallbackTitle'), 13))
-    WHERE kind = 'promptInstructionSet' AND (json_extract(data, '$.fallbackTitle') = 'New Template'
-      OR json_extract(data, '$.fallbackTitle') GLOB 'New Template [1-9]*');
-    UPDATE content.records SET data = json_set(json_remove(data, '$.templates'), '$.instructionSets', data -> '$.templates')
-    WHERE kind = 'prompt' AND json_type(data, '$.templates') IS NOT NULL;
-    UPDATE content.records SET data = replace(data, '"kind":"template"', '"kind":"instructionSet"') WHERE kind = 'promptCollection';`)
-  /** Instruction set collections still using the original starter name, with their owning project. */
+  db.exec(`UPDATE content.records SET kind = 'promptRuleset',
+      data = json_set(json_remove(data, '$.${legacy.text}'), '$.rulesetText', json_extract(data, '$.${legacy.text}'))
+    WHERE kind = '${legacy.kind}';
+    UPDATE content.records SET data = json_set(data, '$.fallbackTitle',
+      'New Ruleset' || substr(json_extract(data, '$.fallbackTitle'), ${legacy.untitled.length + 1}))
+    WHERE kind = 'promptRuleset' AND (json_extract(data, '$.fallbackTitle') = '${legacy.untitled}'
+      OR json_extract(data, '$.fallbackTitle') GLOB '${legacy.untitled} [1-9]*');
+    UPDATE content.records SET data = json_set(json_remove(data, '$.${legacy.references}'), '$.rulesets', data -> '$.${legacy.references}')
+    WHERE kind = 'prompt' AND json_type(data, '$.${legacy.references}') IS NOT NULL;
+    UPDATE content.records SET data = replace(data, '"kind":"${legacy.collectionKind}"', '"kind":"ruleset"') WHERE kind = 'promptCollection';`)
+  /** Ruleset collections still using the earlier starter name, with their owning project. */
   const starters = db.prepare(`SELECT id, project_id AS projectId FROM content.records JOIN content.project_collections ON collection_id = id
-    WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'instructionSet' AND json_extract(data, '$.displayName') = 'My Templates'`)
-    .all() as { id: string; projectId: string }[]
+    WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'ruleset' AND json_extract(data, '$.displayName') = ?`)
+    .all(legacy.starter) as { id: string; projectId: string }[]
   /** Only the naming fields change, so the collection keeps its identity, membership and tabs. */
   const rename = db.prepare(`UPDATE content.records SET data = json_set(data, '$.displayName', ?, '$.folderName', ?)
     WHERE kind = 'promptCollection' AND id = ?`)
   for (const starter of starters) {
     /** Reserve the same next suffix used for other starter collections. */
-    const suffix = availableStarterSuffix(db, starter.projectId, 'myinstructionsets', starter.id)
-    rename.run('My Instruction Sets' + suffix, 'MyInstructionSets' + suffix.trim(), starter.id)
+    const suffix = availableStarterSuffix(db, starter.projectId, 'myrulesets', starter.id)
+    rename.run('My Rulesets' + suffix, 'MyRulesets' + suffix.trim(), starter.id)
   }
 }
 

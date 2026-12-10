@@ -26,7 +26,7 @@ const mockMainData = vi.hoisted(() => {
     category: new Map<string, Entry>(),
     prompt: new Map<string, Entry>(),
     note: new Map<string, Entry>(),
-    promptInstructionSet: new Map<string, Entry>(),
+    promptRuleset: new Map<string, Entry>(),
     attachedNoteUiState: new Map<string, Entry>()
   }
   /** Creates committed reads required by the generic main framework. */
@@ -42,7 +42,7 @@ const mockMainData = vi.hoisted(() => {
     category: { committedStore: createStore('category'), targetPolicy: 'requirePresent' },
     prompt: { committedStore: createStore('prompt'), targetPolicy: 'requirePresent' },
     note: { committedStore: createStore('note'), targetPolicy: 'requirePresent' },
-    promptInstructionSet: { committedStore: createStore('promptInstructionSet'), targetPolicy: 'requirePresent' },
+    promptRuleset: { committedStore: createStore('promptRuleset'), targetPolicy: 'requirePresent' },
     attachedNoteUiState: {
       committedStore: createStore('attachedNoteUiState'),
       targetPolicy: 'deleteIfPresent'
@@ -101,7 +101,7 @@ vi.mock('../../src/main/Data/DataSnapshotHelpers', () => ({
     revision: entry.revision,
     data: entry.committed
   }),
-  buildPromptInstructionSetSnapshot: (entry: MockSnapshotEntry) => ({
+  buildPromptRulesetSnapshot: (entry: MockSnapshotEntry) => ({
     id: entry.committed.id,
     revision: entry.revision,
     data: entry.committed

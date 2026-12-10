@@ -334,7 +334,7 @@ describe('Backlog prompts', () => {
     await expect(mainWindow.locator('[data-testid="prompt-tree-backlog-category-toggle-button-newcategory"]')).toBeVisible()
   })
 
-  test('uses dropdown and quick-button ordering while retaining Backlog instruction set selection and creation', async ({ testSetup, electronApp }) => {
+  test('uses dropdown and quick-button ordering while retaining Backlog ruleset selection and creation', async ({ testSetup, electronApp }) => {
     testSetup.setLibraryFixtures(createBacklogLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Window and navigation helpers for real editor transitions. */
@@ -357,17 +357,17 @@ describe('Backlog prompts', () => {
     await expect.poll(() => readEntries(electronApp, 'Backlog')).toEqual(['second', 'first'])
     await expect.poll(() => readEntries(electronApp, 'Active')).toEqual(['third'])
     await selectGroup(mainWindow, 'backlog')
-    /** Backlog copies without an instruction set until Set Instructions makes an instruction set decision. */
+    /** Backlog copies without a ruleset until Set Ruleset makes a ruleset decision. */
     const secondEditor = mainWindow.locator(promptEditorSelector('second'))
-    await expect(secondEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy without Instruction Set')
-    await expect(secondEditor.locator('[data-testid="prompt-copy-with-instruction-set-button"]')).toBeVisible()
-    await secondEditor.locator('[data-testid="prompt-instruction-set-button"]').click()
-    await mainWindow.locator('[data-testid="prompt-instruction-set-option-none"]').click()
-    await mainWindow.locator('[data-testid="prompt-instruction-set-confirm-button"]').click()
+    await expect(secondEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy without Ruleset')
+    await expect(secondEditor.locator('[data-testid="prompt-copy-with-ruleset-button"]')).toBeVisible()
+    await secondEditor.locator('[data-testid="prompt-ruleset-button"]').click()
+    await mainWindow.locator('[data-testid="prompt-ruleset-option-none"]').click()
+    await mainWindow.locator('[data-testid="prompt-ruleset-confirm-button"]').click()
     await expect(secondEditor.locator('[data-testid="prompt-status-pill"]')).toHaveText('Backlog')
     await expect(secondEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy Task')
     await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'second')))
-      .toMatchObject({ status: 'Backlog', category: 'alpha', instructionSets: null })
+      .toMatchObject({ status: 'Backlog', category: 'alpha', rulesets: null })
     /** Right-hand quick action inserts at the top of its Active category. */
     const todoButton = secondEditor.locator('[data-testid="prompt-todo-button"]')
     /** Selector geometry verifies the quick action is on its right edge. */

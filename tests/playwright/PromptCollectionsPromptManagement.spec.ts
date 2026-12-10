@@ -1133,7 +1133,7 @@ describe('Prompt collection prompt management', () => {
               id: 'copy-source',
               title: 'Copy Source',
               promptText: 'Source prompt',
-              instructionSets: null
+              rulesets: null
             }
           ]
         }
@@ -1172,14 +1172,14 @@ describe('Prompt collection prompt management', () => {
     const promptText = 'Copy line 1\nCopy line 2\nCopy line 3'
     await replacePromptText(mainWindow, newPromptId!, promptText)
 
-    const copyWithInstructionSetButton = mainWindow.locator(
-      `${promptEditorSelector(newPromptId!)} [data-testid="prompt-copy-with-instruction-set-button"]`
+    const copyWithRulesetButton = mainWindow.locator(
+      `${promptEditorSelector(newPromptId!)} [data-testid="prompt-copy-with-ruleset-button"]`
     )
-    await copyWithInstructionSetButton.scrollIntoViewIfNeeded()
-    await copyWithInstructionSetButton.click()
+    await copyWithRulesetButton.scrollIntoViewIfNeeded()
+    await copyWithRulesetButton.click()
     await mainWindow
-      .getByRole('dialog', { name: 'Copy with Instruction Set' })
-      .locator('[data-testid="prompt-instruction-set-option-none"]')
+      .getByRole('dialog', { name: 'Copy with Ruleset' })
+      .locator('[data-testid="prompt-ruleset-option-none"]')
       .click()
 
     // Normalize clipboard line endings so the assertion stays stable on Windows.

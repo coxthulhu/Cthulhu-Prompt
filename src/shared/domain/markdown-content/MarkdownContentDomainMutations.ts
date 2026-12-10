@@ -1,6 +1,6 @@
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { removeContentFromTabSession } from '@shared/domain/ui-state/TabSession'
-import { PromptInstructionSetStatus } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import { deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
 import type {
   DomainChange,
@@ -16,7 +16,7 @@ import {
   placeMarkdownContentInCategoryOrder
 } from '@shared/domain/markdown-content/MarkdownContent'
 import { parseIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
-import { promptEntryRef, promptInstructionSetEntryRef, removeEntry } from '@shared/domain/OrderContainer'
+import { promptEntryRef, promptRulesetEntryRef, removeEntry } from '@shared/domain/OrderContainer'
 import {
   getContentStatusFolderEntryStatus,
   getPromptStatusFolderDefinition,
@@ -25,7 +25,7 @@ import {
   type PromptContentStatus,
   PromptStatusFolderId,
   type PromptPersisted,
-  type PromptInstructionSetReference
+  type PromptRulesetReference
 } from '@shared/domain/prompt/Prompt'
 import {
   collectionItemLabel,
@@ -34,10 +34,10 @@ import {
   type PromptCollectionContentKind
 } from '@shared/domain/prompt-collection/PromptCollection'
 import {
-  DEFAULT_PROMPT_INSTRUCTION_SET_FALLBACK_TITLE,
+  DEFAULT_PROMPT_RULESET_FALLBACK_TITLE,
   resolvePromptTitleUpdateForPromptIds
 } from '@shared/domain/prompt/promptFallbackTitle'
-import type { PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
 
 /** Renderer-authored command for creating one prompt at an exact collection position. */
 export type CreatePromptDomainCommand = {
@@ -51,29 +51,29 @@ export type CreatePromptDomainCommand = {
   createdAt: string
   categoryId: string | null
   previousEntryId: string | null
-  instructionSets?: PromptInstructionSetReference[] | null
+  rulesets?: PromptRulesetReference[] | null
 }
 
-/** Renderer-authored command for creating one instruction set at an exact collection position. */
-export type CreatePromptInstructionSetDomainCommand = {
+/** Renderer-authored command for creating one ruleset at an exact collection position. */
+export type CreatePromptRulesetDomainCommand = {
   promptCollectionId: string
   contentId: string
   title: string
   fallbackTitle: string
-  instructionSetText: string
+  rulesetText: string
   createdAt: string
   categoryId: string | null
   previousEntryId: string | null
 }
 
-/** Renderer-authored command for deleting one prompt or instruction set and its editor state. */
+/** Renderer-authored command for deleting one prompt or ruleset and its editor state. */
 export type DeleteMarkdownContentDomainCommand = {
   libraryId: string
   promptCollectionId: string
   contentId: string
 }
 
-/** Strict runtime parser for prompt or instruction set deletion commands. */
+/** Strict runtime parser for prompt or ruleset deletion commands. */
 export const parseDeleteMarkdownContentDomainCommand = (
   value: unknown
 ): DeleteMarkdownContentDomainCommand | null => {
@@ -98,26 +98,26 @@ export type UpdatePromptDomainCommand = {
   fallbackTitle: string
   modifiedAt: string
   promptText: string
-  instructionSets?: PromptInstructionSetReference[] | null
+  rulesets?: PromptRulesetReference[] | null
 }
 
-/** Renderer-authored command for replacing editable instruction set fields. */
-export type UpdatePromptInstructionSetDomainCommand = {
+/** Renderer-authored command for replacing editable ruleset fields. */
+export type UpdatePromptRulesetDomainCommand = {
   contentId: string
   title: string
   fallbackTitle: string
   modifiedAt: string
-  instructionSetText: string
+  rulesetText: string
 }
 
-/** Parses one ordered instruction set reference array. */
-const parsePromptInstructionSetReferences = (
+/** Parses one ordered ruleset reference array. */
+const parsePromptRulesetReferences = (
   value: unknown
-): PromptInstructionSetReference[] | null | undefined => {
+): PromptRulesetReference[] | null | undefined => {
   if (value === undefined || value === null) return value
   if (!Array.isArray(value)) return undefined
-  /** Strict instruction set references parsed from the command candidate. */
-  const references: PromptInstructionSetReference[] = []
+  /** Strict ruleset references parsed from the command candidate. */
+  const references: PromptRulesetReference[] = []
   for (const candidate of value) {
     if (
       typeof candidate !== 'object' ||
@@ -140,10 +140,10 @@ export const parseCreatePromptDomainCommand = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
-  /** Optional instruction set references parsed separately to retain undefined versus null. */
-  const instructionSets = parsePromptInstructionSetReferences(record.instructionSets)
-  /** Whether an invalid present instruction sets value collapsed to undefined. */
-  const hasInvalidInstructionSets = 'instructionSets' in record && record.instructionSets !== undefined && instructionSets === undefined
+  /** Optional ruleset references parsed separately to retain undefined versus null. */
+  const rulesets = parsePromptRulesetReferences(record.rulesets)
+  /** Whether an invalid present rulesets value collapsed to undefined. */
+  const hasInvalidRulesets = 'rulesets' in record && record.rulesets !== undefined && rulesets === undefined
   /** Whether the command contains a field outside the exact prompt creation contract. */
   const hasUnknownField = Object.keys(record).some(
     (key) =>
@@ -156,7 +156,7 @@ export const parseCreatePromptDomainCommand = (
         'createdAt',
         'categoryId',
         'previousEntryId',
-        'instructionSets',
+        'rulesets',
         'statusFolderId'
       ].includes(key)
   )
@@ -173,7 +173,7 @@ export const parseCreatePromptDomainCommand = (
     parseIsoSecondTimestamp(record.createdAt) === null ||
     (record.categoryId !== null && typeof record.categoryId !== 'string') ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string') ||
-    hasInvalidInstructionSets
+    hasInvalidRulesets
   ) {
     return null
   }
@@ -187,14 +187,14 @@ export const parseCreatePromptDomainCommand = (
     categoryId: record.categoryId,
     previousEntryId: record.previousEntryId,
     statusFolderId: record.statusFolderId,
-    ...(instructionSets !== undefined ? { instructionSets } : {})
+    ...(rulesets !== undefined ? { rulesets } : {})
   }
 }
 
-/** Strict runtime parser for instruction set creation commands. */
-export const parseCreatePromptInstructionSetDomainCommand = (
+/** Strict runtime parser for ruleset creation commands. */
+export const parseCreatePromptRulesetDomainCommand = (
   value: unknown
-): CreatePromptInstructionSetDomainCommand | null => {
+): CreatePromptRulesetDomainCommand | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
@@ -204,7 +204,7 @@ export const parseCreatePromptInstructionSetDomainCommand = (
     typeof record.contentId !== 'string' ||
     typeof record.title !== 'string' ||
     typeof record.fallbackTitle !== 'string' ||
-    typeof record.instructionSetText !== 'string' ||
+    typeof record.rulesetText !== 'string' ||
     parseIsoSecondTimestamp(record.createdAt) === null ||
     (record.categoryId !== null && typeof record.categoryId !== 'string') ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string')
@@ -216,7 +216,7 @@ export const parseCreatePromptInstructionSetDomainCommand = (
     contentId: record.contentId,
     title: record.title,
     fallbackTitle: record.fallbackTitle,
-    instructionSetText: record.instructionSetText,
+    rulesetText: record.rulesetText,
     createdAt: record.createdAt as string,
     categoryId: record.categoryId,
     previousEntryId: record.previousEntryId
@@ -230,10 +230,10 @@ export const parseUpdatePromptDomainCommand = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
-  /** Optional instruction set references retaining undefined versus explicit null. */
-  const instructionSets = parsePromptInstructionSetReferences(record.instructionSets)
-  /** Whether a present instruction sets field failed strict reference parsing. */
-  const hasInvalidInstructionSets = 'instructionSets' in record && instructionSets === undefined
+  /** Optional ruleset references retaining undefined versus explicit null. */
+  const rulesets = parsePromptRulesetReferences(record.rulesets)
+  /** Whether a present rulesets field failed strict reference parsing. */
+  const hasInvalidRulesets = 'rulesets' in record && rulesets === undefined
   /** Whether the command contains a field outside the exact prompt update contract. */
   const hasUnknownField = Object.keys(record).some(
     (key) =>
@@ -243,7 +243,7 @@ export const parseUpdatePromptDomainCommand = (
         'fallbackTitle',
         'modifiedAt',
         'promptText',
-        'instructionSets'
+        'rulesets'
       ].includes(key)
   )
   if (
@@ -254,7 +254,7 @@ export const parseUpdatePromptDomainCommand = (
     typeof record.fallbackTitle !== 'string' ||
     parseIsoSecondTimestamp(record.modifiedAt) === null ||
     typeof record.promptText !== 'string' ||
-    hasInvalidInstructionSets
+    hasInvalidRulesets
   ) {
     return null
   }
@@ -264,14 +264,14 @@ export const parseUpdatePromptDomainCommand = (
     fallbackTitle: record.fallbackTitle,
     modifiedAt: record.modifiedAt as string,
     promptText: record.promptText,
-    ...(instructionSets !== undefined ? { instructionSets } : {})
+    ...(rulesets !== undefined ? { rulesets } : {})
   }
 }
 
-/** Strict runtime parser for instruction set update commands. */
-export const parseUpdatePromptInstructionSetDomainCommand = (
+/** Strict runtime parser for ruleset update commands. */
+export const parseUpdatePromptRulesetDomainCommand = (
   value: unknown
-): UpdatePromptInstructionSetDomainCommand | null => {
+): UpdatePromptRulesetDomainCommand | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
@@ -281,7 +281,7 @@ export const parseUpdatePromptInstructionSetDomainCommand = (
     typeof record.title !== 'string' ||
     typeof record.fallbackTitle !== 'string' ||
     parseIsoSecondTimestamp(record.modifiedAt) === null ||
-    typeof record.instructionSetText !== 'string'
+    typeof record.rulesetText !== 'string'
   ) {
     return null
   }
@@ -290,7 +290,7 @@ export const parseUpdatePromptInstructionSetDomainCommand = (
     title: record.title,
     fallbackTitle: record.fallbackTitle,
     modifiedAt: record.modifiedAt as string,
-    instructionSetText: record.instructionSetText
+    rulesetText: record.rulesetText
   }
 }
 
@@ -308,7 +308,7 @@ export const planCreatePromptDomainMutation: DomainPlanner<CreatePromptDomainCom
     { entityType: 'promptCollection', id: command.promptCollectionId },
     { entityType: 'prompt', id: command.contentId }
   ]
-  if (!promptCollection || promptCollection.kind === 'instructionSet' || existingPrompt ||
+  if (!promptCollection || promptCollection.kind === 'ruleset' || existingPrompt ||
     (promptCollection.kind === 'routine' && command.statusFolderId !== PromptStatusFolderId.Active)) {
     return createConflict('Prompt creation conflict', targets)
   }
@@ -333,7 +333,7 @@ export const planCreatePromptDomainMutation: DomainPlanner<CreatePromptDomainCom
     createdAt: command.createdAt,
     modifiedAt: command.createdAt,
     promptText: command.promptText,
-    ...(command.instructionSets !== undefined || promptCollection.kind === 'routine' ? { instructionSets: command.instructionSets ?? null } : {}),
+    ...(command.rulesets !== undefined || promptCollection.kind === 'routine' ? { rulesets: command.rulesets ?? null } : {}),
     status: getContentStatusFolderEntryStatus(promptCollection.kind, command.statusFolderId)
   }
 
@@ -373,48 +373,48 @@ export const planCreatePromptDomainMutation: DomainPlanner<CreatePromptDomainCom
   }
 }
 
-/** Plans creation of one instruction set and its synchronized collection entry. */
-export const planCreatePromptInstructionSetDomainMutation: DomainPlanner<
-  CreatePromptInstructionSetDomainCommand
+/** Plans creation of one ruleset and its synchronized collection entry. */
+export const planCreatePromptRulesetDomainMutation: DomainPlanner<
+  CreatePromptRulesetDomainCommand
 > = (state, command) => {
-  /** Instruction set collection that will own the new content. */
+  /** Ruleset collection that will own the new content. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
-  /** Existing entity occupying the requested stable instruction set ID. */
-  const existingInstructionSet = state.get('promptInstructionSet', command.contentId)
-  /** Collection and instruction set targets returned for creation conflicts. */
+  /** Existing entity occupying the requested stable ruleset ID. */
+  const existingRuleset = state.get('promptRuleset', command.contentId)
+  /** Collection and ruleset targets returned for creation conflicts. */
   const targets: DomainTarget[] = [
     { entityType: 'promptCollection', id: command.promptCollectionId },
-    { entityType: 'promptInstructionSet', id: command.contentId }
+    { entityType: 'promptRuleset', id: command.contentId }
   ]
-  if (!promptCollection || promptCollection.kind !== 'instructionSet' || existingInstructionSet) {
-    return createConflict('Instruction set creation conflict', targets)
+  if (!promptCollection || promptCollection.kind !== 'ruleset' || existingRuleset) {
+    return createConflict('Ruleset creation conflict', targets)
   }
 
-  /** Collision-free title fields for the new instruction set. */
+  /** Collision-free title fields for the new ruleset. */
   const titleFields = resolvePromptTitleUpdateForPromptIds({
-    promptIds: getOrderedMarkdownContentIds(promptCollection, 'instructionSet'),
-    lookupPrompt: (instructionSetId) => state.get('promptInstructionSet', instructionSetId),
+    promptIds: getOrderedMarkdownContentIds(promptCollection, 'ruleset'),
+    lookupPrompt: (rulesetId) => state.get('promptRuleset', rulesetId),
     promptId: command.contentId,
     currentFallbackTitle: command.fallbackTitle,
     nextTitle: command.title,
-    defaultFallbackTitle: DEFAULT_PROMPT_INSTRUCTION_SET_FALLBACK_TITLE
+    defaultFallbackTitle: DEFAULT_PROMPT_RULESET_FALLBACK_TITLE
   })
-  /** Initial instruction set data before category placement synchronization. */
-  const instructionSet: PromptInstructionSetPersisted = {
+  /** Initial ruleset data before category placement synchronization. */
+  const ruleset: PromptRulesetPersisted = {
     id: command.contentId,
     ...titleFields,
     createdAt: command.createdAt,
     modifiedAt: command.createdAt,
-    instructionSetText: command.instructionSetText,
-    status: PromptInstructionSetStatus.Active
+    rulesetText: command.rulesetText,
+    status: PromptRulesetStatus.Active
   }
 
   try {
-    /** Validated instruction set data and category order for the requested placement. */
+    /** Validated ruleset data and category order for the requested placement. */
     const placement = placeMarkdownContentInCategoryOrder(
       promptCollection.statusFolders.active.categoryOrder,
-      instructionSet,
-      promptInstructionSetEntryRef(command.contentId),
+      ruleset,
+      promptRulesetEntryRef(command.contentId),
       command.categoryId,
       command.previousEntryId
     )
@@ -424,18 +424,18 @@ export const planCreatePromptInstructionSetDomainMutation: DomainPlanner<
         entityType: 'promptCollection',
         id: command.promptCollectionId,
         recipe: (draft) => {
-          if (draft.kind === 'instructionSet') draft.statusFolders.active.categoryOrder = placement.categoryOrder
+          if (draft.kind === 'ruleset') draft.statusFolders.active.categoryOrder = placement.categoryOrder
         }
       },
       {
         type: 'insert',
-        entityType: 'promptInstructionSet',
+        entityType: 'promptRuleset',
         id: command.contentId,
         data: placement.content
       }
     ]
   } catch {
-    return createConflict('Instruction set creation conflict', targets)
+    return createConflict('Ruleset creation conflict', targets)
   }
 }
 
@@ -446,12 +446,12 @@ const createConflict = (reason: string, targets: DomainTarget[]): DomainMutation
   targets
 })
 
-/** Returns the ordered reference corresponding to a prompt or instruction set channel. */
+/** Returns the ordered reference corresponding to a prompt or ruleset channel. */
 const createContentEntryRef = (
   kind: PromptCollectionContentKind,
   contentId: string
 ): CollectionContentEntry =>
-  kind === 'prompt' ? promptEntryRef(contentId) : promptInstructionSetEntryRef(contentId)
+  kind === 'prompt' ? promptEntryRef(contentId) : promptRulesetEntryRef(contentId)
 
 /** Summary-compatible markdown fields required by the shared movement planner. */
 type MarkdownContentDomainProjection = {
@@ -465,7 +465,7 @@ type MarkdownContentDomainProjection = {
   status?: PromptContentStatus
 }
 
-/** Reads one prompt or instruction set projection from shared domain state. */
+/** Reads one prompt or ruleset projection from shared domain state. */
 const getMarkdownContent = (
   state: DomainState,
   kind: PromptCollectionContentKind,
@@ -473,9 +473,9 @@ const getMarkdownContent = (
 ): MarkdownContentDomainProjection | undefined =>
   kind === 'prompt'
     ? state.get('prompt', contentId)
-    : state.get('promptInstructionSet', contentId)
+    : state.get('promptRuleset', contentId)
 
-/** Finds the collection that owns one prompt or instruction set. */
+/** Finds the collection that owns one prompt or ruleset. */
 const findMarkdownContentOwner = (
   state: DomainState,
   kind: PromptCollectionContentKind,
@@ -488,13 +488,13 @@ const findMarkdownContentOwner = (
         getMarkdownContentIds(collection, kind).includes(contentId)
     )
 
-/** Creates a prompt- or instruction-set-specific shared deletion planner. */
+/** Creates a prompt- or ruleset-specific shared deletion planner. */
 const createDeletePlanner = (
   kind: PromptCollectionContentKind
 ): DomainPlanner<DeleteMarkdownContentDomainCommand> => (state, command) => {
   /** Requested collection that should own the deleted content. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
-  /** Requested prompt or instruction set projection. */
+  /** Requested prompt or ruleset projection. */
   const content = getMarkdownContent(state, kind, command.contentId)
   /** Library expected to own the requested collection. */
   const library = state
@@ -508,7 +508,7 @@ const createDeletePlanner = (
   const targets: DomainTarget[] = [
     { entityType: 'promptCollection', id: command.promptCollectionId },
     {
-      entityType: kind === 'prompt' ? 'prompt' : 'promptInstructionSet',
+      entityType: kind === 'prompt' ? 'prompt' : 'promptRuleset',
       id: command.contentId
     }
   ]
@@ -548,7 +548,7 @@ const createDeletePlanner = (
     ] : []),
     {
       type: 'delete',
-      entityType: kind === 'prompt' ? 'prompt' : 'promptInstructionSet',
+      entityType: kind === 'prompt' ? 'prompt' : 'promptRuleset',
       id: command.contentId
     } as DomainChange
   ]
@@ -557,8 +557,8 @@ const createDeletePlanner = (
 /** Plans prompt deletion and optional editor UI-state cleanup. */
 export const planPromptDelete = createDeletePlanner('prompt')
 
-/** Plans instruction set deletion and optional editor UI-state cleanup. */
-export const planPromptInstructionSetDelete = createDeletePlanner('instructionSet')
+/** Plans ruleset deletion and optional editor UI-state cleanup. */
+export const planPromptRulesetDelete = createDeletePlanner('ruleset')
 
 /** Plans one complete editable prompt replacement. */
 export const planPromptUpdate: DomainPlanner<UpdatePromptDomainCommand> = (
@@ -595,52 +595,52 @@ export const planPromptUpdate: DomainPlanner<UpdatePromptDomainCommand> = (
           modifiedAt: command.modifiedAt,
           promptText: command.promptText
         })
-        if (command.instructionSets === undefined) delete draft.instructionSets
-        else draft.instructionSets = command.instructionSets
+        if (command.rulesets === undefined) delete draft.rulesets
+        else draft.rulesets = command.rulesets
       }
     }
   ]
 }
 
-/** Plans one complete editable instruction set replacement. */
-export const planPromptInstructionSetUpdate: DomainPlanner<UpdatePromptInstructionSetDomainCommand> = (
+/** Plans one complete editable ruleset replacement. */
+export const planPromptRulesetUpdate: DomainPlanner<UpdatePromptRulesetDomainCommand> = (
   state,
   command
 ) => {
-  /** Instruction set selected by the update command. */
-  const instructionSet = state.get('promptInstructionSet', command.contentId)
-  /** collection owning the instruction set and its filename-collision group. */
-  const owner = findMarkdownContentOwner(state, 'instructionSet', command.contentId)
-  /** Stable instruction set target returned for missing-content conflicts. */
+  /** Ruleset selected by the update command. */
+  const ruleset = state.get('promptRuleset', command.contentId)
+  /** collection owning the ruleset and its filename-collision group. */
+  const owner = findMarkdownContentOwner(state, 'ruleset', command.contentId)
+  /** Stable ruleset target returned for missing-content conflicts. */
   const targets: DomainTarget[] = [
-    { entityType: 'promptInstructionSet', id: command.contentId }
+    { entityType: 'promptRuleset', id: command.contentId }
   ]
-  if (!instructionSet || !owner || !('instructionSetText' in instructionSet)) {
-    return createConflict('Instruction set update conflict', targets)
+  if (!ruleset || !owner || !('rulesetText' in ruleset)) {
+    return createConflict('Ruleset update conflict', targets)
   }
   /** Collision-free title fields resolved against authoritative sibling state. */
   const titleFields = resolvePromptTitleUpdateForPromptIds({
     promptIds: getPromptStatusFolderContentIds(
       owner,
-      getPromptStatusFolderDefinition(instructionSet.status ?? PromptInstructionSetStatus.Active).id
+      getPromptStatusFolderDefinition(ruleset.status ?? PromptRulesetStatus.Active).id
     ),
-    lookupPrompt: (instructionSetId) => state.get('promptInstructionSet', instructionSetId),
+    lookupPrompt: (rulesetId) => state.get('promptRuleset', rulesetId),
     promptId: command.contentId,
-    currentTitle: instructionSet.title,
+    currentTitle: ruleset.title,
     currentFallbackTitle: command.fallbackTitle,
     nextTitle: command.title,
-    defaultFallbackTitle: DEFAULT_PROMPT_INSTRUCTION_SET_FALLBACK_TITLE
+    defaultFallbackTitle: DEFAULT_PROMPT_RULESET_FALLBACK_TITLE
   })
   return [
     {
       type: 'update',
-      entityType: 'promptInstructionSet',
+      entityType: 'promptRuleset',
       id: command.contentId,
       recipe: (draft) => {
         Object.assign(draft, {
           ...titleFields,
           modifiedAt: command.modifiedAt,
-          instructionSetText: command.instructionSetText
+          rulesetText: command.rulesetText
         })
       }
     }

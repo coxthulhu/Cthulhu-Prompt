@@ -20,7 +20,7 @@ const developmentPromptModifiedTimeSelector = `${DEVELOPMENT_PROMPT_EDITOR} ${PR
 const OLD_PROMPT_MODIFIED_AT = '2023-01-01T00:00:00.000Z'
 
 describe('Prompt editor metadata', () => {
-  test('keeps the Instruction Set item at its intrinsic width when the window narrows', async ({
+  test('keeps the Ruleset item at its intrinsic width when the window narrows', async ({
     electronApp,
     testSetup
   }) => {
@@ -30,12 +30,12 @@ describe('Prompt editor metadata', () => {
 
     await testHelpers.navigateToPromptCollections('Empty')
 
-    const instructionSetItem = mainWindow.locator(
-      `${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-instruction-set`
+    const rulesetItem = mainWindow.locator(
+      `${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-ruleset`
     )
-    await expect(instructionSetItem).toHaveText('Not selected')
+    await expect(rulesetItem).toHaveText('Not selected')
     const initialWindowWidth = await mainWindow.evaluate(() => window.innerWidth)
-    const initialWidth = await instructionSetItem.evaluate(
+    const initialWidth = await rulesetItem.evaluate(
       (element) => element.getBoundingClientRect().width
     )
 
@@ -49,7 +49,7 @@ describe('Prompt editor metadata', () => {
       .poll(async () => await mainWindow.evaluate(() => window.innerWidth))
       .toBeLessThan(initialWindowWidth)
 
-    const narrowedWidth = await instructionSetItem.evaluate(
+    const narrowedWidth = await rulesetItem.evaluate(
       (element) => element.getBoundingClientRect().width
     )
     expect(Math.abs(narrowedWidth - initialWidth)).toBeLessThanOrEqual(1)

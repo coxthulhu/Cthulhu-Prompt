@@ -12,16 +12,16 @@ export type PromptCollectionDetails = {
   modifiedText: string | null
 }
 
-/** Summarizes one collection's active content from the loaded prompts and instruction sets. */
+/** Summarizes one collection's active content from the loaded prompts and rulesets. */
 export const getPromptCollectionDetails = (
   promptCollection: PromptCollection,
   promptById: Map<string, { modifiedAt: string }>,
-  instructionSetById: Map<string, { modifiedAt: string }>,
+  rulesetById: Map<string, { modifiedAt: string }>,
   nowMs: number
 ): PromptCollectionDetails => {
-  /** Instruction sets count their Active folder; task prompts count every category-ordered folder, including Backlog. */
-  const entryIds = promptCollection.kind === 'instructionSet'
-    ? getOrderedMarkdownContentIds(promptCollection, 'instructionSet')
+  /** Rulesets count their Active folder; task prompts count every category-ordered folder, including Backlog. */
+  const entryIds = promptCollection.kind === 'ruleset'
+    ? getOrderedMarkdownContentIds(promptCollection, 'ruleset')
     : Object.values(promptCollection.statusFolders).flatMap((layout) => layout.ordering === 'category'
       // Notes can share category orders but are not counted as prompts.
       ? layout.categoryOrder.categories.flatMap((group) =>
@@ -29,7 +29,7 @@ export const getPromptCollectionDetails = (
         )
       : [])
   /** Content lookup matching the collection's kind. */
-  const contentById = promptCollection.kind === 'instructionSet' ? instructionSetById : promptById
+  const contentById = promptCollection.kind === 'ruleset' ? rulesetById : promptById
   let newestModifiedAt: string | null = null
   for (const entryId of entryIds) {
     const modifiedAt = contentById.get(entryId)?.modifiedAt

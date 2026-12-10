@@ -15,15 +15,15 @@ import {
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import {
-  promptInstructionSetClientStateCollection,
-  type PromptInstructionSetClientStateRecord
-} from '@renderer/data/Collections/PromptInstructionSetClientStateCollection'
-import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
+  promptRulesetClientStateCollection,
+  type PromptRulesetClientStateRecord
+} from '@renderer/data/Collections/PromptRulesetClientStateCollection'
+import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import type { Category } from '@shared/domain/category/Category'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { Prompt } from '@shared/domain/prompt/Prompt'
-import type { PromptInstructionSet } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import type { PromptRuleset } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { Library } from '@shared/domain/library/Library'
 
 const LIVE_COLLECTIONS_CONTEXT = Symbol('live-collections')
@@ -37,11 +37,11 @@ export const createLiveCollections = () => ({
   libraries: useLiveQuery(libraryCollection) as { data: Library[] },
   promptCollections: useLiveQuery(promptCollectionsCollection) as { data: PromptCollection[] },
   prompts: useLiveQuery(promptsCollection) as { data: Prompt[] },
-  promptInstructionSets: useLiveQuery(promptInstructionSetsCollection) as { data: PromptInstructionSet[] },
+  promptRulesets: useLiveQuery(promptRulesetsCollection) as { data: PromptRuleset[] },
   categories: useLiveQuery(categoryCollection) as { data: Category[] },
   promptClientStates: useLiveQuery(promptClientStateCollection) as { data: PromptClientStateRecord[] },
-  promptInstructionSetClientStates: useLiveQuery(promptInstructionSetClientStateCollection) as {
-    data: PromptInstructionSetClientStateRecord[]
+  promptRulesetClientStates: useLiveQuery(promptRulesetClientStateCollection) as {
+    data: PromptRulesetClientStateRecord[]
   },
   promptCollectionClientStates: useLiveQuery(promptCollectionClientStateCollection) as {
     data: PromptCollectionClientStateRecord[]

@@ -5,7 +5,7 @@ import type { PromptCollection, PromptCollectionKind } from '@shared/domain/prom
 import { runSqlQuery, runSqlStatement, toSqlText } from './UserPersistenceHelpers'
 
 /** Library entities that can be inspected independently of the renderer cache. */
-type Kind = 'prompt' | 'promptInstructionSet' | 'promptCollection' | 'note' | 'category'
+type Kind = 'prompt' | 'promptRuleset' | 'promptCollection' | 'note' | 'category'
 
 /** Reads committed SQL rows and surfaces database errors immediately. */
 export const rows = async (app: ElectronApplication, sql: string) => {
@@ -15,20 +15,30 @@ export const rows = async (app: ElectronApplication, sql: string) => {
   return result.rows!
 }
 
-/** Rewrites an attached current-format fixture with the template kinds and fields stored before version 8. */
-export const seedLegacyTemplateTerminology = async (app: ElectronApplication): Promise<void> => {
-  await runSqlStatement(app, `UPDATE fixture.records SET kind = 'promptTemplate',
-    data = json_set(json_remove(data, '$.instructionSetText'), '$.templateText', json_extract(data, '$.instructionSetText'))
-    WHERE kind = 'promptInstructionSet'`)
-  await runSqlStatement(app, `UPDATE fixture.records SET data = json_set(json_remove(data, '$.instructionSets'), '$.templates', data -> '$.instructionSets')
-    WHERE kind = 'prompt' AND json_type(data, '$.instructionSets') IS NOT NULL`)
-  await runSqlStatement(app, `UPDATE fixture.records SET data = replace(data, '"kind":"instructionSet"', '"kind":"template"')
+/** Ruleset names stored by earlier library versions: templates through version 7, then instruction sets in version 8. */
+export const legacyRulesetTerminology = {
+  7: { label: 'templates', kind: 'promptTemplate', text: 'templateText', references: 'templates', collectionKind: 'template',
+    untitled: 'New Template', starter: 'My Templates' },
+  8: { label: 'instruction sets', kind: 'promptInstructionSet', text: 'instructionSetText', references: 'instructionSets',
+    collectionKind: 'instructionSet', untitled: 'New Instruction Set', starter: 'My Instruction Sets' }
+} as const
+
+/** Rewrites an attached current-format fixture with the ruleset kinds and fields stored by an earlier version. */
+export const seedLegacyRulesetTerminology = async (app: ElectronApplication, version: keyof typeof legacyRulesetTerminology): Promise<void> => {
+  /** Stored names written in place of the current ruleset names. */
+  const legacy = legacyRulesetTerminology[version]
+  await runSqlStatement(app, `UPDATE fixture.records SET kind = '${legacy.kind}',
+    data = json_set(json_remove(data, '$.rulesetText'), '$.${legacy.text}', json_extract(data, '$.rulesetText'))
+    WHERE kind = 'promptRuleset'`)
+  await runSqlStatement(app, `UPDATE fixture.records SET data = json_set(json_remove(data, '$.rulesets'), '$.${legacy.references}', data -> '$.rulesets')
+    WHERE kind = 'prompt' AND json_type(data, '$.rulesets') IS NOT NULL`)
+  await runSqlStatement(app, `UPDATE fixture.records SET data = replace(data, '"kind":"ruleset"', '"kind":"${legacy.collectionKind}"')
     WHERE kind = 'promptCollection'`)
 }
 
 /** Writes the actual pre-v4 collection format to an attached fixture before testing migration. */
 export const seedLegacyLibraryVersion = async (app: ElectronApplication, version: 2 | 3): Promise<void> => {
-  await seedLegacyTemplateTerminology(app)
+  await seedLegacyRulesetTerminology(app, 7)
   for (const row of await rows(app, "SELECT data FROM fixture.records WHERE kind = 'promptCollection'")) {
     /** The fixture builder produces current-format collection records. */
     const collection: PromptCollection = JSON.parse(String(row.data))

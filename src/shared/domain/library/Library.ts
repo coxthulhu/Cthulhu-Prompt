@@ -1,6 +1,6 @@
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { PromptSummaryData } from '@shared/domain/prompt/Prompt'
-import type { PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
@@ -74,5 +74,5 @@ export type LoadLibraryByPathResult = IpcResult<{
   notes: Array<RevisionEnvelope<import('@shared/domain/note/Note').Note>>
   /** User visibility preferences loaded alongside attached notes. */
   attachedNoteUiStates: Array<RevisionEnvelope<import('@shared/domain/ui-state/AttachedNoteUiState').AttachedNoteUiState>>
-  promptInstructionSets: Array<RevisionEnvelope<PromptInstructionSetPersisted>>
+  promptRulesets: Array<RevisionEnvelope<PromptRulesetPersisted>>
 }>

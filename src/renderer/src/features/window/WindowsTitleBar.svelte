@@ -80,7 +80,7 @@
   const workTabIcons: Record<WorkTabScreen, LucideIcon> = {
     'new-tab': LayoutGrid,
     'prompt-collection': FileText,
-    'instructionSet-collection': Layers,
+    'ruleset-collection': Layers,
     'routine-collection': Repeat
   }
   /** Rotating hover message on the Test Screen button; it changes on each pointer entry. */

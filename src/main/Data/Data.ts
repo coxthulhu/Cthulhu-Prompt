@@ -4,7 +4,7 @@ import type { PersistenceLayer } from '../Persistence/PersistenceTypes'
 import type { CommittedStore } from './CommittedStore'
 import { promptData } from './PromptData'
 import { promptCollectionData } from './PromptCollectionData'
-import { promptInstructionSetData } from './PromptInstructionSetData'
+import { promptRulesetData } from './PromptRulesetData'
 import { systemSettingsData } from './SystemSettingsData'
 import { libraryData } from './LibraryData'
 import { categoryData } from './CategoryData'
@@ -33,7 +33,7 @@ export const data = {
   category: categoryData,
   note: noteData,
   prompt: promptData,
-  promptInstructionSet: promptInstructionSetData,
+  promptRuleset: promptRulesetData,
   userPersistence: userPersistenceData,
   attachedNoteUiState: attachedNoteUiStateData,
   libraryUiState: libraryUiStateData,

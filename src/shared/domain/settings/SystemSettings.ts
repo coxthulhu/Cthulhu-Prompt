@@ -1,6 +1,6 @@
 import type { AuthoritativeSnapshotQueryResult } from '@shared/ipc/AuthoritativeSnapshot'
 
-/** Field focused after creating a prompt or instruction set. */
+/** Field focused after creating a prompt or ruleset. */
 export type NewPromptFocus = 'title' | 'editor'
 
 /** Release type the auto-updater follows. */
@@ -13,7 +13,7 @@ export interface SystemSettings {
   /** Note lines kept from the shared editor maximum before the prompt may use them. */
   attachedNoteReservedLines: number
   showLineNumbers: boolean
-  /** Preferred initial focus for newly created prompts and instruction sets. */
+  /** Preferred initial focus for newly created prompts and rulesets. */
   newPromptFocus: NewPromptFocus
   /** Allows startup and periodic update checks with automatic downloads. */
   automaticUpdates: boolean

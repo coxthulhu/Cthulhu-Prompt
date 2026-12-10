@@ -8,9 +8,9 @@ import {
   isFinalPromptStatus,
   PromptStatus,
   type PromptPersisted,
-  type PromptInstructionSetReference
+  type PromptRulesetReference
 } from '@shared/domain/prompt/Prompt'
-import { PromptInstructionSetStatus, type PromptInstructionSetPersisted } from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+import { PromptRulesetStatus, type PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import {
   VIRTUAL_FIND_FIRST_PROMPT_INDEX,
   VIRTUAL_FIND_LAST_PROMPT_INDEX,
@@ -21,19 +21,19 @@ import {
 const createPromptCollectionInfo = (
   displayName: string,
   collectionId: string,
-  kind: 'prompt' | 'instructionSet' = 'prompt'
+  kind: 'prompt' | 'ruleset' = 'prompt'
 ) => {
   return { displayName, collectionId, kind }
 }
 
-/** Returns the CategoryOrder path for one prompt or instruction set status folder. */
+/** Returns the CategoryOrder path for one prompt or ruleset status folder. */
 const getPromptCollectionCategoryOrderPath = (folderPath: string): string =>
   `${folderPath}/_CategoryOrder.json`
 
 
 /** Builds root category groups while preserving configured fixture order. */
 const categoryOrderFile = (
-  kind: 'prompt' | 'instructionSet',
+  kind: 'prompt' | 'ruleset',
   contents: Array<{
     id: string
     title?: string
@@ -84,39 +84,39 @@ export interface PromptCollectionConfig {
     modifiedAt?: string
     status?: PromptStatus
     finalizedAt?: string
-    instructionSets?: PromptInstructionSetReference[] | null
+    rulesets?: PromptRulesetReference[] | null
     category?: string
   }>
 }
 
-/** Instruction set content owned by a fixture collection or category. */
-export interface PromptInstructionSetFixture {
+/** Ruleset content owned by a fixture collection or category. */
+export interface PromptRulesetFixture {
   id: string
   title?: string
   fallbackTitle?: string
-  instructionSetText: string
+  rulesetText: string
   createdAt?: string
   category?: string
 }
 
-/** Category fixture owned directly by an instruction set collection. */
-export interface PromptInstructionSetCategoryConfig {
+/** Category fixture owned directly by a ruleset collection. */
+export interface PromptRulesetCategoryConfig {
   categoryName: string
   displayName: string
   categoryId?: string
-  /** Body assigned to new instruction sets in this fixture category. */
+  /** Body assigned to new rulesets in this fixture category. */
   initialPromptText?: string
-  instructionSets?: PromptInstructionSetFixture[]
+  rulesets?: PromptRulesetFixture[]
 }
 
-/** Instruction set collection fixture. */
-export interface PromptInstructionSetCollectionConfig {
+/** Ruleset collection fixture. */
+export interface PromptRulesetCollectionConfig {
   folderName: string
   displayName: string
   collectionId?: string
   description?: string
-  categories?: PromptInstructionSetCategoryConfig[]
-  instructionSets?: PromptInstructionSetFixture[]
+  categories?: PromptRulesetCategoryConfig[]
+  rulesets?: PromptRulesetFixture[]
 }
 
 /** Task-prompt input accepted by library fixture builders. */
@@ -193,7 +193,7 @@ const createPromptRecords = (
       modifiedAt: prompt.modifiedAt ?? new Date().toISOString(),
       status: prompt.status ?? PromptStatus.Todo,
       promptText: prompt.promptText,
-      ...(prompt.instructionSets !== undefined ? { instructionSets: prompt.instructionSets } : {}),
+      ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
       ...(prompt.category !== undefined ? { category: prompt.category } : {}),
       ...(isFinalPromptStatus(prompt.status ?? PromptStatus.Todo) && prompt.finalizedAt
         ? { finalizedAt: prompt.finalizedAt }
@@ -300,7 +300,7 @@ function createBasicLibrary(
       id: createDeterministicId(`${libraryPath}:DefaultProject`), name: 'Default Project'
     }),
     [`${libraryPath}/DefaultProject/Prompts`]: null,
-    [`${libraryPath}/DefaultProject/Instruction Sets`]: null,
+    [`${libraryPath}/DefaultProject/Rulesets`]: null,
     [`${libraryPath}/library.json`]: JSON.stringify(
       { id: libraryId, name: libraryName },
       null,
@@ -335,30 +335,30 @@ export function createLibraryWithCollections(
   return structure
 }
 
-export function createLibraryWithInstructionSetCollections(
+export function createLibraryWithRulesetCollections(
   libraryPath: string,
-  collectionConfigs: PromptInstructionSetCollectionConfig[]
+  collectionConfigs: PromptRulesetCollectionConfig[]
 ): Record<string, string | null> {
   const structure = createBasicLibrary(libraryPath)
-  /** Creates one flat instruction set root with its category fixtures. */
-  const addCollection = (collection: PromptInstructionSetCollectionConfig): string => {
-    const folderPath = `${libraryPath}/DefaultProject/Instruction Sets/${collection.folderName}`
+  /** Creates one flat ruleset root with its category fixtures. */
+  const addCollection = (collection: PromptRulesetCollectionConfig): string => {
+    const folderPath = `${libraryPath}/DefaultProject/Rulesets/${collection.folderName}`
     const collectionId =
-      collection.collectionId ?? createDeterministicId(`${libraryPath}:instructionSet:${folderPath}`)
-    /** Root-owned instruction sets that remain Uncategorized. */
-    const rootInstructionSets = collection.instructionSets ?? []
-    /** Category fixtures owned by this instruction set root. */
+      collection.collectionId ?? createDeterministicId(`${libraryPath}:ruleset:${folderPath}`)
+    /** Root-owned rulesets that remain Uncategorized. */
+    const rootRulesets = collection.rulesets ?? []
+    /** Category fixtures owned by this ruleset root. */
     const categoryFixtures = (collection.categories ?? []).map((category) => ({
       categoryId:
         category.categoryId ??
-        createDeterministicId(`${libraryPath}:instructionSet:${folderPath}/${category.categoryName}`),
+        createDeterministicId(`${libraryPath}:ruleset:${folderPath}/${category.categoryName}`),
       displayName: category.displayName,
       initialPromptText: category.initialPromptText ?? '',
-      instructionSets: category.instructionSets ?? []
+      rulesets: category.rulesets ?? []
     }))
 
     structure[`${folderPath}/_CollectionInfo.json`] = JSON.stringify(
-      createPromptCollectionInfo(collection.displayName, collectionId, 'instructionSet'),
+      createPromptCollectionInfo(collection.displayName, collectionId, 'ruleset'),
       null,
       2
     )
@@ -380,12 +380,12 @@ export function createLibraryWithInstructionSetCollections(
         2
       )
     }
-    /** Each instruction set record carries its category ID. */
-    const instructionSets = [
-      ...rootInstructionSets,
+    /** Each ruleset record carries its category ID. */
+    const rulesets = [
+      ...rootRulesets,
       ...categoryFixtures.flatMap((categoryFixture) =>
-        categoryFixture.instructionSets.map((instructionSet) => ({
-          ...instructionSet,
+        categoryFixture.rulesets.map((ruleset) => ({
+          ...ruleset,
           category: categoryFixture.categoryId
         }))
       )
@@ -395,13 +395,13 @@ export function createLibraryWithInstructionSetCollections(
         categories: [
           {
             categoryId: null,
-            entries: rootInstructionSets.map((instructionSet) => ({ kind: 'instructionSet', id: instructionSet.id }))
+            entries: rootRulesets.map((ruleset) => ({ kind: 'ruleset', id: ruleset.id }))
           },
           ...categoryFixtures.map((categoryFixture) => ({
             categoryId: categoryFixture.categoryId,
-            entries: categoryFixture.instructionSets.map((instructionSet) => ({
-              kind: 'instructionSet',
-              id: instructionSet.id
+            entries: categoryFixture.rulesets.map((ruleset) => ({
+              kind: 'ruleset',
+              id: ruleset.id
             }))
           }))
         ]
@@ -410,21 +410,21 @@ export function createLibraryWithInstructionSetCollections(
       2
     )
 
-    for (const instructionSet of instructionSets) {
-      const title = instructionSet.title ?? ''
-      const fallbackTitle = instructionSet.fallbackTitle ?? ''
-      const instructionSetData: PromptInstructionSetPersisted = {
-        id: instructionSet.id,
+    for (const ruleset of rulesets) {
+      const title = ruleset.title ?? ''
+      const fallbackTitle = ruleset.fallbackTitle ?? ''
+      const rulesetData: PromptRulesetPersisted = {
+        id: ruleset.id,
         title,
         fallbackTitle,
-        createdAt: instructionSet.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
+        createdAt: ruleset.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
         modifiedAt: new Date().toISOString(),
-        instructionSetText: instructionSet.instructionSetText,
-        status: PromptInstructionSetStatus.Active,
-        ...(instructionSet.category !== undefined ? { category: instructionSet.category } : {})
+        rulesetText: ruleset.rulesetText,
+        status: PromptRulesetStatus.Active,
+        ...(ruleset.category !== undefined ? { category: ruleset.category } : {})
       }
-      structure[`${folderPath}/Active/${instructionSet.id}.instructionSet.json`] =
-        JSON.stringify(instructionSetData)
+      structure[`${folderPath}/Active/${ruleset.id}.ruleset.json`] =
+        JSON.stringify(rulesetData)
     }
 
     return collectionId

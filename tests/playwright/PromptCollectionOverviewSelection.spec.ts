@@ -1,6 +1,6 @@
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithInstructionSetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
 
 /** Exercises overview highlights through the real sidebar and collection screen. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -43,15 +43,15 @@ describe('Prompt collection overview selection', () => {
   })
 
   // Both content kinds must retain a first category highlight even when that category is empty or collapsed.
-  for (const kind of ['prompt', 'instructionSet'] as const) {
+  for (const kind of ['prompt', 'ruleset'] as const) {
     test(`highlights an empty first category in a ${kind} collection while expanded and collapsed`, async ({ testSetup }) => {
-      testSetup.setLibraryFixtures(kind === 'instructionSet'
-        ? createLibraryWithInstructionSetCollections(LIBRARY_PATH, [{
+      testSetup.setLibraryFixtures(kind === 'ruleset'
+        ? createLibraryWithRulesetCollections(LIBRARY_PATH, [{
             folderName: 'Content', displayName: 'Content', collectionId: 'content',
             categories: [
               { categoryName: 'First', displayName: 'First', categoryId: 'first' },
-              { categoryName: 'Second', displayName: 'Second', categoryId: 'second', instructionSets: [
-                { id: 'later', title: 'Later', instructionSetText: 'Later instruction set.' }
+              { categoryName: 'Second', displayName: 'Second', categoryId: 'second', rulesets: [
+                { id: 'later', title: 'Later', rulesetText: 'Later ruleset.' }
               ] }
             ]
           }])
@@ -69,7 +69,7 @@ describe('Prompt collection overview selection', () => {
       await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Category toggle controls expansion independently of the row highlight. */
-      const category = mainWindow.getByTestId(`prompt-tree-${kind === 'instructionSet' ? 'instruction-set' : 'active'}-category-toggle-button-First`)
+      const category = mainWindow.getByTestId(`prompt-tree-${kind === 'ruleset' ? 'ruleset' : 'active'}-category-toggle-button-First`)
       /** Category wrapper owns the visible active styling. */
       const categoryRow = mainWindow.locator('.sidebarPromptTreeRow').filter({ has: category })
       await expect(categoryRow).toHaveAttribute('data-row-state', 'active')
@@ -85,24 +85,24 @@ describe('Prompt collection overview selection', () => {
     })
   }
 
-  test('highlights the first instruction set and clears the highlight in an empty instruction set collection', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
-      { folderName: 'Content', displayName: 'Content', collectionId: 'content', instructionSets: [
-        { id: 'first', title: 'First', instructionSetText: 'First instruction set.' },
-        { id: 'second', title: 'Second', instructionSetText: 'Second instruction set.' }
+  test('highlights the first ruleset and clears the highlight in an empty ruleset collection', async ({ testSetup }) => {
+    testSetup.setLibraryFixtures(createLibraryWithRulesetCollections(LIBRARY_PATH, [
+      { folderName: 'Content', displayName: 'Content', collectionId: 'content', rulesets: [
+        { id: 'first', title: 'First', rulesetText: 'First ruleset.' },
+        { id: 'second', title: 'Second', rulesetText: 'Second ruleset.' }
       ] },
       { folderName: 'Empty', displayName: 'Empty', collectionId: 'empty' }
     ]))
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    /** Real window and navigation helpers for populated and empty instruction set collections. */
+    /** Real window and navigation helpers for populated and empty ruleset collections. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Content')
-    await expect(mainWindow.getByTestId('prompt-tree-instruction-set-prompt-first')).toHaveAttribute('aria-current', 'true')
-    await mainWindow.getByTestId('prompt-tree-instruction-set-prompt-second').click()
-    await expect(mainWindow.getByTestId('prompt-tree-instruction-set-prompt-second')).toHaveAttribute('aria-current', 'true')
+    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-first')).toHaveAttribute('aria-current', 'true')
+    await mainWindow.getByTestId('prompt-tree-ruleset-prompt-second').click()
+    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-second')).toHaveAttribute('aria-current', 'true')
     await mainWindow.getByTestId('sidebar-collection-overview-button').click()
-    await expect(mainWindow.getByTestId('prompt-tree-instruction-set-prompt-first')).toHaveAttribute('aria-current', 'true')
+    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-first')).toHaveAttribute('aria-current', 'true')
     await testHelpers.navigateToPromptCollections('Empty')
     await expect(mainWindow.locator('.sidebarPromptTree [aria-current="true"]')).toHaveCount(0)
     await expect(mainWindow.getByTestId('sidebar-collection-overview-button')).not.toHaveAttribute('data-active', 'true')

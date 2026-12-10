@@ -15,7 +15,7 @@ import {
 } from '../helpers/PromptCollectionSelectors'
 import {
   createLibraryWithCollections,
-  createLibraryWithInstructionSetCollections
+  createLibraryWithRulesetCollections
 } from '../fixtures/LibraryFixtures'
 
 /** Shared Electron fixtures for creation focus and its persistent setting. */
@@ -50,7 +50,7 @@ describe('New prompt focus', () => {
   })
 
   // Both content kinds share focus handling but have separate sidebar creation paths.
-  for (const kind of ['prompt', 'instructionSet'] as const) {
+  for (const kind of ['prompt', 'ruleset'] as const) {
     // Each field must work for sidebar creation and for a divider inserting a row.
     for (const target of ['title', 'editor'] as const) {
       test(`focuses ${target} for new ${kind}s from the sidebar and divider`, async ({ testSetup }) => {
@@ -59,7 +59,7 @@ describe('New prompt focus', () => {
         testSetup.setLibraryFixtures(
           kind === 'prompt'
             ? createLibraryWithCollections(libraryPath, [{ folderName: 'Focus', displayName: 'Focus' }])
-            : createLibraryWithInstructionSetCollections(libraryPath, [{ folderName: 'Focus', displayName: 'Focus' }])
+            : createLibraryWithRulesetCollections(libraryPath, [{ folderName: 'Focus', displayName: 'Focus' }])
         )
         testSetup.selectLibraryFixture(libraryPath)
         /** Window and navigation helpers for the selected content kind. */
@@ -68,9 +68,9 @@ describe('New prompt focus', () => {
         await setNewPromptFocus(mainWindow, testHelpers, target)
         await testHelpers.navigateToPromptCollections('Focus')
         /** Sidebar group owning the newly created rows. */
-        const group = kind === 'prompt' ? 'active' : 'instruction-set'
-        /** Task prompts have a status action; instruction sets have a root empty-state action. */
-        const sidebarAction = kind === 'prompt' ? 'prompt-tree-active-empty-status' : 'prompt-tree-instruction-set-empty-state'
+        const group = kind === 'prompt' ? 'active' : 'ruleset'
+        /** Task prompts have a status action; rulesets have a root empty-state action. */
+        const sidebarAction = kind === 'prompt' ? 'prompt-tree-active-empty-status' : 'prompt-tree-ruleset-empty-state'
         for (const action of [sidebarAction, 'prompt-divider-add-initial']) {
           /** Existing IDs distinguish the inserted row without relying on fallback-title text. */
           const previousIds = await getPromptEditorIds(mainWindow)

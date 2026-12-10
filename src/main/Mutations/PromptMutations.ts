@@ -13,7 +13,7 @@ import {
 import { handleMainDomainMutation } from './DomainMutation'
 import { setupMarkdownContentMutationHandlers } from './MarkdownContentMutations'
 
-/** Registers prompt CRUD and the shared prompt/instruction set location mutation. */
+/** Registers prompt CRUD and the shared prompt/ruleset location mutation. */
 export const setupPromptMutationHandlers = (): void => {
   setupMarkdownContentMutationHandlers<
     CreatePromptDomainCommand,

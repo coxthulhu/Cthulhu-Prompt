@@ -8,11 +8,11 @@
   type Props = {
     draftText: string
     copyText?: string
-    onInstructionSetSelect?: () => void
-    /** Opens the instruction set picker that copies as soon as an instruction set is chosen; resolves whether it copied. */
-    onCopyWithInstructionSet?: () => Promise<boolean>
-    // The prompt's instruction set decision controls whether Copy first copies without an instruction set.
-    instructionSetSelectionState?: 'not-selected' | 'no-instruction-set' | 'selected'
+    onRulesetSelect?: () => void
+    /** Opens the ruleset picker that copies as soon as a ruleset is chosen; resolves whether it copied. */
+    onCopyWithRuleset?: () => Promise<boolean>
+    // The prompt's ruleset decision controls whether Copy first copies without a ruleset.
+    rulesetSelectionState?: 'not-selected' | 'no-ruleset' | 'selected'
     copyLabel?: string
     copyTitle?: string
     onCopySuccess?: () => void | Promise<void>
@@ -23,48 +23,48 @@
   let {
     draftText,
     copyText,
-    onInstructionSetSelect,
-    onCopyWithInstructionSet,
-    // Instruction set editors omit Copy with Instruction Set and keep the standard Copy with this default state.
-    instructionSetSelectionState = 'not-selected',
+    onRulesetSelect,
+    onCopyWithRuleset,
+    // Ruleset editors omit Copy with Ruleset and keep the standard Copy with this default state.
+    rulesetSelectionState = 'not-selected',
     copyLabel = 'Copy Task',
     copyTitle = 'Copy Task',
     onCopySuccess,
     onBeforeCopy
   }: Props = $props()
 
-  /** Undecided prompts copy without an instruction set, which records No instruction set and turns this into the standard Copy. */
-  const isCopyWithoutInstructionSet = $derived(onCopyWithInstructionSet !== undefined && instructionSetSelectionState === 'not-selected')
+  /** Undecided prompts copy without a ruleset, which records No ruleset and turns this into the standard Copy. */
+  const isCopyWithoutRuleset = $derived(onCopyWithRuleset !== undefined && rulesetSelectionState === 'not-selected')
 </script>
 
 <IconButtonBar>
   <CopyButton
     text={copyText ?? draftText}
-    icon={isCopyWithoutInstructionSet ? CopyMinus : Copy}
-    label={isCopyWithoutInstructionSet ? 'Copy without Instruction Set' : copyLabel}
-    title={isCopyWithoutInstructionSet ? 'Copy without Instruction Set' : copyTitle}
+    icon={isCopyWithoutRuleset ? CopyMinus : Copy}
+    label={isCopyWithoutRuleset ? 'Copy without Ruleset' : copyLabel}
+    title={isCopyWithoutRuleset ? 'Copy without Ruleset' : copyTitle}
     hoverVariant="accent"
     testId="prompt-copy-button"
     onCopied={onCopySuccess}
     {onBeforeCopy}
   />
-  {#if onCopyWithInstructionSet}
+  {#if onCopyWithRuleset}
     <!-- Shows the same copied state as Copy once its dialog finishes copying. -->
     <CopyButton
-      copy={onCopyWithInstructionSet}
+      copy={onCopyWithRuleset}
       icon={CopyLayersIcon}
-      label="Copy with Instruction Set"
-      title="Copy with Instruction Set"
-      testId="prompt-copy-with-instruction-set-button"
+      label="Copy with Ruleset"
+      title="Copy with Ruleset"
+      testId="prompt-copy-with-ruleset-button"
     />
   {/if}
-  {#if onInstructionSetSelect}
+  {#if onRulesetSelect}
     <IconButton
       icon={Layers}
-      label="Set Instructions"
-      title="Set Instructions"
-      testId="prompt-instruction-set-button"
-      onclick={onInstructionSetSelect}
+      label="Set Ruleset"
+      title="Set Ruleset"
+      testId="prompt-ruleset-button"
+      onclick={onRulesetSelect}
     />
   {/if}
 </IconButtonBar>

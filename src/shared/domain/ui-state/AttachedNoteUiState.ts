@@ -27,7 +27,7 @@ export const parseSetAttachedNoteVisibleCommand = (value: unknown): AttachedNote
     ? record as AttachedNoteUiState : null
 }
 
-/** Resolves the attachment's prompt or instruction set within the requested library. */
+/** Resolves the attachment's prompt or ruleset within the requested library. */
 const isAttachedNoteInLibrary = (state: DomainState, libraryId: string, noteId: string): boolean => {
   if (state.get('note', noteId)?.kind !== 'attached') return false
   const attachment = findNoteOwner(state, noteId)

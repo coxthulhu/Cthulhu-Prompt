@@ -39,7 +39,7 @@
         'Describes one piece of work',
         'Refine it with the AI, then run it',
         "Mark it complete when it's done",
-        'Apply an instruction set to guide the work'
+        'Apply a ruleset to guide the work'
       ],
       icon: collectionIcons.prompt,
       testId: 'create-prompt-collection-type-prompt'
@@ -50,23 +50,23 @@
       bullets: [
         'Save work you do repeatedly',
         'Copy a routine whenever you need it',
-        'Apply an instruction set to guide the work',
+        'Apply a ruleset to guide the work',
         'Archive it when you stop using it'
       ],
       icon: collectionIcons.routine,
       testId: 'create-prompt-collection-type-routine'
     },
     {
-      id: 'instructionSet',
-      label: 'Instruction Sets',
+      id: 'ruleset',
+      label: 'Rulesets',
       bullets: [
         'Wraps a task when applied to it',
         'Guides how the AI does the work',
         'Lists steps for the AI to follow',
         'Sets response rules, like "be concise"'
       ],
-      icon: collectionIcons.instructionSet,
-      testId: 'create-prompt-collection-type-instruction-set'
+      icon: collectionIcons.ruleset,
+      testId: 'create-prompt-collection-type-ruleset'
     }
   ]
 

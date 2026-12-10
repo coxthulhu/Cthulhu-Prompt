@@ -2,10 +2,10 @@ import { contentPersistence } from '../Persistence/sqlite/LibraryDatabase'
 import { createRevisionData } from './RevisionDataFactory'
 
 const emitCommittedRevisionChanged = (_id: string): void => {
-  // TODO: Emit committed instruction set update events.
+  // TODO: Emit committed ruleset update events.
 }
 
-export const promptInstructionSetData = createRevisionData({
-  persistence: contentPersistence('promptInstructionSet'),
+export const promptRulesetData = createRevisionData({
+  persistence: contentPersistence('promptRuleset'),
   emitCommittedRevisionChanged
 })

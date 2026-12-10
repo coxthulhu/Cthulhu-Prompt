@@ -21,15 +21,15 @@ import {
   type PromptSummaryData
 } from '@shared/domain/prompt/Prompt'
 import {
-  createPromptInstructionSetFull,
-  type PromptInstructionSet,
-  type PromptInstructionSetSummaryData
-} from '@shared/domain/prompt-instruction-set/PromptInstructionSet'
+  createPromptRulesetFull,
+  type PromptRuleset,
+  type PromptRulesetSummaryData
+} from '@shared/domain/prompt-ruleset/PromptRuleset'
 import type { IpcMutationPayloadResult } from '@shared/ipc/IpcResult'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptInstructionSetsCollection } from '@renderer/data/Collections/PromptInstructionSetsCollection'
+import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
@@ -120,13 +120,13 @@ const toPromptDomainProjection = (prompt: Prompt): DomainPlannerEntityMap['promp
   return projection as PromptSummaryData | DomainPlannerEntityMap['prompt']
 }
 
-/** Removes the renderer-only loading discriminator from an instruction set projection. */
-const toPromptInstructionSetDomainProjection = (
-  promptInstructionSet: PromptInstructionSet
-): DomainPlannerEntityMap['promptInstructionSet'] => {
+/** Removes the renderer-only loading discriminator from a ruleset projection. */
+const toPromptRulesetDomainProjection = (
+  promptRuleset: PromptRuleset
+): DomainPlannerEntityMap['promptRuleset'] => {
   /** Loading discriminator excluded from shared domain planning. */
-  const { loadingState: _loadingState, ...projection } = promptInstructionSet
-  return projection as PromptInstructionSetSummaryData | DomainPlannerEntityMap['promptInstructionSet']
+  const { loadingState: _loadingState, ...projection } = promptRuleset
+  return projection as PromptRulesetSummaryData | DomainPlannerEntityMap['promptRuleset']
 }
 
 /** Reads one entity from the renderer's authoritative revision collections. */
@@ -154,10 +154,10 @@ const getRendererDomainEntity = <TEntityType extends DomainEntityType>(
         | DomainPlannerEntityMap[TEntityType]
         | undefined
     }
-    case 'promptInstructionSet': {
-      /** Renderer instruction set projected into its shared domain representation. */
-      const promptInstructionSet = promptInstructionSetsCollection.get(id)
-      return (promptInstructionSet ? toPromptInstructionSetDomainProjection(promptInstructionSet) : undefined) as
+    case 'promptRuleset': {
+      /** Renderer ruleset projected into its shared domain representation. */
+      const promptRuleset = promptRulesetsCollection.get(id)
+      return (promptRuleset ? toPromptRulesetDomainProjection(promptRuleset) : undefined) as
         | DomainPlannerEntityMap[TEntityType]
         | undefined
     }
@@ -199,8 +199,8 @@ const getAllRendererDomainEntities = <TEntityType extends DomainEntityType>(
       return promptsCollection.toArray.map(toPromptDomainProjection) as Array<
         DomainPlannerEntityMap[TEntityType]
       >
-    case 'promptInstructionSet':
-      return promptInstructionSetsCollection.toArray.map(toPromptInstructionSetDomainProjection) as Array<
+    case 'promptRuleset':
+      return promptRulesetsCollection.toArray.map(toPromptRulesetDomainProjection) as Array<
         DomainPlannerEntityMap[TEntityType]
       >
     case 'userPersistence':
@@ -242,8 +242,8 @@ const applyRendererDomainChange = (
     case 'prompt':
       collections.prompt.insert(createPromptFull(change.data))
       return
-    case 'promptInstructionSet':
-      collections.promptInstructionSet.insert(createPromptInstructionSetFull(change.data))
+    case 'promptRuleset':
+      collections.promptRuleset.insert(createPromptRulesetFull(change.data))
       return
     default:
       collections[change.entityType].insert(change.data)

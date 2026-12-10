@@ -6,7 +6,7 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { openManageCategoriesFromSidebar } from '../helpers/PromptCollectionHelpers'
 import {
   createLibraryWithCollections,
-  createLibraryWithInstructionSetCollections
+  createLibraryWithRulesetCollections
 } from '../fixtures/LibraryFixtures'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { focusMonacoEditor, isMonacoEditorFocused } from '../helpers/MonacoHelpers'
@@ -31,14 +31,14 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 const LIBRARY_PATH = '/libraries/prompt-categories'
 // Stable category IDs make frontmatter and category file ownership explicit.
 const PROMPT_CATEGORY_ID = '11111111111111111111111111111111'
-const INSTRUCTION_SET_CATEGORY_ID = '22222222222222222222222222222222'
+const RULESET_CATEGORY_ID = '22222222222222222222222222222222'
 // Stable second category ID verifies whole-group reordering.
 const SECOND_PROMPT_CATEGORY_ID = '44444444444444444444444444444444'
 // Stable pre-existing category ID used to verify index-1 insertion.
 const EXISTING_CATEGORY_ID = '33333333333333333333333333333333'
 // Stable root IDs are used as prompt-collection selector drag targets.
 const PROMPT_ROOT_ID = 'prompt-category-root'
-const INSTRUCTION_SET_ROOT_ID = 'instruction-set-category-root'
+const RULESET_ROOT_ID = 'ruleset-category-root'
 // Selector toggles the prompt root between active and completed modes.
 const TOGGLE_COMPLETED_BUTTON = '[data-testid="toggle-completed-prompts-button"]'
 
@@ -46,9 +46,9 @@ const TOGGLE_COMPLETED_BUTTON = '[data-testid="toggle-completed-prompts-button"]
 const readCategoryOrder = async (
   electronApp: any,
   orderPath: string
-) => (await findCollection(electronApp, orderPath.split('/').at(-3)!, orderPath.includes('/Instruction Sets/') ? 'instructionSet' : 'prompt'))!.statusFolders.active.categoryOrder
+) => (await findCollection(electronApp, orderPath.split('/').at(-3)!, orderPath.includes('/Rulesets/') ? 'ruleset' : 'prompt'))!.statusFolders.active.categoryOrder
 
-/** Creates a library containing categorized prompts and instruction sets. */
+/** Creates a library containing categorized prompts and rulesets. */
 const createCategorizedLibrary = (): Record<string, string | null> => ({
   ...createLibraryWithCollections(LIBRARY_PATH, [
     {
@@ -75,17 +75,17 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
       ]
     }
   ]),
-  ...createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
+  ...createLibraryWithRulesetCollections(LIBRARY_PATH, [
     {
-      folderName: 'Instruction Sets',
-      displayName: 'Instruction Sets',
-      collectionId: INSTRUCTION_SET_ROOT_ID,
-      instructionSets: [
+      folderName: 'Rulesets',
+      displayName: 'Rulesets',
+      collectionId: RULESET_ROOT_ID,
+      rulesets: [
         {
-          id: 'categorized-instruction-set',
-          title: 'Categorized Instruction Set',
-          instructionSetText: 'Categorized instruction set text.',
-          category: INSTRUCTION_SET_CATEGORY_ID
+          id: 'categorized-ruleset',
+          title: 'Categorized Ruleset',
+          rulesetText: 'Categorized ruleset text.',
+          category: RULESET_CATEGORY_ID
         }
       ]
     }
@@ -100,9 +100,9 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${LIBRARY_PATH}/DefaultProject/Instruction Sets/Instruction Sets/Categories/Writing.category.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Rulesets/Rulesets/Categories/Writing.category.json`]: JSON.stringify(
     {
-      id: INSTRUCTION_SET_CATEGORY_ID,
+      id: RULESET_CATEGORY_ID,
       displayName: 'Writing',
       shortDescription: null,
       initialPromptText: ''
@@ -129,13 +129,13 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${LIBRARY_PATH}/DefaultProject/Instruction Sets/Instruction Sets/Active/_CategoryOrder.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Rulesets/Rulesets/Active/_CategoryOrder.json`]: JSON.stringify(
     {
       categories: [
         { categoryId: null, entries: [] },
         {
-          categoryId: INSTRUCTION_SET_CATEGORY_ID,
-          entries: [{ kind: 'instructionSet', id: 'categorized-instruction-set' }]
+          categoryId: RULESET_CATEGORY_ID,
+          entries: [{ kind: 'ruleset', id: 'categorized-ruleset' }]
         }
       ]
     },
@@ -190,7 +190,7 @@ const startCategoryLibrary = async (
 describe('Prompt categories', () => {
   // Each collection kind copies the category body through the sidebar and the divider.
   for (const [collection, item, focus] of [
-    ['Prompts', 'task', 'editor'], ['My Routines', 'routine', 'title'], ['Instruction Sets', 'instructionSet', 'editor']
+    ['Prompts', 'task', 'editor'], ['My Routines', 'routine', 'title'], ['Rulesets', 'ruleset', 'editor']
   ] as const) {
     test(`appends at the end of the initial text for each new ${item}`, async ({ testSetup, electronApp }) => {
       /** The fixture supplies all three collection kinds and their real creation controls. */
@@ -214,7 +214,7 @@ describe('Prompt categories', () => {
       const categoryEntries = async () => (await readOrder(electronApp, owner.id)).categories
         .find((group) => group.categoryId === category.id)!.entries
       /** The second creation inserts after the edited first entry in the same category. */
-      let action = mainWindow.getByTestId(`prompt-tree-${item === 'instructionSet' ? 'instruction-set' : 'active'}-category-empty-action-Review`)
+      let action = mainWindow.getByTestId(`prompt-tree-${item === 'ruleset' ? 'ruleset' : 'active'}-category-empty-action-Review`)
       for (const [index, suffix] of ['First entry', 'Second entry'].entries()) {
         await action.click()
         await expect.poll(categoryEntries).toHaveLength(index + 1)
@@ -228,23 +228,23 @@ describe('Prompt categories', () => {
         }
         await expect.poll(() => isMonacoEditorFocused(mainWindow, editor)).toBe(true)
         await mainWindow.keyboard.type(suffix)
-        await expect.poll(() => readRecord(electronApp, item === 'instructionSet' ? 'promptInstructionSet' : 'prompt', id))
-          .toMatchObject({ category: category.id, [item === 'instructionSet' ? 'instructionSetText' : 'promptText']: initialText + suffix })
+        await expect.poll(() => readRecord(electronApp, item === 'ruleset' ? 'promptRuleset' : 'prompt', id))
+          .toMatchObject({ category: category.id, [item === 'ruleset' ? 'rulesetText' : 'promptText']: initialText + suffix })
         action = mainWindow.getByTestId(`prompt-divider-add-after-${id}`)
       }
     })
   }
 
   // Each editable workflow reveals all add buttons only while that workflow is empty.
-  for (const workflow of ['active', 'backlog', 'instructionSet'] as const) {
+  for (const workflow of ['active', 'backlog', 'ruleset'] as const) {
     test(`reveals empty ${workflow} dividers and retains hover and focus colors`, async ({ testSetup }) => {
       /** Fixture retains Active prompts when checking the independently empty Backlog. */
       const filesystem = createCategorizedLibrary()
       /** Content directory whose entries are removed for the empty workflow. */
-      const contentPath = workflow === 'instructionSet' ? '/DefaultProject/Instruction Sets/Instruction Sets/Active/' : '/DefaultProject/Prompts/Prompts/Active/'
+      const contentPath = workflow === 'ruleset' ? '/DefaultProject/Rulesets/Rulesets/Active/' : '/DefaultProject/Prompts/Prompts/Active/'
       if (workflow !== 'backlog') {
         for (const path of Object.keys(filesystem)) {
-          if (path.includes(contentPath) && (path.endsWith('.prompt.json') || path.endsWith('.instructionSet.json'))) delete filesystem[path]
+          if (path.includes(contentPath) && (path.endsWith('.prompt.json') || path.endsWith('.ruleset.json'))) delete filesystem[path]
         }
         /** Empty the matching groups while retaining the category headers under test. */
         const path = LIBRARY_PATH + contentPath + '_CategoryOrder.json'
@@ -254,7 +254,7 @@ describe('Prompt categories', () => {
       }
       /** Window and navigation helpers for this empty workflow. */
       const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-      if (workflow === 'instructionSet') await testHelpers.navigateToPromptCollections('Instruction Sets')
+      if (workflow === 'ruleset') await testHelpers.navigateToPromptCollections('Rulesets')
       else await testHelpers.navigateToPromptCollections('Prompts')
       if (workflow === 'backlog') await mainWindow.getByTestId('prompt-collection-backlog-filter').click()
       await mainWindow.mouse.move(0, 0)
@@ -294,7 +294,7 @@ describe('Prompt categories', () => {
   }
 
   // Preserve the actual button node when the first Uncategorized entry takes over the category boundary.
-  for (const contentKind of ['prompt', 'instructionSet'] as const) {
+  for (const contentKind of ['prompt', 'ruleset'] as const) {
     test(`retains the top ${contentKind} divider when adding before a category`, async ({ testSetup }) => {
       /** Categorized content remains populated while Uncategorized starts empty. */
       const filesystem = createCategorizedLibrary()
@@ -312,7 +312,7 @@ describe('Prompt categories', () => {
       }
       /** Window and navigation helpers for the category-boundary transition. */
       const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-      if (contentKind === 'instructionSet') await testHelpers.navigateToPromptCollections('Instruction Sets')
+      if (contentKind === 'ruleset') await testHelpers.navigateToPromptCollections('Rulesets')
       else await testHelpers.navigateToPromptCollections('Prompts')
       /** Top button initially doubles as the first category drop boundary. */
       const button = mainWindow.getByTestId('prompt-divider-add-initial').first()
@@ -344,7 +344,7 @@ describe('Prompt categories', () => {
     await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt').then((item) => item?.title === 'Unknown Category Renamed')).toBe(true)
     await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt')).not.toHaveProperty('category')
 
-    await testHelpers.navigateToPromptCollections('Instruction Sets')
+    await testHelpers.navigateToPromptCollections('Rulesets')
     await expect(mainWindow.locator('.prompt-editor-metadata-category')).toHaveCount(0)
   })
 
@@ -777,59 +777,59 @@ describe('Prompt categories', () => {
     })
   })
 
-  test('uses the same collapsed prompt-tree target behavior for instruction sets', async ({
+  test('uses the same collapsed prompt-tree target behavior for rulesets', async ({
     electronApp,
     testSetup
   }) => {
-    /** Instruction set root ID used by the isolated parity scenario. */
-    const instructionSetRootId = 'instruction-set-target-root'
-    /** Instruction set library with one Uncategorized and one categorized instruction set. */
-    const filesystem = createLibraryWithInstructionSetCollections(LIBRARY_PATH, [
+    /** Ruleset root ID used by the isolated parity scenario. */
+    const rulesetRootId = 'ruleset-target-root'
+    /** Ruleset library with one Uncategorized and one categorized ruleset. */
+    const filesystem = createLibraryWithRulesetCollections(LIBRARY_PATH, [
       {
-        folderName: 'InstructionSetTargets',
-        displayName: 'Instruction Set Targets',
-        collectionId: instructionSetRootId,
-        instructionSets: [
+        folderName: 'RulesetTargets',
+        displayName: 'Ruleset Targets',
+        collectionId: rulesetRootId,
+        rulesets: [
           {
-            id: 'uncategorized-target-instruction-set',
-            title: 'Uncategorized Target Instruction Set',
-            instructionSetText: 'Move this instruction set into Writing.'
+            id: 'uncategorized-target-ruleset',
+            title: 'Uncategorized Target Ruleset',
+            rulesetText: 'Move this ruleset into Writing.'
           }
         ],
         categories: [
           {
-            categoryId: INSTRUCTION_SET_CATEGORY_ID,
+            categoryId: RULESET_CATEGORY_ID,
             categoryName: 'Writing',
             displayName: 'Writing',
-            instructionSets: [
+            rulesets: [
               {
-                id: 'categorized-target-instruction-set',
-                title: 'Categorized Target Instruction Set',
-                instructionSetText: 'Existing categorized instruction set.'
+                id: 'categorized-target-ruleset',
+                title: 'Categorized Target Ruleset',
+                rulesetText: 'Existing categorized ruleset.'
               }
             ]
           }
         ]
       }
     ])
-    /** Instruction set order path observed after the category drop. */
+    /** Ruleset order path observed after the category drop. */
     const orderPath =
-      `${LIBRARY_PATH}/DefaultProject/Instruction Sets/InstructionSetTargets/Active/_CategoryOrder.json`
-    /** Started instruction set library exposing the shared editor and tree drag behavior. */
+      `${LIBRARY_PATH}/DefaultProject/Rulesets/RulesetTargets/Active/_CategoryOrder.json`
+    /** Started ruleset library exposing the shared editor and tree drag behavior. */
     const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-    await testHelpers.navigateToPromptCollections('Instruction Set Targets')
+    await testHelpers.navigateToPromptCollections('Ruleset Targets')
 
-    /** Collapsed instruction set category header that owns the category-start target. */
+    /** Collapsed ruleset category header that owns the category-start target. */
     const categoryHeader = mainWindow.locator(
-      '[data-testid="prompt-tree-instruction-set-category-toggle-button-Writing"]'
+      '[data-testid="prompt-tree-ruleset-category-toggle-button-Writing"]'
     )
     await categoryHeader.click()
     await expect(categoryHeader).toHaveAttribute('aria-expanded', 'false')
 
-    await beginPromptHandleDrag(mainWindow, 'uncategorized-target-instruction-set')
+    await beginPromptHandleDrag(mainWindow, 'uncategorized-target-ruleset')
     await moveActiveDragToTarget(
       mainWindow,
-      '[data-testid="prompt-tree-instruction-set-category-toggle-button-Writing"]',
+      '[data-testid="prompt-tree-ruleset-category-toggle-button-Writing"]',
       'bottom'
     )
     await finishActiveDrag(mainWindow)
@@ -838,10 +838,10 @@ describe('Prompt categories', () => {
       categories: [
         { categoryId: null, entries: [] },
         {
-          categoryId: INSTRUCTION_SET_CATEGORY_ID,
+          categoryId: RULESET_CATEGORY_ID,
           entries: [
-            { kind: 'instructionSet', id: 'uncategorized-target-instruction-set' },
-            { kind: 'instructionSet', id: 'categorized-target-instruction-set' }
+            { kind: 'ruleset', id: 'uncategorized-target-ruleset' },
+            { kind: 'ruleset', id: 'categorized-target-ruleset' }
           ]
         }
       ]
@@ -1365,7 +1365,7 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Category library with authoritative prompt and instruction set collection-order ownership. */
+    /** Category library with authoritative prompt and ruleset collection-order ownership. */
     const filesystem = createCategorizedLibrary()
     /** Deterministic library ID used to seed split startup UI-state collections. */
     const libraryId = createDeterministicId(LIBRARY_PATH)
@@ -1400,7 +1400,7 @@ describe('Prompt categories', () => {
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     expect(await readRecord(electronApp, 'prompt', 'categorized-prompt')).toMatchObject({ category: PROMPT_CATEGORY_ID })
-    expect(await readRecord(electronApp, 'promptInstructionSet', 'categorized-instruction-set')).toMatchObject({ category: INSTRUCTION_SET_CATEGORY_ID })
+    expect(await readRecord(electronApp, 'promptRuleset', 'categorized-ruleset')).toMatchObject({ category: RULESET_CATEGORY_ID })
 
     await waitForRendererPersistence(mainWindow)
     /** Atomic retained-set response returned by the main-process IPC handler. */
@@ -1545,7 +1545,7 @@ describe('Prompt categories', () => {
       )
       .toBe(false)
     await expect.poll(() => readRecord(electronApp, 'prompt', 'categorized-prompt')).not.toHaveProperty('category')
-    await expect.poll(() => readRecord(electronApp, 'promptInstructionSet', 'categorized-instruction-set')).toMatchObject({ category: INSTRUCTION_SET_CATEGORY_ID })
+    await expect.poll(() => readRecord(electronApp, 'promptRuleset', 'categorized-ruleset')).toMatchObject({ category: RULESET_CATEGORY_ID })
     expect(
       (await findCollection(electronApp, 'Prompts'))!.statusFolders.active.categoryOrder
     ).toEqual(deletedCategoryRoot.data.statusFolders.active.categoryOrder)

@@ -12,7 +12,7 @@
     PROMPT_EDITOR_BODY_PADDING_LEFT_PX
   } from './promptEditorSizing'
 
-  /** Shared padded surface and background-click focus for prompt, instruction set, and note editors. */
+  /** Shared padded surface and background-click focus for prompt, ruleset, and note editors. */
   type Props = Omit<ComponentProps<typeof HydratableMonacoEditor>, 'overflowWidgetsDomNode'> & {
     overflowWidgetsDomNode: HTMLElement | null
     testId?: string

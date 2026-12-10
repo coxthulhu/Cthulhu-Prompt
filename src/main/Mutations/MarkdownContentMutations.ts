@@ -1,17 +1,17 @@
 import {
   parseDeleteMarkdownContentDomainCommand,
   planPromptDelete,
-  planPromptInstructionSetDelete,
+  planPromptRulesetDelete,
   type CreatePromptDomainCommand,
-  type CreatePromptInstructionSetDomainCommand
+  type CreatePromptRulesetDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import type { DomainCommandParser, DomainPlanner } from '@shared/domain/DomainChanges'
 import type { PromptCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { handleMainDomainMutation } from './DomainMutation'
 
-/** Shared main-process registration for prompt and instruction set mutation channels. */
+/** Shared main-process registration for prompt and ruleset mutation channels. */
 export type MarkdownContentMutationConfig<
-  TCreateCommand extends CreatePromptDomainCommand | CreatePromptInstructionSetDomainCommand,
+  TCreateCommand extends CreatePromptDomainCommand | CreatePromptRulesetDomainCommand,
   TUpdateCommand
 > = {
   kind: PromptCollectionContentKind
@@ -32,11 +32,11 @@ export type MarkdownContentMutationConfig<
 
 /** Registers create, update, and delete handlers for one markdown-content kind. */
 export const setupMarkdownContentMutationHandlers = <
-  TCreateCommand extends CreatePromptDomainCommand | CreatePromptInstructionSetDomainCommand,
+  TCreateCommand extends CreatePromptDomainCommand | CreatePromptRulesetDomainCommand,
   TUpdateCommand
 >(config: MarkdownContentMutationConfig<TCreateCommand, TUpdateCommand>): void => {
   /** Delete planner selected by the channel's configured content kind. */
-  const deletePlanner = config.kind === 'prompt' ? planPromptDelete : planPromptInstructionSetDelete
+  const deletePlanner = config.kind === 'prompt' ? planPromptDelete : planPromptRulesetDelete
   handleMainDomainMutation({
     ipc: { channel: config.channels.create },
     mutation: config.createDomain

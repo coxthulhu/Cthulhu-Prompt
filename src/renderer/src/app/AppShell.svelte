@@ -108,7 +108,7 @@
     get showLineNumbers() {
       return systemSettingsQuery.data.showLineNumbers
     },
-    /** Exposes the current creation focus preference to prompt and instruction set editors. */
+    /** Exposes the current creation focus preference to prompt and ruleset editors. */
     get newPromptFocus() {
       return systemSettingsQuery.data.newPromptFocus
     },
@@ -146,11 +146,11 @@
   const liveCollections = createLiveCollections()
   const libraryQuery = liveCollections.libraries
   const promptCollectionQuery = liveCollections.promptCollections
-  /** Prompts and instruction sets whose titles name work tabs with a prompt open. */
+  /** Prompts and rulesets whose titles name work tabs with a prompt open. */
   const promptQuery = liveCollections.prompts
   /** Loaded note identities preserve valid attached-editor locations during deletion cleanup. */
   const noteQuery = liveCollections.notes
-  const promptInstructionSetQuery = liveCollections.promptInstructionSets
+  const promptRulesetQuery = liveCollections.promptRulesets
 
   setLiveCollectionsContext(liveCollections)
   setSystemSettingsContext(systemSettings)
@@ -186,9 +186,9 @@
     /** Collection the tab shows, absent on its New Tab screen. */
     const collection = selectedLibraryPromptCollections.find((candidate) => candidate.id === tab.mode.collectionId)
     if (!collection) return toNewTab(tab.id)
-    /** Prompt, instruction set, or standalone note open in the tab's single-prompt editor, if any. */
+    /** Prompt, ruleset, or standalone note open in the tab's single-prompt editor, if any. */
     const openPrompt = tab.mode.openPromptId
-      ? [...promptQuery.data, ...promptInstructionSetQuery.data, ...noteQuery.data.filter((note): note is StandaloneNote => note.kind === 'standalone')]
+      ? [...promptQuery.data, ...promptRulesetQuery.data, ...noteQuery.data.filter((note): note is StandaloneNote => note.kind === 'standalone')]
           .find((content) => content.id === tab.mode.openPromptId)
       : undefined
     return {
