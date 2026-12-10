@@ -1,4 +1,26 @@
 import type { DomainPlanner } from '../DomainChanges'
+import { USER_PERSISTENCE_ID } from '../user-persistence/UserPersistence'
+
+/** Validated display name and managed path resolved by the Windows rename operation. */
+type RenameLibraryCommand = { libraryId: string; libraryName: string; libraryPath: string }
+
+/** Changes the open library and the startup preference in the same SQLite commit. */
+export const planRenameLibrary: DomainPlanner<RenameLibraryCommand> = (state, { libraryId, libraryName, libraryPath }) => {
+  if (!state.get('library', libraryId) || !state.get('userPersistence', USER_PERSISTENCE_ID)) {
+    return { status: 'conflict', reason: 'Library or preferences not loaded', targets: [
+      { entityType: 'library', id: libraryId }, { entityType: 'userPersistence', id: USER_PERSISTENCE_ID }
+    ] }
+  }
+  return [
+    { type: 'update', entityType: 'library', id: libraryId, recipe: (library) => {
+      library.libraryName = libraryName
+      library.libraryPath = libraryPath
+    } },
+    { type: 'update', entityType: 'userPersistence', id: USER_PERSISTENCE_ID, recipe: (preferences) => {
+      preferences.lastLibraryPath = libraryPath
+    } }
+  ]
+}
 
 /** Records one successful open of the loaded library at a renderer-supplied time. */
 export type RecordLibraryOpenCommand = { libraryId: string; openedAt: number }

@@ -51,6 +51,9 @@ type DomainRevisionMutationOptions = Parameters<
 /** Renderer-only optimistic changes applied alongside shared domain changes. */
 type RendererOnlyMutation = DomainRevisionMutationOptions['mutateOptimistically']
 
+/** Collection helpers available to a feature's optimistic renderer callback. */
+export type RendererMutationCollections = Parameters<RendererOnlyMutation>[0]['collections']
+
 /** Grouped shared command and planner inputs for an immediate renderer mutation. */
 type RendererDomainMutationDefinition<TCommand> = {
   command: TCommand

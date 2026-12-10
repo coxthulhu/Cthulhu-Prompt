@@ -4,11 +4,11 @@ import * as path from 'path'
 import { getFs } from '../../fs-provider'
 import { isPlaywrightEnvironment } from '../../appEnvironment'
 import { DEFAULT_USER_PERSISTENCE } from '@shared/domain/user-persistence/UserPersistence'
-import { migrateLibraryState, migrateLibraryTerminology } from './LibraryStateMigration'
+import { migrateLibraryState, migrateLibraryTerminology, migrateSelectedMockup } from './LibraryStateMigration'
 
 const SQLITE_FILENAME = 'CthulhuPrompt.sqlite3'
 const INITIAL_SCHEMA_VERSION = 1
-const LATEST_SCHEMA_VERSION = 29
+const LATEST_SCHEMA_VERSION = 30
 
 let database: Database.Database | null = null
 let inMemoryDatabase = false
@@ -812,6 +812,12 @@ const applyStartupMigrations = (db: Database.Database): void => {
     if (schemaVersion === 28) {
       migrateLibraryTerminology(db)
       schemaVersion = 29
+      continue
+    }
+
+    if (schemaVersion === 29) {
+      migrateSelectedMockup(db)
+      schemaVersion = 30
       continue
     }
 

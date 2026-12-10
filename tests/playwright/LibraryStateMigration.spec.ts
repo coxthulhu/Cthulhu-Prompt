@@ -106,7 +106,57 @@ describe('Unified library state', () => {
     expect(await readLibraryState(electronApp, 'two', 'library-navigation', null)).toEqual({
       selectedScreen: 'mockups', selectedScreenData: { mockupId: 'mockup' }, lastCollectionId: null
     })
+    expect(await readLibraryState(electronApp, null, 'application-user', null)).toEqual({
+      hasShownWelcome: false, appSidebarExpanded: true, selectedMockupId: 'mockup'
+    })
+    expect((await runSqlQuery(electronApp, 'SELECT version FROM schema_version')).rows).toEqual([{ version: 30 }])
+  })
+
+  test('retries the legacy mockup preference import and preserves unrelated preferences', async ({ electronApp }) => {
+    await runSqlStatement(electronApp, 'UPDATE schema_version SET version = 29')
+    /** Existing preferences lack only the new application-wide selection. */
+    const preferences = { hasShownWelcome: true, appSidebarExpanded: false }
+    await seedLibraryState(electronApp, null, 'application-user', null, preferences)
+    for (const id of ['older', 'latest']) {
+      await seedLibraryState(electronApp, id, 'library-navigation', null, {
+        selectedScreen: 'mockups', selectedScreenData: { mockupId: id }
+      })
+    }
+    // Abort after the copy to prove the destination and schema version roll back together.
+    await runSqlStatement(electronApp, `CREATE TRIGGER interrupt_preference_import BEFORE UPDATE ON schema_version
+      WHEN NEW.version = 30 BEGIN SELECT RAISE(ABORT, 'Preference import interrupted'); END`)
+    await expect(migrateSqliteDatabase(electronApp)).rejects.toThrow('Preference import interrupted')
+    expect(await readLibraryState(electronApp, null, 'application-user', null)).toEqual(preferences)
     expect((await runSqlQuery(electronApp, 'SELECT version FROM schema_version')).rows).toEqual([{ version: 29 }])
+    await runSqlStatement(electronApp, 'DROP TRIGGER interrupt_preference_import')
+    await migrateSqliteDatabase(electronApp)
+    expect(await readLibraryState(electronApp, null, 'application-user', null)).toEqual({ ...preferences, selectedMockupId: 'latest' })
+  })
+
+  for (const selectedMockupId of [null, 'chosen']) {
+    test(`preserves an explicit ${selectedMockupId} mockup preference during upgrade`, async ({ electronApp }) => {
+      await runSqlStatement(electronApp, 'UPDATE schema_version SET version = 29')
+      await seedLibraryState(electronApp, null, 'application-user', null, { selectedMockupId })
+      await seedLibraryState(electronApp, 'library', 'library-navigation', null, {
+        selectedScreen: 'mockups', selectedScreenData: { mockupId: 'legacy' }
+      })
+      await migrateSqliteDatabase(electronApp)
+      expect(await readLibraryState(electronApp, null, 'application-user', null)).toEqual({ selectedMockupId })
+    })
+  }
+
+  test('reads current preferences without importing or writing legacy navigation', async ({ electronApp, testSetup }) => {
+    const { mainWindow } = await testSetup.setupAndStart()
+    /** A current profile can still have navigation rows from libraries it has never opened. */
+    const preferences = { hasShownWelcome: true, appSidebarExpanded: false }
+    await seedLibraryState(electronApp, null, 'application-user', null, preferences)
+    await seedLibraryState(electronApp, 'unopened', 'library-navigation', null, {
+      selectedScreen: 'mockups', selectedScreenData: { mockupId: 'legacy' }
+    })
+    /** Invoke the production preference reader without opening the library or its screen. */
+    const result = await mainWindow.evaluate(() => window.electron.ipcRenderer.invoke('load-user-persistence'))
+    expect(result).toMatchObject({ success: true, snapshots: [{ data: { selectedMockupId: null } }] })
+    expect(await readLibraryState(electronApp, null, 'application-user', null)).toEqual(preferences)
   })
 
   test('rolls back the schema and copied records when a legacy payload cannot be migrated', async ({ electronApp }) => {

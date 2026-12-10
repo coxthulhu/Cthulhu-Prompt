@@ -1,7 +1,8 @@
 import type {
   CloseLibraryPayload,
   CreateLibraryPayload,
-  RenameLibraryPayload
+  RenameLibraryPayload,
+  RenamedLibrary
 } from '@shared/domain/library/Library'
 import type { IpcMutationActionResponse } from '@shared/ipc/IpcResult'
 import {
@@ -22,6 +23,7 @@ import { promptCollectionClientStateCollection } from '@renderer/data/Collection
 import { clearLibraryData } from '@renderer/data/UiState/library/clearLibraryData'
 import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
 import { waitForRevisionMutations } from '@renderer/data/IpcFramework/RevisionMutation'
+import { reconcileRendererAuthoritativeSnapshots } from '@renderer/data/IpcFramework/AuthoritativeSnapshots'
 
 /** Creates a library through the command-style IPC endpoint. */
 export const createLibrary = async (
@@ -37,7 +39,10 @@ export const createLibrary = async (
 export const renameLibrary = async (libraryId: string, libraryName: string): Promise<{ path: string }> => {
   await submitAllPacedUpdateTransactionsAndWait()
   await waitForRevisionMutations()
-  return ipcInvokeWithPayload<{ path: string }, RenameLibraryPayload>('rename-library', { libraryId, libraryName })
+  /** Accept both revisions before reopening the library and saving subsequent preferences. */
+  const renamed = await ipcInvokeWithPayload<RenamedLibrary, RenameLibraryPayload>('rename-library', { libraryId, libraryName })
+  reconcileRendererAuthoritativeSnapshots(renamed.snapshots)
+  return { path: renamed.path }
 }
 
 /** Flushes pending writes before releasing all library memory in both processes. */

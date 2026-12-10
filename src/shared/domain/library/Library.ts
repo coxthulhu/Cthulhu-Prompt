@@ -4,6 +4,7 @@ import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/Promp
 import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
+import type { AuthoritativeSnapshotPayload } from '@shared/ipc/AuthoritativeSnapshot'
 import type { Project } from './Project'
 import { preparePromptCollectionName } from '../prompt-collection/promptCollectionName'
 
@@ -57,6 +58,9 @@ export type CreateLibraryPayload = {
 
 /** Identifies the open library and the new name for its managed database. */
 export type RenameLibraryPayload = { libraryId: string; libraryName: string }
+
+/** Managed filename and committed revisions returned after a successful rename. */
+export type RenamedLibrary = AuthoritativeSnapshotPayload & { path: string }
 
 export type CloseLibraryPayload = Record<string, never>
 

@@ -160,47 +160,54 @@ const createDomainConflictResponse = (
   payload: { snapshots: buildMainAuthoritativeSnapshots(targets) }
 })
 
-/** Plans against committed state inside the queue. IPC callers also supply their observed revisions. */
-export const runMainDomainMutation = async <TCommand>(
+/** Commits a domain command while the caller holds the main mutation queue. */
+const commitMainDomainMutation = async <TCommand>(
+  planner: DomainPlanner<TCommand>,
+  command: TCommand,
+  rendererExpectations?: readonly DomainRevisionExpectation[]
+): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> => {
+  /** Main-computed shared mutation plan based on latest committed state. */
+  const plan = planner(mainDomainState, command)
+  if (isDomainMutationConflict(plan)) {
+    return createDomainConflictResponse(plan.targets)
+  }
+  assertValidDomainChanges(plan)
+  /** Correct target set derived exclusively from main-computed domain changes. */
+  const targets: DomainTarget[] = plan.map(({ entityType, id }) => ({ entityType, id }))
+  /** Planned targets whose collection policy requires renderer concurrency expectations. */
+  const expectedTargets = plan.filter(
+    (change) =>
+      change.type !== 'delete' ||
+      data[change.entityType].targetPolicy !== 'deleteIfPresent'
+  )
+  if (rendererExpectations && (
+    !hasMatchingDomainTargetSet(rendererExpectations, expectedTargets) ||
+    !hasMatchingDomainRevisions(rendererExpectations)
+  )) {
+    return createDomainConflictResponse(targets)
+  }
+  if (plan.length === 0) return { success: true, payload: { snapshots: [] } }
+
+  /** Immutable graphs and transitions produced by applying main domain recipes once. */
+  const projection = projectDomainTransitions(plan, rendererExpectations)
+  /** Immediate atomic result because the main global queue is already held. */
+  const outcome = await runAtomicDomainTransitionTransaction(projection, { mode: 'immediate' })
+  if (outcome.status === 'conflict') return createDomainConflictResponse(targets)
+  return { success: true, payload: { snapshots: buildMainAuthoritativeSnapshots(targets) } }
+}
+
+/** Keeps a file lifecycle operation and its domain commit together in the global queue. */
+export const withMainDomainMutation = <T>(
+  operation: (commit: typeof commitMainDomainMutation) => Promise<T>
+): Promise<T> => enqueueGlobalMutation(() => operation(commitMainDomainMutation))
+
+/** Serializes domain commands, including renderer commands with observed revisions. */
+export const runMainDomainMutation = <TCommand>(
   planner: DomainPlanner<TCommand>,
   command: TCommand,
   rendererExpectations?: readonly DomainRevisionExpectation[]
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> =>
-  await enqueueGlobalMutation(async () => {
-    /** Main-computed shared mutation plan based on latest committed state. */
-    const plan = planner(mainDomainState, command)
-    if (isDomainMutationConflict(plan)) {
-      return createDomainConflictResponse(plan.targets)
-    }
-    assertValidDomainChanges(plan)
-    /** Correct target set derived exclusively from main-computed domain changes. */
-    const targets: DomainTarget[] = plan.map(({ entityType, id }) => ({ entityType, id }))
-    /** Planned targets whose collection policy requires renderer concurrency expectations. */
-    const expectedTargets = plan.filter(
-      (change) =>
-        change.type !== 'delete' ||
-        data[change.entityType].targetPolicy !== 'deleteIfPresent'
-    )
-    if (rendererExpectations && (
-      !hasMatchingDomainTargetSet(rendererExpectations, expectedTargets) ||
-      !hasMatchingDomainRevisions(rendererExpectations)
-    )) {
-      return createDomainConflictResponse(targets)
-    }
-    if (plan.length === 0) return { success: true, payload: { snapshots: [] } }
-
-    /** Immutable graphs and transitions produced by applying main domain recipes once. */
-    const projection = projectDomainTransitions(plan, rendererExpectations)
-    /** Immediate atomic result because the main global queue is already held. */
-    const outcome = await runAtomicDomainTransitionTransaction(projection, {
-      mode: 'immediate'
-    })
-    if (outcome.status === 'conflict') return createDomainConflictResponse(targets)
-    return {
-      success: true,
-      payload: { snapshots: buildMainAuthoritativeSnapshots(targets) }
-    }
-  })
+  withMainDomainMutation((commit) => commit(planner, command, rendererExpectations))
 
 /** Registers one mutation-specific shared planner behind a generic main IPC handler. */
 export const handleMainDomainMutation = <TCommand>(

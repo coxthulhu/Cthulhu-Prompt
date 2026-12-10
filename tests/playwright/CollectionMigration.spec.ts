@@ -59,7 +59,7 @@ describe('Collection terminology migrations', () => {
         selectedMode: 'active', shownFinalStatusGroups: { archived: true }
       })
       expect(await readLibraryState(electronApp, LIBRARY_ID, 'collection-machine', collectionId)).toEqual({ scrollTopByMode: { active: 123 } })
-      expect((await runSqlQuery(electronApp, 'SELECT version FROM schema_version')).rows).toEqual([{ version: 29 }])
+      expect((await runSqlQuery(electronApp, 'SELECT version FROM schema_version')).rows).toEqual([{ version: 30 }])
       await migrateSqliteDatabase(electronApp)
       expect(await readLibraryUiState(electronApp, LIBRARY_ID)).toEqual(migrated)
       /** Startup opens Home, and the migrated collection remains selectable in the project. */
@@ -82,7 +82,7 @@ describe('Collection terminology migrations', () => {
     /** Compare all stored view fields before rendering can update viewport settings. */
     const before = await runSqlQuery(electronApp, 'SELECT * FROM prompt_collection_view_state ORDER BY content_owner_id')
     await migrateSqliteDatabase(electronApp)
-    expect((await runSqlQuery(electronApp, 'SELECT version FROM schema_version')).rows).toEqual([{ version: 29 }])
+    expect((await runSqlQuery(electronApp, 'SELECT version FROM schema_version')).rows).toEqual([{ version: 30 }])
     for (const row of before.rows!) {
       expect(await readLibraryState(electronApp, LIBRARY_ID, 'collection-user', String(row.content_owner_id))).toEqual({
         selectedEntryId: row.selected_entry_id === 'root-header' ? 'collection-header' : row.selected_entry_id,

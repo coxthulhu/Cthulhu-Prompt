@@ -13,16 +13,9 @@ import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCo
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import {
   mutatePacedRendererDomainMutation,
-  runImmediateRendererDomainMutation
+  runImmediateRendererDomainMutation,
+  type RendererMutationCollections
 } from '@renderer/data/IpcFramework/RendererDomainMutation'
-import { runRevisionMutation } from '@renderer/data/IpcFramework/RevisionCollections'
-
-/** Revision mutation options used to derive local helper types. */
-type MutationOptions<TPayload> = Parameters<typeof runRevisionMutation<TPayload>>[0]
-/** Optimistic collection helpers supplied by the revision framework. */
-type OptimisticCollections = Parameters<MutationOptions<unknown>['mutateOptimistically']>[0][
-  'collections'
-]
 
 /** Entity-specific adapters used by shared renderer content mutations. */
 export type MarkdownContentRendererMutationConfig<
@@ -49,10 +42,10 @@ export type MarkdownContentRendererMutationConfig<
     createCommand: (content: TPersisted) => TUpdateCommand
   }
   insertClientStateOptimistically: (
-    collections: OptimisticCollections,
+    collections: RendererMutationCollections,
     contentId: string
   ) => void
-  markClientStateEdited: (collections: OptimisticCollections, contentId: string) => void
+  markClientStateEdited: (collections: RendererMutationCollections, contentId: string) => void
 }
 
 /** Creates category-aware prompt or ruleset renderer mutations. */

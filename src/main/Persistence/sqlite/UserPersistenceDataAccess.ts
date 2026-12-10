@@ -30,22 +30,8 @@ const DEFAULT_WINDOW_PERSISTENCE: WindowPersistence = {
 export class UserPersistenceDataAccess {
   /** Reassembles renderer persistence with independent defaults for each storage scope. */
   static readUserPersistence(): UserPersistence {
-    /** Preserve the imported choice before library migration removes its source. */
-    const applicationUser = LibraryStateDataAccess.read(null, 'application-user', null)
-    /** Latest legacy mockup choice seeds the application preference once. */
-    const legacyMockup = SqliteDataAccess.getDatabase().prepare(`SELECT json_extract(data_json, '$.selectedScreenData.mockupId') AS id
-      FROM library_state WHERE state_type = 'library-navigation' AND json_extract(data_json, '$.selectedScreen') = 'mockups'
-      ORDER BY rowid DESC LIMIT 1`).get() as { id: string | null } | undefined
-    if (applicationUser?.selectedMockupId === undefined && legacyMockup?.id) {
-      LibraryStateDataAccess.write(null, 'application-user', null, {
-        hasShownWelcome: applicationUser?.hasShownWelcome ?? false,
-        appSidebarExpanded: applicationUser?.appSidebarExpanded ?? true,
-        selectedMockupId: legacyMockup.id
-      })
-    }
     return parseUserPersistence({
       ...DEFAULT_USER_PERSISTENCE,
-      selectedMockupId: legacyMockup?.id ?? null,
       ...LibraryStateDataAccess.read(null, 'application-machine', null),
       ...LibraryStateDataAccess.read(null, 'application-user', null)
     })!

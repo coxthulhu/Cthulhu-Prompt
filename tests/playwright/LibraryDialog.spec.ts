@@ -273,12 +273,51 @@ describe('Managed library databases', () => {
     await expect.poll(async () => (await readUserPersistence(electronApp)).lastLibraryPath).toBe(renamed)
     expect((await readdir(join(profile, 'Libraries'))).filter((file) => file.endsWith('.cthulhuprompt')).sort())
       .toEqual(['OtherLibrary.cthulhuprompt', 'WritingDesk.cthulhuprompt'])
+    // The next preference save must use the revision committed by rename before any renderer reload.
+    await mainWindow.getByTestId('nav-button-settings').click()
+    await mainWindow.getByTestId('app-sidebar-toggle-button').click()
+    await expect.poll(async () => (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded).toBe(false)
+    expect((await readUserPersistence(electronApp)).lastLibraryPath).toBe(renamed)
+    await testHelpers.navigateToHomeScreen()
+    // Reload only once this navigation has replaced Settings in the saved tab session.
+    await expect.poll(async () => (await readLibraryState(electronApp, String(originalId), 'tab-session-user', null))?.selectedTabId)
+      .toBe('home')
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('library-ready-path')).toHaveText(renamed)
     expect(await libraryIdentity()).toBe(originalId)
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets', 'New Tab'])
     await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('Keep this edit')
+  })
+
+  test('returns both committed rename revisions before reopening the library', async ({ testSetup, electronApp }) => {
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    await waitForRendererPersistence(mainWindow)
+    /** Use the attached identity exactly as the Home dialog does. */
+    const [{ id }] = await rows(electronApp, 'SELECT id FROM content.library')
+    /** Inspect the lifecycle response before a reload can hydrate either entity again. */
+    const rename = (libraryName: string) => mainWindow.evaluate((payload) => window.electron.ipcRenderer.invoke('rename-library', {
+      requestId: payload.libraryName, clientId: window.ipcClientId, payload
+    }), { libraryId: id, libraryName })
+    /** Starting revisions after an actual rename in this process. */
+    const first = await rename('First Rename')
+    expect(first.success).toBe(true)
+    /** The second command must advance both targets from those exact revisions. */
+    const result = await rename('Revised')
+    expect(result.success).toBe(true)
+    expect(basename(result.path)).toBe('Revised.cthulhuprompt')
+    expect(result.snapshots).toHaveLength(2)
+    expect(result.snapshots).toEqual(expect.arrayContaining([
+      expect.objectContaining({ entityType: 'library', id, revision: expect.any(Number),
+        data: expect.objectContaining({ libraryName: 'Revised', libraryPath: result.path }) }),
+      expect.objectContaining({ entityType: 'userPersistence', id: 'user-persistence', revision: expect.any(Number),
+        data: expect.objectContaining({ lastLibraryPath: result.path }) })
+    ]))
+    for (const snapshot of result.snapshots) {
+      expect(first.snapshots).toContainEqual(expect.objectContaining({
+        entityType: snapshot.entityType, id: snapshot.id, revision: snapshot.revision - 1
+      }))
+    }
   })
 
   test('shows library totals and file size, opens the selected database, and reveals it in Explorer', async ({ testSetup, electronApp }) => {

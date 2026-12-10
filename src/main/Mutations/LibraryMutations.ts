@@ -1,4 +1,5 @@
-import { detachLibrary, renameLibrary } from '../Persistence/sqlite/LibraryDatabase'
+import { detachLibrary } from '../Persistence/sqlite/LibraryDatabase'
+import { renameLibrary } from '../Library/renameLibrary'
 import { ipcMain } from 'electron'
 import { data } from '../Data/Data'
 import type { IpcMutationActionResponse } from '@shared/ipc/IpcResult'
@@ -32,7 +33,7 @@ export const setupLibraryMutationHandlers = (): void => {
   ipcMain.handle(
     'rename-library',
     (_, request: unknown) => runMutationIpcRequest(request, parseRenameLibraryRequest, async ({ payload }) => {
-      try { return { success: true as const, path: renameLibrary(payload.libraryId, payload.libraryName) } }
+      try { return { success: true as const, ...await renameLibrary(payload) } }
       catch (error) { return { success: false as const, error: error instanceof Error ? error.message : String(error) } }
     })
   )

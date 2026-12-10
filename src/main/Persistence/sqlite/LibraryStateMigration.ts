@@ -93,3 +93,22 @@ export const migrateLibraryTerminology = (db: Database.Database): void => {
     db.exec('UPDATE schema_version SET version = 29')
   })()
 }
+
+/** Copies the last legacy mockup selection before opening a library can consume its navigation row. */
+export const migrateSelectedMockup = (db: Database.Database): void => {
+  db.transaction(() => {
+    /** The latest navigation row has the same precedence as the former preference reader. */
+    const id = db.prepare(`SELECT json_extract(data_json, '$.selectedScreenData.mockupId')
+      FROM library_state WHERE state_type = 'library-navigation' AND json_extract(data_json, '$.selectedScreen') = 'mockups'
+      ORDER BY rowid DESC LIMIT 1`).pluck().get()
+    if (typeof id === 'string' && id.length > 0) {
+      // Preserve existing choices, including explicit null, and every unrelated application preference.
+      db.prepare(`INSERT INTO library_state (library_id, state_type, entity_id, storage_scope, data_json)
+        VALUES (NULL, 'application-user', NULL, 'user-specific',
+          json_object('hasShownWelcome', json('false'), 'appSidebarExpanded', json('true'), 'selectedMockupId', @id))
+        ON CONFLICT DO UPDATE SET data_json = json_set(data_json, '$.selectedMockupId', @id)
+        WHERE json_type(data_json, '$.selectedMockupId') IS NULL`).run({ id })
+    }
+    db.exec('UPDATE schema_version SET version = 30')
+  })()
+}

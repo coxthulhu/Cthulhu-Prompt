@@ -12,7 +12,6 @@ import type { Project } from '@shared/domain/library/Project'
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
 import { SqliteDataAccess } from './SqliteDataAccess'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
-import { UserPersistenceDataAccess } from './UserPersistenceDataAccess'
 import { librariesDirectory } from './LibraryDirectory'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
 
@@ -87,7 +86,7 @@ export const listLibraryPickerEntries = (): LibraryPickerEntry[] =>
       ...entry, ...counts,
       fileSizeBytes: statSync(entry.path).size,
       lastOpenedAt: LibraryStateDataAccess.read(entry.id, 'library-last-opened', null)?.lastOpenedAt ?? null,
-      isCurrent: entry.path.toLowerCase() === activeDatabasePath?.toLowerCase()
+      isCurrent: isAttachedLibrary(entry.path)
     }
   }).sort((left, right) => Number(right.isCurrent) - Number(left.isCurrent) ||
     (right.lastOpenedAt ?? 0) - (left.lastOpenedAt ?? 0) || left.name.localeCompare(right.name))
@@ -151,6 +150,10 @@ export const publishLibrary = (source: LibraryContents): string => {
 /** The attached library participates in the same transaction as its machine-local state. */
 let activeDatabasePath: string | null = null
 
+/** Checks which managed file owns the current SQLite attachment on Windows. */
+export const isAttachedLibrary = (path: string): boolean =>
+  path.toLowerCase() === activeDatabasePath?.toLowerCase()
+
 /** Releases the active file after pending edits have flushed. */
 export const detachLibrary = (): void => {
   if (!activeDatabasePath) return
@@ -181,45 +184,6 @@ export const attachLibrary = (path: string): { id: string; name: string } => {
     db.pragma(`content.user_version = ${libraryDatabaseVersion}`)
   })
   return db.prepare('SELECT id, name FROM content.library').get() as { id: string; name: string }
-}
-
-/** Moves the open database and commits its new label and remembered path together. */
-export const renameLibrary = (libraryId: string, libraryName: string): string => {
-  /** Look up the source by identity so the caller cannot supply a filesystem path. */
-  const catalog = listLibraries()
-  /** The active library is the only file Home can rename. */
-  const current = catalog.find((entry) => entry.id === libraryId)
-  if (!current || current.path !== activeDatabasePath) throw new Error('Library is not open')
-  /** Apply the creation rules while allowing a change in spacing or capitalization. */
-  const name = prepareLibraryName(libraryName, catalog.filter((entry) => entry.id !== libraryId))
-  if (name.error) throw new Error(name.error)
-  /** Destination follows the same filename convention as library creation. */
-  const destination = join(librariesDirectory(), name.folderName + '.cthulhuprompt')
-  if (destination.toLowerCase() !== current.path.toLowerCase() && existsSync(destination)) {
-    throw new Error('A library with this name already exists')
-  }
-
-  // Release SQLite's Windows file handle before moving the database.
-  detachLibrary()
-  /** Tracks which filename to restore if the move or SQLite transaction fails. */
-  let moved = false
-  try {
-    if (current.path !== destination) {
-      renameSync(current.path, destination)
-      moved = true
-    }
-    attachLibrary(destination)
-    SqliteDataAccess.runTransaction(() => {
-      SqliteDataAccess.getDatabase().prepare('UPDATE content.library SET name = ? WHERE id = ?').run(name.displayName, libraryId)
-      UserPersistenceDataAccess.updateUserPersistence({ ...UserPersistenceDataAccess.readUserPersistence(), lastLibraryPath: destination })
-    })
-    return destination
-  } catch (error) {
-    detachLibrary()
-    if (moved) renameSync(destination, current.path)
-    attachLibrary(current.path)
-    throw error
-  }
 }
 
 /** Orders live identities using the user's saved positions and then their display directory names. */
@@ -409,6 +373,10 @@ export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<
   },
   command: (_, { before, after }) => {
     if (!after) throw new Error('Library deletion is unsupported')
+    if (before && before.data.libraryName !== after.data.libraryName) {
+      SqliteDataAccess.getDatabase().prepare('UPDATE content.library SET name = ? WHERE id = ?')
+        .run(after.data.libraryName, after.data.id)
+    }
     // Immer keeps the projects reference when a recipe leaves them alone, so recording an open never rewrites the portable file.
     if (before?.data.projects !== after.data.projects) {
       writeProjects(SqliteDataAccess.getDatabase(), 'content', after.data.projects)
