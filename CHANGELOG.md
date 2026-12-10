@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.44
+
+### New Features
+
+- **Category Initial Prompt Text** - You can now give each category starting text, so new tasks, routines, and rulesets created in it begin with the boilerplate you reuse instead of an empty editor. Open Manage Categories, select a category, and fill in Initial Prompt Text; new entries in that category start with that text, with the cursor placed after it.
+- **Add Notes from Dividers** - You can now add a standalone note exactly where you want it between your prompts, without creating it from an attached note first. Right-click a divider's add button or line, or click the chevron beside its add button, then choose Add Note.
+
+### Feature Updates
+
+- Templates are now called rulesets throughout the app, including Copy with Ruleset, Copy without Ruleset, the Set Ruleset dialog and its Ruleset Collections header, and the My Rulesets starter collection.
+- Workspaces are now called libraries throughout the app, and existing workspace files move from the Workspaces folder to a Libraries folder.
+- Category full descriptions are removed, replaced by Initial Prompt Text.
+- Manage Categories appears first in the collection actions menu.
+
+### Bug Fixes & Technical Changes
+
+- Libraries are upgraded to file version 9, which renames stored templates to rulesets, untitled New Template entries to New Ruleset, and an unrenamed My Templates collection to My Rulesets, and clears category descriptions. Earlier versions of the app can't open upgraded libraries.
+- Settings from the old SystemSettings.json file are no longer imported.
+- Library creation, opening, repairs, tab sessions, project and collection order, system settings, and window state save through main-process domain mutations.
+
 ## 0.0.43
 
 ### Feature Updates
