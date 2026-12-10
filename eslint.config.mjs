@@ -25,6 +25,15 @@ const directStorageCommand = {
   message: 'Only the atomic domain transaction calls storage commands.'
 }
 
+/** Only named lifecycle entry points may import their extra storage operations. */
+const mainStorageImports = (...lifecycleImports) => ['error', { patterns: [
+  { regex: '(^|/)Persistence/', allowImportNames: [
+    'attachLibrary', 'detachLibrary', 'isAttachedLibrary', 'librariesDirectory',
+    'listLibraries', 'listLibraryPickerEntries', ...lifecycleImports
+  ], message: 'Use a domain mutation to persist feature data.' },
+  directStorageImports
+] }]
+
 export default [
   {
     ignores: [
@@ -137,19 +146,26 @@ export default [
     files: ['src/main/**/*.ts', 'src/shared/**/*.ts'],
     ignores: [
       'src/main/{Data,Persistence,IntegrationTests}/**', 'src/main/Mutations/DomainMutation.ts',
-      'src/main/{NormalStartup,index,fs-provider,PersistentLogWriter}.ts',
-      'src/main/Library/{createLibrary,LibraryLoader}.ts'
+      'src/main/{NormalStartup,index,fs-provider,PersistentLogWriter}.ts'
     ],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [
-        { regex: '(^|/)Persistence/', allowImportNames: [
-          'attachLibrary', 'detachLibrary', 'isAttachedLibrary', 'librariesDirectory',
-          'listLibraries', 'listLibraryPickerEntries', 'loadOrMigrateTabSession'
-        ], message: 'Use a domain mutation to persist feature data.' },
-        directStorageImports
-      ] }],
+      'no-restricted-imports': mainStorageImports(),
       'no-restricted-syntax': ['error', directStorageCommand]
     }
+  },
+  {
+    files: ['src/main/Library/createLibrary.ts'],
+    rules: { 'no-restricted-imports': mainStorageImports('emptyContents', 'listLibraryPaths',
+      'parseMarkdownFrontmatter', 'publishInitializedLibrary') }
+  },
+  {
+    files: ['src/main/Library/LibraryLoader.ts'],
+    rules: { 'no-restricted-imports': mainStorageImports('contentKinds', 'readLibraryContent', 'needsLibraryOrderRepair',
+      'listSavedAttachedNoteIds', 'LibraryUiStateDataAccess', 'MarkdownContentUiStateDataAccess') }
+  },
+  {
+    files: ['src/main/Library/LibraryTabSession.ts'],
+    rules: { 'no-restricted-imports': mainStorageImports('loadOrMigrateTabSession') }
   },
   // Hand-written mutation handlers are reserved for the three managed-file lifecycle operations.
   {

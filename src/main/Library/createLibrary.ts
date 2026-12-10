@@ -1,11 +1,11 @@
-import { rmSync } from 'node:fs'
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
 import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
 import { createStarterCollection, STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
-import { emptyContents, listLibraryPaths, publishLibrary, saveLibraryOrder } from '../Persistence/sqlite/LibraryDatabase'
-import { UserPersistenceDataAccess } from '../Persistence/sqlite/UserPersistenceDataAccess'
-import type { UserPersistence } from '@shared/domain/user-persistence/UserPersistence'
-import { SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
+import { emptyContents, listLibraryPaths, publishInitializedLibrary } from '../Persistence/sqlite/LibraryDatabase'
+import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
+import { planInitializePublishedLibrary } from '@shared/domain/library/LibraryDomainMutations'
+import { withMainDomainMutation } from '../Mutations/DomainMutation'
+import { data } from '../Data/Data'
 import { randomUUID } from 'crypto'
 import { parseMarkdownFrontmatter } from '../Persistence/MarkdownFrontmatter'
 import { compactGuid } from '@shared/utilities/compactGuid'
@@ -21,7 +21,6 @@ import exampleFeatureRulesetSource from '../BundledPrompts/ExampleFeatureRuleset
 import exampleSimpleRulesetSource from '../BundledPrompts/ExampleSimpleRuleset.md?raw'
 import { createCollectionViewState, createLibraryTab } from '@shared/domain/ui-state/TabSession'
 import { createDefaultLibraryUiState } from '@shared/domain/ui-state/UiState'
-import { writeTabSession } from '../Persistence/sqlite/TabSessionPersistence'
 
 // Ordered categories created with the bundled example prompts.
 const BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES = [
@@ -52,9 +51,9 @@ const BUNDLED_RULESET_SOURCES: Array<{
 const newId = (): string => compactGuid(randomUUID())
 
 /** Seeds the project's starter collections, optional examples, and initial work tabs. */
-export const createLibrary = (libraryName: string, examples: boolean, firstLaunch?: UserPersistence) => {
+export const createLibrary = (libraryName: string, examples: boolean, firstLaunch = false) => {
   /** Build the initial shared records together before publishing the file. */
-  const source = emptyContents(newId(), libraryName)
+  const source = emptyContents(newId(), libraryName.trim())
   /** Give all bundled content the same creation and modification time. */
   const now = getCurrentIsoSecondTimestamp()
   /** Starter collections and tabs use the same order. */
@@ -108,26 +107,30 @@ export const createLibrary = (libraryName: string, examples: boolean, firstLaunc
   /** The initial tabs are private session state in the main database. */
   const tabs = collections.map(({ id }) => ({ ...createLibraryTab(newId()), collectionId: id,
     view: { ...createCollectionViewState(), contentOwnerId: id } }))
-  /** Only initialize the session once the library can be opened. */
-  const path = publishLibrary(source)
-  try {
-    SqliteDataAccess.runTransaction(() => {
-      saveLibraryOrder(source)
-      writeTabSession({ ...createDefaultLibraryUiState(source.id), tabs, selectedTabId: tabs[0].id })
-      if (firstLaunch) UserPersistenceDataAccess.updateUserPersistence({ ...firstLaunch, lastLibraryPath: path })
+  return withMainDomainMutation(async (commit) => {
+    /** Publish without changing the current Windows file attachment. */
+    const path = await publishInitializedLibrary(source, async (libraryPath) => {
+      /** Private order, both tab rows and the first-launch path share a SQLite transaction. */
+      const result = await commit(planInitializePublishedLibrary, {
+        library: { id: source.id, libraryName: source.name, libraryPath, projects: source.projects, lastOpenedAt: null },
+        starterSession: { ...createDefaultLibraryUiState(source.id), tabs, selectedTabId: tabs[0].id },
+        rememberPath: firstLaunch
+      })
+      if (!result.success) throw new Error(result.conflict ? 'Library state changed during creation' : result.error)
     })
+    // The new file becomes the active library only when the renderer opens it.
+    data.library.committedStore.remove(source.id)
+    data.libraryUiState.committedStore.remove(source.id)
     return { success: true as const, path }
-  } catch (error) {
-    rmSync(path)
-    throw error
-  }
+  })
 }
 
 /** Seeds a fresh profile before the renderer restores its remembered library and tabs. */
-export const createDefaultLibraryOnFirstLaunch = (): void => {
+export const createDefaultLibraryOnFirstLaunch = async (): Promise<void> => {
+  await data.userPersistence.loadDataFromPersistence(USER_PERSISTENCE_ID, {})
   /** A returning user may have explicitly closed their last library. */
-  const preferences = UserPersistenceDataAccess.readUserPersistence()
+  const preferences = data.userPersistence.committedStore.getEntry(USER_PERSISTENCE_ID)!.committed
   if (!preferences.hasShownWelcome && !preferences.lastLibraryPath && listLibraryPaths().length === 0) {
-    createLibrary('Default Library', true, preferences)
+    await createLibrary('Default Library', true, true)
   }
 }

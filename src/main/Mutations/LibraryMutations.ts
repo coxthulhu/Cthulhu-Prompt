@@ -15,7 +15,7 @@ import {
   parseRenameLibraryRequest
 } from '../IpcFramework/IpcValidation'
 import { runMutationIpcRequest } from '../IpcFramework/IpcRequest'
-import { handleMainDomainMutation } from './DomainMutation'
+import { handleMainDomainMutation, withMainDomainMutation } from './DomainMutation'
 
 /** Registers library lifecycle and collection ordering mutations. */
 export const setupLibraryMutationHandlers = (): void => {
@@ -25,7 +25,7 @@ export const setupLibraryMutationHandlers = (): void => {
       await runMutationIpcRequest(request, parseCreateLibraryRequest, async (validated) => {
         /** Validated command-style library creation payload. */
         const payload = validated.payload
-        try { return createLibrary(payload.libraryName, payload.includeExamplePrompts) }
+        try { return await createLibrary(payload.libraryName, payload.includeExamplePrompts) }
         catch (error) { return { success: false as const, error: error instanceof Error ? error.message : String(error) } }
       })
   )
@@ -41,7 +41,7 @@ export const setupLibraryMutationHandlers = (): void => {
   ipcMain.handle(
     'close-library',
     async (_, request: unknown): Promise<IpcMutationActionResponse> =>
-      await runMutationIpcRequest(request, parseCloseLibraryRequest, async () => {
+      await runMutationIpcRequest(request, parseCloseLibraryRequest, () => withMainDomainMutation(async () => {
         // Release registered library stores after flushing, preserving application-wide state.
         for (const [name, store] of Object.entries(data)) {
           if (name === 'systemSettings' || name === 'userPersistence') continue
@@ -49,7 +49,7 @@ export const setupLibraryMutationHandlers = (): void => {
         }
         detachLibrary()
         return { success: true }
-      })
+      }))
   )
 
   handleMainDomainMutation({

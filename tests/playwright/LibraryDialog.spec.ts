@@ -19,6 +19,84 @@ const fixture = (path: string, name: string, id: string) => createLibraryWithCol
 }], { settings: { libraryId: id, libraryName: name } })
 
 describe('Managed library databases', () => {
+  test('repairs private order once and removes orphan rows only from the opened library', async ({ testSetup, electronApp }) => {
+    /** Published fixture with portable membership and a valid private collection order. */
+    const path = '/libraries/order-repair'
+    testSetup.setLibraryFixtures(fixture(path, 'Order Repair', 'repair'))
+    testSetup.selectLibraryFixture(path)
+    /** The library file must survive private repairs byte for byte. */
+    const entry = await testSetup.prepareLibraryFixture()
+    /** Portable bytes before either open. */
+    const originalFile = await readFile(entry.path)
+    /** The same removed project ID still has preferences in a different library. */
+    const orphanOrder = { entries: [{ kind: 'collection', id: 'remembered' }] }
+    await seedLibraryState(electronApp, entry.id, 'project-order', null, { ids: ['removed'] })
+    for (const id of [entry.id, 'other']) await seedLibraryState(electronApp, id, 'collection-order', 'removed', orphanOrder)
+    await runSqlStatement(electronApp, 'CREATE TEMP TABLE order_writes (operation TEXT, kind TEXT)')
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER track_saved_order BEFORE INSERT ON library_state
+      WHEN NEW.state_type IN ('project-order', 'collection-order')
+      BEGIN INSERT INTO order_writes VALUES ('save', NEW.state_type); END`)
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER track_deleted_order BEFORE DELETE ON library_state
+      WHEN OLD.state_type IN ('project-order', 'collection-order')
+      BEGIN INSERT INTO order_writes VALUES ('delete', OLD.state_type); END`)
+
+    /** Open the prepared file twice through the picker, including a full close between opens. */
+    const { testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
+    /** Only the stale project list and the orphan row require writes on the first open. */
+    const expectedWrites = [{ operation: 'delete', kind: 'collection-order' }, { operation: 'save', kind: 'project-order' }]
+    expect(await rows(electronApp, 'SELECT * FROM order_writes ORDER BY operation')).toEqual(expectedWrites)
+    expect(await readLibraryState(electronApp, entry.id, 'project-order', null)).toEqual({
+      ids: (await rows(electronApp, 'SELECT id FROM content.projects')).map((row) => row.id)
+    })
+    expect(await readLibraryState(electronApp, entry.id, 'collection-order', 'removed')).toBeNull()
+    expect(await readLibraryState(electronApp, 'other', 'collection-order', 'removed')).toEqual(orphanOrder)
+    await testHelpers.clearLibraryViaUI()
+    await testHelpers.setupLibraryViaUI()
+    expect(await rows(electronApp, 'SELECT * FROM order_writes ORDER BY operation')).toEqual(expectedWrites)
+    expect(await readFile(entry.path)).toEqual(originalFile)
+  })
+
+  test('rolls back a failed starter session and retries creation with the previous library open', async ({ testSetup, electronApp }) => {
+    /** Keep a real library attached while the new file and its private state are created. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    await testHelpers.navigateToHomeScreen()
+    await waitForRendererPersistence(mainWindow)
+    /** The previously open file must survive both failed and successful creation. */
+    const originalPath = (await readUserPersistence(electronApp)).lastLibraryPath!
+    /** Portable project and collection membership before the new library is published. */
+    const originalFile = await readFile(originalPath)
+    /** Read the active attachment while the failed creation dialog is still open. */
+    const projectsSql = 'SELECT id, data FROM content.projects ORDER BY id'
+    /** Every library's order and both halves of each tab session must roll back together. */
+    const privateSql = "SELECT * FROM library_state WHERE state_type IN ('project-order','collection-order','tab-session-user','tab-session-machine') ORDER BY rowid"
+    /** Current attachment's project records. */
+    const originalProjects = await rows(electronApp, projectsSql)
+    /** Private profile rows before the failure. */
+    const originalState = await rows(electronApp, privateSql)
+    /** The catalog must lose the failed file so the same name is available on retry. */
+    const catalog = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'Libraries')
+    /** Managed files present before Create is submitted. */
+    const originalFiles = (await readdir(catalog)).sort()
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_starter_tabs BEFORE INSERT ON library_state
+      WHEN NEW.state_type = 'tab-session-machine' AND NEW.library_id != (SELECT id FROM content.library)
+      BEGIN SELECT RAISE(ABORT, 'Starter tabs failed'); END`)
+    await mainWindow.getByTestId('create-library-button').click()
+    await mainWindow.getByTestId('create-library-name-input').fill('Creation Retry')
+    await mainWindow.getByTestId('create-library-submit-button').click()
+    await expect(mainWindow.getByTestId('create-library-submit-error')).toContainText('Starter tabs failed')
+    testSetup.removeRendererErrorsContaining('IPC invocation error')
+    expect((await readdir(catalog)).sort()).toEqual(originalFiles)
+    expect(await rows(electronApp, privateSql)).toEqual(originalState)
+    expect(await rows(electronApp, projectsSql)).toEqual(originalProjects)
+    expect((await readUserPersistence(electronApp)).lastLibraryPath).toBe(originalPath)
+    await runSqlStatement(electronApp, 'DROP TRIGGER reject_starter_tabs')
+    await mainWindow.getByTestId('create-library-submit-button').click()
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
+    expect(await rows(electronApp, 'SELECT name FROM content.library')).toEqual([{ name: 'Creation Retry' }])
+    expect(await readFile(originalPath)).toEqual(originalFile)
+  })
+
   test('restores existing filenames, prompts, tabs and picker history after an interrupted directory upgrade', async ({ testSetup, electronApp }) => {
     /** Real profile directories let this test exercise the same file moves as an installed upgrade. */
     const profile = await electronApp.evaluate(({ app }) => app.getPath('userData'))

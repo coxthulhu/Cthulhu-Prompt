@@ -196,6 +196,9 @@ const commitMainDomainMutation = async <TCommand>(
   return { success: true, payload: { snapshots: buildMainAuthoritativeSnapshots(targets) } }
 }
 
+/** Commits lifecycle changes while the caller owns the main mutation queue. */
+export type MainDomainCommit = typeof commitMainDomainMutation
+
 /** Keeps a file lifecycle operation and its domain commit together in the global queue. */
 export const withMainDomainMutation = <T>(
   operation: (commit: typeof commitMainDomainMutation) => Promise<T>

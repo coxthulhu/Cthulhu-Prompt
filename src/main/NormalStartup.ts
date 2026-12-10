@@ -365,7 +365,7 @@ export function startupNormally(updateSource?: UpdateSource): void {
 
     // Side effect: create/open SQLite DB before renderer or IPC work begins.
     SqliteDataAccess.initializeDatabase()
-    createDefaultLibraryOnFirstLaunch()
+    await createDefaultLibraryOnFirstLaunch()
     await systemSettingsData.loadDataFromPersistence(SYSTEM_SETTINGS_ID, {})
     const result = await runMainDomainMutation(planInitializeSystemSettingsDomainMutation, undefined)
     if (!result.success) throw new Error(result.conflict ? 'System settings changed during initialization' : result.error)

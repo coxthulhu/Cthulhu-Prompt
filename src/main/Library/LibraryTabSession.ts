@@ -8,7 +8,7 @@ import { createDefaultLibraryUiState, type LibraryUiState } from '@shared/domain
 import { parseSetLibraryUiStateDomainCommand, planSetLibraryUiStateDomainMutation } from '@shared/domain/ui-state/UiStateDomainMutations'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import { getLibraryUiStateSnapshot, libraryUiStateData } from '../Data/UiStateData'
-import { runMainDomainMutation } from '../Mutations/DomainMutation'
+import type { MainDomainCommit } from '../Mutations/DomainMutation'
 import { loadOrMigrateTabSession } from '../Persistence/sqlite/TabSessionPersistence'
 
 /** Collections and notes verified by the open library's content load. */
@@ -42,7 +42,8 @@ const planLibrarySessionRepair: DomainPlanner<LibrarySessionRepair> = (state, { 
 /** Loads or initializes the tab session and returns its current revision to the opening renderer. */
 export const loadLibraryTabSession = async (
   libraryPath: string,
-  contents: LibrarySessionRepair
+  contents: LibrarySessionRepair,
+  commit: MainDomainCommit
 ): Promise<RevisionEnvelope<LibraryUiState>> => {
   const { libraryId, collections } = contents
   /** Existing or imported tabs are already persisted and only need to be checked for stale locations. */
@@ -61,7 +62,7 @@ export const loadLibraryTabSession = async (
     }
     try {
       /** Publishing the mutation revision lets the renderer edit the freshly saved session immediately. */
-      const result = await runMainDomainMutation(planSetLibraryUiStateDomainMutation, session)
+      const result = await commit(planSetLibraryUiStateDomainMutation, session)
       if (!result.success) throw new Error('Library tab session changed during initialization')
       return getLibraryUiStateSnapshot(libraryId)
     } catch (error) {
@@ -70,7 +71,7 @@ export const loadLibraryTabSession = async (
     }
   }
   libraryUiStateData.committedStore.setFromDisk(libraryId, saved ?? createDefaultLibraryUiState(libraryId), {})
-  const result = await runMainDomainMutation(planLibrarySessionRepair, contents)
+  const result = await commit(planLibrarySessionRepair, contents)
   if (!result.success) throw new Error('Library tab session changed during repair')
   return getLibraryUiStateSnapshot(libraryId)
 }

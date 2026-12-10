@@ -4,6 +4,7 @@ import { PROMPT_STATUS_FOLDERS } from '@shared/domain/prompt/Prompt'
 import { resolveAvailablePromptFallbackTitle, type PromptFallbackTitleCandidate } from '@shared/domain/prompt/promptFallbackTitle'
 import Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { DomainEntityMap } from '@shared/domain/DomainChanges'
@@ -147,6 +148,19 @@ export const publishLibrary = (source: LibraryContents): string => {
   }
 }
 
+/** Keeps a published file only after its private initialization commits, preserving the current attachment. */
+export const publishInitializedLibrary = async (source: LibraryContents, initialize: (path: string) => Promise<void>): Promise<string> => {
+  /** Rollback can remove only the file created by this call. */
+  const path = publishLibrary(source)
+  try {
+    await initialize(path)
+    return path
+  } catch (error) {
+    rmSync(path)
+    throw error
+  }
+}
+
 /** The attached library participates in the same transaction as its machine-local state. */
 let activeDatabasePath: string | null = null
 
@@ -226,14 +240,32 @@ export const readLibraryProjects = (libraryId: string): Project[] => {
   }), LibraryStateDataAccess.read(libraryId, 'project-order', null)?.ids)
 }
 
-/** Separately saves each project's private order and removes preferences of deleted projects. */
-export const saveLibraryOrder = (library: Pick<Library, 'id' | 'projects'>, previous: Project[] = []): void => {
-  LibraryStateDataAccess.write(library.id, 'project-order', null, { ids: library.projects.map((project) => project.id) })
-  for (const project of library.projects) LibraryStateDataAccess.write(library.id, 'collection-order', project.id, { entries: project.collectionEntries })
-  for (const old of previous) {
-    if (!library.projects.some((project) => project.id === old.id)) LibraryStateDataAccess.delete(library.id, 'collection-order', old.id)
+/** Compares each private order row with live membership, including rows owned by removed projects. */
+const getLibraryOrderRepairs = ({ id, projects }: Library) => {
+  /** Live project IDs in the user's resolved display order. */
+  const ids = projects.map((project) => project.id)
+  /** Projects whose private collection order is missing or out of date. */
+  const changedProjects = projects.filter((project) => !isDeepStrictEqual(project.collectionEntries,
+    LibraryStateDataAccess.read(id, 'collection-order', project.id)?.entries))
+  /** Only this library's removed projects lose their private order. */
+  const liveIds = new Set(ids)
+  return {
+    projectIds: isDeepStrictEqual(ids, LibraryStateDataAccess.read(id, 'project-order', null)?.ids) ? null : ids,
+    changedProjects,
+    orphanIds: LibraryStateDataAccess.listEntityIds(id, 'collection-order').filter((projectId) => !liveIds.has(projectId))
   }
 }
+
+/** A clean open can hydrate directly without creating a mutation or advancing a revision. */
+export const needsLibraryOrderRepair = (library: Library): boolean => {
+  /** Private rows compared with the resolved library returned by the adapter. */
+  const { projectIds, changedProjects, orphanIds } = getLibraryOrderRepairs(library)
+  return projectIds !== null || changedProjects.length > 0 || orphanIds.length > 0
+}
+
+/** Reads all content of one kind from the attached portable file for initial hydration. */
+export const readLibraryContent = (kind: ContentKind): { id: string; data: string }[] =>
+  SqliteDataAccess.getDatabase().prepare('SELECT id, data FROM content.records WHERE kind = ?').all(kind) as { id: string; data: string }[]
 
 /** Finds an available starter name across all collection kinds in the same project. */
 const availableStarterSuffix = (db: Database.Database, projectId: string, folderName: string, excludeId = ''): string => {
@@ -379,10 +411,15 @@ export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<
     }
     // Immer keeps the projects reference when a recipe leaves them alone, so recording an open never rewrites the portable file.
     if (before?.data.projects !== after.data.projects) {
-      writeProjects(SqliteDataAccess.getDatabase(), 'content', after.data.projects)
-      saveLibraryOrder(after.data, before?.data.projects)
+      // The publication step already committed portable projects. Creation can run with another file attached.
+      if (before) writeProjects(SqliteDataAccess.getDatabase(), 'content', after.data.projects)
+      /** Private order rows belong to this library ID independently of the attachment. */
+      const { projectIds, changedProjects, orphanIds } = getLibraryOrderRepairs(after.data)
+      if (projectIds) LibraryStateDataAccess.write(after.data.id, 'project-order', null, { ids: projectIds })
+      for (const project of changedProjects) LibraryStateDataAccess.write(after.data.id, 'collection-order', project.id, { entries: project.collectionEntries })
+      for (const id of orphanIds) LibraryStateDataAccess.delete(after.data.id, 'collection-order', id)
     }
-    if (after.data.lastOpenedAt !== null && after.data.lastOpenedAt !== before?.data.lastOpenedAt) {
+    if (before && after.data.lastOpenedAt !== null && after.data.lastOpenedAt !== before.data.lastOpenedAt) {
       LibraryStateDataAccess.write(after.data.id, 'library-last-opened', null, { lastOpenedAt: after.data.lastOpenedAt })
     }
   }

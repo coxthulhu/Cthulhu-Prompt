@@ -115,16 +115,18 @@ Only run the performance tests when the user explicitly gives permission. They r
 
 Use shared domain planners for persisted feature changes. Renderer edits use `runImmediateRendererDomainMutation` or `mutatePacedRendererDomainMutation` with `handleMainDomainMutation` in main. Main-originated edits use `runMainDomainMutation`. Storage adapters write inside the framework's SQLite transaction. Keep preference and content queries read-only. ESLint checks feature imports, direct mutation IPC, and low-level revision runners.
 
+Saved project order, saved collection order, starter tabs and the first-launch library path commit through one main domain mutation on creation. Open repairs only stale or missing order rows and removes order belonging to deleted projects within that library. A clean open skips the order mutation.
+
 The following operations have direct storage or lifecycle responsibilities. Keep each exception at its named entry point.
 
-- **Create and first launch** — `Library/createLibrary.ts` and `Persistence/sqlite/LibraryDatabase.ts#publishLibrary` publish the portable file and its starter content, seed private order and starter tabs, and remember the first-launch path.
-- **Open** — `Library/LibraryLoader.ts` attaches and hydrates the database and saves resolved project and collection order. Fresh tab initialization, tab repair, attached-note preference cleanup, last-opened time and normal remembered-path changes use domain mutations.
+- **Create and first launch** — `Persistence/sqlite/LibraryDatabase.ts#publishLibrary` publishes the portable file with its identity, projects, membership and starter content. `publishInitializedLibrary` removes that file if private initialization fails.
+- **Open** — `Library/LibraryLoader.ts` attaches and hydrates the database. Fresh tab initialization, tab repair, attached-note preference cleanup, last-opened time and remembered-path changes use domain mutations.
 - **Rename and close** — `Library/renameLibrary.ts` validates, moves, reattaches and restores the Windows file on failure. The library name, path and startup preference commit through one domain mutation while rename holds the main queue. The `close-library` handler flushes via its renderer caller, clears caches and detaches the file.
 - **Legacy import and upgrades** — `SqliteDataAccess.ts`, `LibraryStateMigration.ts`, `LibraryDirectory.ts` and `LibraryDatabase.ts#attachLibrary` create or upgrade databases and move older catalogs. `LibraryUiStateDataAccess.ts` and `MarkdownContentUiStateDataAccess.ts` clean legacy navigation and editor rows. `TabSessionPersistence.ts#loadOrMigrateTabSession` commits converted sessions and removes their source rows.
 - **Window close** — `NormalStartup.ts#persistWindowState` saves native geometry and display mode synchronously on confirmed close and installer handoff.
 - **Operational and test writes** — `PersistentLogWriter.ts` appends and rotates logs. `updates/UpdateSource.ts` downloads and installs Windows updates. Playwright profile setup, fixture publication and test SQL live in `main/index.ts`, `IntegrationTests/TestStartup.ts` and `SqliteDataAccess.ts`.
 
-The next domain migration is saved project and collection order together with creation-time session and preference seeding. Repair order on open when stored IDs differ from live membership, and preserve the all-or-nothing creation batch.
+The remaining current preference write outside the framework is native window state at shutdown. A migration must finish that save before both confirmed close and installer handoff.
 
 ### Writing Playwright Tests
 

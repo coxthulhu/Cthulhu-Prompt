@@ -1,16 +1,16 @@
 import { loadLibraryTabSession } from './LibraryTabSession'
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { loadAttachedNoteUiStates } from '../Queries/AttachedNoteUiStateQuery'
-import { LibraryStateDataAccess } from '../Persistence/sqlite/LibraryStateDataAccess'
+import { listSavedAttachedNoteIds } from '../Persistence/sqlite/UiStateSqlitePersistence'
 import { planPruneAttachedNoteUiStates } from '@shared/domain/ui-state/AttachedNoteUiState'
-import { runMainDomainMutation } from '../Mutations/DomainMutation'
+import { withMainDomainMutation, type MainDomainCommit } from '../Mutations/DomainMutation'
+import { planInitializePublishedLibrary } from '@shared/domain/library/LibraryDomainMutations'
 import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
 import type { LoadLibraryByPathResult } from '@shared/domain/library/Library'
-import { attachLibrary, contentKinds, detachLibrary, saveLibraryOrder } from '../Persistence/sqlite/LibraryDatabase'
-import { SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
+import { attachLibrary, contentKinds, detachLibrary, needsLibraryOrderRepair, readLibraryContent } from '../Persistence/sqlite/LibraryDatabase'
 import { LibraryUiStateDataAccess } from '../Persistence/sqlite/LibraryUiStateDataAccess'
 import { MarkdownContentUiStateDataAccess } from '../Persistence/sqlite/MarkdownContentUiStateDataAccess'
 import { data } from '../Data/Data'
@@ -30,7 +30,7 @@ type LibraryLoadPayload = Omit<
   'success'
 >
 
-const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath: string): Promise<LibraryLoadPayload> => {
+const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath: string, commit: MainDomainCommit): Promise<LibraryLoadPayload> => {
   const libraryEntry = data.library.committedStore.getEntry(libraryId)
 
   if (!libraryEntry) {
@@ -132,14 +132,14 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
     libraryId,
     collections: promptCollections.map((entry) => entry.data),
     noteIds: notes.map((note) => note.id)
-  })
+  }, commit)
 
   /** Live attachment identities prune preferences left by external deletes or detachments. */
   const attachedNoteIds = new Set(notes.filter((note) => note.data.kind === 'attached').map((note) => note.id))
-  const staleNoteIds = LibraryStateDataAccess.listEntityIds(libraryId, 'attached-note')
+  const staleNoteIds = listSavedAttachedNoteIds(libraryId)
     .filter((noteId) => !attachedNoteIds.has(noteId))
   if (staleNoteIds.length > 0) {
-    const result = await runMainDomainMutation(planPruneAttachedNoteUiStates, { libraryId, noteIds: staleNoteIds })
+    const result = await commit(planPruneAttachedNoteUiStates, { libraryId, noteIds: staleNoteIds })
     if (!result.success) throw new Error('Attached note preferences changed during cleanup')
   }
 
@@ -156,22 +156,27 @@ const buildLibraryLoadPayloadFromData = async (libraryId: string, requestedPath:
 }
 
 /** Hydrates authoritative records from a managed library database. */
-export const loadLibraryByPath = async (libraryPath: string): Promise<LoadLibraryByPathResult> => {
+export const loadLibraryByPath = (libraryPath: string): Promise<LoadLibraryByPathResult> => withMainDomainMutation(async (commit) => {
   try {
     /** Stable identity used to look up the existing machine-specific state. */
     const { id } = attachLibrary(libraryPath)
-    await data.library.loadDataFromPersistence(id, {})
+    /** Membership comes from the portable file, ordered using this user's saved IDs. */
+    const library = data.library.persistence.query(id, {})!
     /** One query per entity kind hydrates all committed stores for this library. */
-    const db = SqliteDataAccess.getDatabase()
     for (const kind of contentKinds) {
-      const rows = db.prepare('SELECT id, data FROM content.records WHERE kind = ?').all(kind) as { id: string; data: string }[]
-      for (const row of rows) data[kind].committedStore.setFromDisk(row.id, JSON.parse(row.data), {})
+      for (const row of readLibraryContent(kind)) data[kind].committedStore.setFromDisk(row.id, JSON.parse(row.data), {})
     }
-    SqliteDataAccess.runTransaction(() => saveLibraryOrder(data.library.committedStore.getEntry(id)!.committed))
-    const payload = await buildLibraryLoadPayloadFromData(id, libraryPath)
+    if (needsLibraryOrderRepair(library)) {
+      // A direct reload starts a fresh revision history from the file just attached.
+      data.library.committedStore.remove(id)
+      /** Register the resolved library after its private order repairs commit. */
+      const result = await commit(planInitializePublishedLibrary, { library })
+      if (!result.success) throw new Error(result.conflict ? 'Library order changed during open' : result.error)
+    } else data.library.committedStore.setFromDisk(id, library, {})
+    const payload = await buildLibraryLoadPayloadFromData(id, libraryPath, commit)
     return { success: true, ...payload }
   } catch (error) {
     detachLibrary()
     return { success: false, error: error instanceof Error ? error.message : String(error) }
   }
-}
+})

@@ -1,5 +1,24 @@
-import type { DomainPlanner } from '../DomainChanges'
+import type { DomainChange, DomainPlanner } from '../DomainChanges'
+import type { Library } from './Library'
+import type { LibraryUiState } from '../ui-state/UiState'
 import { USER_PERSISTENCE_ID } from '../user-persistence/UserPersistence'
+
+/** The portable file already contains its content before its private library state is initialized. */
+type InitializePublishedLibrary = {
+  library: Library
+  starterSession?: LibraryUiState
+  rememberPath?: boolean
+}
+
+/** Registers the published library and commits its private order, starter tabs and optional startup path together. */
+export const planInitializePublishedLibrary: DomainPlanner<InitializePublishedLibrary> = (_state, { library, starterSession, rememberPath }) => {
+  /** Inserting a published library initializes its private order by library ID. */
+  const changes: DomainChange[] = [{ type: 'insert', entityType: 'library', id: library.id, data: library }]
+  if (starterSession) changes.push({ type: 'insert', entityType: 'libraryUiState', id: library.id, data: starterSession })
+  if (rememberPath) changes.push({ type: 'update', entityType: 'userPersistence', id: USER_PERSISTENCE_ID,
+    recipe: (preferences) => { preferences.lastLibraryPath = library.libraryPath } })
+  return changes
+}
 
 /** Validated display name and managed path resolved by the Windows rename operation. */
 type RenameLibraryCommand = { libraryId: string; libraryName: string; libraryPath: string }

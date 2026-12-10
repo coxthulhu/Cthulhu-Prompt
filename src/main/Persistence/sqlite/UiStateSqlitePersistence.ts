@@ -60,6 +60,10 @@ export const libraryUiStateSqlitePersistence: SqlitePersistenceLayer<LibraryUiSt
   }
 }
 
+/** Lists this library's saved visibility preferences for open-time cleanup. */
+export const listSavedAttachedNoteIds = (libraryId: string): string[] =>
+  LibraryStateDataAccess.listEntityIds(libraryId, 'attached-note')
+
 /** Stores attachment visibility separately from shared Markdown and machine-local editors. */
 export const attachedNoteUiStateSqlitePersistence: SqlitePersistenceLayer<AttachedNoteUiState, SqlitePersistenceFields> = {
   kind: 'sqlite',

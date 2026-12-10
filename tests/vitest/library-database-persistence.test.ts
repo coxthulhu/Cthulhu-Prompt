@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => {
   const statement = { run: vi.fn(), get: vi.fn(() => ({ name: 'Library' })), all: vi.fn(() => []) }
   return {
     db: { exec: vi.fn(), prepare: vi.fn(() => statement) },
-    state: { read: vi.fn(), write: vi.fn(), delete: vi.fn() }
+    state: { read: vi.fn(), write: vi.fn(), delete: vi.fn(), listEntityIds: vi.fn(() => []) }
   }
 })
 

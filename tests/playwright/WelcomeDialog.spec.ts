@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { seedLegacyLibraryVersion } from '../helpers/LibraryDatabaseHelpers'
+import { rows, seedLegacyLibraryVersion } from '../helpers/LibraryDatabaseHelpers'
 import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
 import {
   readUserPersistence,
@@ -17,6 +17,44 @@ import {
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Welcome Dialog', () => {
+  test('rolls back the default library and starter state if remembering the first-launch path fails', async ({ electronApp }) => {
+    /** A fresh profile has no managed files or library-specific preference rows. */
+    const directory = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'Libraries')
+    /** Compare every persisted application preference, including absent fields. */
+    const preferencesSql = "SELECT * FROM library_state WHERE state_type IN ('application-machine', 'application-user') ORDER BY state_type"
+    /** Application preferences before the first-launch transaction. */
+    const before = await rows(electronApp, preferencesSql)
+    await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_first_path BEFORE INSERT ON library_state
+      WHEN NEW.state_type = 'application-machine' AND json_extract(NEW.data_json, '$.lastLibraryPath') IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'First-launch path failed'); END`)
+
+    /** Capture the fatal startup result and keep the isolated in-memory database available for inspection. */
+    const failure = await electronApp.evaluate(({ app, dialog }) => {
+      /** Restore Electron's exit and dialog behavior after this startup attempt. */
+      const exit = app.exit
+      /** Native error reporting resumes before fixture teardown. */
+      const showErrorBox = dialog.showErrorBox
+      /** Message that production startup would display before exiting. */
+      let message = ''
+      /** Report a startup that unexpectedly succeeds or stalls. */
+      let timeout: ReturnType<typeof setTimeout>
+      return new Promise((resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error('Expected first-launch initialization to fail')), 10000)
+        dialog.showErrorBox = (_title, detail) => { message = detail }
+        app.exit = (code) => { resolve({ code, message }) }
+        app.emit('test-complete-startup', { requestId: 'first-launch-path-failure' })
+      }).finally(() => {
+        clearTimeout(timeout)
+        app.exit = exit
+        dialog.showErrorBox = showErrorBox
+      })
+    })
+    expect(failure).toEqual({ code: 1, message: expect.stringContaining('First-launch path failed') })
+    expect(await readdir(directory)).toEqual([])
+    expect(await rows(electronApp, 'SELECT state_type FROM library_state WHERE library_id IS NOT NULL')).toEqual([])
+    expect(await rows(electronApp, preferencesSql)).toEqual(before)
+  })
+
   test('opens the seeded Default Library on first launch and records Welcome before dismissal', async ({
     electronApp,
     testSetup
