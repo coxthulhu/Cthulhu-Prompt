@@ -40,8 +40,11 @@ import {
   planRenamePromptCollectionDomainMutation
 } from '@shared/domain/prompt-collection/PromptCollectionDomainMutations'
 import { planSetPromptLocationDomainMutation } from '@shared/domain/prompt/PromptDomainMutations'
-import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
-import { planSetSystemSettingsDomainMutation } from '@shared/domain/settings/SystemSettingsDomainMutations'
+import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
+import {
+  planInitializeSystemSettingsDomainMutation,
+  planSetSystemSettingsDomainMutation
+} from '@shared/domain/settings/SystemSettingsDomainMutations'
 import {
   parseCreateAttachedNoteCommand,
   planCreateAttachedNote,
@@ -675,6 +678,17 @@ describe('shared domain mutation planners', () => {
         produce(instructionSetCollection, getUpdateRecipe<'promptCollection'>(instructionSetMovePlan[0]!))
       ).categories.map((group) => group.categoryId)
     ).toEqual([null, 'category-b', 'category-a'])
+  })
+
+  it('inserts startup defaults only when the settings singleton is missing', () => {
+    expect(planInitializeSystemSettingsDomainMutation(createDomainState({}))).toEqual([{
+      type: 'insert',
+      entityType: 'systemSettings',
+      id: SYSTEM_SETTINGS_ID,
+      data: DEFAULT_SYSTEM_SETTINGS
+    }])
+    const initialized = createDomainState({ systemSettings: [DEFAULT_SYSTEM_SETTINGS] })
+    expect(planInitializeSystemSettingsDomainMutation(initialized)).toEqual([])
   })
 
   it('plans normalized system settings as a single target', () => {

@@ -1,5 +1,22 @@
 import type { DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
-import { ATTACHED_NOTE_LINE_RESERVE, SYSTEM_SETTINGS_ID, normalizeSystemSettings, type SystemSettings } from '@shared/domain/settings/SystemSettings'
+import {
+  ATTACHED_NOTE_LINE_RESERVE,
+  DEFAULT_SYSTEM_SETTINGS,
+  SYSTEM_SETTINGS_ID,
+  normalizeSystemSettings,
+  type SystemSettings
+} from '@shared/domain/settings/SystemSettings'
+
+/** Seeds the singleton on startup after any saved settings have been loaded. */
+export const planInitializeSystemSettingsDomainMutation: DomainPlanner<void> = (state) => {
+  if (state.get('systemSettings', SYSTEM_SETTINGS_ID)) return []
+  return [{
+    type: 'insert',
+    entityType: 'systemSettings',
+    id: SYSTEM_SETTINGS_ID,
+    data: DEFAULT_SYSTEM_SETTINGS
+  }]
+}
 
 /** Renderer-authored command containing the complete desired system settings. */
 export type SetSystemSettingsDomainCommand = SystemSettings

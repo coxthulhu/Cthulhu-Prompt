@@ -1,5 +1,4 @@
 import {
-  DEFAULT_SYSTEM_SETTINGS,
   SYSTEM_SETTINGS_ID,
   normalizeSystemSettings,
   type SystemSettings
@@ -16,9 +15,7 @@ export const systemSettingsPersistence: SqlitePersistenceLayer<SystemSettings, S
   query: (id) => {
     if (id !== SYSTEM_SETTINGS_ID) return null
     const settings = LibraryStateDataAccess.read(null, 'system-settings', null)
-    if (settings) return normalizeSystemSettings({ ...settings })
-    LibraryStateDataAccess.write(null, 'system-settings', null, DEFAULT_SYSTEM_SETTINGS)
-    return DEFAULT_SYSTEM_SETTINGS
+    return settings ? normalizeSystemSettings({ ...settings }) : null
   },
   command: (_id, transition) => {
     if (!transition.after) {

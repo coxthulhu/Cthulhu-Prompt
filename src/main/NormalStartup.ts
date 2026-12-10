@@ -31,6 +31,8 @@ import {
   type RuntimeEnvironment
 } from '@shared/runtime/runtimeConfig'
 import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
+import { planInitializeSystemSettingsDomainMutation } from '@shared/domain/settings/SystemSettingsDomainMutations'
+import { runMainDomainMutation } from './Mutations/DomainMutation'
 import { isDevEnvironment, isPlaywrightEnvironment } from './appEnvironment'
 import { systemSettingsData } from './Data/SystemSettingsData'
 import { attachRendererLogging } from './logging'
@@ -361,12 +363,13 @@ export function startupNormally(updateSource?: UpdateSource): void {
       }
     })
 
-    // Setup library dialog IPC handlers used by the home screen.
-    setupLibraryDialogHandlers()
     // Side effect: create/open SQLite DB before renderer or IPC work begins.
     SqliteDataAccess.initializeDatabase()
     createDefaultLibraryOnFirstLaunch()
     await systemSettingsData.loadDataFromPersistence(SYSTEM_SETTINGS_ID, {})
+    const result = await runMainDomainMutation(planInitializeSystemSettingsDomainMutation, undefined)
+    if (!result.success) throw new Error(result.conflict ? 'System settings changed during initialization' : result.error)
+    setupLibraryDialogHandlers()
     setupSystemSettingsQueryHandlers()
     setupUserPersistenceQueryHandlers()
     setupUiStateQueryHandlers()

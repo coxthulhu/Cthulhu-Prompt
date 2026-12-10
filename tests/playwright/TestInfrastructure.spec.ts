@@ -4,7 +4,7 @@ import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/sett
 import type { LoadUserPersistenceResult } from '@shared/domain/user-persistence/UserPersistence'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { readLibraryState, runSqlQuery, readSystemSettings } from '../helpers/UserPersistenceHelpers'
+import { readLibraryState, runSqlQuery, readSystemSettings, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { checkFileExists } from '../helpers/PromptPersistenceTestHelpers'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -61,16 +61,26 @@ describe('Test Infrastructure', () => {
       expect(await checkFileExists(electronApp, executablePath)).toBe(false)
       expect(await readLibraryState(electronApp, null, 'system-settings', null)).toBeNull()
 
-      await testSetup.setupAndStart()
+      const { mainWindow } = await testSetup.setupAndStart()
 
       expect(await readSystemSettings(electronApp)).toEqual(DEFAULT_SYSTEM_SETTINGS)
+      const settings: LoadSystemSettingsResult = await mainWindow.evaluate(() =>
+        window.electron.ipcRenderer.invoke('load-system-settings')
+      )
+      if (!settings.success) throw new Error(settings.error)
+      expect(settings.snapshots).toEqual([{
+        entityType: 'systemSettings', id: SYSTEM_SETTINGS_ID, revision: 1, data: DEFAULT_SYSTEM_SETTINGS
+      }])
       expect(await checkFileExists(electronApp, executablePath)).toBe(false)
     })
 
     /** Verifies both migrated startup queries expose the shared authoritative snapshot contract. */
     test('returns startup settings and persistence as authoritative snapshots', async ({
-      testSetup
+      testSetup, electronApp
     }) => {
+      // An older profile may have only some fields. Startup fills the defaults in memory.
+      const savedSettings = { promptFontSize: 24, automaticUpdates: false }
+      await seedLibraryState(electronApp, null, 'system-settings', null, savedSettings)
       /** Running renderer used to invoke the registered startup queries directly. */
       const { mainWindow } = await testSetup.setupAndStart()
       /** Successful raw query responses inspected independently of renderer reconciliation. */
@@ -89,10 +99,11 @@ describe('Test Infrastructure', () => {
         expect.objectContaining({
           entityType: 'systemSettings',
           id: SYSTEM_SETTINGS_ID,
-          revision: expect.any(Number),
-          data: expect.any(Object)
+          revision: 0,
+          data: { ...DEFAULT_SYSTEM_SETTINGS, ...savedSettings }
         })
       ])
+      expect(await readLibraryState(electronApp, null, 'system-settings', null)).toEqual(savedSettings)
       expect(userPersistenceResult.snapshots).toEqual([
         expect.objectContaining({
           entityType: 'userPersistence',
