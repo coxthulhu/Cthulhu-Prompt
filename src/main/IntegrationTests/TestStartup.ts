@@ -5,7 +5,7 @@ import { startupNormally } from '../NormalStartup'
 import { getFs, setFs } from '../fs-provider'
 import { setDialogProvider, createTestDialogProvider } from '../dialog-provider'
 import { isPlaywrightEnvironment } from '../appEnvironment'
-import { SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
+import { initializeDatabase, SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
 import { initializePersistentLogging } from '../logging'
 import { createTestAppUpdater } from './TestAppUpdater'
 
@@ -331,7 +331,7 @@ export function setupTestStartupListener(): void {
     try {
       await app.whenReady()
       // Side effect: allow SQL seeding before normal startup finishes in Playwright tests.
-      SqliteDataAccess.initializeDatabase()
+      initializeDatabase()
 
       if (!SqliteDataAccess.isUsingInMemoryDatabase()) {
         throw new Error('test-run-sql-query is only available for in-memory Playwright database')

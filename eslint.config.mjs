@@ -25,12 +25,10 @@ const directStorageCommand = {
   message: 'Only the atomic domain transaction calls storage commands.'
 }
 
-/** Only named lifecycle entry points may import their extra storage operations. */
-const mainStorageImports = (...lifecycleImports) => ['error', { patterns: [
-  { regex: '(^|/)Persistence/', allowImportNames: [
-    'attachLibrary', 'detachLibrary', 'isAttachedLibrary', 'librariesDirectory',
-    'listLibraries', 'listLibraryPickerEntries', ...lifecycleImports
-  ], message: 'Use a domain mutation to persist feature data.' },
+/** Each lifecycle entry point may import only the storage operations it uses. */
+const mainStorageImports = (allowImportNames) => ['error', { patterns: [
+  { regex: '(^|/)Persistence/', ...(allowImportNames && { allowImportNames }),
+    message: 'Use a domain mutation to persist feature data.' },
   directStorageImports
 ] }]
 
@@ -146,27 +144,26 @@ export default [
     files: ['src/main/**/*.ts', 'src/shared/**/*.ts'],
     ignores: [
       'src/main/{Data,Persistence,IntegrationTests}/**', 'src/main/Mutations/DomainMutation.ts',
-      'src/main/{NormalStartup,index,fs-provider,PersistentLogWriter}.ts'
+      'src/main/{index,fs-provider,PersistentLogWriter}.ts'
     ],
     rules: {
       'no-restricted-imports': mainStorageImports(),
       'no-restricted-syntax': ['error', directStorageCommand]
     }
   },
-  {
-    files: ['src/main/Library/createLibrary.ts'],
-    rules: { 'no-restricted-imports': mainStorageImports('emptyContents', 'listLibraryPaths',
-      'parseMarkdownFrontmatter', 'publishInitializedLibrary') }
-  },
-  {
-    files: ['src/main/Library/LibraryLoader.ts'],
-    rules: { 'no-restricted-imports': mainStorageImports('contentKinds', 'readLibraryContent', 'needsLibraryOrderRepair',
-      'listSavedAttachedNoteIds') }
-  },
-  {
-    files: ['src/main/Library/LibraryTabSession.ts'],
-    rules: { 'no-restricted-imports': mainStorageImports('hasLegacyTabSession', 'readLegacyTabSession') }
-  },
+  ...Object.entries({
+    'NormalStartup.ts': ['initializeDatabase'],
+    'libraryDialog.ts': ['listLibraryPickerEntries', 'listLibraries'],
+    'Library/createLibrary.ts': ['emptyContents', 'listLibraryPaths', 'parseMarkdownFrontmatter', 'publishInitializedLibrary'],
+    'Library/LibraryLoader.ts': ['attachLibrary', 'detachLibrary', 'contentKinds', 'readLibraryContent',
+      'needsLibraryOrderRepair', 'listSavedAttachedNoteIds'],
+    'Library/LibraryTabSession.ts': ['hasLegacyTabSession', 'readLegacyTabSession'],
+    'Library/renameLibrary.ts': ['attachLibrary', 'detachLibrary', 'isAttachedLibrary', 'listLibraries', 'librariesDirectory'],
+    'Mutations/LibraryMutations.ts': ['detachLibrary']
+  }).map(([file, imports]) => ({
+    files: [`src/main/${file}`],
+    rules: { 'no-restricted-imports': mainStorageImports(imports) }
+  })),
   // Hand-written mutation handlers are reserved for the three managed-file lifecycle operations.
   {
     files: ['src/main/Mutations/**/*.ts'],

@@ -87,7 +87,7 @@ Feature code must not capture revisions or construct expectations. The main hand
 
 Business conflicts, target-set mismatches, revision mismatches, and atomic transition conflicts return current authoritative snapshots. The renderer reconciles success and conflict snapshots before the low-level transaction completes or rejects, so a rejected transaction rolls its optimistic layer back onto current server truth.
 
-Keep persistence rules in `DomainStorageAdapters.ts` and the applicable persistence layer. Do not duplicate filesystem or SQLite behavior in planners or IPC registrations. Lifecycle actions that are not edits to an existing renderer domain graph, such as creating or closing a library, may retain their dedicated validated handlers; follow the closest existing operation instead of forcing them through domain planning.
+Keep SQLite writes in the entity's persistence adapter. Library lifecycle handlers coordinate file operations and dispatch domain mutations for content and preferences. Follow the [persistence skill](../../persistence/SKILL.md) for transaction boundaries during creation, open, import, rename, and shutdown.
 
 ## Creation and Deletion Contracts
 
@@ -120,7 +120,7 @@ Do not catch and swallow errors inside the low-level transaction `mutationFn`; T
 
 ## Adding an Authoritative Entity
 
-Update the complete dispatch surface when a new entity participates in domain mutations:
+For a main-only entity such as `windowState`, register the main store, planner and storage adapter, and exclude it from `RendererDomainEntityType` and outgoing IPC snapshots. For entities shared with the renderer, update the complete dispatch surface:
 
 - `DomainEntityMap`, `DomainPlannerEntityMap` when a renderer projection is needed, and the relevant shared command/parser/planner module
 - renderer revision collection plus `RevisionCollections.ts`

@@ -825,34 +825,35 @@ const applyStartupMigrations = (db: Database.Database): void => {
   }
 }
 
-export class SqliteDataAccess {
-  static initializeDatabase(): void {
-    if (database) {
-      return
-    }
-
-    if (isPlaywrightEnvironment()) {
-      const memoryDb = new Database(':memory:')
-      applyStartupMigrations(memoryDb)
-      database = memoryDb
-      inMemoryDatabase = true
-      return
-    }
-
-    const fs = getFs()
-    const userDataPath = app.getPath('userData')
-    fs.mkdirSync(userDataPath, { recursive: true })
-
-    const sqlitePath = resolveDatabasePath()
-    const fileDb = new Database(sqlitePath)
-    // A rollback journal allows SQLite to commit machine state and attached library content atomically.
-    fileDb.pragma('journal_mode = DELETE')
-    applyStartupMigrations(fileDb)
-
-    database = fileDb
-    inMemoryDatabase = false
+/** Opens the profile database and applies versioned migrations before application data is loaded. */
+export function initializeDatabase(): void {
+  if (database) {
+    return
   }
 
+  if (isPlaywrightEnvironment()) {
+    const memoryDb = new Database(':memory:')
+    applyStartupMigrations(memoryDb)
+    database = memoryDb
+    inMemoryDatabase = true
+    return
+  }
+
+  const fs = getFs()
+  const userDataPath = app.getPath('userData')
+  fs.mkdirSync(userDataPath, { recursive: true })
+
+  const sqlitePath = resolveDatabasePath()
+  const fileDb = new Database(sqlitePath)
+  // A rollback journal allows SQLite to commit machine state and attached library content atomically.
+  fileDb.pragma('journal_mode = DELETE')
+  applyStartupMigrations(fileDb)
+
+  database = fileDb
+  inMemoryDatabase = false
+}
+
+export class SqliteDataAccess {
   static runSqlForTests(sql: string): { rows?: Array<Record<string, unknown>> } {
     const trimmedSql = sql.trim()
     const db = this.getDatabase()

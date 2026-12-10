@@ -1,6 +1,6 @@
 ---
 name: persistence
-description: Decide where Cthulhu Prompt data belongs, distinguish user-specific from machine-specific state, and preserve data when changing persistence.
+description: Choose storage and domain mutation boundaries for Cthulhu Prompt content and preferences, including library lifecycle, legacy imports, and native window state.
 ---
 
 # Persistence
@@ -26,3 +26,14 @@ description: Decide where Cthulhu Prompt data belongs, distinguish user-specific
 - Preserve existing values during migration. Commit imported data before removing its source, and make retries safe.
 - Retain invalid import sources and log the failure. Use defaults when no usable persisted state exists.
 - Verify persistence through restoration, migration failure and retry, and isolation between owners and storage scopes.
+
+## Persisted writes
+
+Use domain mutations for application content and preferences. Renderer edits use the [shared domain mutation workflow](../tanstack-db/mutations/SKILL.md). Main-originated edits use `runMainDomainMutation`. When a file operation already holds the queue through `withMainDomainMutation`, use its supplied `commit`. Keep storage queries read-only and apply writes through the entity adapters inside the framework's SQLite transaction.
+
+- **Create and first launch.** Seed the portable library identity, projects, membership and starter content in a temporary attached database. Publish the file after that mutation commits. Save private project and collection order, starter tabs and the first-launch path in a second mutation. Remove the published file if private initialization fails.
+- **Open and import.** Hydrate the attached file. Repair only stale or missing order and remove orphan order rows for that library. Initialize or repair tabs, prune attached-note preferences, and record the open time and remembered path through mutations. Convert legacy navigation and editor state in memory. Commit both session storage scopes and retire their sources together so a failed import can retry.
+- **Rename and close.** Hold the main queue across the Windows file move and the mutation for the library name, path and startup preference. Restore the previous file on failure. On library close, flush pending edits before clearing caches and detaching.
+- **Window shutdown.** After renderer autosaves settle, await the native geometry and display-mode mutation before permitting confirmed close or handing off to the installer.
+
+Direct writes also occur during schema initialization and versioned upgrades (`SqliteDataAccess.ts`, `LibraryStateMigration.ts`, `LibraryDirectory.ts`, and `LibraryDatabase.ts`). File publication, removal and Windows rename belong to `LibraryDatabase.ts` and `Library/renameLibrary.ts`. Diagnostic logs, updater downloads and installer handoff, and Playwright profile setup, fixture publication and test SQL have dedicated operational entry points.

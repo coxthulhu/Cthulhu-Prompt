@@ -20,7 +20,7 @@ import { setupPromptCollectionQueryHandlers } from './Queries/PromptCollectionQu
 import { setupSystemSettingsQueryHandlers } from './Queries/SystemSettingsQuery'
 import { setupUserPersistenceQueryHandlers } from './Queries/UserPersistenceQuery'
 import { setupUiStateQueryHandlers } from './Queries/UiStateQuery'
-import { SqliteDataAccess } from './Persistence/sqlite/SqliteDataAccess'
+import { initializeDatabase } from './Persistence/sqlite/SqliteDataAccess'
 import { planSaveWindowState, WINDOW_STATE_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import { windowStateData } from './Data/UiStateData'
 import {
@@ -363,7 +363,7 @@ export function startupNormally(updateSource?: UpdateSource): void {
     })
 
     // Side effect: create/open SQLite DB before renderer or IPC work begins.
-    SqliteDataAccess.initializeDatabase()
+    initializeDatabase()
     await createDefaultLibraryOnFirstLaunch()
     await systemSettingsData.loadDataFromPersistence(SYSTEM_SETTINGS_ID, {})
     const result = await runMainDomainMutation(planInitializeSystemSettingsDomainMutation, undefined)
