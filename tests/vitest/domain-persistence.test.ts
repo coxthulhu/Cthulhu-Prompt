@@ -62,6 +62,7 @@ const mockDomainData = vi.hoisted(() => {
 vi.mock('../../src/main/Data/Data', () => ({ data: mockDomainData.data }))
 
 import { projectDomainTransitions } from '../../src/main/Data/DomainTransitions'
+import type { DomainDataset } from '../../src/main/Data/DomainDataset'
 
 
 
@@ -90,6 +91,7 @@ describe('domain persistence planning', () => {
     let recipeInvocationCount = 0
     /** Projection containing the updated category before and after nodes. */
     const projection = projectDomainTransitions(
+      mockDomainData.data as unknown as DomainDataset,
       [
         {
           type: 'update',

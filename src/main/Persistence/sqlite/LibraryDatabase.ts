@@ -15,7 +15,7 @@ import { collectionEntryRef } from '@shared/domain/OrderContainer'
 import { SqliteDataAccess } from './SqliteDataAccess'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 import { librariesDirectory } from './LibraryDirectory'
-import type { SqlitePersistenceLayer } from '../PersistenceTypes'
+import type { SqlitePersistenceCommand, SqlitePersistenceLayer } from '../PersistenceTypes'
 
 /** Domain entities with independently editable records in a library file. */
 export type ContentKind = keyof LibrarySeedRecords
@@ -101,9 +101,6 @@ const writeProjects = (db: Database.Database, schema: 'main' | 'content' | 'star
   }
 }
 
-/** Only the queued seed mutation targets the unpublished database. Reads keep using the open library. */
-let writeSchema: 'content' | 'starter' = 'content'
-
 /** Publishes a fully seeded file. Playwright fixtures supply their own isolated database contents. */
 const publishLibrary = async (
   source: LibraryContents,
@@ -168,15 +165,11 @@ export const publishInitializedLibrary = async (
 ): Promise<string> => {
   /** Rollback can remove only the file created by this call. */
   const path = await publishLibrary(source, async (temporary, libraryPath) => {
-    /** The unpublished file participates in the existing main-process domain transaction. */
+    /** The seed commit writes the unpublished file through the `starter` attachment. */
     const db = SqliteDataAccess.getDatabase()
     db.prepare('ATTACH DATABASE ? AS starter').run(temporary)
-    writeSchema = 'starter'
     try { await seed(libraryPath) }
-    finally {
-      writeSchema = 'content'
-      db.exec('DETACH DATABASE starter')
-    }
+    finally { db.exec('DETACH DATABASE starter') }
   })
   try {
     await initialize(path)
@@ -435,13 +428,6 @@ export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<
   },
   command: (_, { before, after }) => {
     if (!after) throw new Error('Library deletion is unsupported')
-    if (writeSchema === 'starter') {
-      /** The private order is initialized only after the portable file is published. */
-      const db = SqliteDataAccess.getDatabase()
-      db.prepare('INSERT INTO starter.library VALUES (?, ?)').run(after.data.id, after.data.libraryName)
-      writeProjects(db, 'starter', after.data.projects)
-      return
-    }
     if (before && before.data.libraryName !== after.data.libraryName) {
       SqliteDataAccess.getDatabase().prepare('UPDATE content.library SET name = ? WHERE id = ?')
         .run(after.data.libraryName, after.data.id)
@@ -462,18 +448,31 @@ export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<
   }
 }
 
-/** Reads and writes one stable domain entity through the current library connection. */
-export const contentPersistence = <K extends ContentKind>(kind: K): SqlitePersistenceLayer<DomainEntityMap[K], Record<string, never>> => ({
+/** Inserts a new library's identity and project membership into the unpublished file attached as `starter`. */
+export const starterLibraryPersistence: SqlitePersistenceCommand<Library, Record<string, never>> = {
+  command: (_, { before, after }) => {
+    if (before || !after) throw new Error('An unpublished library can only be inserted')
+    /** Private order is initialized separately, after the file is published. */
+    const db = SqliteDataAccess.getDatabase()
+    db.prepare('INSERT INTO starter.library VALUES (?, ?)').run(after.data.id, after.data.libraryName)
+    writeProjects(db, 'starter', after.data.projects)
+  }
+}
+
+/** Reads and writes one stable domain entity in the open library, or in the unpublished file attached as `starter`. */
+export const contentPersistence = <K extends ContentKind>(
+  kind: K, schema: 'content' | 'starter' = 'content'
+): SqlitePersistenceLayer<DomainEntityMap[K], Record<string, never>> => ({
   kind: 'sqlite',
   query: (id) => {
     /** Read the committed JSON representation by kind and ID. */
-    const row = SqliteDataAccess.getDatabase().prepare('SELECT data FROM content.records WHERE kind = ? AND id = ?').get(kind, id) as { data: string } | undefined
+    const row = SqliteDataAccess.getDatabase().prepare(`SELECT data FROM ${schema}.records WHERE kind = ? AND id = ?`).get(kind, id) as { data: string } | undefined
     return row ? JSON.parse(row.data) : null
   },
   command: (id, { after }) => {
     /** Mutation commands run inside the caller’s transaction. */
     const db = SqliteDataAccess.getDatabase()
-    if (after) db.prepare(`INSERT INTO ${writeSchema}.records VALUES (?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET data = excluded.data`).run(kind, id, JSON.stringify(after.data))
-    else db.prepare(`DELETE FROM ${writeSchema}.records WHERE kind = ? AND id = ?`).run(kind, id)
+    if (after) db.prepare(`INSERT INTO ${schema}.records VALUES (?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET data = excluded.data`).run(kind, id, JSON.stringify(after.data))
+    else db.prepare(`DELETE FROM ${schema}.records WHERE kind = ? AND id = ?`).run(kind, id)
   }
 })

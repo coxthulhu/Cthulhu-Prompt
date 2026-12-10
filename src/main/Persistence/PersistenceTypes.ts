@@ -25,5 +25,11 @@ export type SqlitePersistenceLayer<TData, TPersistenceFields> = {
   ) => void
 }
 
+/** Write half of an adapter, for scratch stores that are never hydrated from disk. */
+export type SqlitePersistenceCommand<TData, TPersistenceFields> = Pick<
+  SqlitePersistenceLayer<TData, TPersistenceFields>,
+  'command'
+>
+
 /** Every revisioned domain store now uses SQLite. */
 export type PersistenceLayer<TData, TFields> = SqlitePersistenceLayer<TData, TFields>

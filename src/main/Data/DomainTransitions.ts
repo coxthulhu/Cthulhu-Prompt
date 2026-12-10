@@ -9,7 +9,7 @@ import type {
 import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
 import { WINDOW_STATE_ID } from '@shared/domain/user-persistence/WindowPersistence'
-import { data } from './Data'
+import type { DomainDataset } from './DomainDataset'
 import type { DomainPersistenceFieldsMap } from '../Persistence/PersistenceTypes'
 
 /** One immutable entity node in a projected main-process domain graph. */
@@ -107,8 +107,8 @@ const getDomainEntityId = <TEntityType extends DomainEntityType>(
   }
 }
 
-/** Captures every current committed store entry as the immutable before graph. */
-const captureCommittedDomainGraph = (): DomainGraph => {
+/** Captures every current committed store entry in one dataset as the immutable before graph. */
+const captureCommittedDomainGraph = (dataset: DomainDataset): DomainGraph => {
   /** Typed maps populated from every authoritative committed store. */
   const entries = createEmptyGraphEntries()
   /** Domain entity types copied into the projected graph. */
@@ -127,7 +127,7 @@ const captureCommittedDomainGraph = (): DomainGraph => {
   ]
 
   for (const entityType of entityTypes) {
-    for (const entry of data[entityType].committedStore.getAllEntries()) {
+    for (const entry of dataset[entityType].committedStore.getAllEntries()) {
       /** Domain ID read from the authoritative record. */
       const id = getDomainEntityId(entityType, entry.committed)
       /** Dynamically selected graph map hidden behind this entity-type dispatch boundary. */
@@ -176,13 +176,14 @@ const getExpectedRevision = (
   return expectation?.expected === 'revision' ? expectation.revision : undefined
 }
 
-/** Projects validated domain changes into before/after graphs and executable transitions. */
+/** Projects validated domain changes against one dataset into before/after graphs and executable transitions. */
 export const projectDomainTransitions = (
+  dataset: DomainDataset,
   changes: readonly DomainChange<DomainEntityType>[],
   expectations?: readonly DomainRevisionExpectation[]
 ): DomainTransitionProjection => {
   /** Authoritative graph captured before any recipe is evaluated. */
-  const beforeGraph = captureCommittedDomainGraph()
+  const beforeGraph = captureCommittedDomainGraph(dataset)
   /** Projected graph receiving each domain change exactly once. */
   const afterGraph = copyDomainGraph(beforeGraph)
   /** Typed transitions produced in the planner's meaningful order. */
@@ -215,7 +216,7 @@ export const projectDomainTransitions = (
     if (!before) {
       if (
         change.type === 'delete' &&
-        data[change.entityType].targetPolicy === 'deleteIfPresent'
+        dataset[change.entityType].targetPolicy === 'deleteIfPresent'
       ) {
         transitions.push({
           entityType: change.entityType,

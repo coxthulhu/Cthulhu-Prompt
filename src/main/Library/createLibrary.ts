@@ -3,9 +3,11 @@ import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset
 import { createStarterCollection, STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
 import { emptyContents, listLibraryPaths, publishInitializedLibrary } from '../Persistence/sqlite/LibraryDatabase'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
+import { planSetUserPersistenceDomainMutation } from '@shared/domain/user-persistence/UserPersistenceDomainMutations'
 import { planInitializePublishedLibrary, planSeedLibrary } from '@shared/domain/library/LibraryDomainMutations'
-import { withMainDomainMutation } from '../Mutations/DomainMutation'
+import { runMainDomainMutation, withMainDomainMutation } from '../Mutations/DomainMutation'
 import { data } from '../Data/Data'
+import { createLibrarySeedDataset, createPublishedLibraryDataset } from '../Data/LibraryCreationData'
 import { randomUUID } from 'crypto'
 import { parseMarkdownFrontmatter } from '../Persistence/MarkdownFrontmatter'
 import { compactGuid } from '@shared/utilities/compactGuid'
@@ -51,7 +53,7 @@ const BUNDLED_RULESET_SOURCES: Array<{
 const newId = (): string => compactGuid(randomUUID())
 
 /** Seeds the project's starter collections, optional examples, and initial work tabs. */
-export const createLibrary = (libraryName: string, examples: boolean, firstLaunch = false) => {
+export const createLibrary = (libraryName: string, examples: boolean) => {
   /** Build the initial shared records together before publishing the file. */
   const source = emptyContents(newId(), libraryName.trim())
   /** Give all bundled content the same creation and modification time. */
@@ -112,25 +114,21 @@ export const createLibrary = (libraryName: string, examples: boolean, firstLaunc
     const libraryAt = (libraryPath: string) => ({
       id: source.id, libraryName: source.name, libraryPath, projects: source.projects, lastOpenedAt: null
     })
+    // Both commits use scratch datasets. The new library enters the live stores only when the renderer opens it.
     /** Publish without changing the current Windows file attachment. */
     const path = await publishInitializedLibrary(source, async (libraryPath) => {
       /** The portable graph must commit before the temporary file becomes visible. */
-      const seeded = await commit(planSeedLibrary, { library: libraryAt(libraryPath), records: source })
+      const seeded = await commit(planSeedLibrary, { library: libraryAt(libraryPath), records: source },
+        { dataset: createLibrarySeedDataset() })
       if (!seeded.success) throw new Error(seeded.conflict ? 'Library changed during seeding' : seeded.error)
-      // Seed revisions belong to the unopened library. The next open hydrates them from its file.
-      for (const { entityType, id } of seeded.payload.snapshots) data[entityType].committedStore.remove(id)
     }, async (libraryPath) => {
-      /** Private order, both tab rows and the first-launch path share a SQLite transaction. */
+      /** Private order and both tab rows share a SQLite transaction. */
       const result = await commit(planInitializePublishedLibrary, {
         library: libraryAt(libraryPath),
-        starterSession: { ...createDefaultLibraryUiState(source.id), tabs, selectedTabId: tabs[0].id },
-        rememberPath: firstLaunch
-      })
+        starterSession: { ...createDefaultLibraryUiState(source.id), tabs, selectedTabId: tabs[0].id }
+      }, { dataset: createPublishedLibraryDataset() })
       if (!result.success) throw new Error(result.conflict ? 'Library state changed during creation' : result.error)
     })
-    // The new file becomes the active library only when the renderer opens it.
-    data.library.committedStore.remove(source.id)
-    data.libraryUiState.committedStore.remove(source.id)
     return { success: true as const, path }
   })
 }
@@ -140,7 +138,10 @@ export const createDefaultLibraryOnFirstLaunch = async (): Promise<void> => {
   await data.userPersistence.loadDataFromPersistence(USER_PERSISTENCE_ID, {})
   /** A returning user may have explicitly closed their last library. */
   const preferences = data.userPersistence.committedStore.getEntry(USER_PERSISTENCE_ID)!.committed
-  if (!preferences.hasShownWelcome && !preferences.lastLibraryPath && listLibraryPaths().length === 0) {
-    await createLibrary('Default Library', true, true)
-  }
+  if (preferences.hasShownWelcome || preferences.lastLibraryPath || listLibraryPaths().length > 0) return
+  const { path } = await createLibrary('Default Library', true)
+  /** The renderer's startup restore opens the remembered path. */
+  const result = await runMainDomainMutation(planSetUserPersistenceDomainMutation, { ...preferences, lastLibraryPath: path })
+  // A failure keeps the library, so the next launch lists it on Home instead of seeding another.
+  if (!result.success) throw new Error(result.conflict ? 'Preferences changed during first launch' : result.error)
 }

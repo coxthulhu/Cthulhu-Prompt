@@ -18,6 +18,7 @@ import type { IpcRequestWithPayload } from '@shared/ipc/IpcRequest'
 import type { IpcMutationPayloadResult } from '@shared/ipc/IpcResult'
 import { runAtomicDomainTransitionTransaction } from '../Data/AtomicDataTransaction'
 import { data } from '../Data/Data'
+import type { DomainDataset } from '../Data/DomainDataset'
 import { projectDomainTransitions } from '../Data/DomainTransitions'
 import { enqueueGlobalMutation } from '../Data/GlobalMutationQueue'
 import { buildMainAuthoritativeSnapshots } from '../IpcFramework/AuthoritativeSnapshots'
@@ -100,28 +101,17 @@ const createDomainMutationRequestParser = <TCommand>(
     )
   )
 
-/** Reads one main-process committed entity through the shared domain-state contract. */
-const getMainDomainEntity = <TEntityType extends DomainEntityType>(
-  entityType: TEntityType,
-  id: string
-): DomainPlannerEntityMap[TEntityType] | undefined =>
-  data[entityType].committedStore.getEntry(id)?.committed as
-    | DomainPlannerEntityMap[TEntityType]
-    | undefined
-
-/** Reads all main-process committed entities of one shared domain type. */
-const getAllMainDomainEntities = <TEntityType extends DomainEntityType>(
-  entityType: TEntityType
-): ReadonlyArray<DomainPlannerEntityMap[TEntityType]> =>
-  data[entityType].committedStore
-    .getAllEntries()
-    .map((entry) => entry.committed) as Array<DomainPlannerEntityMap[TEntityType]>
-
-/** Shared domain state backed by authoritative main-process committed stores. */
-const mainDomainState: DomainState<DomainEntityType> = {
-  get: getMainDomainEntity,
-  getAll: getAllMainDomainEntities
-}
+/** Shared domain state backed by one dataset's committed stores. */
+const createDomainState = (dataset: DomainDataset): DomainState<DomainEntityType> => ({
+  get: <TEntityType extends DomainEntityType>(entityType: TEntityType, id: string) =>
+    dataset[entityType].committedStore.getEntry(id)?.committed as
+      | DomainPlannerEntityMap[TEntityType]
+      | undefined,
+  getAll: <TEntityType extends DomainEntityType>(entityType: TEntityType) =>
+    dataset[entityType].committedStore
+      .getAllEntries()
+      .map((entry) => entry.committed) as Array<DomainPlannerEntityMap[TEntityType]>
+})
 
 /** Reports whether renderer expectations exactly match main-computed target keys. */
 const hasMatchingDomainTargetSet = (
@@ -142,11 +132,12 @@ const hasMatchingDomainTargetSet = (
 
 /** Reports whether all renderer revisions match current committed target state. */
 const hasMatchingDomainRevisions = (
+  dataset: DomainDataset,
   expectations: readonly DomainRevisionExpectation[]
 ): boolean =>
   expectations.every((expectation) => {
     /** Current committed entry for one renderer expectation. */
-    const entry = data[expectation.entityType].committedStore.getEntry(expectation.id)
+    const entry = dataset[expectation.entityType].committedStore.getEntry(expectation.id)
     return expectation.expected === 'absent'
       ? entry === null
       : entry !== null && entry.revision === expectation.revision
@@ -154,23 +145,30 @@ const hasMatchingDomainRevisions = (
 
 /** Creates the generic conflict response used by target, revision, and invariant failures. */
 const createDomainConflictResponse = (
+  dataset: DomainDataset,
   targets: readonly DomainTarget[]
 ): IpcMutationPayloadResult<DomainMutationResponsePayload> => ({
   success: false,
   conflict: true,
-  payload: { snapshots: buildMainAuthoritativeSnapshots(targets) }
+  payload: { snapshots: buildMainAuthoritativeSnapshots(targets, dataset) }
 })
 
-/** Commits a domain command while the caller holds the main mutation queue. */
+/** Renderer commands carry observed revisions. Records that must stay out of the live stores commit to a scratch dataset. */
+type MainDomainCommitOptions = {
+  expectations?: readonly DomainRevisionExpectation[]
+  dataset?: DomainDataset
+}
+
+/** Commits a domain command to one dataset while the caller holds the main mutation queue. */
 const commitMainDomainMutation = async <TCommand>(
   planner: DomainPlanner<TCommand, DomainEntityType>,
   command: TCommand,
-  rendererExpectations?: readonly DomainRevisionExpectation[]
+  { expectations: rendererExpectations, dataset = data }: MainDomainCommitOptions = {}
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> => {
   /** Main-computed shared mutation plan based on latest committed state. */
-  const plan = planner(mainDomainState, command)
+  const plan = planner(createDomainState(dataset), command)
   if (isDomainMutationConflict(plan)) {
-    return createDomainConflictResponse(plan.targets)
+    return createDomainConflictResponse(dataset, plan.targets)
   }
   assertValidDomainChanges(plan)
   /** Correct target set derived exclusively from main-computed domain changes. */
@@ -180,31 +178,43 @@ const commitMainDomainMutation = async <TCommand>(
   const expectedTargets = plan.filter(
     (change) =>
       change.type !== 'delete' ||
-      data[change.entityType].targetPolicy !== 'deleteIfPresent'
+      dataset[change.entityType].targetPolicy !== 'deleteIfPresent'
   )
   if (rendererExpectations && (
     !hasMatchingDomainTargetSet(rendererExpectations, expectedTargets) ||
-    !hasMatchingDomainRevisions(rendererExpectations)
+    !hasMatchingDomainRevisions(dataset, rendererExpectations)
   )) {
-    return createDomainConflictResponse(targets)
+    return createDomainConflictResponse(dataset, targets)
   }
   if (plan.length === 0) return { success: true, payload: { snapshots: [] } }
 
   /** Immutable graphs and transitions produced by applying main domain recipes once. */
-  const projection = projectDomainTransitions(plan, rendererExpectations)
+  const projection = projectDomainTransitions(dataset, plan, rendererExpectations)
   /** Immediate atomic result because the main global queue is already held. */
-  const outcome = await runAtomicDomainTransitionTransaction(projection, { mode: 'immediate' })
-  if (outcome.status === 'conflict') return createDomainConflictResponse(targets)
-  return { success: true, payload: { snapshots: buildMainAuthoritativeSnapshots(targets) } }
+  const outcome = await runAtomicDomainTransitionTransaction(dataset, projection, { mode: 'immediate' })
+  if (outcome.status === 'conflict') return createDomainConflictResponse(dataset, targets)
+  return { success: true, payload: { snapshots: buildMainAuthoritativeSnapshots(targets, dataset) } }
 }
 
 /** Commits lifecycle changes while the caller owns the main mutation queue. */
 export type MainDomainCommit = typeof commitMainDomainMutation
 
-/** Keeps a file lifecycle operation and its domain commit together in the global queue. */
+/** Keeps a file lifecycle operation and its domain commits together in the global queue. */
 export const withMainDomainMutation = <T>(
-  operation: (commit: typeof commitMainDomainMutation) => Promise<T>
-): Promise<T> => enqueueGlobalMutation(() => operation(commitMainDomainMutation))
+  operation: (commit: MainDomainCommit) => Promise<T>
+): Promise<T> => enqueueGlobalMutation(() => {
+  /** A second commit to one dataset would be a separate transaction, leaving the first durable if it failed. */
+  const committedDatasets = new Set<DomainDataset>()
+  /** Commits the operation's single change set for each dataset. */
+  const commit: MainDomainCommit = async (planner, command, options = {}) => {
+    /** Target dataset, which is the live one unless the caller supplies a scratch dataset. */
+    const dataset = options.dataset ?? data
+    if (committedDatasets.has(dataset)) throw new Error('A main domain mutation commits each dataset once')
+    committedDatasets.add(dataset)
+    return await commitMainDomainMutation(planner, command, options)
+  }
+  return operation(commit)
+})
 
 /** Serializes domain commands, including renderer commands with observed revisions. */
 export const runMainDomainMutation = <TCommand>(
@@ -212,7 +222,7 @@ export const runMainDomainMutation = <TCommand>(
   command: TCommand,
   rendererExpectations?: readonly DomainRevisionExpectation[]
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> =>
-  withMainDomainMutation((commit) => commit(planner, command, rendererExpectations))
+  withMainDomainMutation((commit) => commit(planner, command, { expectations: rendererExpectations }))
 
 /** Registers one mutation-specific shared planner behind a generic main IPC handler. */
 export const handleMainDomainMutation = <TCommand>(

@@ -17,7 +17,7 @@ import {
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Welcome Dialog', () => {
-  test('rolls back the default library and starter state if remembering the first-launch path fails', async ({ electronApp }) => {
+  test('keeps the default library and starter state if remembering the first-launch path fails', async ({ electronApp }) => {
     /** A fresh profile has no managed files or library-specific preference rows. */
     const directory = join(await electronApp.evaluate(({ app }) => app.getPath('userData')), 'Libraries')
     /** Compare every persisted application preference, including absent fields. */
@@ -50,8 +50,14 @@ describe('Welcome Dialog', () => {
       })
     })
     expect(failure).toEqual({ code: 1, message: expect.stringContaining('First-launch path failed') })
-    expect(await readdir(directory)).toEqual([])
-    expect(await rows(electronApp, 'SELECT state_type FROM library_state WHERE library_id IS NOT NULL')).toEqual([])
+    // Creation committed before the path, so the next launch lists this library on Home instead of seeding another.
+    expect(await readdir(directory)).toEqual(['DefaultLibrary.cthulhuprompt'])
+    expect(await rows(electronApp, 'SELECT state_type FROM library_state WHERE library_id IS NOT NULL ORDER BY state_type')).toEqual([
+      { state_type: 'collection-order' },
+      { state_type: 'project-order' },
+      { state_type: 'tab-session-machine' },
+      { state_type: 'tab-session-user' }
+    ])
     expect(await rows(electronApp, preferencesSql)).toEqual(before)
   })
 

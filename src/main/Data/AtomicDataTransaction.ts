@@ -1,11 +1,11 @@
-import { data, type RevisionData } from './Data'
+import type { DomainDataset, DomainDatasetEntry } from './DomainDataset'
 import type { DomainTransitionProjection } from './DomainTransitions'
 import { enqueueGlobalMutation } from './GlobalMutationQueue'
 import { SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
 
-/** Commits every projected change across the attached content and machine databases before publishing revisions. */
+/** Commits every projected change across the attached databases before publishing revisions to the dataset's stores. */
 export const runAtomicDomainTransitionTransaction = async (
-  projection: DomainTransitionProjection, options: { mode?: 'queued' | 'immediate' } = {}
+  dataset: DomainDataset, projection: DomainTransitionProjection, options: { mode?: 'queued' | 'immediate' } = {}
 ): Promise<{ status: 'success' | 'conflict' }> => {
   /** SQLite commands are synchronous, including rollback if any entity fails. */
   const commit = (): { status: 'success' | 'conflict' } => {
@@ -13,8 +13,8 @@ export const runAtomicDomainTransitionTransaction = async (
     const changes = projection.transitions
     for (const { entityType, id, before, after, expectedRevision } of changes) {
       /** Check revisions against the last committed state before writing. */
-      const entry = data[entityType].committedStore.getEntry(id)
-      if (!entry && !before && !after && data[entityType].targetPolicy === 'deleteIfPresent') continue
+      const entry = dataset[entityType].committedStore.getEntry(id)
+      if (!entry && !before && !after && dataset[entityType].targetPolicy === 'deleteIfPresent') continue
       if (Boolean(entry) !== Boolean(before) || (expectedRevision !== undefined && expectedRevision !== (entry?.revision ?? 0))) {
         return { status: 'conflict' }
       }
@@ -22,7 +22,7 @@ export const runAtomicDomainTransitionTransaction = async (
     SqliteDataAccess.runTransaction(() => {
       for (const { entityType, id, before, after } of changes) {
         /** The entity owns its SQLite write on the shared transaction. */
-        const store = data[entityType] as RevisionData<any, Record<string, never>>
+        const store = dataset[entityType] as DomainDatasetEntry<any>
         store.persistence.command(id, {
           before: before && { data: before.data, persistenceFields: {} },
           after: after && { data: after.data, persistenceFields: {} }
@@ -31,7 +31,7 @@ export const runAtomicDomainTransitionTransaction = async (
     })
     for (const { entityType, id, after, before } of changes) {
       /** Publish the new revision only after SQLite commits the entire batch. */
-      const store = data[entityType] as RevisionData<any, Record<string, never>>
+      const store = dataset[entityType] as DomainDatasetEntry<any>
       if (after) {
         if (!before) store.committedStore.setFromDisk(id, after.data, {})
         store.committedStore.commitAfterWrite(id, after.data)

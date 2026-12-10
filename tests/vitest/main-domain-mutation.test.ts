@@ -108,7 +108,7 @@ vi.mock('../../src/main/Data/DataSnapshotHelpers', () => ({
   })
 }))
 
-import { handleMainDomainMutation, runMainDomainMutation } from '../../src/main/Mutations/DomainMutation'
+import { handleMainDomainMutation, runMainDomainMutation, withMainDomainMutation } from '../../src/main/Mutations/DomainMutation'
 
 /** Minimal command used by generic handler tests. */
 type TestCommand = { collectionId: string }
@@ -179,7 +179,15 @@ describe('main domain mutation framework', () => {
     expect(runAtomicDomainTransitionTransaction).not.toHaveBeenCalled()
     const result = await runMainDomainMutation(planner, 'root')
     expect(result.success).toBe(true)
-    expect(runAtomicDomainTransitionTransaction).toHaveBeenCalledExactlyOnceWith(projectedDomainMutation, { mode: 'immediate' })
+    expect(runAtomicDomainTransitionTransaction).toHaveBeenCalledExactlyOnceWith(mockMainData.data, projectedDomainMutation, { mode: 'immediate' })
+  })
+
+  it('rejects a second commit to the same dataset within one main mutation', async () => {
+    const planner: DomainPlanner<string> = () => []
+    await expect(withMainDomainMutation(async (commit) => {
+      await commit(planner, 'first')
+      await commit(planner, 'second')
+    })).rejects.toThrow('A main domain mutation commits each dataset once')
   })
 
   it('returns the main-computed target set when renderer targets differ', async () => {
@@ -410,10 +418,12 @@ describe('main domain mutation framework', () => {
     })
     expect(result.success).toBe(true)
     expect(projectDomainTransitions).toHaveBeenCalledWith(
+      mockMainData.data,
       expect.any(Array),
       [{ entityType: 'promptCollection', id: 'root', expected: 'revision', revision: 4 }]
     )
     expect(runAtomicDomainTransitionTransaction).toHaveBeenCalledWith(
+      mockMainData.data,
       projectedDomainMutation,
       {
         mode: 'immediate'
@@ -470,6 +480,7 @@ describe('main domain mutation framework', () => {
 
     expect(result.success).toBe(true)
     expect(projectDomainTransitions).toHaveBeenCalledWith(
+      mockMainData.data,
       expect.arrayContaining([
         expect.objectContaining({ entityType: 'promptCollection', id: 'root' }),
         expect.objectContaining({

@@ -9,10 +9,15 @@ export type LibrarySeedRecords = {
   [K in 'promptCollection' | 'category' | 'prompt' | 'promptRuleset' | 'note']: DomainEntityMap[K][]
 }
 
+/** Entity types written into an unpublished library file. */
+type LibrarySeedEntityType = 'library' | keyof LibrarySeedRecords
+
 /** Inserts the complete portable graph before the file is published to the catalog. */
-export const planSeedLibrary: DomainPlanner<{ library: Library; records: LibrarySeedRecords }> = (_state, { library, records }) => {
+export const planSeedLibrary: DomainPlanner<{ library: Library; records: LibrarySeedRecords }, LibrarySeedEntityType> = (
+  _state, { library, records }
+) => {
   /** Each new record retains its generated ID and collection references. */
-  const changes: DomainChange[] = [{ type: 'insert', entityType: 'library', id: library.id, data: library }]
+  const changes: DomainChange<LibrarySeedEntityType>[] = [{ type: 'insert', entityType: 'library', id: library.id, data: library }]
   for (const data of records.promptCollection) changes.push({ type: 'insert', entityType: 'promptCollection', id: data.id, data })
   for (const data of records.category) changes.push({ type: 'insert', entityType: 'category', id: data.id, data })
   for (const data of records.prompt) changes.push({ type: 'insert', entityType: 'prompt', id: data.id, data })
@@ -22,21 +27,16 @@ export const planSeedLibrary: DomainPlanner<{ library: Library; records: Library
 }
 
 /** The portable file already contains its content before its private library state is initialized. */
-type InitializePublishedLibrary = {
-  library: Library
-  starterSession?: LibraryUiState
-  rememberPath?: boolean
-}
+type InitializePublishedLibrary = { library: Library; starterSession: LibraryUiState }
 
-/** Registers the published library and commits its private order, starter tabs and optional startup path together. */
-export const planInitializePublishedLibrary: DomainPlanner<InitializePublishedLibrary> = (_state, { library, starterSession, rememberPath }) => {
-  /** Inserting a published library initializes its private order by library ID. */
-  const changes: DomainChange[] = [{ type: 'insert', entityType: 'library', id: library.id, data: library }]
-  if (starterSession) changes.push({ type: 'insert', entityType: 'libraryUiState', id: library.id, data: starterSession })
-  if (rememberPath) changes.push({ type: 'update', entityType: 'userPersistence', id: USER_PERSISTENCE_ID,
-    recipe: (preferences) => { preferences.lastLibraryPath = library.libraryPath } })
-  return changes
-}
+/** Commits a published library's private order and starter tabs together. */
+export const planInitializePublishedLibrary: DomainPlanner<InitializePublishedLibrary, 'library' | 'libraryUiState'> = (
+  _state, { library, starterSession }
+) => [
+  // Inserting a published library initializes its private order by library ID.
+  { type: 'insert', entityType: 'library', id: library.id, data: library },
+  { type: 'insert', entityType: 'libraryUiState', id: library.id, data: starterSession }
+]
 
 /** Repairs found while opening a library. Each one is omitted when its stored state is already current. */
 type RepairOpenedLibrary = { libraryId: string; library: Library | null; session: LibraryUiState | null; staleNoteIds: string[] }
