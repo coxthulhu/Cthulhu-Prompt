@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.45
+
+### Bug Fixes & Technical Changes
+
+- The profile database and library files restart at schema version 1 and reject any other version. All earlier upgrade steps are removed, including the move from the Workspaces folder to the Libraries folder and the import of older tab and navigation state.
+
 ## 0.0.44
 
 ### New Features
