@@ -4,37 +4,41 @@
 
 ### Bug Fixes & Technical Changes
 
-- The profile database and library files restart at schema version 1 and reject any other version. All earlier upgrade steps are removed, including the move from the Workspaces folder to the Libraries folder and the import of older tab and navigation state.
+- Profile and library files restart at schema version 1 and no longer upgrade from earlier versions.
 
 ## 0.0.44
 
 ### New Features
 
-- **Category Initial Prompt Text** - You can now give each category starting text, so new tasks, routines, and rulesets created in it begin with the boilerplate you reuse instead of an empty editor. Open Manage Categories, select a category, and fill in Initial Prompt Text; new entries in that category start with that text, with the cursor placed after it.
-- **Add Notes from Dividers** - You can now add a standalone note exactly where you want it between your prompts, without creating it from an attached note first. Right-click a divider's add button or line, or click the chevron beside its add button, then choose Add Note.
+- **Category Initial Prompt Text** - You can now give each category starting text for new prompts.
+  - Fill in Initial Prompt Text for a category in Manage Categories.
+  - New tasks, routines, and rulesets in that category start with it.
+- **Add Notes from Dividers** - You can now add a standalone note anywhere between your prompts.
+  - Right-click a divider or click the chevron beside its add button, then choose Add Note.
 
 ### Feature Updates
 
-- Templates are now called rulesets throughout the app, including Copy with Ruleset, Copy without Ruleset, the Set Ruleset dialog and its Ruleset Collections header, and the My Rulesets starter collection.
-- Workspaces are now called libraries throughout the app, and existing workspace files move from the Workspaces folder to a Libraries folder.
-- Category full descriptions are removed, replaced by Initial Prompt Text.
+- Templates are now called rulesets.
+- Workspaces are now called libraries and are stored in a Libraries folder.
+- Category full descriptions are replaced by Initial Prompt Text.
 - Manage Categories appears first in the collection actions menu.
 
 ### Bug Fixes & Technical Changes
 
-- Libraries are upgraded to file version 9, which renames stored templates to rulesets, untitled New Template entries to New Ruleset, and an unrenamed My Templates collection to My Rulesets, and clears category descriptions. Earlier versions of the app can't open upgraded libraries.
+- Libraries upgrade to file version 9, which earlier versions of the app can't open.
 - Settings from the old SystemSettings.json file are no longer imported.
-- Library creation, opening, repairs, tab sessions, project and collection order, system settings, and window state save through main-process domain mutations.
+- Library and app state save through main-process domain mutations.
 
 ## 0.0.43
 
 ### Feature Updates
 
-- Tasks and routines show a Copy with Template button in place of the lightning bolt, and a Copy without Template button until a template is chosen.
+- Copy with Template and Copy without Template buttons replace the lightning bolt on tasks and routines.
 - The Set Template dialog adds a Set Template and Copy button.
-- The settings sidebar uses the collection sidebar's header and adds Go to Top and Collapse All Sections buttons.
+- The settings sidebar adds Go to Top and Collapse All Sections buttons.
 - The collection sidebar's Collapse All Categories button moves next to Go to Top.
-- Loading spinners appear after half a second, and loading overlays close without fading out.
+- Loading spinners appear after half a second.
+- Loading overlays close without fading out.
 - Project abbreviations are removed.
 
 ### Bug Fixes & Technical Changes
@@ -46,20 +50,24 @@
 
 ### New Features
 
-- **Standalone Notes** - You can now create standalone notes to help organize your thoughts alongside your prompts. Use the Separate Note button in an attached note's header to turn it into its own note with a title and body. Standalone notes appear after the prompt they came from and as italic entries in the prompt tree, open in the single-prompt screen, and can be moved, completed, archived, restored, and deleted like your other prompts.
+- **Standalone Notes** - You can now turn an attached note into its own note to organize your thoughts alongside your prompts.
+  - Click the Separate Note button in an attached note's header.
+  - Standalone notes appear as italic entries in the prompt tree.
+  - They can be opened, moved, completed, archived, and deleted like prompts.
 
 ### Feature Updates
 
-- The attached note header's chevron expands and collapses the note, and the toolbar note button only adds or deletes it, replacing the show/hide button and its menu.
-- Deleting a collection or project requires typing confirm in a dialog that names it and warns that this cannot be undone, in place of the acknowledgement checkbox.
-- Dialogs focus their first field when they open, selecting its text, or their confirm or Close button when they have no fields. Enter confirms a dialog whose only field is a text field.
-- Prompts opened from the prompt tree center on a line 35% down the collection that scales with the window height, and the tree highlight follows the prompt crossing that line while scrolling.
-- Collections scroll faster and load their editors faster.
-- New Tab collection tiles show a navigate chevron on hover or focus in place of trailing details such as the Open tag.
+- An attached note's header chevron expands and collapses it, replacing the show/hide button.
+- Deleting a collection or project requires typing confirm.
+- Dialogs focus their first field or button when they open.
+- Enter confirms a dialog whose only field is a text field.
+- Prompts opened from the prompt tree appear 35% down the collection.
+- Collections scroll and load faster.
+- New Tab collection tiles show a chevron on hover in place of the Open tag.
 
 ### Bug Fixes & Technical Changes
 
-- Workspaces are upgraded to file version 4, which keeps completed and archived notes in one list with the tasks, routines, and templates finalized beside them. Earlier versions of the app can't open upgraded workspaces.
+- Workspaces upgrade to file version 4, which earlier versions of the app can't open.
 - The Windows Installer download in release notes is labeled Recommended.
 
 ## 0.0.41

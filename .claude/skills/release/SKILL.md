@@ -13,11 +13,18 @@ Next version: `0.0.(x+1)` during alpha, otherwise `0.(n+1).0`.
 
 1. On a clean, up-to-date `main`, review `git log $(git describe --tags --abbrev=0)..HEAD`.
 2. Add `## X.Y.Z` to the top of `CHANGELOG.md` with these sections, omitting empty ones:
-   - `### New Features` — new features, largest first. Start each entry with the feature's name in bold, then a hyphen and a sentence addressed to the user that says what they can now do and why it helps, followed by how to use it, e.g. "**Standalone Notes** - You can now create standalone notes to help organize your thoughts alongside your prompts. Use the Separate Note button…"
+   - `### New Features` — new features, largest first. Start each entry with the feature's name in bold, then a hyphen and one short sentence addressed to the user that says what they can now do. Put how to use it and its key details in two or three indented sub-bullets, each one short sentence, e.g.
+
+     ```markdown
+     - **Standalone Notes** - You can now turn an attached note into its own note to organize your thoughts alongside your prompts.
+       - Click the Separate Note button in an attached note's header.
+       - Standalone notes appear as italic entries in the prompt tree.
+     ```
+
    - `### Feature Updates` — user-facing updates to existing features, including performance improvements and removals, largest first.
    - `### Bug Fixes & Technical Changes` — one flat list of every bug fix, followed by technical changes that aren't visible in the UI.
 
-   Write each Feature Updates and Bug Fixes & Technical Changes entry as a plain description of the new behavior, with no fixed leading verb, e.g. "Find no longer jumps to a match while typing."
+   Write each Feature Updates and Bug Fixes & Technical Changes entry as one short sentence that plainly describes the new behavior, with no fixed leading verb, e.g. "Find no longer jumps to a match while typing." Leave out supporting detail such as every renamed label, affected screen, or migration step, and split unrelated changes into separate entries instead of joining them with "and".
 3. Open the new section in VS Code with `./scripts/wsl-vscode.sh CHANGELOG.md <line of ## X.Y.Z>` and stop. Do not continue until the user approves it; apply any requested edits and reopen the section in VS Code.
 4. Set the version in `package.json` and both top-level `version` fields of `package-lock.json`.
 5. Commit those three files as `Release vX.Y.Z`, then `git tag -a vX.Y.Z -m vX.Y.Z`.
