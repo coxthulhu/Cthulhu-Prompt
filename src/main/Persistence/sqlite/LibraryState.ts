@@ -1,7 +1,9 @@
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
 import type { WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
-import type { TabSessionUserState, TabSessionMachineState } from './TabSessionPersistence'
+import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
+import type { WindowUiState } from '@shared/domain/user-persistence/UserPersistence'
+import type { TabUser, TabMachine, ViewUserState, ClosedMachine } from './TabSessionPersistence'
 
 /** Whether a state type can follow the user to another machine. */
 export enum StorageScope {
@@ -11,25 +13,17 @@ export enum StorageScope {
 
 /** JSON payloads stored independently of their library and entity identity. */
 export type LibraryStateData = {
-  'application-user': {
-    hasShownWelcome: boolean
-    /** Shared sidebar expansion preference, independent of machine geometry. */
-    appSidebarExpanded: boolean
-    /** Portable application-wide mockup selection. */
-    selectedMockupId?: string | null
-  }
-  'application-machine': {
-    lastLibraryPath: string | null
-    appSidebarWidthPx: number
-    settingsCollapsedSectionIds: string[]
-    settingsScrollTopPx: number
-    singlePromptNoteFraction: number
-    selectedTabId: string | null
-  }
-  window: WindowPersistence
+  'application-user': { hasShownWelcome: boolean }
+  'application-machine': { lastLibraryPath: string | null }
+  'window-user': Pick<WindowUiState, 'appSidebarExpanded' | 'selectedMockupId' | 'settingsCollapsedSectionIds' | 'selectedTabId'>
+  'window-machine': Pick<WindowUiState, 'appSidebarWidthPx' | 'settingsScrollTopPx' | 'singlePromptNoteFraction'>
+  window: Omit<WindowPersistence, 'id'>
   'system-settings': SystemSettings
-  'tab-session-user': TabSessionUserState
-  'tab-session-machine': TabSessionMachineState
+  'window-tabs': Pick<LibraryUiState, 'selectedTabId' | 'tabIds'>
+  'tab-user': TabUser
+  'tab-machine': TabMachine
+  'closed-user': ViewUserState
+  'closed-machine': ClosedMachine
   /** Most recent successful open of this library on the current machine. */
   'library-last-opened': { lastOpenedAt: number }
   /** User-owned project order, keyed by library. */
@@ -49,8 +43,13 @@ export const LIBRARY_STATE_SCOPES = {
   'application-machine': StorageScope.MachineSpecific,
   window: StorageScope.MachineSpecific,
   'system-settings': StorageScope.UserSpecific,
-  'tab-session-user': StorageScope.UserSpecific,
-  'tab-session-machine': StorageScope.MachineSpecific,
+  'window-user': StorageScope.UserSpecific,
+  'window-machine': StorageScope.MachineSpecific,
+  'window-tabs': StorageScope.UserSpecific,
+  'tab-user': StorageScope.UserSpecific,
+  'tab-machine': StorageScope.MachineSpecific,
+  'closed-user': StorageScope.UserSpecific,
+  'closed-machine': StorageScope.MachineSpecific,
   'library-last-opened': StorageScope.MachineSpecific,
   'project-order': StorageScope.UserSpecific,
   'collection-order': StorageScope.UserSpecific,

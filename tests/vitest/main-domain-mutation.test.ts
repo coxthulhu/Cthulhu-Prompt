@@ -31,6 +31,8 @@ const mockMainData = vi.hoisted(() => {
   }
   /** Creates committed reads required by the generic main framework. */
   const createStore = (entityType: keyof typeof entries) => ({
+    /** Missing targets have no earlier committed revisions in this mock. */
+    getRevision: (id: string) => entries[entityType].get(id)?.revision ?? 0,
     getEntry: (id: string) => entries[entityType].get(id) ?? null,
     getAllEntries: () => [...entries[entityType].values()]
   })
@@ -205,7 +207,7 @@ describe('main domain mutation framework', () => {
     /** Registered Electron handler callback. */
     const handler = registerHandler(planner)
     /** Conflict response for an empty renderer target set. */
-    const result = await handler(null, {
+    const result = await handler({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: { command: { collectionId: 'root' }, expectations: [] }
@@ -226,7 +228,7 @@ describe('main domain mutation framework', () => {
     /** Planner spy that must not receive an invalid command. */
     const planner = vi.fn<DomainPlanner<TestCommand>>(() => [])
     /** Invalid request carrying an extra command property. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: {
@@ -242,7 +244,7 @@ describe('main domain mutation framework', () => {
     /** Planner spy that must not receive invalid generic expectations. */
     const planner = vi.fn<DomainPlanner<TestCommand>>(() => [])
     /** Invalid request whose revision expectation omits its revision. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: {
@@ -262,7 +264,7 @@ describe('main domain mutation framework', () => {
     /** Registered handler used to validate both discriminated expectation shapes. */
     const handler = registerHandler(planner)
     /** Invalid absent expectation carrying the revision field reserved for present targets. */
-    const absentResult = await handler(null, {
+    const absentResult = await handler({ sender: {} }, {
       requestId: 'absent-request',
       clientId: 'client',
       payload: {
@@ -278,7 +280,7 @@ describe('main domain mutation framework', () => {
       }
     })
     /** Invalid revision expectation carrying legacy full entity data. */
-    const revisionResult = await handler(null, {
+    const revisionResult = await handler({ sender: {} }, {
       requestId: 'revision-request',
       clientId: 'client',
       payload: {
@@ -307,13 +309,13 @@ describe('main domain mutation framework', () => {
       targets: [{ entityType: 'category', id: 'missing' }]
     })
     /** Conflict response returned through the registered Electron callback. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: { command: { collectionId: 'root' }, expectations: [] }
     })
     expect(result.payload.snapshots).toEqual([
-      { entityType: 'category', id: 'missing', deleted: true }
+      { entityType: 'category', id: 'missing', revision: 0, deleted: true }
     ])
     expect(runAtomicDomainTransitionTransaction).not.toHaveBeenCalled()
   })
@@ -331,7 +333,7 @@ describe('main domain mutation framework', () => {
       }
     ]
     /** Stale-revision conflict response. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: {
@@ -368,7 +370,7 @@ describe('main domain mutation framework', () => {
       }
     ]
     /** Present-versus-absent conflict response. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: {
@@ -401,7 +403,7 @@ describe('main domain mutation framework', () => {
       }
     ]
     /** Successful handler response after matching target and revision validation. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: {
@@ -462,7 +464,7 @@ describe('main domain mutation framework', () => {
       }
     ]
     /** Successful request omitting the idempotently deleted UI-state revision. */
-    const result = await registerHandler(planner)(null, {
+    const result = await registerHandler(planner)({ sender: {} }, {
       requestId: 'request',
       clientId: 'client',
       payload: {

@@ -21,7 +21,8 @@ import { setupSystemSettingsQueryHandlers } from './Queries/SystemSettingsQuery'
 import { setupUserPersistenceQueryHandlers } from './Queries/UserPersistenceQuery'
 import { setupUiStateQueryHandlers } from './Queries/UiStateQuery'
 import { initializeDatabase } from './Persistence/sqlite/SqliteDataAccess'
-import { planSaveWindowState, WINDOW_STATE_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
+import { registerWindowSession, windowIdFor } from './IpcFramework/WindowSessions'
+import { planSaveWindowState, MAIN_WINDOW_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import { windowStateData } from './Data/UiStateData'
 import {
   RUNTIME_ARG_PREFIX,
@@ -117,7 +118,8 @@ function setupWindowControlHandlers(): void {
   })
 }
 
-function buildRuntimeConfig(): RuntimeConfig {
+/** Builds the preload configuration for one registered renderer. */
+function buildRuntimeConfig(windowId: string): RuntimeConfig {
   const devEnvironment = isDevEnvironment()
   const playwrightEnvironment = isPlaywrightEnvironment()
   const environment: RuntimeEnvironment = devEnvironment
@@ -129,6 +131,7 @@ function buildRuntimeConfig(): RuntimeConfig {
   const appVersion = app.getVersion()
 
   return {
+    windowId,
     executionFolderName,
     environment,
     appVersion
@@ -177,7 +180,7 @@ const arePersistedWindowBoundsValid = (windowPersistence: {
   })
 }
 
-const resolveWindowStartupState = (): {
+const resolveWindowStartupState = (windowId: string): {
   x: number | undefined
   y: number | undefined
   width: number
@@ -185,7 +188,7 @@ const resolveWindowStartupState = (): {
   isMaximized: boolean
   isFullScreen: boolean
 } => {
-  const persistedWindow = windowStateData.committedStore.getEntry(WINDOW_STATE_ID)?.committed
+  const persistedWindow = windowStateData.committedStore.getEntry(windowId)?.committed
   const usePersistedBounds =
     persistedWindow && hasPersistedWindowBounds(persistedWindow) && arePersistedWindowBoundsValid(persistedWindow)
 
@@ -220,6 +223,7 @@ const persistWindowState = async (window: BrowserWindow): Promise<void> => {
 
   /** Wait for the queued SQLite commit before releasing the native window. */
   const result = await runMainDomainMutation(planSaveWindowState, {
+    id: windowIdFor(window.webContents),
     x: Math.round(normalBounds.x),
     y: Math.round(normalBounds.y),
     width: Math.round(normalBounds.width),
@@ -230,8 +234,11 @@ const persistWindowState = async (window: BrowserWindow): Promise<void> => {
   if (!result.success) throw new Error(result.conflict ? 'Window state changed during close' : result.error)
 }
 
-function createWindow(runtimeConfig: RuntimeConfig): void {
-  const windowStartupState = resolveWindowStartupState()
+/** Starts the application renderer with its own persistent session identity. */
+export function createWindow(windowId: string): void {
+  /** The preload and main process use the same session ID. */
+  const runtimeConfig = buildRuntimeConfig(windowId)
+  const windowStartupState = resolveWindowStartupState(windowId)
   /** Bundled resources are the renderer's only direct filesystem source. */
   const rendererDirectory = join(__dirname, '../renderer')
   /** Development permits only the configured loopback Vite server. */
@@ -260,6 +267,7 @@ function createWindow(runtimeConfig: RuntimeConfig): void {
     }
   })
 
+  registerWindowSession(mainWindow.webContents, runtimeConfig.windowId)
   configureRendererSecurity(mainWindow, rendererDirectory, developmentUrl)
   attachRendererLogging(mainWindow)
 
@@ -387,16 +395,14 @@ export function startupNormally(updateSource?: UpdateSource): void {
     setupWindowControlHandlers()
     setupSecondInstanceHandler()
 
-    const runtimeConfig = buildRuntimeConfig()
-
-    await windowStateData.loadDataFromPersistence(WINDOW_STATE_ID, {})
+    await windowStateData.loadDataFromPersistence(MAIN_WINDOW_ID, {})
     setupAppUpdater(persistWindowState, updateSource)
-    createWindow(runtimeConfig)
+    createWindow(MAIN_WINDOW_ID)
 
     app.on('activate', function () {
       // On macOS it's common to re-create a window in the app when the
       // dock icon is clicked and there are no other windows open.
-      if (BrowserWindow.getAllWindows().length === 0) createWindow(runtimeConfig)
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(MAIN_WINDOW_ID)
     })
   })
     .catch(handleStartupFailure)

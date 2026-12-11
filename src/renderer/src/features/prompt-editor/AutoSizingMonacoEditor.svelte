@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { monaco } from '@renderer/common/Monaco'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
   import { SCROLL_IDLE_TIMEOUT_MS } from '@renderer/common/scrollTimings'
@@ -174,6 +174,13 @@
     // The bottom of the last line excludes the dead space Monaco's content height includes when scrolling beyond it.
     const contentHeightPx = editor ? editor.getBottomForLineNumber(editor.getModel()!.getLineCount()) : heightPx
     onChange?.(value, { didResize, heightPx, contentHeightPx, selection })
+  }
+
+  /** Keep an incoming replacement separate from typing on either side of it. */
+  const replaceExternalText = (targetEditor: monaco.editor.IStandaloneCodeEditor, text: string): void => {
+    targetEditor.pushUndoStop()
+    targetEditor.executeEdits('external-value', [{ range: targetEditor.getModel()!.getFullModelRange(), text }])
+    targetEditor.pushUndoStop()
   }
 
   const serializeEditorViewState = (
@@ -355,7 +362,7 @@
   }
 
   const handleContentChange = () => {
-    if (!editor) return
+    if (!editor || suppressCursorAutoScrollDuringRestore) return
     const nextValue = editor.getValue()
     const nextHeightPx = measureContentHeightPx()
     const didResize = nextHeightPx !== monacoHeightPx
@@ -505,8 +512,9 @@
         return
       }
 
+      const model = modelReference.object.textEditorModel!
       const nextEditor = monaco.editor.create(targetContainer, {
-        model: modelReference.object.textEditorModel,
+        model,
         ariaLabel,
         automaticLayout: false,
         // Use ordinary paste to avoid snippet markers from enhanced paste edits.
@@ -532,6 +540,8 @@
         dimension: { width: measuredWidthPx, height: initialMonacoHeightPx }
       })
 
+      // Reconcile a retained model before subscribing to edits, preserving its undo history.
+      if (model.getValue() !== initialValue) replaceExternalText(nextEditor, initialValue)
       editor = nextEditor
       registerMonacoEditor({ container: targetContainer, editor: nextEditor })
       findController = FindController.get(nextEditor)
@@ -611,6 +621,28 @@
       disposed = true
       cleanupEditor()
     }
+  })
+
+  // Replace externally changed text in place without moving focus or scrolling the collection.
+  $effect(() => {
+    if (!isEditorReady || !editor) return
+    /** Track only the incoming draft, independent of Monaco's measurements and cursor. */
+    const value = initialValue
+    untrack(() => {
+      if (!editor || editor.getValue() === value) return
+      /** Keep this window's selection, folding and viewport where the replacement allows. */
+      const view = serializeEditorViewState(editor)
+      /** Report the final height once the editor has restored its view. */
+      const previousHeight = monacoHeightPx
+      suppressCursorAutoScrollDuringRestore = true
+      try {
+        replaceExternalText(editor, value)
+      } finally {
+        restoreEditorViewStateWithScrollSuppression(editor, view)
+      }
+      layoutEditor()
+      emitChange(value, previousHeight !== monacoHeightPx, monacoHeightPx)
+    })
   })
 
   // Side effect: apply font, line-number, and line-count settings to hydrated Monaco editors.

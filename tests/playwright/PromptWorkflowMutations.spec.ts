@@ -304,7 +304,7 @@ describe('Workflow mutations', () => {
               statusFolders: expect.objectContaining({ active: expect.objectContaining({ categoryOrder: { categories: [{ categoryId: null, entries: [] }] } }) })
             })
           }),
-          { entityType: 'promptWorkflow', id: workflowId, deleted: true }
+          { entityType: 'promptWorkflow', id: workflowId, revision: movedWorkflow.revision + 1, deleted: true }
         ])
       }
     })

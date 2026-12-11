@@ -13,7 +13,7 @@ export interface RevisionCollectionUtils<TRecord extends object> extends UtilsRe
   clearAuthoritative: () => void
   upsertAuthoritative: (snapshot: RevisionEnvelope<TRecord>) => void
   upsertManyAuthoritative: (snapshots: Array<RevisionEnvelope<TRecord>>) => void
-  deleteAuthoritative: (key: string) => void
+  deleteAuthoritative: (key: string, revision?: number) => void
   deleteManyAuthoritative: (keys: Array<string>) => void
   /** Reports whether the latest authoritative snapshot contains the key. */
   hasAuthoritative: (key: string) => boolean
@@ -50,6 +50,8 @@ export const revisionCollectionOptions = <TRecord extends object>(
     targetPolicy = 'requirePresent'
   } = config
   const authoritativeRevisions = new Map<string, number>()
+  /** A deleted key remains absent while rejecting delayed copies of its old value. */
+  const deletedRevisions = new Map<string, number>()
 
   let syncBegin: ((options?: { immediate?: boolean }) => void) | null = null
   let syncWrite: ((message: ChangeMessageOrDeleteKeyMessage<TRecord, string>) => void) | null = null
@@ -75,19 +77,19 @@ export const revisionCollectionOptions = <TRecord extends object>(
   }
 
   const getAuthoritativeRevision = (key: string): number => {
-    return authoritativeRevisions.get(key) ?? 0
+    return authoritativeRevisions.get(key) ?? deletedRevisions.get(key) ?? -1
   }
 
   const collectUpsertMessages = (
     snapshots: Array<RevisionEnvelope<TRecord>>
   ): Array<ChangeMessageOrDeleteKeyMessage<TRecord, string>> => {
     const messages: Array<ChangeMessageOrDeleteKeyMessage<TRecord, string>> = []
-    const queuedInsertKeys = new Set<string>()
 
     for (const snapshot of snapshots) {
       const key = snapshot.id
-      const hasCollectionRecord = (collection?.has(key) ?? false) || queuedInsertKeys.has(key)
-      const hasKnownRecord = hasCollectionRecord || authoritativeRevisions.has(key)
+      if (snapshot.revision <= (deletedRevisions.get(key) ?? -1)) continue
+      // A pending optimistic delete hides the row while earlier updates still target the synced base.
+      const hasKnownRecord = authoritativeRevisions.has(key)
       const currentRevision = authoritativeRevisions.get(key) ?? 0
 
       if (hasKnownRecord) {
@@ -109,14 +111,10 @@ export const revisionCollectionOptions = <TRecord extends object>(
         }
       }
 
+      deletedRevisions.delete(key)
       authoritativeRevisions.set(key, snapshot.revision)
-      const type = hasCollectionRecord ? 'update' : 'insert'
-      if (type === 'insert') {
-        queuedInsertKeys.add(key)
-      }
-
       messages.push({
-        type,
+        type: hasKnownRecord ? 'update' : 'insert',
         value: snapshot.data
       })
     }
@@ -183,6 +181,7 @@ export const revisionCollectionOptions = <TRecord extends object>(
     sync,
     utils: {
       clearAuthoritative: () => {
+        deletedRevisions.clear()
         writeManyAuthoritative(collectDeleteMessages([...authoritativeRevisions.keys()]))
       },
       upsertAuthoritative: (snapshot) => {
@@ -191,7 +190,11 @@ export const revisionCollectionOptions = <TRecord extends object>(
       upsertManyAuthoritative: (snapshots) => {
         writeManyAuthoritative(collectUpsertMessages(snapshots))
       },
-      deleteAuthoritative: (key) => {
+      deleteAuthoritative: (key, revision) => {
+        if (revision !== undefined) {
+          if (revision <= getAuthoritativeRevision(key)) return
+          deletedRevisions.set(key, revision)
+        } else deletedRevisions.delete(key)
         writeManyAuthoritative(collectDeleteMessages([key]))
       },
       deleteManyAuthoritative: (keys) => {

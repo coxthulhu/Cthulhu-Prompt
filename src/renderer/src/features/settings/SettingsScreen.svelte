@@ -36,9 +36,8 @@
   } from '@renderer/data/UiState/client-state/SystemSettingsFormat'
   import BottomSpacer from '@renderer/features/prompt-editor/BottomSpacer.svelte'
   import { tick } from 'svelte'
-  import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
+  import { getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { setSettingsScrollTopWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
-  import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '@renderer/features/prompt-collections/promptCollectionScrollOffsets'
   import { settingsTreeSections } from './settingsTreeSections'
   import type { SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
@@ -292,7 +291,7 @@
       sidebarModeData.selectedRowId = null
       applyScrollTop(
         scrollContainerElement,
-        userPersistenceCollection.get(USER_PERSISTENCE_ID)!.settingsScrollTopPx
+        getWindowUiState().settingsScrollTopPx
       )
       isScrollRestored = true
     })

@@ -1,3 +1,4 @@
+import { COMMITTED_SNAPSHOTS_CHANNEL, type CommittedSnapshots } from '@shared/ipc/AuthoritativeSnapshot'
 import { contextBridge } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { compactGuid } from '@shared/utilities/compactGuid'
@@ -55,6 +56,7 @@ function loadRuntimeConfig(): RuntimeConfig {
     const environment = normalizeRuntimeEnvironment(parsed.environment)
     const appVersion = normalizeAppVersion(parsed.appVersion)
     return Object.freeze({
+      windowId: parsed.windowId ?? DEFAULT_RUNTIME_CONFIG.windowId,
       executionFolderName,
       environment,
       appVersion
@@ -69,6 +71,9 @@ const runtimeConfig = loadRuntimeConfig()
 const ipcClientId = compactGuid(crypto.randomUUID())
 
 const windowControls = {
+  /** The event and sender stay in preload, only committed records cross the bridge. */
+  onCommittedSnapshots: (callback: (payload: CommittedSnapshots) => void) =>
+    electronAPI.ipcRenderer.on(COMMITTED_SNAPSHOTS_CHANNEL, (_event, payload: CommittedSnapshots) => callback(payload)),
   minimize: () => electronAPI.ipcRenderer.invoke('window-minimize'),
   toggleMaximize: () => electronAPI.ipcRenderer.invoke('window-toggle-maximize'),
   close: () => electronAPI.ipcRenderer.invoke('window-close'),

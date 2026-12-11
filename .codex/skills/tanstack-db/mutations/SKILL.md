@@ -89,13 +89,27 @@ Business conflicts, target-set mismatches, revision mismatches, and atomic trans
 
 Keep SQLite writes in the entity's persistence adapter. Library lifecycle handlers coordinate file operations and dispatch domain mutations for content and preferences. Follow the [persistence skill](../../persistence/SKILL.md) for transaction boundaries during creation, open, import, rename, and shutdown.
 
+## Committed snapshots across windows
+
+After a successful commit to the live dataset, `withMainDomainMutation` calls `publishCommittedSnapshots` in `WindowSessions.ts`. Pass the originating `event.sender` through renderer-initiated operations so that window receives only its direct response. Main-originated commits reach all registered windows. Scratch datasets, including unopened libraries, never publish.
+
+Keep native `windowState` in main. Exclude private `windowUiState`, `libraryUiState` and `libraryTab` from pushes. Share `closedCollection` so another window can reopen a collection at its saved location. When adding an entity, check its scope in both the publisher and `receiveCommittedSnapshots`.
+
+The renderer accepts application preferences and settings regardless of the open library. It ignores snapshots for other libraries and rejects stale or duplicate revisions before touching drafts or caches. Only a summary-to-full upgrade may reuse a revision.
+
+For each accepted push, `discardPacedUpdates` looks up the collection and record ID, cancels the debounce timer and rolls back unsent autosaves for that record across all fields. Immediate mutations remain queued. Main checks revision expectations on dispatched requests.
+
+Refresh settings inputs from the accepted settings snapshot. In `AutoSizingMonacoEditor`, keep incoming text replacements as a single undo step so Undo can restore the local draft as a new edit.
+
+Management dialogs keep drafts outside the mutation queue until Save. Compare the editable list and order with the opening snapshot. A change discards the whole dialog, including any open confirmation. Ignore membership counts and guard against the dialog's own optimistic save.
+
 ## Creation and Deletion Contracts
 
 For a new keyed entity, generate a stable client ID before dispatch and return an insert from the shared planner. The framework converts that target to an `absent` expectation and the transition layer enforces creation against a missing committed entry. Required singletons such as system settings must already be loaded; absence should produce a planner conflict rather than an implicit create.
 
 `targetPolicy` defaults to `requirePresent`. Use `deleteIfPresent` only for records whose deletion is intentionally idempotent when missing, currently optional persisted UI state. Mirror the policy in the renderer revision collection and main `RevisionData`. The planner still returns the delete, main still includes the target in conflict/success snapshots, and the framework derives the expectation omission from policy rather than a caller-supplied target selector.
 
-Authoritative deleted snapshots are reconciled through revision collection utilities. Entity-specific renderer reconciliation may also remove associated client state or clear caches; extend `RendererDomainMutation.ts` when a new entity needs such behavior.
+Handle authoritative deletes, associated client state and cache cleanup in the renderer's `IpcFramework/AuthoritativeSnapshots.ts`. This path serves both direct responses and pushed commits.
 
 ## Paced Autosave
 
@@ -123,7 +137,7 @@ Do not catch and swallow errors inside the low-level transaction `mutationFn`; T
 For a main-only entity such as `windowState`, register the main store, planner and storage adapter, and exclude it from `RendererDomainEntityType` and outgoing IPC snapshots. For entities shared with the renderer, update the complete dispatch surface:
 
 - `DomainEntityMap`, `DomainPlannerEntityMap` when a renderer projection is needed, and the relevant shared command/parser/planner module
-- renderer revision collection plus `RevisionCollections.ts`
+- renderer revision collection and its entry in `Collections/DomainCollections.ts`
 - renderer domain `get`, `getAll`, optimistic change, revision collection, and snapshot reconciliation dispatch
 - main `data`/`RevisionData`, committed graph capture and entity ID resolution, snapshot construction, transition/persistence adapters, and loading
 - matching renderer/main `targetPolicy` when nondefault
@@ -137,7 +151,7 @@ Call `runRevisionMutation` or `mutatePacedRevisionUpdateTransaction` directly on
 
 Preserve the low-level invariants:
 
-- one global renderer commit queue
+- one commit queue per renderer and a shared main-process queue
 - matching paced work flushes before immediate optimism
 - authoritative responses reconcile before a failed transaction rolls back
 - only registered client-state collections actually touched are accepted after success
@@ -153,5 +167,6 @@ Cover the affected layers rather than mocking only the feature wrapper:
 - storage projection and atomicity in `domain-persistence.test.ts` and `atomic-data-transaction.test.ts`
 - thin feature wiring where command construction or renderer-only changes are specific to that feature
 - low-level registry tests only when queueing, replay, validation, or flush mechanics change
+- two real renderers in `tests/playwright/TabSession.spec.ts` for delivery, replay, draft conflicts and session isolation
 
 When applicable, verify optimistic state before IPC completion, authoritative success, conflict truth followed by rollback, insert absence, optional deletes, same-target paced merging, matching-target flushes, unrelated target independence before the global queue, and flushes that await pending and already in-flight work.

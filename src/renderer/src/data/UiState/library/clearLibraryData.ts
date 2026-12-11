@@ -7,7 +7,7 @@ import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCo
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
-import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
+import { libraryUiStateCollection, libraryTabCollection, closedCollectionState } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { clearPromptCollectionClientStateCollection } from '@renderer/data/UiState/client-state/PromptCollectionClientState'
 import { clearPromptClientStateCollection } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import { clearPromptWorkflowClientStateCollection } from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
@@ -34,6 +34,8 @@ export const clearLibraryData = (): void => {
     promptWorkflowsCollection,
     attachedNoteUiStateCollection,
     libraryUiStateCollection,
+    libraryTabCollection,
+    closedCollectionState,
   ]) {
     collection.utils.clearAuthoritative()
   }

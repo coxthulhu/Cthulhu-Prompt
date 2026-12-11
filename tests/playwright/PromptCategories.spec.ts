@@ -1447,7 +1447,7 @@ describe('Prompt categories', () => {
               })
             })
           },
-          { entityType: 'category', id: PROMPT_CATEGORY_ID, deleted: true },
+          { entityType: 'category', id: PROMPT_CATEGORY_ID, revision: 1, deleted: true },
           expect.objectContaining({
             entityType: 'prompt',
             id: 'categorized-prompt',

@@ -1,7 +1,13 @@
 import { attachedNoteUiStateCollection } from '@renderer/data/Collections/AttachedNoteUiStateCollection'
 import { notesCollection } from '@renderer/data/Collections/NotesCollection'
-import { deleteNoteClientStates } from '@renderer/data/UiState/client-state/NoteClientState'
-import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
+import { clearNoteMeasurements, deleteNoteClientStates } from '@renderer/data/UiState/client-state/NoteClientState'
+import { revisionCollections } from '@renderer/data/Collections/DomainCollections'
+import { discardPacedUpdates } from './RevisionMutationTransactionRegistry'
+import { getSelectedLibraryId } from '@renderer/app/librarySelection.svelte.ts'
+import { upsertSystemSettingsClientState } from '@renderer/data/UiState/client-state/SystemSettingsClientStateMutations.svelte.ts'
+import { deletePromptCollectionClientStates, upsertPromptCollectionClientStates } from '@renderer/data/UiState/client-state/PromptCollectionClientState'
+import { promptCollectionClientStateCollection } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
+import type { AuthoritativeSnapshot, CommittedSnapshots } from '@shared/ipc/AuthoritativeSnapshot'
 import type { RendererDomainEntityType } from '@shared/domain/DomainChanges'
 import { createPromptFull, isPromptFull } from '@shared/domain/prompt/Prompt'
 import { createPromptWorkflowFull, isPromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
@@ -14,41 +20,31 @@ import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWork
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
-import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
+import { libraryUiStateCollection, libraryTabCollection, closedCollectionState, windowUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { clearPromptEditorMeasuredHeight } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 
 /** Returns the renderer collection owning one registered entity's authoritative revision. */
-export const getRendererRevisionCollection = (entityType: RendererDomainEntityType) => {
-  switch (entityType) {
-    case 'attachedNoteUiState':
-      return attachedNoteUiStateCollection
-    case 'note':
-      return notesCollection
-    case 'systemSettings':
-      return systemSettingsCollection
-    case 'library':
-      return libraryCollection
-    case 'promptCollection':
-      return promptCollectionsCollection
-    case 'category':
-      return categoryCollection
-    case 'prompt':
-      return promptsCollection
-    case 'promptWorkflow':
-      return promptWorkflowsCollection
-    case 'userPersistence':
-      return userPersistenceCollection
-    case 'libraryUiState':
-      return libraryUiStateCollection
-  }
-}
+export const getRendererRevisionCollection = (entityType: RendererDomainEntityType) => revisionCollections[entityType]
 
 /** Reconciles one authoritative snapshot into its registered renderer revision state. */
 const reconcileRendererAuthoritativeSnapshot = (
-  snapshot: AuthoritativeSnapshot
+  snapshot: AuthoritativeSnapshot, external: boolean
 ): void => {
+  /** Reject duplicates before touching local drafts, edit markers or cached measurements. */
+  const collection = getRendererRevisionCollection(snapshot.entityType)
+  /** Equal revisions may only upgrade a summary to full text. */
+  const known = collection.utils.getAuthoritativeRevision(snapshot.id)
+  if (snapshot.revision < known) return
+  if (snapshot.revision === known && ('deleted' in snapshot || !(
+    (snapshot.entityType === 'prompt' && promptsCollection.get(snapshot.id)?.loadingState === 'summary') ||
+    (snapshot.entityType === 'promptWorkflow' && promptWorkflowsCollection.get(snapshot.id)?.loadingState === 'summary')
+  ))) return
+  if (external) discardPacedUpdates(collection.id, snapshot.id)
   if ('deleted' in snapshot) {
-    getRendererRevisionCollection(snapshot.entityType).utils.deleteAuthoritative(snapshot.id)
+    collection.utils.deleteAuthoritative(snapshot.id, snapshot.revision)
+    if (snapshot.entityType === 'promptCollection' && promptCollectionClientStateCollection.has(snapshot.id)) {
+      deletePromptCollectionClientStates([snapshot.id])
+    }
     if (snapshot.entityType === 'note') deleteNoteClientStates([snapshot.id])
     // Side effect: shared client-state deletes also clear the content's measured editor heights.
     if (snapshot.entityType === 'prompt') promptClientState.deleteClientStates([snapshot.id])
@@ -63,16 +59,22 @@ const reconcileRendererAuthoritativeSnapshot = (
       attachedNoteUiStateCollection.utils.upsertAuthoritative(snapshot)
       return
     case 'note':
+      if (notesCollection.get(snapshot.id)?.noteText !== snapshot.data.noteText) {
+        clearNoteMeasurements(snapshot.id)
+        clearPromptEditorMeasuredHeight(snapshot.id)
+      }
       notesCollection.utils.upsertAuthoritative(snapshot)
       return
     case 'systemSettings':
       systemSettingsCollection.utils.upsertAuthoritative(snapshot)
+      if (external) upsertSystemSettingsClientState(snapshot.data)
       return
     case 'library':
       libraryCollection.utils.upsertAuthoritative(snapshot)
       return
     case 'promptCollection':
       promptCollectionsCollection.utils.upsertAuthoritative(snapshot)
+      if (external) upsertPromptCollectionClientStates([snapshot.id])
       return
     case 'category':
       categoryCollection.utils.upsertAuthoritative(snapshot)
@@ -115,6 +117,15 @@ const reconcileRendererAuthoritativeSnapshot = (
     case 'userPersistence':
       userPersistenceCollection.utils.upsertAuthoritative(snapshot)
       return
+    case 'windowUiState':
+      windowUiStateCollection.utils.upsertAuthoritative(snapshot)
+      return
+    case 'libraryTab':
+      libraryTabCollection.utils.upsertAuthoritative(snapshot)
+      return
+    case 'closedCollection':
+      closedCollectionState.utils.upsertAuthoritative(snapshot)
+      return
     case 'libraryUiState':
       libraryUiStateCollection.utils.upsertAuthoritative(snapshot)
       return
@@ -126,5 +137,15 @@ export const reconcileRendererAuthoritativeSnapshots = (
   snapshots: readonly AuthoritativeSnapshot[]
 ): void => {
   /** Next authoritative snapshot reconciled in response order. */
-  for (const snapshot of snapshots) reconcileRendererAuthoritativeSnapshot(snapshot)
+  for (const snapshot of snapshots) reconcileRendererAuthoritativeSnapshot(snapshot, false)
+}
+
+/** Only the open library's content and application-wide records can be pushed into this renderer. */
+export const receiveCommittedSnapshots = ({ snapshots, libraryId }: CommittedSnapshots): void => {
+  for (const snapshot of snapshots) {
+    if (snapshot.entityType === 'windowUiState' || snapshot.entityType === 'libraryUiState' || snapshot.entityType === 'libraryTab') continue
+    if (snapshot.entityType !== 'systemSettings' && snapshot.entityType !== 'userPersistence' &&
+      (!libraryId || libraryId !== getSelectedLibraryId())) continue
+    reconcileRendererAuthoritativeSnapshot(snapshot, true)
+  }
 }

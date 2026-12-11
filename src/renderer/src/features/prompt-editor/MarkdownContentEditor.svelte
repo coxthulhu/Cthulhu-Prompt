@@ -13,10 +13,9 @@
   import { Check, Layers, Maximize2, Minimize2, Plus } from '@lucide/svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import EditorSplitHandle from './EditorSplitHandle.svelte'
-  import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
+  import { getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
   import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
-  import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
   import { setSinglePromptNoteFractionWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
   import { createPromptEditorModelUri, monaco } from '@renderer/common/Monaco'
   import { isFinalPromptStatus, PROMPT_STATUS_FOLDER_REGISTRY, PromptStatus, type PromptContentStatus } from '@shared/domain/prompt/Prompt'
@@ -397,8 +396,8 @@
   )
   /** Height shared by the screen layout's body editor and an expanded note editor. */
   const screenEditorsHeightPx = $derived(virtualRowHeightPx - screenBodyChromePx - screenNoteChromePx)
-  /** Machine-wide share of the editor height given to an expanded note, seeded from persistence. */
-  let noteFraction = $state(userPersistenceCollection.get(USER_PERSISTENCE_ID)!.singlePromptNoteFraction)
+  /** This window’s share of the editor height given to an expanded note, seeded from persistence. */
+  let noteFraction = $state(getWindowUiState().singlePromptNoteFraction)
   /** Expanded note editor height, keeping at least one line for both editors. */
   const screenNoteEditorHeightPx = $derived(
     attachment?.visible

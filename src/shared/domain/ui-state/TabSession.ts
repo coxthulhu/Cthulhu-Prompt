@@ -23,6 +23,7 @@ export type CollectionViewState = {
 
 /** One library tab, including its retained New Tab and collection locations. */
 export type LibraryTab = {
+  libraryId: string
   id: string
   collectionId: string | null
   openPromptId: string | null
@@ -47,8 +48,8 @@ export const createCollectionViewState = (): CollectionViewState => ({
 })
 
 /** Creates a fresh tab without inheriting another tab's search or scroll position. */
-export const createLibraryTab = (id: string): LibraryTab => ({
-  id, collectionId: null, openPromptId: null, lastAccessed: 0,
+export const createLibraryTab = (id: string, libraryId: string): LibraryTab => ({
+  id, libraryId, collectionId: null, openPromptId: null, lastAccessed: 0,
   newTab: { search: '', scrollTop: 0 }, view: createCollectionViewState(),
   singlePromptEditorViewStates: {}
 })
@@ -80,37 +81,33 @@ export const isCollectionViewState = (value: unknown): value is CollectionViewSt
 
 /** Strictly validates one persisted tab supplied through IPC. */
 export const isLibraryTab = (value: unknown): value is LibraryTab =>
-  isRecord(value) && Object.keys(value).length === 7 && typeof value.id === 'string' &&
+  isRecord(value) && Object.keys(value).length === 8 && typeof value.libraryId === 'string' &&
+  typeof value.id === 'string' && /^[a-f0-9]{32}$/.test(value.id) &&
   (value.collectionId === null || typeof value.collectionId === 'string') &&
   (value.openPromptId === null || typeof value.openPromptId === 'string') &&
   isOffset(value.lastAccessed) && isRecord(value.newTab) && Object.keys(value.newTab).length === 2 &&
   typeof value.newTab.search === 'string' && isOffset(value.newTab.scrollTop) &&
   isCollectionViewState(value.view) && isEditorStates(value.singlePromptEditorViewStates)
 
-/** Removes a deleted collection from every tab and its remembered closed location. */
-export const removeCollectionFromTabSession = (state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> }, collectionId: string): void => {
-  delete state.lastClosedCollections[collectionId]
-  for (const tab of state.tabs) {
-    if (tab.collectionId !== collectionId) continue
-    tab.collectionId = null
-    tab.openPromptId = null
-    tab.view = createCollectionViewState()
-    tab.singlePromptEditorViewStates = {}
-  }
+/** Collection and full-screen editor locations retained after the last local view closes. */
+export type ClosedCollection = Pick<LibraryTab, 'libraryId' | 'view' | 'singlePromptEditorViewStates'> & {
+  id: string
 }
 
 /** Repairs all retained views after content disappears or moves outside this collection. */
 export const pruneCollectionTabViews = (
-  state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> },
+  state: { tabs: LibraryTab[]; closed?: ClosedCollection },
   collectionId: string,
   categoryIds: string[],
   contentIds: string[],
   noteIds: string[]
 ): void => {
   /** Every independently owned collection snapshot, including a single prompt's return location. */
-  const views = [...state.tabs.filter((tab) => tab.collectionId === collectionId).map((tab) => tab.view)]
-  if (state.lastClosedCollections[collectionId]) views.push(state.lastClosedCollections[collectionId])
-  for (const view of views) {
+  const locations: Array<LibraryTab | ClosedCollection> = state.tabs.filter((tab) => tab.collectionId === collectionId)
+  if (state.closed) locations.push(state.closed)
+  for (const tab of locations) {
+    /** Both open tabs and closed locations retain their own view. */
+    const { view } = tab
     for (const id of Object.keys(view.editorViewStates)) if (!contentIds.includes(id) && !noteIds.includes(id)) delete view.editorViewStates[id]
     for (const id of Object.keys(view.owners)) if (id !== collectionId && !categoryIds.includes(id)) delete view.owners[id]
     if (view.contentOwnerId && view.contentOwnerId !== collectionId && !categoryIds.includes(view.contentOwnerId)) {
@@ -118,10 +115,12 @@ export const pruneCollectionTabViews = (
       if (view.selectedEntryId === 'category-details') view.selectedEntryId = 'collection-header'
     }
     if (!['collection-header', 'category-details'].includes(view.selectedEntryId) && !contentIds.includes(view.selectedEntryId)) view.selectedEntryId = 'collection-header'
-  }
-  for (const tab of state.tabs) {
-    if (tab.collectionId !== collectionId) continue
     for (const id of Object.keys(tab.singlePromptEditorViewStates)) if (!contentIds.includes(id) && !noteIds.includes(id)) delete tab.singlePromptEditorViewStates[id]
-    if (tab.collectionId === collectionId && tab.openPromptId && !contentIds.includes(tab.openPromptId)) tab.openPromptId = null
+    if ('openPromptId' in tab && tab.openPromptId && !contentIds.includes(tab.openPromptId)) tab.openPromptId = null
   }
 }
+
+/** Closed locations have no membership or selection in a window. */
+export const isClosedCollection = (value: unknown): value is ClosedCollection =>
+  isRecord(value) && Object.keys(value).length === 4 && typeof value.id === 'string' &&
+  typeof value.libraryId === 'string' && isCollectionViewState(value.view) && isEditorStates(value.singlePromptEditorViewStates)

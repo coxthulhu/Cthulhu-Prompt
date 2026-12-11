@@ -1,3 +1,4 @@
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
@@ -534,7 +535,7 @@ describe('App updates', () => {
       const closed = mainWindow.waitForEvent('close')
       await testSetup.resumeIpcChannel('update-prompt')
       await closed
-      expect(await readLibraryState(electronApp, null, 'window', null)).toEqual(expectedWindow)
+      expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(expectedWindow)
       await expect.poll(async () => (await controlUpdater(electronApp, { type: 'stats' })).cancellations).toBe(1)
       expect((await controlUpdater(electronApp, { type: 'stats' })).installs).toBe(0)
       expect(await readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)).toContain('[download-close-save]')
@@ -581,7 +582,7 @@ describe('App updates', () => {
       await testSetup.resumeIpcChannel('update-prompt')
       await expect.poll(() => readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)).toContain('[update-save]')
       await expect.poll(async () => (await controlUpdater(electronApp, { type: 'stats' })).installs).toBe(1)
-      expect(await readLibraryState(electronApp, null, 'window', null)).toEqual(expectedWindow)
+      expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(expectedWindow)
       expect((await controlUpdater(electronApp, { type: 'stats' })).installedAt! - releasedAt).toBeGreaterThanOrEqual(1000)
     } finally {
       await testSetup.resumeIpcChannel('update-prompt')

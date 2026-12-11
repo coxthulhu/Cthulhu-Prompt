@@ -1,45 +1,36 @@
-import {
-  DEFAULT_USER_PERSISTENCE,
-  parseUserPersistence,
-  type UserPersistence
-} from '@shared/domain/user-persistence/UserPersistence'
-import { SqliteDataAccess } from './SqliteDataAccess'
+import { createWindowUiState, type UserPersistence, type WindowUiState } from '@shared/domain/user-persistence/UserPersistence'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 
-/** Adapts independently stored user and machine state to the application's existing records. */
+/** Separates application preferences from each window's layout inside domain transactions. */
 export class UserPersistenceDataAccess {
-  /** Reassembles renderer persistence with independent defaults for each storage scope. */
+  /** Shared preferences are hydrated once at startup. */
   static readUserPersistence(): UserPersistence {
-    return parseUserPersistence({
-      ...DEFAULT_USER_PERSISTENCE,
-      ...LibraryStateDataAccess.read(null, 'application-machine', null),
-      ...LibraryStateDataAccess.read(null, 'application-user', null)
-    })!
+    return {
+      lastLibraryPath: LibraryStateDataAccess.read(null, 'application-machine', null)?.lastLibraryPath ?? null,
+      hasShownWelcome: LibraryStateDataAccess.read(null, 'application-user', null)?.hasShownWelcome ?? false
+    }
   }
 
-  /** Atomically splits renderer preferences into their user and machine state types. */
-  static updateUserPersistence(userPersistence: UserPersistence): UserPersistence {
-    /** Pixel sizes retain the existing integer normalization. */
-    const next = {
-      ...userPersistence,
-      appSidebarWidthPx: Math.round(userPersistence.appSidebarWidthPx),
-      settingsScrollTopPx: Math.round(userPersistence.settingsScrollTopPx)
+  /** Writes the two application scopes in the surrounding SQLite transaction. */
+  static updateUserPersistence({ hasShownWelcome, lastLibraryPath }: UserPersistence): void {
+    LibraryStateDataAccess.write(null, 'application-user', null, { hasShownWelcome })
+    LibraryStateDataAccess.write(null, 'application-machine', null, { lastLibraryPath })
+  }
+
+  /** Supplies the default layout for a newly created window. */
+  static readWindowUiState(id: string): WindowUiState {
+    return {
+      ...createWindowUiState(id),
+      ...LibraryStateDataAccess.read(null, 'window-user', id),
+      ...LibraryStateDataAccess.read(null, 'window-machine', id)
     }
-    SqliteDataAccess.runTransaction(() => {
-      LibraryStateDataAccess.write(null, 'application-user', null, {
-        hasShownWelcome: next.hasShownWelcome,
-        appSidebarExpanded: next.appSidebarExpanded,
-        selectedMockupId: next.selectedMockupId
-      })
-      LibraryStateDataAccess.write(null, 'application-machine', null, {
-        lastLibraryPath: next.lastLibraryPath,
-        appSidebarWidthPx: next.appSidebarWidthPx,
-        settingsCollapsedSectionIds: next.settingsCollapsedSectionIds,
-        settingsScrollTopPx: next.settingsScrollTopPx,
-        singlePromptNoteFraction: next.singlePromptNoteFraction,
-        selectedTabId: next.selectedTabId
-      })
-    })
-    return next
+  }
+
+  /** Keeps navigation and expansion separate from pixel geometry. */
+  static writeWindowUiState(state: WindowUiState): void {
+    /** Each row uses the same stable window ID. */
+    const { id, appSidebarWidthPx, settingsScrollTopPx, singlePromptNoteFraction, ...choices } = state
+    LibraryStateDataAccess.write(null, 'window-user', id, choices)
+    LibraryStateDataAccess.write(null, 'window-machine', id, { appSidebarWidthPx, settingsScrollTopPx, singlePromptNoteFraction })
   }
 }

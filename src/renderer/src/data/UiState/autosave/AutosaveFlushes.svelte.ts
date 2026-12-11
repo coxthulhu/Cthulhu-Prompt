@@ -1,3 +1,4 @@
+import { waitForRevisionMutations } from '@renderer/data/IpcFramework/RevisionMutation'
 import { flushPromptClientStateAutosaves } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import { flushNoteAutosaves } from '@renderer/data/Mutations/NoteMutations'
 import { flushPromptWorkflowClientStateAutosaves } from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
@@ -17,6 +18,7 @@ const libraryScopedAutosaveFlushTasks: AutosaveFlushTask[] = [
 
 const flushAutosaveTasks = async (tasks: AutosaveFlushTask[]): Promise<void> => {
   await Promise.allSettled(tasks.map((task) => task()))
+  await waitForRevisionMutations()
 }
 
 export const flushLibraryScopedAutosaves = async (): Promise<void> => {

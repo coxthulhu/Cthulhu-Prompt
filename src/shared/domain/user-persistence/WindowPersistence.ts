@@ -2,6 +2,7 @@ import type { DomainPlanner } from '../DomainChanges'
 
 /** Machine-local bounds and display mode restored by the native window. */
 export type WindowPersistence = {
+  id: string
   x: number | null
   y: number | null
   width: number | null
@@ -10,11 +11,11 @@ export type WindowPersistence = {
   isFullScreen: boolean | null
 }
 
-/** One native window is restored per profile. */
-export const WINDOW_STATE_ID = 'window'
+/** Reserved compact GUID keeps the main window stable between launches. */
+export const MAIN_WINDOW_ID = '00000000000000000000000000000000'
 
 /** Saves the native window independently of renderer-owned preferences. */
 export const planSaveWindowState: DomainPlanner<WindowPersistence, 'windowState'> = (state, bounds) =>
-  state.get('windowState', WINDOW_STATE_ID)
-    ? [{ type: 'update', entityType: 'windowState', id: WINDOW_STATE_ID, recipe: (draft) => { Object.assign(draft, bounds) } }]
-    : [{ type: 'insert', entityType: 'windowState', id: WINDOW_STATE_ID, data: bounds }]
+  state.get('windowState', bounds.id)
+    ? [{ type: 'update', entityType: 'windowState', id: bounds.id, recipe: (draft) => { Object.assign(draft, bounds) } }]
+    : [{ type: 'insert', entityType: 'windowState', id: bounds.id, data: bounds }]

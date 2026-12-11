@@ -21,6 +21,8 @@ type MutatePacedUpdateTransactionOptions = {
 }
 
 type ElementPacedUpdateState = {
+  /** Submitted autosaves may still be waiting behind another IPC call. */
+  queued: Set<Transaction<any>>
   pacedUpdateTransaction: PacedUpdateTransaction | null
   // We only track the latest task because mutation commits are globally serialized.
   latestInFlightPacedUpdateEnqueueTask: Promise<void> | null
@@ -41,6 +43,7 @@ const getOrCreateElementState = (globalElementKey: string): ElementPacedUpdateSt
 
   if (!elementState) {
     elementState = {
+      queued: new Set(),
       pacedUpdateTransaction: null,
       latestInFlightPacedUpdateEnqueueTask: null
     }
@@ -148,15 +151,35 @@ const sendPacedUpdateTransactionByGlobalElementKey = (
   }
 
   elementState.pacedUpdateTransaction = null
+  elementState.queued.add(transaction)
   const waitTask = trackPacedUpdateEnqueueTask(
     globalElementKey,
     pacedUpdateTransaction.enqueueTransaction()
   )
+  void waitTask.then(() => elementState.queued.delete(transaction))
 
   return {
     wasSent: true,
     waitTask
   }
+}
+
+/** Discards unsent replacements for this record only. Already dispatched IPC uses revision conflicts. */
+export const discardPacedUpdates = (collectionId: string, id: string): void => {
+  /** Match both debouncing and already queued work. */
+  const key = buildGlobalElementKey(collectionId, id)
+  /** An editor with no outstanding changes needs no rollback. */
+  const state = elementStatesByGlobalKey.get(key)
+  if (!state) return
+  if (state.pacedUpdateTransaction) {
+    clearPacedUpdateDebounceTimeout(state.pacedUpdateTransaction)
+    state.pacedUpdateTransaction.transaction.rollback({ isSecondaryRollback: true })
+    state.pacedUpdateTransaction = null
+  }
+  for (const transaction of state.queued) {
+    if (transaction.state === 'pending') transaction.rollback({ isSecondaryRollback: true })
+  }
+  cleanupElementStateIfIdle(key)
 }
 
 // Mutate a per-element paced update transaction and restart its debounce window.

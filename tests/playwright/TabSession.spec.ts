@@ -1,8 +1,10 @@
-import type { Page } from 'playwright'
+import { COMMITTED_SNAPSHOTS_CHANNEL } from '@shared/ipc/AuthoritativeSnapshot'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
+import type { ElectronApplication, Page } from 'playwright'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState } from '../helpers/UserPersistenceHelpers'
-import { waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
+import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
@@ -48,22 +50,178 @@ const reload = async (page: Page): Promise<void> => {
   await expect(page.getByTestId('startup-loading-overlay')).toHaveCount(0)
 }
 
+/** A test-only second renderer uses a real preload and the same open library. */
+const peerId = '11111111111111111111111111111111'
+
+/** Join the open library through normal startup, without adding a user-facing window command. */
+const openPeer = async (app: ElectronApplication): Promise<Page> => {
+  /** Listen before Electron creates the new renderer. */
+  const opened = app.waitForEvent('window')
+  await app.evaluate(({ app }, id) => { app.emit('test-open-window', id) }, peerId)
+  /** New windows have their own initial New Tab. */
+  const peer = await opened
+  await expect(peer.getByTestId('new-tab-collection-tasks')).toBeVisible()
+  await expect(peer.getByTestId('startup-loading-overlay')).toHaveCount(0)
+  return peer
+}
+
 describe('Library tab sessions', () => {
+  test('keeps a peer edit as one undo step between local edits and ignores a replay', async ({ testSetup, electronApp }) => {
+    /** Both renderers share the prompt but have independent editor views. */
+    const { mainWindow } = await start(testSetup)
+    /** Peer sends an immediate update to make its ordering against the two-second autosave deterministic. */
+    const peer = await openPeer(electronApp)
+    await openTasks(mainWindow)
+    /** The pending draft should only be saved if the user undoes the replacement. */
+    const editor = '[data-testid="prompt-editor-p0"]'
+    await focusMonacoEditor(mainWindow, editor)
+    await setMonacoSelections(mainWindow, editor, [{ selectionStartLineNumber: 2, selectionStartColumn: 1, positionLineNumber: 2, positionColumn: 1 }])
+    await mainWindow.keyboard.type('new')
+    await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe('First line newSecond line Third line')
+    /** Observe real preload deliveries separately from the sender's IPC response. */
+    const result = await peer.evaluate(async () => {
+      window.windowControls.onCommittedSnapshots(({ snapshots }) => {
+        if (snapshots.some((item) => item.entityType === 'prompt')) document.body.dataset.echo = 'true'
+      })
+      return await window.electron.ipcRenderer.invoke('update-prompt', {
+        requestId: 'peer-edit', clientId: window.ipcClientId,
+        payload: {
+          command: { contentId: 'p0', title: 'Prompt 0', fallbackTitle: '', promptText: 'Remote text\nSecond line', modifiedAt: '2026-09-01T12:00:00Z' },
+          expectations: [{ entityType: 'prompt', id: 'p0', expected: 'revision', revision: 0 }]
+        }
+      })
+    })
+    expect(result.success).toBe(true)
+    await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe('Remote text Second line')
+    expect(await getMonacoCursorPosition(mainWindow, editor)).toEqual({ lineNumber: 2, column: 4 })
+    expect(await peer.locator('body').getAttribute('data-echo')).toBeNull()
+    await mainWindow.keyboard.type('keep')
+    // Replay the exact commit while another edit is debouncing.
+    await electronApp.evaluate(({ BrowserWindow }, { channel, payload }) => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send(channel, payload)
+    }, { channel: COMMITTED_SNAPSHOTS_CHANNEL, payload: { libraryId: ID, snapshots: result.payload.snapshots } })
+    await waitForRendererPersistence(mainWindow)
+    expect((await readRecord(electronApp, 'prompt', 'p0'))?.promptText).toContain('keep')
+
+    // Undo the later typing, then the peer replacement, leaving the earlier local edit intact.
+    await mainWindow.keyboard.press('Control+z')
+    await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe('Remote text Second line')
+    await mainWindow.keyboard.press('Control+z')
+    await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe('First line newSecond line Third line')
+    await waitForRendererPersistence(mainWindow)
+    expect((await readRecord(electronApp, 'prompt', 'p0'))?.promptText).toBe('First line\nnewSecond line\nThird line')
+  })
+
+  test('isolates tab membership and shares only the final closed collection location', async ({ testSetup, electronApp }) => {
+    /** Main retains one open collection and an independent sidebar. */
+    const { mainWindow, testHelpers } = await start(testSetup)
+    await openTasks(mainWindow)
+    await testHelpers.scrollVirtualWindowTo(HOST, 370)
+    /** The joining window must not clone the active tab. */
+    const peer = await openPeer(electronApp)
+    await openTasks(peer)
+    await expectOffset(peer, 0)
+    await peer.getByTestId('sidebar-show-all-button').click()
+    await waitForRendererPersistence(peer)
+    // Wait for delivery to the renderer that will reopen the collection.
+    await peer.evaluate(() => {
+      window.windowControls.onCommittedSnapshots(({ snapshots }) => {
+        for (const item of snapshots) {
+          if (item.entityType === 'closedCollection' && item.id === 'tasks' && 'data' in item) {
+            document.body.dataset.closedOffset = String(item.data.view.scrollTopByMode.active)
+          }
+        }
+      })
+    })
+    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await expect(peer.locator('body')).toHaveAttribute('data-closed-offset', '370')
+    await expect.poll(async () => (await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode.active).toBe(370)
+    await peer.getByTestId('new-tab-button').click()
+    await openTasks(peer)
+    await expectOffset(peer, 370)
+    await expect(tabs(mainWindow)).toHaveText(['New Tab'])
+    await expect(tabs(peer)).toHaveText(['New Tab', 'Tasks'])
+    await peer.getByTestId('app-sidebar-toggle-button').click()
+    await expect(peer.getByTestId('app-sidebar')).toBeHidden()
+    await waitForRendererPersistence(peer)
+    await openTasks(mainWindow)
+    await expect(mainWindow.getByTestId('app-sidebar')).toBeVisible()
+    /** Independent window membership must survive a reload and use different tab GUIDs. */
+    const main = await readTabSession(electronApp, ID)
+    /** Ordered peer rows are read from SQLite independently of its live renderer. */
+    const saved = await readTabSession(electronApp, ID, peerId)
+    expect(saved.user!.tabs.map((tab) => tab.id)).not.toContain(main.user!.tabs[0].id)
+    await reload(peer)
+    await expect(peer.getByTestId('app-sidebar')).toBeHidden()
+    await expect(tabs(peer)).toHaveText(['New Tab', 'Tasks'])
+    await expectOffset(peer, 370)
+  })
+
+  test('keeps project drafts for collection changes and discards them for a peer rename', async ({ testSetup, electronApp }) => {
+    /** Local project draft stays open while its collection count changes. */
+    const { mainWindow } = await start(testSetup)
+    /** Second renderer edits the same library. */
+    const peer = await openPeer(electronApp)
+    /** The fixture has one project whose ID stays the same after renaming. */
+    const editProject = mainWindow.getByTestId(/^new-tab-edit-project-/)
+    await editProject.click()
+    await mainWindow.getByTestId('manage-project-name-input').fill('Local')
+    await peer.getByTestId(/^new-tab-new-collection-/).click()
+    await peer.getByTestId('create-prompt-collection-name-input').fill('Added collection')
+    await peer.getByTestId('create-prompt-collection-button').click()
+    await expect(mainWindow.getByTestId(/^new-tab-collection-/).filter({ hasText: 'Added collection' })).toHaveCount(1)
+    await expect(mainWindow.getByTestId('manage-project-name-input')).toHaveValue('Local')
+
+    // A remote rename must dismiss the pending confirmation along with the management dialog.
+    await mainWindow.getByTestId('manage-projects-close-button').click()
+    await expect(mainWindow.getByRole('dialog', { name: 'Discard Changes' })).toBeVisible()
+    await peer.getByTestId('sidebar-show-all-button').click()
+    await peer.getByTestId(/^new-tab-edit-project-/).click()
+    await peer.getByTestId('manage-project-name-input').fill('Peer')
+    await peer.getByTestId('manage-projects-save-button').click()
+    await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
+    await editProject.click()
+    await expect(mainWindow.getByTestId('manage-project-name-input')).toHaveValue('Peer')
+    await expect(mainWindow.getByTestId('manage-projects-save-button')).toBeDisabled()
+  })
+
+  test('discards a new category draft when a peer saves categories for the same collection', async ({ testSetup, electronApp }) => {
+    /** Local draft has no saved category ID in common with the peer's draft. */
+    const { mainWindow } = await start(testSetup)
+    /** Both windows start with the same empty category list. */
+    const peer = await openPeer(electronApp)
+    for (const page of [mainWindow, peer]) {
+      await openTasks(page)
+      await page.getByTestId('prompt-collection-manage-categories-button').click()
+      await page.getByTestId('manage-categories-new-button').click()
+      await page.getByTestId('manage-category-name-input').fill(page === peer ? 'Peer' : 'Local')
+    }
+    await peer.getByTestId('manage-categories-save-button').click()
+    await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
+    await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
+    await expect(mainWindow.getByTestId(/^manage-category-selector-/)).toHaveCount(1)
+    await expect(mainWindow.getByTestId('manage-category-name-input')).toHaveValue('Peer')
+    await expect(mainWindow.getByTestId('manage-categories-save-button')).toBeDisabled()
+  })
+
   test('commits a fresh tab session during the first open before renderer autosave', async ({ testSetup, electronApp }) => {
     // Hold autosave so the first committed revision and both SQLite rows must come from opening the library.
     await testSetup.pauseIpcChannel('set-library-ui-state')
+    await testSetup.pauseIpcChannel('set-library-tab')
     try {
       /** Fresh fixture opened through the library picker. */
       const { mainWindow } = await start(testSetup)
-      /** Stable tab identity used in both storage scopes. */
-      const tabId = `initial-${ID}`
       await expect(tabs(mainWindow)).toHaveText(['New Tab'])
       await expect(tabs(mainWindow)).toHaveAttribute('aria-selected', 'true')
       /** The main query returns the revision committed during open. */
       const session = await mainWindow.evaluate((libraryId) => window.electron.ipcRenderer.invoke('load-library-ui-state', {
         requestId: 'fresh-session', clientId: window.ipcClientId, payload: { libraryId }
       }), ID)
-      expect(session.libraryUiState).toMatchObject({ revision: 1, data: { selectedTabId: tabId, tabs: [{ id: tabId }] } })
+      /** The opening commit allocates the same compact GUID in all records. */
+      const tabId = session.tabs[0].data.id
+      expect(tabId).toMatch(/^[a-f0-9]{32}$/)
+      expect(session.tabs[0].revision).toBe(1)
+      expect(session.libraryUiState).toMatchObject({ revision: 1, data: { selectedTabId: tabId, tabIds: [tabId] } })
       /** Navigation and geometry are initialized for the same tab and collection. */
       const { user, machine } = await readTabSession(electronApp, ID)
       expect(user).toMatchObject({
@@ -73,6 +231,7 @@ describe('Library tab sessions', () => {
       expect(machine?.tabs[tabId].scrollTop).toBe(0)
       expect(machine?.lastClosedCollections.tasks.scrollTopByMode).toEqual({})
     } finally {
+      await testSetup.resumeIpcChannel('set-library-tab')
       await testSetup.resumeIpcChannel('set-library-ui-state')
     }
   })
@@ -81,26 +240,27 @@ describe('Library tab sessions', () => {
     const { mainWindow, testHelpers } = await start(testSetup)
     await testHelpers.clearLibraryViaUI()
     const { user, machine } = await readTabSession(electronApp, ID)
-    const tab = user!.tabs[0]
-    await seedLibraryState(electronApp, ID, 'tab-session-user', null, {
-      ...user,
-      tabs: [{ ...tab, collectionId: 'removed', openPromptId: 'missing', search: 'keep search' }],
-      lastClosedCollections: { tasks: { ...tab.view, contentOwnerId: 'old-category', selectedEntryId: 'category-details' } }
+    /** Seed a stale tab independently of its ordered window membership. */
+    const { id, ...tab } = user!.tabs[0]
+    await seedLibraryState(electronApp, ID, 'tab-user', id, {
+      ...tab, collectionId: 'removed', openPromptId: 'missing', search: 'keep search'
     })
-    await seedLibraryState(electronApp, ID, 'tab-session-machine', null, {
-      ...machine,
-      lastClosedCollections: { tasks: { ...machine!.tabs[tab.id].view, editorViewStates: { p1: 'keep editor', missing: 'stale editor' } } }
+    await seedLibraryState(electronApp, ID, 'closed-user', 'tasks', {
+      ...tab.view, contentOwnerId: 'old-category', selectedEntryId: 'category-details'
+    })
+    await seedLibraryState(electronApp, ID, 'closed-machine', 'tasks', {
+      ...machine!.lastClosedCollections.tasks, editorViewStates: { p1: 'keep editor', missing: 'stale editor' }
     }, 'machine-specific')
-    // Count both upserts, including one that writes identical JSON.
+    // Count upserts across both scopes, including ones that write identical JSON.
     await runSqlStatement(electronApp, 'CREATE TEMP TABLE session_writes (state_type TEXT)')
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER track_session_writes BEFORE INSERT ON library_state
-      WHEN NEW.library_id = '${ID}' AND NEW.state_type LIKE 'tab-session-%'
+      WHEN NEW.library_id = '${ID}' AND NEW.state_type IN ('window-tabs','tab-user','tab-machine','closed-user','closed-machine')
       BEGIN INSERT INTO session_writes VALUES (NEW.state_type); END`)
     const writes = () => runSqlQuery(electronApp, 'SELECT state_type FROM session_writes ORDER BY state_type')
 
     // Fail on the second row and verify that opening can retry from the original session.
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_session_repair BEFORE INSERT ON library_state
-      WHEN NEW.library_id = '${ID}' AND NEW.state_type = 'tab-session-machine'
+      WHEN NEW.library_id = '${ID}' AND NEW.state_type = 'closed-machine'
       BEGIN SELECT RAISE(ABORT, 'Session repair failed'); END`)
     await mainWindow.getByTestId('open-library-button').click()
     const { path } = await testSetup.prepareLibraryFixture(PATH)
@@ -115,22 +275,24 @@ describe('Library tab sessions', () => {
 
     // Opening completes with a repaired main revision even while renderer session writes are blocked.
     await testSetup.pauseIpcChannel('set-library-ui-state')
+    await testSetup.pauseIpcChannel('set-library-tab')
     try {
       await testHelpers.setupLibraryViaUI()
       await expect(tabs(mainWindow)).toHaveText(['New Tab'])
       const session = await mainWindow.evaluate((libraryId) => window.electron.ipcRenderer.invoke('load-library-ui-state', {
         requestId: 'repaired-session', clientId: window.ipcClientId, payload: { libraryId }
       }), ID)
-      expect(session.libraryUiState).toMatchObject({ revision: 1, data: { tabs: [{ collectionId: null }] } })
+      expect(session.tabs).toMatchObject([{ revision: 1, data: { collectionId: null } }])
     } finally {
+      await testSetup.resumeIpcChannel('set-library-tab')
       await testSetup.resumeIpcChannel('set-library-ui-state')
     }
     await waitForRendererPersistence(mainWindow)
     const repaired = await readTabSession(electronApp, ID)
-    expect(repaired.user!.tabs[0]).toMatchObject({ id: tab.id, collectionId: null, openPromptId: null, search: 'keep search' })
+    expect(repaired.user!.tabs[0]).toMatchObject({ id, collectionId: null, openPromptId: null, search: 'keep search' })
     expect(repaired.user!.lastClosedCollections.tasks).toMatchObject({ contentOwnerId: 'tasks', selectedEntryId: 'collection-header' })
     expect(repaired.machine!.lastClosedCollections.tasks.editorViewStates).toEqual({ p1: 'keep editor' })
-    const repairWrites = [{ state_type: 'tab-session-machine' }, { state_type: 'tab-session-user' }]
+    const repairWrites = ['closed-machine', 'closed-user', 'tab-machine', 'tab-user'].map((state_type) => ({ state_type }))
     expect((await writes()).rows).toEqual(repairWrites)
 
     await reload(mainWindow)
@@ -380,10 +542,11 @@ describe('Library tab sessions', () => {
     await expect(tabs(mainWindow)).toHaveCount(0)
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
     /** Storage classification is asserted against raw SQL, independently of the production adapter. */
-    const rows = await runSqlQuery(electronApp, `SELECT state_type, storage_scope FROM library_state WHERE library_id = '${ID}' AND state_type LIKE 'tab-session-%' ORDER BY state_type`)
+    const rows = await runSqlQuery(electronApp, `SELECT DISTINCT state_type, storage_scope FROM library_state WHERE library_id = '${ID}' AND state_type IN ('window-tabs','tab-user','tab-machine','closed-user','closed-machine') ORDER BY state_type`)
     expect(rows.rows).toEqual([
-      { state_type: 'tab-session-machine', storage_scope: 'machine-specific' },
-      { state_type: 'tab-session-user', storage_scope: 'user-specific' }
+      { state_type: 'closed-machine', storage_scope: 'machine-specific' },
+      { state_type: 'closed-user', storage_scope: 'user-specific' },
+      { state_type: 'window-tabs', storage_scope: 'user-specific' }
     ])
   })
 

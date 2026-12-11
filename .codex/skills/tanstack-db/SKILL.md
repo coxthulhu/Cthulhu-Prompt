@@ -29,6 +29,11 @@ user intent
   -> exact target/revision verification and atomic domain transitions
   -> authoritative success/conflict snapshots
   -> reconciliation followed by commit or automatic rollback
+
+successful live commit from main or a renderer
+  -> shared snapshots pushed to registered windows except the sender
+  -> library and revision checks before discarding matching unsent autosaves
+  -> authoritative reconciliation and client-state refresh
 ```
 
 Keep the two collection roles distinct:
@@ -54,7 +59,9 @@ Read the relevant child `SKILL.md` completely before editing that area.
 ## Canonical Files
 
 - `src/renderer/src/data/Collections/RevisionCollection.ts`
+- `src/renderer/src/data/Collections/DomainCollections.ts`
 - `src/renderer/src/data/IpcFramework/RevisionCollections.ts`
+- `src/renderer/src/data/IpcFramework/AuthoritativeSnapshots.ts`
 - `src/shared/domain/DomainChanges.ts`
 - `src/shared/domain/**/*DomainMutations.ts`
 - `src/renderer/src/data/IpcFramework/RendererDomainMutation.ts`
@@ -64,6 +71,7 @@ Read the relevant child `SKILL.md` completely before editing that area.
 - `src/renderer/src/data/Mutations/`
 - `src/renderer/src/data/UiState/`
 - `src/main/Mutations/DomainMutation.ts`
+- `src/main/IpcFramework/WindowSessions.ts` and `AuthoritativeSnapshots.ts`
 - `src/main/Data/DomainTransitions.ts`
 - `src/main/Data/AtomicDataTransaction.ts`
 - `src/main/Persistence/DomainStorageAdapters.ts`

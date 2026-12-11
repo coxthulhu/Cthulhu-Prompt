@@ -1,8 +1,7 @@
-import { attachedNoteUiStateCollection } from '@renderer/data/Collections/AttachedNoteUiStateCollection'
-import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import type { Transaction } from '@tanstack/svelte-db'
 import {
   assertValidDomainChanges,
+  requiresRevisionExpectation,
   buildDomainTargetKey,
   isDomainMutationConflict,
   type DomainChange,
@@ -26,18 +25,13 @@ import {
   type PromptWorkflowSummaryData
 } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { IpcMutationPayloadResult } from '@shared/ipc/IpcResult'
-import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
-import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
-import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
-import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import {
   getRendererRevisionCollection,
   reconcileRendererAuthoritativeSnapshots
 } from './AuthoritativeSnapshots'
+import { revisionCollections } from '@renderer/data/Collections/DomainCollections'
 import {
   mutatePacedRevisionUpdateTransaction,
   runRevisionMutation
@@ -138,18 +132,6 @@ const getRendererDomainEntity = <TEntityType extends RendererDomainEntityType>(
   id: string
 ): DomainPlannerEntityMap[TEntityType] | undefined => {
   switch (entityType) {
-    case 'attachedNoteUiState':
-      return attachedNoteUiStateCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'note':
-      return notesCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'systemSettings':
-      return systemSettingsCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'library':
-      return libraryCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'promptCollection':
-      return promptCollectionsCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'category':
-      return categoryCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
     case 'prompt': {
       /** Renderer prompt projected into its shared domain representation. */
       const prompt = promptsCollection.get(id)
@@ -164,12 +146,8 @@ const getRendererDomainEntity = <TEntityType extends RendererDomainEntityType>(
         | DomainPlannerEntityMap[TEntityType]
         | undefined
     }
-    case 'userPersistence':
-      return userPersistenceCollection.get(id) as DomainPlannerEntityMap[TEntityType] | undefined
-    case 'libraryUiState':
-      return libraryUiStateCollection.get(id) as
-        | DomainPlannerEntityMap[TEntityType]
-        | undefined
+    default:
+      return revisionCollections[entityType].get(id) as DomainPlannerEntityMap[TEntityType] | undefined
   }
 }
 
@@ -178,26 +156,6 @@ const getAllRendererDomainEntities = <TEntityType extends RendererDomainEntityTy
   entityType: TEntityType
 ): ReadonlyArray<DomainPlannerEntityMap[TEntityType]> => {
   switch (entityType) {
-    case 'attachedNoteUiState':
-      return attachedNoteUiStateCollection.toArray as unknown as Array<DomainPlannerEntityMap[TEntityType]>
-    case 'note':
-      return notesCollection.toArray as unknown as Array<DomainPlannerEntityMap[TEntityType]>
-    case 'systemSettings':
-      return systemSettingsCollection.toArray as unknown as Array<
-        DomainPlannerEntityMap[TEntityType]
-      >
-    case 'library':
-      return libraryCollection.toArray as unknown as Array<
-        DomainPlannerEntityMap[TEntityType]
-      >
-    case 'promptCollection':
-      return promptCollectionsCollection.toArray as unknown as Array<
-        DomainPlannerEntityMap[TEntityType]
-      >
-    case 'category':
-      return categoryCollection.toArray as unknown as Array<
-        DomainPlannerEntityMap[TEntityType]
-      >
     case 'prompt':
       return promptsCollection.toArray.map(toPromptDomainProjection) as Array<
         DomainPlannerEntityMap[TEntityType]
@@ -206,14 +164,8 @@ const getAllRendererDomainEntities = <TEntityType extends RendererDomainEntityTy
       return promptWorkflowsCollection.toArray.map(toPromptWorkflowDomainProjection) as Array<
         DomainPlannerEntityMap[TEntityType]
       >
-    case 'userPersistence':
-      return userPersistenceCollection.toArray as unknown as Array<
-        DomainPlannerEntityMap[TEntityType]
-      >
-    case 'libraryUiState':
-      return libraryUiStateCollection.toArray as unknown as Array<
-        DomainPlannerEntityMap[TEntityType]
-      >
+    default:
+      return revisionCollections[entityType].toArray as unknown as Array<DomainPlannerEntityMap[TEntityType]>
   }
 }
 
@@ -260,12 +212,7 @@ const buildRendererDomainExpectations = (
   changes.flatMap((change) => {
     /** Renderer revision collection for the planned target. */
     const collection = getRendererRevisionCollection(change.entityType)
-    if (
-      change.type === 'delete' &&
-      collection.utils.targetPolicy === 'deleteIfPresent'
-    ) {
-      return []
-    }
+    if (!requiresRevisionExpectation(change, collection.utils.targetPolicy)) return []
     if (change.type === 'insert') {
       return [{
         entityType: change.entityType,

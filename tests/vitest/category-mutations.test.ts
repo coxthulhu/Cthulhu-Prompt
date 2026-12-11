@@ -485,7 +485,7 @@ describe('category mutations', () => {
             })
           }
         },
-        { entityType: 'category', id: CATEGORY_ID, deleted: true },
+        { entityType: 'category', id: CATEGORY_ID, revision: 3, deleted: true },
         {
           entityType: 'prompt',
           id: PROMPT_ID,

@@ -8,7 +8,7 @@ import { attachLibrary, detachLibrary, isAttachedLibrary, listLibraries } from '
 import { librariesDirectory } from '../Persistence/sqlite/LibraryDirectory'
 
 /** Holds the mutation queue from Windows handle release through database commit or file restoration. */
-export const renameLibrary = ({ libraryId, libraryName }: RenameLibraryPayload): Promise<RenamedLibrary> =>
+export const renameLibrary = ({ libraryId, libraryName }: RenameLibraryPayload, sender: Electron.WebContents): Promise<RenamedLibrary> =>
   withMainDomainMutation(async (commit) => {
     /** Resolve the source by identity so IPC callers cannot supply a filesystem path. */
     const catalog = listLibraries()
@@ -41,4 +41,4 @@ export const renameLibrary = ({ libraryId, libraryName }: RenameLibraryPayload):
       attachLibrary(current.path)
       throw error
     }
-  })
+  }, sender)

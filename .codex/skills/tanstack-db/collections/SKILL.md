@@ -60,9 +60,11 @@ Feature mutations do not read revisions or build expectations themselves. `Rende
 
 Reject equal revisions by default. Add `shouldAcceptEqualRevision` only for a concrete representation upgrade, such as replacing a prompt summary with a full prompt at the same revision. Do not use it as a general last-write-wins escape hatch.
 
-### Bulk Reconciliation
+### Deletions and Bulk Reconciliation
 
-Prefer `upsertManyAuthoritative` and `deleteManyAuthoritative` when applying one IPC response. Compute removed IDs from the previously known graph and the response graph, then delete authoritative records and matching client state together.
+For a committed deletion, pass the revision to `deleteAuthoritative(id, revision)`. The adapter remembers that revision so delayed snapshots cannot recreate the record. Reserve unversioned removal for pruning records absent from a query result.
+
+Prefer `upsertManyAuthoritative` and `deleteManyAuthoritative` when applying a complete query result. Compute removed IDs from the previously known graph and the response graph, then delete authoritative records and matching client state together.
 
 ### Domain Delete Policy
 
@@ -100,8 +102,8 @@ Register client-state collections in `RevisionCollections.ts`. After IPC success
 - Keep collection IDs globally unique and stable.
 - Keep entity keys aligned with IPC revision envelope IDs.
 - Keep renderer keys and envelope IDs stable even when the main revision store uses a composite scope key such as `libraryId:promptId`.
-- Add a revision collection to `RevisionCollections.ts` when it participates in shared mutations.
-- Add a client-state collection to both the optimistic and client-state maps when a domain transaction may change it.
+- Register authoritative collections in `Collections/DomainCollections.ts` for planning, optimistic writes and snapshot reconciliation.
+- Register transaction-coupled client state in `IpcFramework/RevisionCollections.ts`. The optimistic map includes both registries.
 - For a new authoritative domain entity, also update `DomainChanges.ts`, renderer domain state/change/reconciliation dispatch, main `data`, domain graph/snapshot dispatch, and persistence adapters.
 - Mirror a nondefault `targetPolicy` in renderer collection and main revision data definitions.
 - Reconcile authoritative deletes as well as upserts.

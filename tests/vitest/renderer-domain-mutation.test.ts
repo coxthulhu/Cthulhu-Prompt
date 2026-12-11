@@ -291,7 +291,7 @@ describe('renderer domain mutation framework', () => {
     const invoke = vi.fn().mockResolvedValue({
       success: true,
       payload: {
-        snapshots: [{ entityType: 'category', id: CATEGORY_ID, deleted: true }]
+        snapshots: [{ entityType: 'category', id: CATEGORY_ID, revision: 2, deleted: true }]
       }
     })
     vi.stubGlobal('window', {
@@ -331,7 +331,7 @@ describe('renderer domain mutation framework', () => {
           {
             entityType: 'attachedNoteUiState',
             id: OPTIONAL_UI_STATE_ID,
-            deleted: true
+            revision: 0, deleted: true
           }
         ]
       }

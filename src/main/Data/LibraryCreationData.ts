@@ -1,5 +1,5 @@
 import { contentPersistence, libraryDatabasePersistence, starterLibraryPersistence } from '../Persistence/sqlite/LibraryDatabase'
-import { libraryUiStateSqlitePersistence } from '../Persistence/sqlite/UiStateSqlitePersistence'
+import { writeWindowTabs, writeLibraryTab } from '../Persistence/sqlite/TabSessionPersistence'
 import { createScratchDataset, type DomainDataset } from './DomainDataset'
 
 /** Writes a new library's identity, projects and content into its unpublished file attached as `starter`. */
@@ -16,5 +16,6 @@ export const createLibrarySeedDataset = (): DomainDataset => createScratchDatase
 export const createPublishedLibraryDataset = (): DomainDataset => createScratchDataset({
   // Inserting a library with no previous revision writes only its private order.
   library: libraryDatabasePersistence,
-  libraryUiState: libraryUiStateSqlitePersistence
+  libraryUiState: { command: writeWindowTabs },
+  libraryTab: { command: writeLibraryTab }
 })

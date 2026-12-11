@@ -4,13 +4,13 @@ import { loadAttachedNoteUiStates } from '../Queries/AttachedNoteUiStateQuery'
 import { listSavedAttachedNoteIds } from '../Persistence/sqlite/UiStateSqlitePersistence'
 import { withMainDomainMutation, type MainDomainCommit } from '../Mutations/DomainMutation'
 import { planRepairOpenedLibrary } from '@shared/domain/library/LibraryDomainMutations'
-import { getLibraryUiStateSnapshot } from '../Data/UiStateData'
+import { getLibrarySessionSnapshots } from '../Data/UiStateData'
 import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { isFinalPromptStatus } from '@shared/domain/prompt/Prompt'
 import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
 import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
 import type { Library, LoadLibraryByPathResult } from '@shared/domain/library/Library'
-import { attachLibrary, contentKinds, detachLibrary, needsLibraryOrderRepair, readLibraryContent } from '../Persistence/sqlite/LibraryDatabase'
+import { isAttachedLibrary, attachLibrary, contentKinds, detachLibrary, needsLibraryOrderRepair, readLibraryContent } from '../Persistence/sqlite/LibraryDatabase'
 import { data } from '../Data/Data'
 import {
   buildNoteSnapshot,
@@ -29,7 +29,7 @@ type LibraryLoadPayload = Omit<
 >
 
 const buildLibraryLoadPayloadFromData = async (
-  library: Library, repairOrder: boolean, commit: MainDomainCommit
+  library: Library, repairOrder: boolean, commit: MainDomainCommit, windowId: string, firstLoad: boolean
 ): Promise<LibraryLoadPayload> => {
   const libraryId = library.id
   const promptCollections: LibraryLoadPayload['promptCollections'] = []
@@ -105,12 +105,9 @@ const buildLibraryLoadPayloadFromData = async (
     }
   }
 
-  /** New or repaired tab session, or null when the saved one is current. */
-  const session = prepareLibraryTabSession({
-    libraryId,
-    collections: promptCollections.map((entry) => entry.data),
-    noteIds: notes.map((note) => note.id)
-  })
+  /** Only the requesting window's private records are included. */
+  const session = prepareLibraryTabSession(libraryId, windowId, promptCollections.map((entry) => entry.data),
+    notes.map((note) => note.id), firstLoad)
 
   /** Live attachment identities prune preferences left by external deletes or detachments. */
   const attachedNoteIds = new Set(notes.filter((note) => note.data.kind === 'attached').map((note) => note.id))
@@ -122,7 +119,7 @@ const buildLibraryLoadPayloadFromData = async (
 
   return {
     library: buildLibrarySnapshot(data.library.committedStore.getEntry(libraryId)!),
-    libraryUiState: getLibraryUiStateSnapshot(libraryId),
+    ...getLibrarySessionSnapshots(libraryId, windowId),
     promptCollections,
     categories,
     notes,
@@ -133,8 +130,16 @@ const buildLibraryLoadPayloadFromData = async (
 }
 
 /** Hydrates authoritative records from a managed library database. */
-export const loadLibraryByPath = (libraryPath: string): Promise<LoadLibraryByPathResult> => withMainDomainMutation(async (commit) => {
+export const loadLibraryByPath = (libraryPath: string, windowId: string, sender: Electron.WebContents): Promise<LoadLibraryByPathResult> => withMainDomainMutation(async (commit) => {
+  /** Failed joins leave the live library intact. */
+  const joining = data.library.committedStore.getAllEntries().length > 0
   try {
+    /** A joining renderer must not reset the existing library's revisions. */
+    const current = data.library.committedStore.getAllEntries()[0]?.committed
+    if (current) {
+      if (!isAttachedLibrary(libraryPath)) throw new Error('Another library is already open')
+      return { success: true, ...await buildLibraryLoadPayloadFromData(current, false, commit, windowId, false) }
+    }
     /** Stable identity used to look up the existing machine-specific state. */
     const { id } = attachLibrary(libraryPath)
     /** Membership comes from the portable file, ordered using this user's saved IDs. */
@@ -145,13 +150,23 @@ export const loadLibraryByPath = (libraryPath: string): Promise<LoadLibraryByPat
     }
     /** Stale private order is rewritten by inserting the library in the open commit. */
     const repairOrder = needsLibraryOrderRepair(library)
-    // A direct reload starts a fresh revision history from the file just attached.
-    if (repairOrder) data.library.committedStore.remove(id)
-    else data.library.committedStore.setFromDisk(id, library, {})
-    const payload = await buildLibraryLoadPayloadFromData(library, repairOrder, commit)
+    // A repaired order enters the store through the library-open commit.
+    if (!repairOrder) data.library.committedStore.setFromDisk(id, library, {})
+    const payload = await buildLibraryLoadPayloadFromData(library, repairOrder, commit, windowId, true)
     return { success: true, ...payload }
   } catch (error) {
-    detachLibrary()
+    if (!joining) {
+      clearOpenLibraryData()
+      detachLibrary()
+    }
     return { success: false, error: error instanceof Error ? error.message : String(error) }
   }
-})
+}, sender)
+
+/** Releases library-scoped state together at close or after a failed first load. */
+export const clearOpenLibraryData = (): void => {
+  for (const [name, store] of Object.entries(data)) {
+    if (['systemSettings', 'userPersistence', 'windowState', 'windowUiState'].includes(name)) continue
+    store.committedStore.clear()
+  }
+}

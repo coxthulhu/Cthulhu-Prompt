@@ -24,6 +24,9 @@ export const createCommittedStore = <TData, TPersistenceFields>(): CommittedStor
 > => {
   let entriesById: Record<string, CommittedEntry<TData, TPersistenceFields>> = {}
 
+  /** Revision markers survive deletion until the library is released. */
+  const deleted = new Map<string, number>()
+
   const upsertEntry = (id: string, entry: CommittedEntry<TData, TPersistenceFields>): void => {
     entriesById = {
       ...entriesById,
@@ -34,19 +37,21 @@ export const createCommittedStore = <TData, TPersistenceFields>(): CommittedStor
   return {
     clear: () => {
       entriesById = {}
+      deleted.clear()
     },
-    getRevision: (id) => entriesById[id]?.revision ?? 0,
+    getRevision: (id) => entriesById[id]?.revision ?? deleted.get(id) ?? 0,
     getEntry: (id) => entriesById[id] ?? null,
     getAllEntries: () => Object.values(entriesById),
     setFromDisk: (id, data, persistenceFields) => {
       upsertEntry(id, {
-        revision: 0,
+        revision: deleted.get(id) ?? 0,
         committed: data,
         persistenceFields
       })
     },
     commitAfterWrite: (id, data, persistenceFields) => {
       const existingEntry = entriesById[id]!
+      deleted.delete(id)
       const nextRevision = existingEntry.revision + 1
       const nextPersistenceFields =
         persistenceFields === undefined ? existingEntry.persistenceFields : persistenceFields
@@ -67,6 +72,7 @@ export const createCommittedStore = <TData, TPersistenceFields>(): CommittedStor
       })
     },
     remove: (id) => {
+      if (entriesById[id]) deleted.set(id, entriesById[id].revision + 1)
       const { [id]: _removed, ...remainingEntries } = entriesById
       entriesById = remainingEntries
     }

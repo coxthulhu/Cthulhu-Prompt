@@ -8,6 +8,7 @@ import {
 export const getRuntimeConfig = (): RuntimeConfig => {
   const config = window.runtimeConfig ?? DEFAULT_RUNTIME_CONFIG
   return {
+    windowId: config.windowId,
     executionFolderName: config.executionFolderName ?? null,
     environment: normalizeRuntimeEnvironment(config.environment),
     appVersion: normalizeAppVersion(config.appVersion),

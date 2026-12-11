@@ -22,7 +22,6 @@ import exampleBugFixWorkflowSource from '../BundledPrompts/ExampleBugFixWorkflow
 import exampleFeatureWorkflowSource from '../BundledPrompts/ExampleFeatureWorkflow.md?raw'
 import exampleSimpleWorkflowSource from '../BundledPrompts/ExampleSimpleWorkflow.md?raw'
 import { createCollectionViewState, createLibraryTab } from '@shared/domain/ui-state/TabSession'
-import { createDefaultLibraryUiState } from '@shared/domain/ui-state/UiState'
 
 // Ordered categories created with the bundled example prompts.
 const BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES = [
@@ -107,7 +106,7 @@ export const createLibrary = (libraryName: string, examples: boolean) => {
     }
   }
   /** The initial tabs are private session state in the main database. */
-  const tabs = collections.map(({ id }) => ({ ...createLibraryTab(newId()), collectionId: id,
+  const tabs = collections.map(({ id }) => ({ ...createLibraryTab(newId(), source.id), collectionId: id,
     view: { ...createCollectionViewState(), contentOwnerId: id } }))
   return withMainDomainMutation(async (commit) => {
     /** Portable and private mutations refer to the same final path and project membership. */
@@ -122,10 +121,10 @@ export const createLibrary = (libraryName: string, examples: boolean) => {
         { dataset: createLibrarySeedDataset() })
       if (!seeded.success) throw new Error(seeded.conflict ? 'Library changed during seeding' : seeded.error)
     }, async (libraryPath) => {
-      /** Private order and both tab rows share a SQLite transaction. */
+      /** Private order and starter tabs share a SQLite transaction. */
       const result = await commit(planInitializePublishedLibrary, {
         library: libraryAt(libraryPath),
-        starterSession: { ...createDefaultLibraryUiState(source.id), tabs, selectedTabId: tabs[0].id }
+        tabs
       }, { dataset: createPublishedLibraryDataset() })
       if (!result.success) throw new Error(result.conflict ? 'Library state changed during creation' : result.error)
     })

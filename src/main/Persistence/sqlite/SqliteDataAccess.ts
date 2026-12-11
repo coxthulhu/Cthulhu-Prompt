@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import { migrateWindowSessions } from './MigrateWindowSessions'
 import { app } from 'electron'
 import * as path from 'path'
 import { getFs } from '../../fs-provider'
@@ -6,7 +7,7 @@ import { isPlaywrightEnvironment } from '../../appEnvironment'
 
 const SQLITE_FILENAME = 'CthulhuPrompt.sqlite3'
 /** Profile database schema version supported by this build. */
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 let database: Database.Database | null = null
 let inMemoryDatabase = false
@@ -15,12 +16,17 @@ const resolveDatabasePath = (): string => {
   return path.join(app.getPath('userData'), SQLITE_FILENAME)
 }
 
-/** Creates the schema in a new profile database and rejects any other schema version. */
-const initializeSchema = (db: Database.Database): void => {
+/** Creates or upgrades the entire profile atomically before publishing the connection. */
+export const initializeSchema = (db: Database.Database): void => {
   db.transaction(() => {
     db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)')
     /** Version stored by the build that created this profile database. */
     const existing = db.prepare('SELECT version FROM schema_version').pluck().get() as number | undefined
+    if (existing === 1) {
+      migrateWindowSessions(db)
+      db.prepare('UPDATE schema_version SET version = ?').run(SCHEMA_VERSION)
+      return
+    }
     if (existing !== undefined) {
       if (existing !== SCHEMA_VERSION) throw new Error(`Unsupported schema version ${existing}. Supported version is ${SCHEMA_VERSION}.`)
       return

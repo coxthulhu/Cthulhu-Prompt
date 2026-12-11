@@ -2558,7 +2558,7 @@ describe('Prompt collection prompt management', () => {
     const libraryId = (
       await runSqlQuery(
         electronApp,
-        `SELECT library_id AS libraryId FROM library_state WHERE state_type = 'tab-session-user' LIMIT 1`
+        `SELECT library_id AS libraryId FROM library_state WHERE state_type = 'window-tabs' LIMIT 1`
       )
     ).rows?.[0]?.libraryId as string
     await testHelpers.navigateToHomeScreen()

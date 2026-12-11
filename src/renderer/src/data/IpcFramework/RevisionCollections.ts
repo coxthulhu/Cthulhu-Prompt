@@ -1,22 +1,13 @@
-import { attachedNoteUiStateCollection } from '@renderer/data/Collections/AttachedNoteUiStateCollection'
-import { notesCollection } from '@renderer/data/Collections/NotesCollection'
+import { revisionCollections } from '@renderer/data/Collections/DomainCollections'
 import { noteClientStateCollection } from '@renderer/data/Collections/NoteClientStateCollection'
 import {
   createPacedRevisionUpdateMutationRunner,
   createRevisionMutationRunner
 } from './RevisionMutation'
-import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import { promptWorkflowClientStateCollection } from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptCollectionClientStateCollection } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
-import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { systemSettingsClientStateCollection } from '@renderer/data/Collections/SystemSettingsClientStateCollection'
-import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
-import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
-import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 
 export {
   mutatePacedUpdateTransaction,
@@ -24,19 +15,6 @@ export {
   submitPacedUpdateTransactionAndWait,
   submitAllPacedUpdateTransactionsAndWait
 } from './RevisionMutationTransactionRegistry'
-
-const revisionCollections = {
-  userPersistence: userPersistenceCollection,
-  systemSettings: systemSettingsCollection,
-  library: libraryCollection,
-  promptCollection: promptCollectionsCollection,
-  category: categoryCollection,
-  note: notesCollection,
-  prompt: promptsCollection,
-  promptWorkflow: promptWorkflowsCollection,
-  attachedNoteUiState: attachedNoteUiStateCollection,
-  libraryUiState: libraryUiStateCollection,
-}
 
 const clientStateCollections = {
   noteClientState: noteClientStateCollection,

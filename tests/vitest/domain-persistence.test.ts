@@ -22,6 +22,9 @@ const mockDomainData = vi.hoisted(() => {
     windowState: new Map<string, Entry>(),
     /** Optional visibility participates in the complete persistence graph. */
     attachedNoteUiState: new Map<string, Entry>(),
+    windowUiState: new Map<string, Entry>(),
+    libraryTab: new Map<string, Entry>(),
+    closedCollection: new Map<string, Entry>(),
     libraryUiState: new Map<string, Entry>()
   }
   /** Creates the committed-store reads used by domain persistence planning. */
@@ -41,6 +44,9 @@ const mockDomainData = vi.hoisted(() => {
     userPersistence: { committedStore: createStore('userPersistence') },
     windowState: { committedStore: createStore('windowState') },
     attachedNoteUiState: { committedStore: createStore('attachedNoteUiState'), targetPolicy: 'deleteIfPresent' },
+    windowUiState: { committedStore: createStore('windowUiState') },
+    libraryTab: { committedStore: createStore('libraryTab') },
+    closedCollection: { committedStore: createStore('closedCollection') },
     libraryUiState: { committedStore: createStore('libraryUiState') }
   }
   /** Clears authoritative entries between persistence-planning tests. */

@@ -50,6 +50,18 @@ describe('revision collection batching', () => {
     expect(collection.utils.hasAuthoritative('prompt-1')).toBe(false)
   })
 
+  it('rejects delayed upserts and deletes across removal and recreation', () => {
+    /** Optional records can be recreated with the same key after deletion. */
+    const collection = createTestCollection('recreated')
+    collection.utils.upsertAuthoritative(createSnapshot('note', 1, 10))
+    collection.utils.deleteAuthoritative('note', 2)
+    collection.utils.upsertAuthoritative(createSnapshot('note', 1, 10))
+    expect(collection.has('note')).toBe(false)
+    collection.utils.upsertAuthoritative(createSnapshot('note', 3, 20))
+    collection.utils.deleteAuthoritative('note', 2)
+    expect(collection.get('note')?.value).toBe(20)
+  })
+
   it('applies authoritative batch upserts', () => {
     const collection = createTestCollection('upsert-many')
 

@@ -16,9 +16,9 @@ type PersistedTabState = {
 /** Reads the saved work tabs and selected tab without production reconstruction code. */
 const readTabState = async (electronApp: ElectronApplication): Promise<PersistedTabState> => {
   /** This suite uses empty tabs; their title and icon are fixed by the New Tab screen. */
-  const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'tab-session-user'")
-  const session = JSON.parse(String(result.rows![0].data_json)) as { tabs: Array<{ id: string }>; selectedTabId: string }
-  return { workTabs: session.tabs.map(({ id }) => ({ id, title: 'New Tab', screen: 'new-tab' })), selectedTabId: session.selectedTabId }
+  const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'window-tabs'")
+  const session = JSON.parse(String(result.rows![0].data_json)) as { tabIds: string[]; selectedTabId: string }
+  return { workTabs: session.tabIds.map((id) => ({ id, title: 'New Tab', screen: 'new-tab' })), selectedTabId: session.selectedTabId }
 }
 
 /** Work tab body buttons in display order. */

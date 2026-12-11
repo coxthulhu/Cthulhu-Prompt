@@ -54,8 +54,9 @@ describe('Welcome Dialog', () => {
     expect(await rows(electronApp, 'SELECT state_type FROM library_state WHERE library_id IS NOT NULL ORDER BY state_type')).toEqual([
       { state_type: 'collection-order' },
       { state_type: 'project-order' },
-      { state_type: 'tab-session-machine' },
-      { state_type: 'tab-session-user' }
+      ...Array(3).fill({ state_type: 'tab-machine' }),
+      ...Array(3).fill({ state_type: 'tab-user' }),
+      { state_type: 'window-tabs' }
     ])
     expect(await rows(electronApp, preferencesSql)).toEqual(before)
   })

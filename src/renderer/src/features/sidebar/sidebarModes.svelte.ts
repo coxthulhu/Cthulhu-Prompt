@@ -1,11 +1,10 @@
 import { getContext, setContext } from 'svelte'
 import { createConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
+import { getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { setSettingsCollapsedSectionIdsWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
 import { PROMPT_STATUS_FOLDER_REGISTRY, type PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
-import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
 import { createCollectionViewState, createLibraryTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
 import { createPromptNavigationContextValue } from '@renderer/app/PromptNavigationContext.svelte.ts'
 import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
@@ -34,7 +33,7 @@ export const getTabStateContext = (): CollectionSidebarModeData | undefined => g
 /** One tab's navigation and independently persisted view state. */
 export class CollectionSidebarModeData {
   /** Serializable location observed by the library session autosave. */
-  record = $state<LibraryTab>(createLibraryTab(''))
+  record = $state<LibraryTab>(createLibraryTab('', ''))
   /** Transient reveal requests and selection belong to this tab alone. */
   readonly navigation = createPromptNavigationContextValue()
   /** Called before a collection view is closed, including entry into single-prompt mode. */
@@ -43,7 +42,7 @@ export class CollectionSidebarModeData {
   private collectionDialogs: CollectionDialogOpeners | null = null
 
   /** Seeds the tab from its saved record and installs the session-owned close rule. */
-  constructor(record = createLibraryTab(''), onCloseCollection = () => {}) {
+  constructor(record = createLibraryTab('', ''), onCloseCollection = () => {}) {
     this.record = record
     this.onCloseCollection = onCloseCollection
   }
@@ -146,8 +145,8 @@ export class CollectionSidebarModeData {
 export class SettingsSidebarModeData {
   /** Highlighted settings tree entry, set by a tree click and cleared by user scrolling. */
   selectedRowId = $state<string | null>(null)
-  /** Collapsed sections, seeded from the machine-scoped persistence that this mode autosaves. */
-  collapsedSectionIds = $state([...userPersistenceCollection.get(USER_PERSISTENCE_ID)!.settingsCollapsedSectionIds])
+  /** Collapsed sections, seeded from the window layout that this mode autosaves. */
+  collapsedSectionIds = $state([...getWindowUiState().settingsCollapsedSectionIds])
   /** Settings screen scroll requests for one tree entry, or for the screen's top when the row is null. */
   readonly scrollRequests = createConsumableRequestCoordinator<{ rowId: string | null }>()
   /** Whether every section is collapsed, which turns the button bar's toggle into Expand All. */

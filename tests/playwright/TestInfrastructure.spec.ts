@@ -1,3 +1,4 @@
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { test as playwrightTest, expect as playwrightExpect } from '@playwright/test'
 import type { LoadSystemSettingsResult } from '@shared/domain/settings/SystemSettings'
 import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
@@ -109,7 +110,10 @@ describe('Test Infrastructure', () => {
           entityType: 'userPersistence',
           id: USER_PERSISTENCE_ID,
           revision: expect.any(Number),
-          data: expect.any(Object)
+          data: expect.objectContaining({ hasShownWelcome: expect.any(Boolean) })
+        }),
+        expect.objectContaining({
+          entityType: 'windowUiState', id: MAIN_WINDOW_ID, data: expect.objectContaining({ appSidebarWidthPx: 275 })
         })
       ])
     })
@@ -176,7 +180,7 @@ describe('Test Infrastructure', () => {
       )
 
       expect(versionResult.success).toBe(true)
-      expect(versionResult.rows?.[0]).toMatchObject({ version: 1 })
+      expect(versionResult.rows?.[0]).toMatchObject({ version: 2 })
 
       /** Only schema metadata and the unified state table remain. */
       const tables = await runSqlQuery(electronApp, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")

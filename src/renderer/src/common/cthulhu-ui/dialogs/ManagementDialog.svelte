@@ -27,6 +27,8 @@
     canSubmit: boolean
     /** Whether closing would discard edits, which first asks the user to confirm. */
     hasChanges: boolean
+    /** Whether the saved list has changed since these drafts were opened. */
+    stale?: boolean
     submissionError: string | null
     onselect: (id: string) => void
     onadd: () => void
@@ -56,6 +58,7 @@
     isSubmitting,
     canSubmit,
     hasChanges,
+    stale = false,
     submissionError,
     onselect,
     onadd,
@@ -76,6 +79,11 @@
     open = false
     oncancel()
   }
+
+  // Discard outdated drafts and any open confirmation, ignoring our own optimistic save.
+  $effect(() => {
+    if (open && !isSubmitting && stale) void discardChanges()
+  })
 </script>
 
 <!-- Shared layout for dialogs that edit several retained drafts and save them together. -->

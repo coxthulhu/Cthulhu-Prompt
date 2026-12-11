@@ -12,6 +12,7 @@ export type AuthoritativeSnapshotFor<TEntityType extends RendererDomainEntityTyp
   | {
       entityType: TEntityType
       id: string
+      revision: number
       deleted: true
     }
 
@@ -27,3 +28,9 @@ export type AuthoritativeSnapshotPayload = {
 
 /** No-payload query result containing authoritative snapshots. */
 export type AuthoritativeSnapshotQueryResult = IpcResult<AuthoritativeSnapshotPayload>
+
+/** One successful live commit, delivered in main queue order. */
+export const COMMITTED_SNAPSHOTS_CHANNEL = 'domain-snapshots-committed'
+
+/** Library identity prevents a late delivery reaching another library with matching IDs. */
+export type CommittedSnapshots = AuthoritativeSnapshotPayload & { libraryId: string | null }

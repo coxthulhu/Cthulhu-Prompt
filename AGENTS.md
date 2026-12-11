@@ -11,7 +11,7 @@ This repository contains Cthulhu Prompt, an Electron application that stores and
 - **Prompt Tree** — The folder-tree type component inside the App Sidebar that allows creating, reordering, and navigating to prompts/workflows and italic standalone notes inside of a prompt/workflow collection.
 - **Home Screen** — Opens, creates, closes, and summarizes the current library.
 - **New Tab Screen** — Lists library projects and collections, offers project and collection management, and opens a clicked collection in that tab, including collections already open elsewhere; each tab retains its search and scroll position.
-- **Library Tab Session** — Restores each tab's collection, single prompt, and screen locations, and seeds newly opened collections from the most recently accessed collection tab or their last-closed location.
+- **Library Tab Session** — Restores each window's tabs per library, keeps each tab's navigation and editor state independent, and opens collections at the most recent local collection view or the shared last-closed location.
 - **Prompt Collections Screen** — Manages and edits prompt collections, categories, prompts, and workflows.
 - **Single Prompt Screen** — Shows one prompt, workflow, or standalone note full screen beside the collection sidebar, with a resizable attached note and a path and Find scoped to that entry.
 - **System Settings Screen** — Configures prompt editor appearance and layout settings and displays application information.

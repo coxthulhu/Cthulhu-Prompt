@@ -1,12 +1,17 @@
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
+
 export type RuntimeEnvironment = '' | 'DEV' | 'PLAYWRIGHT'
 
 export type RuntimeConfig = {
+  /** Stable session owner assigned by the main process. */
+  windowId: string
   executionFolderName: string | null
   environment: RuntimeEnvironment
   appVersion: string
 }
 
 export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = {
+  windowId: MAIN_WINDOW_ID,
   executionFolderName: null,
   environment: '',
   appVersion: '0.0.0',

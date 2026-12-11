@@ -1,11 +1,14 @@
+import { planSetSystemSettingsDomainMutation } from '@shared/domain/settings/SystemSettingsDomainMutations'
+import { getRequiredSystemSettingsEntry } from '../Data/SystemSettingsData'
+import { runMainDomainMutation } from '../Mutations/DomainMutation'
 import { publishFixtureLibrary, type LibraryContents } from '../Persistence/sqlite/LibraryDatabase'
 import { app, ipcMain, BrowserWindow, screen } from 'electron'
 import { Volume } from 'memfs'
-import { startupNormally } from '../NormalStartup'
+import { createWindow, startupNormally } from '../NormalStartup'
 import { getFs, setFs } from '../fs-provider'
 import { setDialogProvider, createTestDialogProvider } from '../dialog-provider'
 import { isPlaywrightEnvironment } from '../appEnvironment'
-import { initializeDatabase, SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
+import { initializeDatabase, initializeSchema, SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
 import { initializePersistentLogging } from '../logging'
 import { createTestAppUpdater } from './TestAppUpdater'
 
@@ -268,6 +271,16 @@ export function setupTestStartupListener(): void {
         error: message
       })
     }
+  })
+  // Only the Playwright harness can attach a second renderer to the live dataset.
+  ;(app as any).on('test-open-window', createWindow)
+  // Exercise the production upgrade transaction against a seeded in-memory version-one profile.
+  ;(app as any).on('test-upgrade-profile', () => initializeSchema(SqliteDataAccess.getDatabase()))
+  // Commit through the ordinary main-originated path while a renderer has unsaved settings.
+  ;(app as any).on('test-set-font-size', (promptFontSize: number) => {
+    void runMainDomainMutation(planSetSystemSettingsDomainMutation, {
+      ...getRequiredSystemSettingsEntry().committed, promptFontSize
+    })
   })
   // Publish test records without disturbing the currently attached library.
   ;(app as any).on('test-prepare-library', (source: LibraryContents, ready: (path: string) => void, failed: (error: unknown) => void) => {

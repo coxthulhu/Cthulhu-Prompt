@@ -718,8 +718,8 @@ describe('Workflow collection UI', () => {
     await expect
       .poll(async () => {
         /** Closed collection snapshot retains its editor location in the machine scope. */
-        const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'tab-session-machine'")
-        return result.rows?.some((row) => Object.values(JSON.parse(String(row.data_json)).lastClosedCollections).some((view: any) => view.editorViewStates[WORKFLOW_ID])) ? WORKFLOW_ID : null
+        const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'closed-machine'")
+        return result.rows?.some((row) => JSON.parse(String(row.data_json)).editorViewStates[WORKFLOW_ID]) ? WORKFLOW_ID : null
       })
       .toBe(WORKFLOW_ID)
 

@@ -1,3 +1,4 @@
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createLibraryWithCollections,
@@ -231,8 +232,7 @@ test.describe('Sidebar Tests', () => {
     testSetup
   }) => {
     // A saved collapsed preference proves that switching activities overrides it.
-    await seedLibraryState(electronApp, null, 'application-user', null, {
-      hasShownWelcome: true,
+    await seedLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID, {
       appSidebarExpanded: false
     })
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -247,7 +247,7 @@ test.describe('Sidebar Tests', () => {
     /** Window state that keyboard presses on title bar buttons must not change. */
     const initiallyMaximized = await isMaximized()
     await expect(sidebar).toHaveCount(0)
-    expect((await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded).toBe(false)
+    expect((await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID))?.appSidebarExpanded).toBe(false)
 
     for (const screen of ['settings', 'work-tab']) {
       if (screen === 'work-tab') await testHelpers.navigateToPromptCollections('Development')
@@ -272,7 +272,7 @@ test.describe('Sidebar Tests', () => {
       expect(await isMaximized()).toBe(initiallyMaximized)
     }
     await expect.poll(async () =>
-      (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded
+      (await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID))?.appSidebarExpanded
     ).toBe(true)
 
     // Re-clicking the active project keeps its selected collection and prompt.

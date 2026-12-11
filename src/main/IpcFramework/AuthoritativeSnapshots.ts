@@ -13,69 +13,28 @@ import {
 
 /** Builds a present or deleted authoritative snapshot for one entity target in a dataset. */
 const buildMainAuthoritativeSnapshot = (dataset: DomainDataset, target: DomainTarget): AuthoritativeSnapshot => {
-  switch (target.entityType) {
-    case 'systemSettings': {
-      /** Current system-settings entry selected by its singleton target ID. */
-      const entry = dataset.systemSettings.committedStore.getEntry(target.id)
-      return entry
-        ? {
-            entityType: 'systemSettings',
-            id: target.id,
-            revision: entry.revision,
-            data: entry.committed
-          }
-        : { entityType: 'systemSettings', id: target.id, deleted: true }
-    }
-    case 'library': {
-      /** Current library entry used by the established snapshot normalizer. */
-      const entry = dataset.library.committedStore.getEntry(target.id)
-      return entry
-        ? { entityType: 'library', ...buildLibrarySnapshot(entry) }
-        : { entityType: 'library', id: target.id, deleted: true }
-    }
-    case 'promptCollection': {
-      /** Current prompt-collection entry used by the established graph filter. */
-      const entry = dataset.promptCollection.committedStore.getEntry(target.id)
-      return entry
-        ? { entityType: 'promptCollection', ...buildPromptCollectionSnapshot(entry) }
-        : { entityType: 'promptCollection', id: target.id, deleted: true }
-    }
-    case 'category': {
-      /** Current category entry selected for generic reconciliation. */
-      const entry = dataset.category.committedStore.getEntry(target.id)
-      return entry
-        ? { entityType: 'category', ...buildCategorySnapshot(entry) }
-        : { entityType: 'category', id: target.id, deleted: true }
-    }
-    case 'note': {
-      /** Note snapshot retains its independent modified time. */
-      const entry = dataset.note.committedStore.getEntry(target.id)
-      return entry ? { entityType: 'note', ...buildNoteSnapshot(entry) }
-        : { entityType: 'note', id: target.id, deleted: true }
-    }
-    case 'prompt': {
-      /** Current prompt entry used by the established modified-time snapshot adapter. */
-      const entry = dataset.prompt.committedStore.getEntry(target.id)
-      return entry
-        ? { entityType: 'prompt', ...buildPromptSnapshot(entry) }
-        : { entityType: 'prompt', id: target.id, deleted: true }
-    }
-    case 'promptWorkflow': {
-      /** Current workflow entry used by the established modified-time snapshot adapter. */
-      const entry = dataset.promptWorkflow.committedStore.getEntry(target.id)
-      return entry
-        ? { entityType: 'promptWorkflow', ...buildPromptWorkflowSnapshot(entry) }
-        : { entityType: 'promptWorkflow', id: target.id, deleted: true }
-    }
-    case 'userPersistence':
-    case 'attachedNoteUiState':
-    case 'libraryUiState': {
-      /** Current SQLite-backed entry selected by its authoritative target ID. */
-      const entry = dataset[target.entityType].committedStore.getEntry(target.id)
-      return entry
-        ? ({ entityType: target.entityType, id: target.id, revision: entry.revision, data: entry.committed } as AuthoritativeSnapshot)
-        : ({ entityType: target.entityType, id: target.id, deleted: true } as AuthoritativeSnapshot)
-    }
+  /** Deleted records carry their final revision so delayed updates cannot resurrect them. */
+  const { entityType, id } = target
+  /** This store owns the revision history, including tombstones. */
+  const store = dataset[entityType].committedStore
+  /** A projection can include an optional deletion for an absent row. */
+  const entry = store.getEntry(id)
+  if (!entry) return { entityType, id, revision: store.getRevision(id), deleted: true } as AuthoritativeSnapshot
+  switch (entityType) {
+    case 'library':
+      return { entityType, ...buildLibrarySnapshot(dataset.library.committedStore.getEntry(id)!) }
+    case 'promptCollection':
+      return { entityType, ...buildPromptCollectionSnapshot(dataset.promptCollection.committedStore.getEntry(id)!) }
+    case 'category':
+      return { entityType, ...buildCategorySnapshot(dataset.category.committedStore.getEntry(id)!) }
+    case 'note':
+      return { entityType, ...buildNoteSnapshot(dataset.note.committedStore.getEntry(id)!) }
+    case 'prompt':
+      return { entityType, ...buildPromptSnapshot(dataset.prompt.committedStore.getEntry(id)!) }
+    case 'promptWorkflow':
+      return { entityType, ...buildPromptWorkflowSnapshot(dataset.promptWorkflow.committedStore.getEntry(id)!) }
+    default:
+      return { entityType, id, revision: entry.revision, data: entry.committed } as AuthoritativeSnapshot
   }
 }
 

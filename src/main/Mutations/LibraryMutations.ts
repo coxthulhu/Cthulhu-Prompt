@@ -1,7 +1,7 @@
 import { detachLibrary } from '../Persistence/sqlite/LibraryDatabase'
 import { renameLibrary } from '../Library/renameLibrary'
 import { ipcMain } from 'electron'
-import { data } from '../Data/Data'
+import { clearOpenLibraryData } from '../Library/LibraryLoader'
 import type { IpcMutationActionResponse } from '@shared/ipc/IpcResult'
 import {
   parseMovePromptCollectionDomainCommand,
@@ -32,8 +32,8 @@ export const setupLibraryMutationHandlers = (): void => {
 
   ipcMain.handle(
     'rename-library',
-    (_, request: unknown) => runMutationIpcRequest(request, parseRenameLibraryRequest, async ({ payload }) => {
-      try { return { success: true as const, ...await renameLibrary(payload) } }
+    (event, request: unknown) => runMutationIpcRequest(request, parseRenameLibraryRequest, async ({ payload }) => {
+      try { return { success: true as const, ...await renameLibrary(payload, event.sender) } }
       catch (error) { return { success: false as const, error: error instanceof Error ? error.message : String(error) } }
     })
   )
@@ -43,10 +43,7 @@ export const setupLibraryMutationHandlers = (): void => {
     async (_, request: unknown): Promise<IpcMutationActionResponse> =>
       await runMutationIpcRequest(request, parseCloseLibraryRequest, () => withMainDomainMutation(async () => {
         // Release registered library stores after flushing, preserving application-wide state.
-        for (const [name, store] of Object.entries(data)) {
-          if (name === 'systemSettings' || name === 'userPersistence' || name === 'windowState') continue
-          store.committedStore.clear()
-        }
+        clearOpenLibraryData()
         detachLibrary()
         return { success: true }
       }))

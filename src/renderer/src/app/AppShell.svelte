@@ -1,6 +1,7 @@
 <script lang="ts">
   import ManageProjectsDialog from '@renderer/features/projects/ManageProjectsDialog.svelte'
   import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
+  import { produce } from 'immer'
   import { tick, untrack } from 'svelte'
   import { clearLibraryMonacoModels } from '@renderer/common/Monaco'
   import { useLiveQuery } from '@tanstack/svelte-db'
@@ -30,7 +31,7 @@
   import type { LibrarySelectionResult } from '@renderer/features/library/types'
   import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
   import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-  import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
+  import { libraryUiStateCollection, closedCollectionState, getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
   import { setSystemSettingsContext, type SystemSettingsContext } from './systemSettingsContext'
   import { createLiveCollections, setLiveCollectionsContext } from './liveCollectionsContext'
@@ -39,7 +40,7 @@
     setSelectedLibraryId
   } from '@renderer/app/librarySelection.svelte.ts'
   import { syncLastLibraryPath } from '@renderer/data/Mutations/UserPersistenceMutations'
-  import { setLibraryUiStateWithAutosave } from '@renderer/data/Mutations/LibraryUiStateMutations'
+  import { saveWindowTabs, readTab } from '@renderer/data/Mutations/LibraryUiStateMutations'
   import {
     setAppSidebarExpandedWithAutosave,
     setApplicationNavigationWithAutosave,
@@ -65,9 +66,8 @@
   import { flushAllAutosaves } from '@renderer/data/UiState/autosave/AutosaveFlushes.svelte.ts'
   import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
   import { flushMonacoDisposals } from '@renderer/features/prompt-editor/monacoDisposalQueue'
-  import { createCollectionViewState, createLibraryTab, pruneCollectionTabViews, type CollectionViewState, type LibraryTab } from '@shared/domain/ui-state/TabSession'
+  import { createCollectionViewState, createLibraryTab, pruneCollectionTabViews, type ClosedCollection, type LibraryTab } from '@shared/domain/ui-state/TabSession'
   import { getPromptCollectionCategoryIds } from '@shared/domain/prompt-collection/PromptCollection'
-  import { AUTOSAVE_MS } from '@renderer/data/UiState/autosave/draftAutosave'
   import {
     USER_PERSISTENCE_ID,
     type WorkTab
@@ -130,7 +130,7 @@
   const windowControls = window.windowControls
   /** Returns the startup-loaded user persistence singleton. */
   const getUserPersistence = () => userPersistenceCollection.get(USER_PERSISTENCE_ID)!
-  const appSidebarDefaultWidthPx = getUserPersistence().appSidebarWidthPx
+  const appSidebarDefaultWidthPx = getWindowUiState().appSidebarWidthPx
   /** Startup decision retained while library restoration updates preferences. */
   const needsWelcome = !getUserPersistence().hasShownWelcome
   /** Welcome visibility shared with Home after startup restoration completes. */
@@ -140,7 +140,7 @@
   /** Failure details shown by Home's open-failure dialog. */
   let libraryOpenErrorText = $state('')
   /** Restores the user's expansion preference for screens that provide a sidebar. */
-  let sidebarExpanded = $state(getUserPersistence().appSidebarExpanded)
+  let sidebarExpanded = $state(getWindowUiState().appSidebarExpanded)
 
   /** App-lifetime live queries shared by every screen, so switching screens mounts no queries of its own. */
   const liveCollections = createLiveCollections()
@@ -171,8 +171,10 @@
   const toNewTab = (id: string): WorkTab => ({ id, title: 'New Tab', screen: 'new-tab' })
   /** Open work tabs in display order, restored from the library session. */
   let workTabs = $state<OpenWorkTab[]>([])
-  /** Last collection views closed by the user, independent of open tab locations. */
-  let lastClosedCollections = $state<Record<string, CollectionViewState>>({})
+  /** Locations captured during a tab transition are submitted alongside the next membership snapshot. */
+  const pendingClosed = new SvelteMap<string, ClosedCollection>()
+  /** Deleted collections have no remaining reopening location. */
+  const removedClosed = new SvelteSet<string>()
   /** Library replacement must not autosave the intermediate empty tab list. */
   let restoringSession = $state(false)
   /** Work tab whose screen is shown while the work tab screen is active. */
@@ -217,7 +219,7 @@
   })
   /** Screens without a sidebar always use the collapsed layout, including programmatic navigation. */
   const isAppSidebarExpanded = $derived(activeSidebarMode !== null && sidebarExpanded)
-  let selectedMockupId = $state<string | null>(getUserPersistence().selectedMockupId)
+  let selectedMockupId = $state<string | null>(getWindowUiState().selectedMockupId)
   const selectedLibrary = $derived.by(() => {
     const selectedLibraryId = getSelectedLibraryId()
 
@@ -323,7 +325,10 @@
     /** Only the final nonsingle view updates this collection's remembered position. */
     const collectionId = tab.mode.collectionId
     if (!collectionId || tab.mode.openPromptId || workTabs.some((other) => other.id !== tab.id && other.mode.collectionId === collectionId && !other.mode.openPromptId)) return
-    lastClosedCollections[collectionId] = globalThis.structuredClone($state.snapshot(tab.mode.view))
+    pendingClosed.set(collectionId, {
+      id: collectionId, libraryId: tab.mode.record.libraryId, view: $state.snapshot(tab.mode.view),
+      singlePromptEditorViewStates: $state.snapshot(tab.mode.record.singlePromptEditorViewStates)
+    })
   }
 
   /** Queues the complete library session through the existing authoritative autosave flow. */
@@ -331,12 +336,13 @@
     /** Session writes always belong to the currently loaded library. */
     const libraryId = getSelectedLibraryId()
     if (!libraryId || restoringSession) return
-    /** Snapshot is read reactively; writing it must not subscribe this effect to the mutation queue. */
-    const session = {
-      libraryId, tabs: workTabs.map((tab) => $state.snapshot(tab.mode.record)),
-      selectedTabId: selectedTabId ?? 'home', lastClosedCollections: $state.snapshot(lastClosedCollections)
-    }
-    untrack(() => setLibraryUiStateWithAutosave(session, AUTOSAVE_MS))
+    /** Observe the serializable tab fields without subscribing to optimistic persistence. */
+    const tabs = workTabs.map((tab) => $state.snapshot(tab.mode.record))
+    /** Only membership and selection belong to the window. */
+    const session = { libraryId, windowId: runtimeConfig.windowId, tabIds: tabs.map((tab) => tab.id), selectedTabId: selectedTabId ?? 'home' }
+    untrack(() => saveWindowTabs(session, tabs, [...pendingClosed.values()], [...removedClosed]))
+    pendingClosed.clear()
+    removedClosed.clear()
   }
 
   /** Saves the current library before releasing its data and navigation caches. */
@@ -346,7 +352,8 @@
     restoringSession = true
     await closeLibraryMutation()
     workTabs = []
-    lastClosedCollections = {}
+    pendingClosed.clear()
+    removedClosed.clear()
     selectedWorkTabId = null
     activeScreen = 'home'
     promptNavigation.clear()
@@ -362,7 +369,7 @@
   }
 
   const loadLibrarySelection = async (libraryPath: string): Promise<void> => {
-    await closeSelectedLibrary()
+    if (getSelectedLibraryId()) await closeSelectedLibrary()
     const libraryId = await loadLibraryByPath(libraryPath)
     setSelectedLibraryId(libraryId)
     await restoreLibraryScreenFromPersistence()
@@ -373,13 +380,10 @@
 
   /** Restores this library's tabs and selected screen for every library-opening route. */
   const restoreLibraryScreenFromPersistence = async (): Promise<void> => {
-    /** Library state has already loaded before its tabs are created. */
-    const libraryId = getSelectedLibraryId()!
-    /** Authoritative session is cloned into independent reactive tab records. */
-    const session = libraryUiStateCollection.get(libraryId)!
+    /** Each mounted tab receives its own mutable copy of the loaded location. */
+    const session = libraryUiStateCollection.get(runtimeConfig.windowId)!
     restoringSession = true
-    workTabs = session.tabs.map((record) => createWorkTab(globalThis.structuredClone(record)))
-    lastClosedCollections = globalThis.structuredClone(session.lastClosedCollections)
+    workTabs = session.tabIds.map((id) => createWorkTab(globalThis.structuredClone(readTab(id))))
     /** A saved fixed-screen selection has no matching work tab. */
     const tab = workTabs.find((candidate) => candidate.id === session.selectedTabId)
     selectedWorkTabId = tab?.id ?? null
@@ -484,7 +488,7 @@
         await restoreLibraryFromPersistence()
         if (!getSelectedLibraryId()) {
           /** Fixed screens can also restore without an open library. */
-          const savedScreen = getUserPersistence().selectedTabId
+          const savedScreen = getWindowUiState().selectedTabId
           activeScreen = savedScreen && savedScreen in screens && savedScreen !== 'work-tab' ? savedScreen as ScreenId : 'home'
         }
       } catch (error) {
@@ -504,16 +508,18 @@
 
   // Side effect: deletions release tab views and last-closed snapshots; domain deletions leave the saved session to this repair.
   $effect(() => {
+    if (!getSelectedLibraryId() || restoringSession) return
     /** Current collection identities exclude deleted or externally removed collections. */
-    const ids = new Set(selectedLibraryPromptCollections.map((collection) => collection.id))
+    const ids = new SvelteSet(selectedLibraryPromptCollections.map((collection) => collection.id))
     for (const tab of workTabs) {
       if (tab.mode.collectionId && !ids.has(tab.mode.collectionId)) untrack(() => {
-        delete lastClosedCollections[tab.mode.collectionId!]
+        pendingClosed.delete(tab.mode.collectionId!)
         tab.mode.record.collectionId = null
         tab.mode.clear()
       })
     }
-    for (const id of Object.keys(lastClosedCollections)) if (!ids.has(id)) untrack(() => { delete lastClosedCollections[id] })
+    /** After content removal, repair only affected shared locations. */
+    for (const { id } of closedCollectionState.toArray) if (!ids.has(id)) removedClosed.add(id)
     for (const collection of selectedLibraryPromptCollections) {
       /** Ownership is available in collection summaries even when no editor has been loaded. */
       const categoryIds = getPromptCollectionCategoryIds(collection)
@@ -521,8 +527,21 @@
       const contentIds = [...getMarkdownContentIds(collection), ...getStandaloneNoteIds(collection)]
       /** Notes are loaded with the library before its tab session is restored. */
       const noteIds = noteQuery.data.map((note) => note.id)
-      untrack(() => pruneCollectionTabViews({ tabs: workTabs.map((tab) => tab.mode.record), lastClosedCollections }, collection.id, categoryIds, contentIds, noteIds))
+      untrack(() => {
+        pruneCollectionTabViews({ tabs: workTabs.map((tab) => tab.mode.record) }, collection.id, categoryIds, contentIds, noteIds)
+        /** Preserve closed locations unless this content change invalidates a saved reference. */
+        const saved = pendingClosed.get(collection.id) ?? closedCollectionState.get(collection.id)
+        if (!saved) return
+        /** Keep virtual collection properties out of the nested IPC command. */
+        const closed = { id: saved.id, libraryId: saved.libraryId, view: saved.view, singlePromptEditorViewStates: saved.singlePromptEditorViewStates }
+        /** Unchanged snapshots retain their original identity. */
+        const repaired = produce(closed, (draft) => pruneCollectionTabViews({ tabs: [], closed: draft }, collection.id, categoryIds, contentIds, noteIds))
+        if (repaired !== closed) pendingClosed.set(collection.id, repaired)
+      })
     }
+    untrack(() => {
+      if (pendingClosed.size || removedClosed.size) saveTabSession()
+    })
   })
 
   // Side effect: keep the browser window title in sync with dev mode state.
@@ -535,7 +554,7 @@
     if (startupRestorePhase !== 'ready') return
     /** Without a library, the application falls back to Home instead of a work tab. */
     const screen = activeScreen === 'work-tab' ? 'home' : activeScreen
-    /** Mockup selection is application-wide. */
+    /** Fixed screen choices stay with the window across library switches. */
     const mockupId = selectedMockupId
     untrack(() => setApplicationNavigationWithAutosave(screen, mockupId))
   })
@@ -597,7 +616,7 @@
   /** Appends a New Tab after every open tab and selects it. */
   const addWorkTab = (): void => {
     /** Fresh tabs intentionally inherit no search or viewport state. */
-    const tab = createWorkTab(createLibraryTab(compactGuid(globalThis.crypto.randomUUID())))
+    const tab = createWorkTab(createLibraryTab(compactGuid(globalThis.crypto.randomUUID()), getSelectedLibraryId()!))
     workTabs = [...workTabs, tab]
     selectWorkTab(tab.id)
   }
@@ -609,7 +628,10 @@
     /** Most recently accessed collection view supplies the starting location; single prompts are excluded. */
     const source = workTabs.filter((other) => other.id !== tab.id && other.mode.collectionId === collectionId && !other.mode.openPromptId)
       .sort((left, right) => right.mode.record.lastAccessed - left.mode.record.lastAccessed)[0]
-    tab.mode.record.view = globalThis.structuredClone($state.snapshot(source?.mode.view ?? lastClosedCollections[collectionId] ?? createCollectionViewState()))
+    /** Other windows contribute their last close without exposing their active tabs. */
+    const location = source?.mode.record ?? pendingClosed.get(collectionId) ?? closedCollectionState.get(collectionId)
+    tab.mode.record.view = globalThis.structuredClone($state.snapshot(location?.view ?? createCollectionViewState()))
+    tab.mode.record.singlePromptEditorViewStates = globalThis.structuredClone($state.snapshot(location?.singlePromptEditorViewStates ?? {}))
     tab.mode.record.collectionId = collectionId
     tab.mode.record.openPromptId = null
     tab.mode.record.lastAccessed = Math.max(0, ...workTabs.map((other) => other.mode.record.lastAccessed)) + 1

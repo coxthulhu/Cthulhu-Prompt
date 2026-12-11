@@ -13,6 +13,9 @@ import {
   attachedNoteUiStateData,
   userPersistenceData,
   windowStateData,
+  windowUiStateData,
+  libraryTabData,
+  closedCollectionData,
   libraryUiStateData
 } from './UiStateData'
 
@@ -37,5 +40,8 @@ export const data = {
   userPersistence: userPersistenceData,
   windowState: windowStateData,
   attachedNoteUiState: attachedNoteUiStateData,
+  windowUiState: windowUiStateData,
+  libraryTab: libraryTabData,
+  closedCollection: closedCollectionData,
   libraryUiState: libraryUiStateData,
 }

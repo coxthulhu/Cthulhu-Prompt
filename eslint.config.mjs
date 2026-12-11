@@ -169,8 +169,8 @@ export default [
     'libraryDialog.ts': ['listLibraryPickerEntries', 'listLibraries'],
     'Library/createLibrary.ts': ['emptyContents', 'listLibraryPaths', 'parseMarkdownFrontmatter', 'publishInitializedLibrary'],
     'Library/LibraryLoader.ts': ['attachLibrary', 'detachLibrary', 'contentKinds', 'readLibraryContent',
-      'needsLibraryOrderRepair', 'listSavedAttachedNoteIds'],
-    'Library/LibraryTabSession.ts': ['hasLegacyTabSession', 'readLegacyTabSession'],
+      'isAttachedLibrary', 'needsLibraryOrderRepair', 'listSavedAttachedNoteIds'],
+    'Library/LibraryTabSession.ts': ['readWindowTabs', 'readLibraryTab', 'listClosedCollectionIds', 'readClosedCollection'],
     'Library/renameLibrary.ts': ['attachLibrary', 'detachLibrary', 'isAttachedLibrary', 'listLibraries', 'librariesDirectory'],
     'Mutations/LibraryMutations.ts': ['detachLibrary']
   }).map(([file, imports]) => ({

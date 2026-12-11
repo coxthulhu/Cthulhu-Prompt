@@ -8,7 +8,6 @@ import type {
 } from '@shared/domain/DomainChanges'
 import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
-import { WINDOW_STATE_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import type { DomainDataset } from './DomainDataset'
 import type { DomainPersistenceFieldsMap } from '../Persistence/PersistenceTypes'
 
@@ -69,6 +68,9 @@ const createEmptyGraphEntries = (): DomainGraphEntries => ({
   userPersistence: new Map(),
   windowState: new Map(),
   attachedNoteUiState: new Map(),
+  windowUiState: new Map(),
+  libraryTab: new Map(),
+  closedCollection: new Map(),
   libraryUiState: new Map(),
 })
 
@@ -93,10 +95,8 @@ const getDomainEntityId = <TEntityType extends DomainEntityType>(
       return SYSTEM_SETTINGS_ID
     case 'userPersistence':
       return USER_PERSISTENCE_ID
-    case 'windowState':
-      return WINDOW_STATE_ID
     case 'libraryUiState':
-      return (entity as DomainEntityMap['libraryUiState']).libraryId
+      return (entity as DomainEntityMap['libraryUiState']).windowId
     case 'attachedNoteUiState': {
       /** Library and note identify one portable visibility preference. */
       const uiState = entity as DomainEntityMap['attachedNoteUiState']
@@ -112,19 +112,7 @@ const captureCommittedDomainGraph = (dataset: DomainDataset): DomainGraph => {
   /** Typed maps populated from every authoritative committed store. */
   const entries = createEmptyGraphEntries()
   /** Domain entity types copied into the projected graph. */
-  const entityTypes: DomainEntityType[] = [
-    'systemSettings',
-    'library',
-    'promptCollection',
-    'category',
-    'note',
-    'prompt',
-    'promptWorkflow',
-    'userPersistence',
-    'windowState',
-    'attachedNoteUiState',
-    'libraryUiState',
-  ]
+  const entityTypes = Object.keys(entries) as DomainEntityType[]
 
   for (const entityType of entityTypes) {
     for (const entry of dataset[entityType].committedStore.getAllEntries()) {
@@ -159,6 +147,9 @@ const copyDomainGraph = (graph: DomainGraph): DomainGraph =>
     userPersistence: new Map(graph.entries.userPersistence),
     windowState: new Map(graph.entries.windowState),
     attachedNoteUiState: new Map(graph.entries.attachedNoteUiState),
+    windowUiState: new Map(graph.entries.windowUiState),
+    libraryTab: new Map(graph.entries.libraryTab),
+    closedCollection: new Map(graph.entries.closedCollection),
     libraryUiState: new Map(graph.entries.libraryUiState),
   })
 
@@ -198,7 +189,7 @@ export const projectDomainTransitions = (
       if (before) throw new Error(`Cannot insert existing ${change.entityType}:${change.id}`)
       /** Newly projected entry without placeholder persistence metadata. */
       const after = {
-        revision: 1,
+        revision: dataset[change.entityType].committedStore.getRevision(change.id) + 1,
         data: change.data,
         persistenceFields: null
       } as DomainGraphEntryFor<typeof change.entityType>

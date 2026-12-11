@@ -1,3 +1,4 @@
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import type { Locator, Page } from 'playwright'
 import { createCollectionViewState } from '@shared/domain/ui-state/TabSession'
 import { createDeterministicId } from '../fixtures/FixtureIds'
@@ -171,14 +172,16 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
         })
         await seedWindowPersistence(electronApp, { ...workArea, isMaximized: true, isFullScreen: false })
         // Restored collection tabs stay unloaded on Home until the first click.
-        await seedLibraryState(electronApp, createDeterministicId(LIBRARY_PATH), 'tab-session-user', null, {
-          selectedTabId: 'home',
-          tabs: collections.map((collection) => ({
-            id: `tab-${collection.id}`, collectionId: collection.id, openPromptId: null, lastAccessed: 0, search: '',
-            view: createCollectionViewState()
-          })),
-          lastClosedCollections: {}
-        })
+        /** Restored tabs use independent portable records. */
+        const libraryId = createDeterministicId(LIBRARY_PATH)
+        /** Deterministic tab identities preserve collection order across runs. */
+        const tabIds = collections.map((collection) => createDeterministicId(`tab-${collection.id}`))
+        await seedLibraryState(electronApp, libraryId, 'window-tabs', MAIN_WINDOW_ID, { selectedTabId: 'home', tabIds })
+        for (const [index, collection] of collections.entries()) {
+          await seedLibraryState(electronApp, libraryId, 'tab-user', tabIds[index], {
+            collectionId: collection.id, openPromptId: null, lastAccessed: 0, search: '', view: createCollectionViewState()
+          })
+        }
         testSetup.setLibraryFixtures(libraryFiles)
         testSetup.selectLibraryFixture(LIBRARY_PATH)
         const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })

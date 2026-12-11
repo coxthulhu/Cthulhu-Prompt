@@ -1,6 +1,8 @@
-import { ipcMain } from 'electron'
+import { publishCommittedSnapshots, windowIdFor } from '../IpcFramework/WindowSessions'
+import { ipcMain, type WebContents } from 'electron'
 import {
   assertValidDomainChanges,
+  requiresRevisionExpectation,
   buildDomainTargetKey,
   isDomainMutationConflict,
   type DomainCommandParser,
@@ -72,6 +74,9 @@ const parseDomainRevisionExpectation: Parser<DomainRevisionExpectation> = (value
     record.entityType === 'promptWorkflow' ||
     record.entityType === 'userPersistence' ||
     record.entityType === 'attachedNoteUiState' ||
+    record.entityType === 'windowUiState' ||
+    record.entityType === 'libraryTab' ||
+    record.entityType === 'closedCollection' ||
     record.entityType === 'libraryUiState'
       ? record.entityType
       : null
@@ -163,7 +168,8 @@ type MainDomainCommitOptions = {
 const commitMainDomainMutation = async <TCommand>(
   planner: DomainPlanner<TCommand, DomainEntityType>,
   command: TCommand,
-  { expectations: rendererExpectations, dataset = data }: MainDomainCommitOptions = {}
+  { expectations: rendererExpectations, dataset = data }: MainDomainCommitOptions = {},
+  origin?: WebContents
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> => {
   /** Main-computed shared mutation plan based on latest committed state. */
   const plan = planner(createDomainState(dataset), command)
@@ -176,10 +182,19 @@ const commitMainDomainMutation = async <TCommand>(
     .map(({ entityType, id }) => ({ entityType, id }))
   /** Planned targets whose collection policy requires renderer concurrency expectations. */
   const expectedTargets = plan.filter(
-    (change) =>
-      change.type !== 'delete' ||
-      dataset[change.entityType].targetPolicy !== 'deleteIfPresent'
+    (change) => requiresRevisionExpectation(change, dataset[change.entityType].targetPolicy)
   )
+  if (rendererExpectations && origin) {
+    for (const { entityType, id } of targets) {
+      if ((entityType === 'windowUiState' || entityType === 'libraryUiState') && id !== windowIdFor(origin)) {
+        throw new Error('Invalid window session')
+      }
+      if (entityType === 'libraryTab' && dataset.libraryTab.committedStore.getEntry(id) &&
+        !dataset.libraryUiState.committedStore.getEntry(windowIdFor(origin))?.committed.tabIds.includes(id)) {
+        throw new Error('Invalid tab owner')
+      }
+    }
+  }
   if (rendererExpectations && (
     !hasMatchingDomainTargetSet(rendererExpectations, expectedTargets) ||
     !hasMatchingDomainRevisions(dataset, rendererExpectations)
@@ -197,11 +212,14 @@ const commitMainDomainMutation = async <TCommand>(
 }
 
 /** Commits lifecycle changes while the caller owns the main mutation queue. */
-export type MainDomainCommit = typeof commitMainDomainMutation
+export type MainDomainCommit = <TCommand>(
+  planner: DomainPlanner<TCommand, DomainEntityType>, command: TCommand, options?: MainDomainCommitOptions
+) => Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>>
 
 /** Keeps a file lifecycle operation and its domain commits together in the global queue. */
 export const withMainDomainMutation = <T>(
-  operation: (commit: MainDomainCommit) => Promise<T>
+  operation: (commit: MainDomainCommit) => Promise<T>,
+  origin?: WebContents
 ): Promise<T> => enqueueGlobalMutation(() => {
   /** A second commit to one dataset would be a separate transaction, leaving the first durable if it failed. */
   const committedDatasets = new Set<DomainDataset>()
@@ -211,7 +229,12 @@ export const withMainDomainMutation = <T>(
     const dataset = options.dataset ?? data
     if (committedDatasets.has(dataset)) throw new Error('A main domain mutation commits each dataset once')
     committedDatasets.add(dataset)
-    return await commitMainDomainMutation(planner, command, options)
+    /** Only committed records from the live dataset may leave main. */
+    const result = await commitMainDomainMutation(planner, command, options, origin)
+    if (result.success && dataset === data && result.payload.snapshots.length) {
+      publishCommittedSnapshots(result.payload.snapshots, data.library.committedStore.getAllEntries()[0]?.committed.id ?? null, origin)
+    }
+    return result
   }
   return operation(commit)
 })
@@ -220,9 +243,10 @@ export const withMainDomainMutation = <T>(
 export const runMainDomainMutation = <TCommand>(
   planner: DomainPlanner<TCommand, DomainEntityType>,
   command: TCommand,
-  rendererExpectations?: readonly DomainRevisionExpectation[]
+  rendererExpectations?: readonly DomainRevisionExpectation[],
+  origin?: WebContents
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> =>
-  withMainDomainMutation((commit) => commit(planner, command, { expectations: rendererExpectations }))
+  withMainDomainMutation((commit) => commit(planner, command, { expectations: rendererExpectations }), origin)
 
 /** Registers one mutation-specific shared planner behind a generic main IPC handler. */
 export const handleMainDomainMutation = <TCommand>(
@@ -230,11 +254,11 @@ export const handleMainDomainMutation = <TCommand>(
 ): void => {
   /** Complete request parser constructed from the channel's colocated command parser. */
   const parseRequest = createDomainMutationRequestParser(options.mutation.parseCommand)
-  ipcMain.handle(options.ipc.channel, async (_, request: unknown) => {
+  ipcMain.handle(options.ipc.channel, async (event, request: unknown) => {
     return await runMutationIpcRequest(request, parseRequest, async (validated) => {
       try {
         const { command, expectations } = validated.payload
-        return await runMainDomainMutation(options.mutation.plan, command, expectations)
+        return await runMainDomainMutation(options.mutation.plan, command, expectations, event.sender)
       } catch (error) {
         return {
           success: false,

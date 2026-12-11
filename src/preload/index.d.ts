@@ -4,6 +4,8 @@ import type { RendererErrorReport } from '@shared/ipc/RendererErrorReport'
 import type { AppUpdatesApi } from '@shared/runtime/AppUpdates'
 
 interface WindowControls {
+  /** Subscribes to shared mutations committed elsewhere. */
+  onCommittedSnapshots: (callback: (payload: import('@shared/ipc/AuthoritativeSnapshot').CommittedSnapshots) => void) => () => void
   minimize: () => Promise<void>
   toggleMaximize: () => Promise<void>
   close: () => Promise<void>

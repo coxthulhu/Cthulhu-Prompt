@@ -5,7 +5,7 @@ import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWork
 import { createPromptWorkflowSummary } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { loadLibraryByPath } from '@renderer/data/Queries/LibraryQuery'
 import { libraryUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
-import { createDefaultLibraryUiState } from '@shared/domain/ui-state/UiState'
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { loadPromptCollectionInitial } from '@renderer/data/Queries/PromptCollectionQuery'
 import { promptWorkflowClientStateCollection } from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
@@ -34,9 +34,10 @@ describe('workflow renderer loading', () => {
     ipcInvokeWithPayload.mockResolvedValue({
       success: true,
       libraryUiState: {
-        id: 'renderer-workflow-library', revision: 1,
-        data: createDefaultLibraryUiState('renderer-workflow-library')
+        id: MAIN_WINDOW_ID, revision: 1,
+        data: { libraryId: 'renderer-workflow-library', windowId: MAIN_WINDOW_ID, tabIds: [], selectedTabId: 'home' }
       },
+      tabs: [], closedCollections: [],
       library: {
         id: 'renderer-workflow-library',
         revision: 0,
@@ -95,7 +96,7 @@ describe('workflow renderer loading', () => {
 
     await loadLibraryByPath('C:\\Workflows\\Workflows.cthulhuprompt')
 
-    expect(libraryUiStateCollection.utils.getAuthoritativeRevision('renderer-workflow-library')).toBe(1)
+    expect(libraryUiStateCollection.utils.getAuthoritativeRevision(MAIN_WINDOW_ID)).toBe(1)
     expect(promptWorkflowsCollection.get('renderer-workflow')).toMatchObject({
       id: 'renderer-workflow',
       title: 'Renderer Workflow',

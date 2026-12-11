@@ -1,33 +1,27 @@
 import type { IpcResult } from '@shared/ipc/IpcResult'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
+import type { ClosedCollection, LibraryTab } from './TabSession'
 
-import type { CollectionViewState, LibraryTab } from './TabSession'
-
-/** Complete tab session and last-closed collection snapshots for one library. */
+/** Ordered membership for one window in the open library. */
 export type LibraryUiState = {
+  windowId: string
   libraryId: string
-  tabs: LibraryTab[]
+  tabIds: string[]
   selectedTabId: string
-  lastClosedCollections: Record<string, CollectionViewState>
 }
 
-/** Creates the default library-level state used before SQLite contains a row. */
-export const createDefaultLibraryUiState = (libraryId: string): LibraryUiState => ({
-  libraryId,
-  tabs: [],
-  selectedTabId: 'home',
-  lastClosedCollections: {}
-})
+/** Session records hydrated together for the requesting window. */
+export type LibrarySessionSnapshots = {
+  libraryUiState: RevisionEnvelope<LibraryUiState>
+  tabs: RevisionEnvelope<LibraryTab>[]
+  closedCollections: RevisionEnvelope<ClosedCollection>[]
+}
 
-/** IPC channel that loads every split UI-state collection for one library. */
+/** Reads the committed session without reopening the library. */
 export const LOAD_LIBRARY_UI_STATE_CHANNEL = 'load-library-ui-state'
 
-/** Library identity supplied to the split UI-state startup query. */
-export type LoadLibraryUiStateRequest = {
-  libraryId: string
-}
+/** Library identity supplied to the session query. */
+export type LoadLibraryUiStateRequest = { libraryId: string }
 
-/** Authoritative split UI-state snapshots loaded when a library is selected. */
-export type LoadLibraryUiStateResult = IpcResult<{
-  libraryUiState: RevisionEnvelope<LibraryUiState>
-}>
+/** Window membership, private tabs and shared closed locations. */
+export type LoadLibraryUiStateResult = IpcResult<LibrarySessionSnapshots>

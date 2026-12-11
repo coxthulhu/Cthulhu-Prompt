@@ -1,3 +1,4 @@
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { basename, join } from 'node:path'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
@@ -68,7 +69,7 @@ describe('Managed library databases', () => {
     /** Read the active attachment while the failed creation dialog is still open. */
     const projectsSql = 'SELECT id, data FROM content.projects ORDER BY id'
     /** Every library's order and both halves of each tab session must roll back together. */
-    const privateSql = "SELECT * FROM library_state WHERE state_type IN ('project-order','collection-order','tab-session-user','tab-session-machine') ORDER BY rowid"
+    const privateSql = "SELECT * FROM library_state WHERE state_type IN ('project-order','collection-order','window-tabs','tab-user','tab-machine','closed-user','closed-machine') ORDER BY rowid"
     /** Current attachment's project records. */
     const originalProjects = await rows(electronApp, projectsSql)
     /** Private profile rows before the failure. */
@@ -91,7 +92,7 @@ describe('Managed library databases', () => {
       await runSqlStatement(electronApp, 'PRAGMA query_only = OFF')
     }
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_starter_tabs BEFORE INSERT ON library_state
-      WHEN NEW.state_type = 'tab-session-machine' AND NEW.library_id != (SELECT id FROM content.library)
+      WHEN NEW.state_type = 'tab-machine' AND NEW.library_id != (SELECT id FROM content.library)
       BEGIN SELECT RAISE(ABORT, 'Starter tabs failed'); END`)
     await mainWindow.getByTestId('create-library-submit-button').click()
     await expect(mainWindow.getByTestId('create-library-submit-error')).toContainText('Starter tabs failed')
@@ -148,11 +149,11 @@ describe('Managed library databases', () => {
     // The next preference save must use the revision committed by rename before any renderer reload.
     await mainWindow.getByTestId('nav-button-settings').click()
     await mainWindow.getByTestId('app-sidebar-toggle-button').click()
-    await expect.poll(async () => (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded).toBe(false)
+    await expect.poll(async () => (await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID))?.appSidebarExpanded).toBe(false)
     expect((await readUserPersistence(electronApp)).lastLibraryPath).toBe(renamed)
     await testHelpers.navigateToHomeScreen()
     // Reload only once this navigation has replaced Settings in the saved tab session.
-    await expect.poll(async () => (await readLibraryState(electronApp, String(originalId), 'tab-session-user', null))?.selectedTabId)
+    await expect.poll(async () => (await readLibraryState(electronApp, String(originalId), 'window-tabs', MAIN_WINDOW_ID))?.selectedTabId)
       .toBe('home')
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('library-ready-path')).toHaveText(renamed)

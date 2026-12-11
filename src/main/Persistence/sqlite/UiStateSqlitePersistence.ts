@@ -2,12 +2,9 @@ import type { AttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUi
 import type { WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import {
   USER_PERSISTENCE_ID,
+  type WindowUiState,
   type UserPersistence
 } from '@shared/domain/user-persistence/UserPersistence'
-import type {
-  LibraryUiState
-} from '@shared/domain/ui-state/UiState'
-import { readTabSession, writeTabSession } from './TabSessionPersistence'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 import { UserPersistenceDataAccess } from './UserPersistenceDataAccess'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
@@ -18,11 +15,23 @@ export type SqlitePersistenceFields = Record<string, never>
 /** Persists the main process's native window independently of renderer preferences. */
 export const windowStatePersistence: SqlitePersistenceLayer<WindowPersistence, SqlitePersistenceFields> = {
   kind: 'sqlite',
-  query: () => LibraryStateDataAccess.read(null, 'window', null),
-  command: (_, { after }) => {
-    if (after) LibraryStateDataAccess.write(null, 'window', null, after.data)
-    else LibraryStateDataAccess.delete(null, 'window', null)
+  query: (id) => {
+    /** Native bounds are keyed by window, independent of application preferences. */
+    const bounds = LibraryStateDataAccess.read(null, 'window', id)
+    return bounds && { id, ...bounds }
+  },
+  command: (id, { after }) => {
+    /** The key already stores the native window identity. */
+    const { id: _id, ...bounds } = after!.data
+    LibraryStateDataAccess.write(null, 'window', id, bounds)
   }
+}
+
+/** Window layout is independent of native bounds and shared preferences. */
+export const windowUiStatePersistence: SqlitePersistenceLayer<WindowUiState, SqlitePersistenceFields> = {
+  kind: 'sqlite',
+  query: UserPersistenceDataAccess.readWindowUiState,
+  command: (_, { after }) => UserPersistenceDataAccess.writeWindowUiState(after!.data)
 }
 
 /** Two library-scoped ID components decoded from a composite authoritative key. */
@@ -55,20 +64,6 @@ export const userPersistenceSqlitePersistence: SqlitePersistenceLayer<
   command: (_id, transition) => {
     if (!transition.after) throw new Error('User persistence cannot be deleted')
     UserPersistenceDataAccess.updateUserPersistence(transition.after.data)
-  }
-}
-
-/** SQLite adapter for library navigation, which follows the user. */
-export const libraryUiStateSqlitePersistence: SqlitePersistenceLayer<LibraryUiState, SqlitePersistenceFields> = {
-  kind: 'sqlite',
-  query: readTabSession,
-  command: (libraryId, transition) => {
-    if (transition.after) {
-      writeTabSession(transition.after.data)
-    } else {
-      LibraryStateDataAccess.delete(libraryId, 'tab-session-user', null)
-      LibraryStateDataAccess.delete(libraryId, 'tab-session-machine', null)
-    }
   }
 }
 

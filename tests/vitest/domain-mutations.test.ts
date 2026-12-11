@@ -68,7 +68,7 @@ const hasTestDomainEntityId = (
   /** Uniform record view used to derive singleton and composite UI-state keys. */
   const record = entity as unknown as Record<string, unknown>
   if (entityType === 'systemSettings') return id === SYSTEM_SETTINGS_ID
-  if (entityType === 'libraryUiState') return record.libraryId === id
+  if (entityType === 'libraryUiState') return record.windowId === id
   if (entityType === 'attachedNoteUiState') return `${record.libraryId}:${record.noteId}` === id
   return record.id === id
 }
@@ -89,6 +89,7 @@ const createDomainState = (
     userPersistence: [],
     /** Complete graph includes independently persisted attachment preferences. */
     attachedNoteUiState: [],
+    windowUiState: [], libraryTab: [], closedCollection: [],
     libraryUiState: [],
     ...overrides
   } as TestDomainEntities

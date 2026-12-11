@@ -1,6 +1,7 @@
 import type { DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
 import {
   USER_PERSISTENCE_ID,
+  type WindowUiState,
   type UserPersistence
 } from '@shared/domain/user-persistence/UserPersistence'
 
@@ -11,34 +12,29 @@ export const parseSetUserPersistenceDomainCommand = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
-  if (
-    Object.keys(record).length !== 9 ||
-    (record.lastLibraryPath !== null &&
-      typeof record.lastLibraryPath !== 'string') ||
-    typeof record.appSidebarWidthPx !== 'number' ||
-    typeof record.appSidebarExpanded !== 'boolean' ||
-    typeof record.hasShownWelcome !== 'boolean' ||
-    !Array.isArray(record.settingsCollapsedSectionIds) ||
-    !record.settingsCollapsedSectionIds.every((id) => typeof id === 'string') ||
-    typeof record.settingsScrollTopPx !== 'number' ||
-    typeof record.singlePromptNoteFraction !== 'number' ||
-    (record.selectedMockupId !== null && typeof record.selectedMockupId !== 'string') ||
-    (record.selectedTabId !== null && typeof record.selectedTabId !== 'string')
-  ) {
-    return null
-  }
-  return {
-    lastLibraryPath: record.lastLibraryPath,
-    appSidebarWidthPx: Math.round(record.appSidebarWidthPx),
-    appSidebarExpanded: record.appSidebarExpanded,
-    hasShownWelcome: record.hasShownWelcome,
-    settingsCollapsedSectionIds: record.settingsCollapsedSectionIds,
-    settingsScrollTopPx: Math.round(record.settingsScrollTopPx),
-    singlePromptNoteFraction: record.singlePromptNoteFraction,
-    selectedMockupId: record.selectedMockupId,
-    selectedTabId: record.selectedTabId
-  }
+  return Object.keys(record).length === 2 &&
+    (record.lastLibraryPath === null || typeof record.lastLibraryPath === 'string') &&
+    typeof record.hasShownWelcome === 'boolean' ? record as UserPersistence : null
 }
+
+/** Accepts only one complete window layout from the renderer. */
+export const parseWindowUiState = (value: unknown): WindowUiState | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  /** Layout fields supplied over IPC. */
+  const record = value as Record<string, unknown>
+  return Object.keys(record).length === 8 && typeof record.id === 'string' &&
+    typeof record.appSidebarWidthPx === 'number' && typeof record.appSidebarExpanded === 'boolean' &&
+    Array.isArray(record.settingsCollapsedSectionIds) && record.settingsCollapsedSectionIds.every((id) => typeof id === 'string') &&
+    typeof record.settingsScrollTopPx === 'number' && typeof record.singlePromptNoteFraction === 'number' &&
+    (record.selectedMockupId === null || typeof record.selectedMockupId === 'string') &&
+    (record.selectedTabId === null || typeof record.selectedTabId === 'string')
+    ? record as WindowUiState : null
+}
+
+/** Replaces only the requesting window's startup-loaded layout. */
+export const planSetWindowUiState: DomainPlanner<WindowUiState> = (_state, command) => [
+  { type: 'update', entityType: 'windowUiState', id: command.id, recipe: (draft) => { Object.assign(draft, command) } }
+]
 
 /** Plans one complete update of the required user-persistence singleton. */
 export const planSetUserPersistenceDomainMutation: DomainPlanner<UserPersistence> = (

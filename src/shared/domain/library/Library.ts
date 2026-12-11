@@ -1,7 +1,7 @@
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { PromptSummaryData } from '@shared/domain/prompt/Prompt'
 import type { PromptWorkflowPersisted } from '@shared/domain/prompt-workflow/PromptWorkflow'
-import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
+import type { LibrarySessionSnapshots } from '@shared/domain/ui-state/UiState'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
 import type { AuthoritativeSnapshotPayload } from '@shared/ipc/AuthoritativeSnapshot'
@@ -68,9 +68,8 @@ export type LoadLibraryByPathRequest = {
   libraryPath: string
 }
 
-export type LoadLibraryByPathResult = IpcResult<{
+export type LoadLibraryByPathResult = IpcResult<LibrarySessionSnapshots & {
   library: RevisionEnvelope<Library>
-  libraryUiState: RevisionEnvelope<LibraryUiState>
   promptCollections: Array<RevisionEnvelope<PromptCollection>>
   categories: Array<RevisionEnvelope<import('@shared/domain/category/Category').Category>>
   prompts: Array<RevisionEnvelope<PromptSummaryData>>

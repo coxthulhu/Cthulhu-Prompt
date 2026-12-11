@@ -8,6 +8,7 @@
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import ManagementDialog from '@renderer/common/cthulhu-ui/dialogs/ManagementDialog.svelte'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
+  import { flushAllAutosaves } from '@renderer/data/UiState/autosave/AutosaveFlushes.svelte.ts'
   import { saveProjects } from '@renderer/data/Mutations/ProjectMutations'
   import ManagementMarkdownField from '../management/ManagementMarkdownField.svelte'
   import ManagementEditor from '../management/ManagementEditor.svelte'
@@ -85,11 +86,6 @@
       projectInfos.filter((info) => info.name || info.shortDescription || info.description)
     ) !== originalProjectsJson
   )
-  /** Submission availability after library, change, and draft validation. */
-  const canSubmit = $derived(
-    library !== null && !isSubmitting && hasChanges && !nameErrors.some(Boolean)
-  )
-
   /** Creates an untouched draft from saved or blank project metadata. */
   const createDraft = (project: ProjectInfo): ProjectDraft => ({
     id: project.id,
@@ -98,6 +94,14 @@
     description: project.description ?? '',
     nameInteracted: false
   })
+
+  /** Collection membership may change independently of the editable project metadata. */
+  const stale = $derived(isDialogOpen &&
+    JSON.stringify(library?.projects.map(createDraft).map(toProjectInfo)) !== originalProjectsJson)
+  /** Submission availability after library, change, and draft validation. */
+  const canSubmit = $derived(
+    library !== null && !stale && !isSubmitting && hasChanges && !nameErrors.some(Boolean)
+  )
 
   /** Focuses the selected draft's name once its editor has rendered. */
   const focusName = async (): Promise<void> => {
@@ -177,6 +181,8 @@
     /** New project opened after saving, if the + button's draft was retained. */
     const didSave = await runIpcBestEffort(
       async () => {
+        await flushAllAutosaves()
+        if (stale) return false
         await saveProjects(libraryId, projects)
         return true
       },
@@ -211,6 +217,7 @@
   {isSubmitting}
   {canSubmit}
   {hasChanges}
+  {stale}
   {submissionError}
   onselect={selectDraft}
   onadd={addDraft}

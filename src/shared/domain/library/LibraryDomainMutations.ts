@@ -1,6 +1,7 @@
 import type { DomainChange, DomainEntityMap, DomainPlanner } from '../DomainChanges'
 import type { Library } from './Library'
-import type { LibraryUiState } from '../ui-state/UiState'
+import type { LibraryTab } from '../ui-state/TabSession'
+import { MAIN_WINDOW_ID } from '../user-persistence/WindowPersistence'
 import { deleteAttachedNoteUiState } from '../ui-state/AttachedNoteUiState'
 import { USER_PERSISTENCE_ID } from '../user-persistence/UserPersistence'
 
@@ -27,19 +28,22 @@ export const planSeedLibrary: DomainPlanner<{ library: Library; records: Library
 }
 
 /** The portable file already contains its content before its private library state is initialized. */
-type InitializePublishedLibrary = { library: Library; starterSession: LibraryUiState }
+type InitializePublishedLibrary = { library: Library; tabs: LibraryTab[] }
 
 /** Commits a published library's private order and starter tabs together. */
-export const planInitializePublishedLibrary: DomainPlanner<InitializePublishedLibrary, 'library' | 'libraryUiState'> = (
-  _state, { library, starterSession }
+export const planInitializePublishedLibrary: DomainPlanner<InitializePublishedLibrary, 'library' | 'libraryUiState' | 'libraryTab'> = (
+  _state, { library, tabs }
 ) => [
   // Inserting a published library initializes its private order by library ID.
   { type: 'insert', entityType: 'library', id: library.id, data: library },
-  { type: 'insert', entityType: 'libraryUiState', id: library.id, data: starterSession }
+  { type: 'insert', entityType: 'libraryUiState', id: MAIN_WINDOW_ID, data: {
+    libraryId: library.id, windowId: MAIN_WINDOW_ID, tabIds: tabs.map((tab) => tab.id), selectedTabId: tabs[0].id
+  } },
+  ...tabs.map((tab): DomainChange<'libraryTab'> => ({ type: 'insert', entityType: 'libraryTab', id: tab.id, data: tab }))
 ]
 
 /** Repairs found while opening a library. Each one is omitted when its stored state is already current. */
-type RepairOpenedLibrary = { libraryId: string; library: Library | null; session: LibraryUiState | null; staleNoteIds: string[] }
+type RepairOpenedLibrary = { libraryId: string; library: Library | null; session: DomainChange[]; staleNoteIds: string[] }
 
 /** Commits the private library order, a new or repaired tab session, and stale attachment cleanup together. */
 export const planRepairOpenedLibrary: DomainPlanner<RepairOpenedLibrary> = (_state, { libraryId, library, session, staleNoteIds }) => {
@@ -47,7 +51,7 @@ export const planRepairOpenedLibrary: DomainPlanner<RepairOpenedLibrary> = (_sta
   const changes = staleNoteIds.map((noteId) => deleteAttachedNoteUiState(libraryId, noteId))
   // Inserting the library rewrites its private order from the resolved projects.
   if (library) changes.push({ type: 'insert', entityType: 'library', id: libraryId, data: library })
-  if (session) changes.push({ type: 'insert', entityType: 'libraryUiState', id: libraryId, data: session })
+  changes.push(...session)
   return changes
 }
 

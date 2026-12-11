@@ -9,7 +9,21 @@ description: Choose storage and domain mutation boundaries for Cthulhu Prompt co
 
 - Keep globally shared library content in library files.
 - Keep application settings and remembered UI state in SQLite as JSON objects.
-- Scope state to the application, library, or individual entity according to what owns it.
+- Choose the owner of each record separately from its user-specific or machine-specific storage scope.
+
+## Window and tab ownership
+
+All windows use one open library. Only the Playwright harness currently opens a second application window. Main resolves the window GUID from the registered Electron sender with `windowIdFor`. The main window uses the all-zero `MAIN_WINDOW_ID`.
+
+| Owner | State |
+| --- | --- |
+| Application | System settings, `hasShownWelcome` and `lastLibraryPath` |
+| Window | Native bounds and display mode in main-only `windowState`. Sidebar layout, fixed screens and attached-note sizing in `windowUiState` |
+| Window within a library | Ordered tab IDs and selected tab or fixed screen in `libraryUiState` |
+| Work tab within a library | Independent `libraryTab` record keyed by tab GUID, including navigation, search, scroll and Monaco view states |
+| Library shared across windows | Content, project and collection order, attached-note visibility and one `closedCollection` location per collection |
+
+`saveWindowTabs` debounces changes to individual tabs. It commits membership and selection changes together with affected tabs and reopening locations. Closing the last collection view in a window updates the shared location. When opening a collection, prefer the most recently accessed collection view in that window, then fall back to the saved location. Single-prompt tabs are excluded from both decisions.
 
 ## Classify state
 
@@ -37,4 +51,13 @@ Use domain mutations for application content and preferences. Renderer edits use
 - **Rename and close.** Hold the main queue across the Windows file move and the mutation for the library name, path and startup preference. Restore the previous file on failure. On library close, flush pending edits before clearing caches and detaching.
 - **Window shutdown.** After renderer autosaves settle, await the native geometry and display-mode mutation before permitting confirmed close or handing off to the installer.
 
-Direct writes also occur during schema initialization (`SqliteDataAccess.ts` and `LibraryDatabase.ts`). The profile database is at schema version 1. Library files are at version 2, and opening a version 1 file upgrades it in place by renaming its stored rulesets to workflows. Both reject any other version; a future schema change adds its upgrade step and raises the version. File publication, removal and Windows rename belong to `LibraryDatabase.ts` and `Library/renameLibrary.ts`. Diagnostic logs, updater downloads and installer handoff, and Playwright profile setup, fixture publication and test SQL have dedicated operational entry points.
+## Schema upgrades
+
+Schema initialization writes directly to SQLite. The profile and library databases each use schema version 2 and upgrade version 1 independently.
+
+- **Profile.** `SqliteDataAccess.ts` runs `migrateWindowSessions` and updates the version in one transaction. It assigns existing layout, geometry and per-library tab membership to the main window, splits out tabs and closed locations for every library, and preserves selection when replacing legacy tab IDs with GUIDs.
+- **Library.** `LibraryDatabase.ts` upgrades stored rulesets to workflows when attaching a version 1 file.
+
+Both reject other stored versions. Add an upgrade step and raise the affected version for future schema changes.
+
+File publication, removal and Windows rename belong to `LibraryDatabase.ts` and `Library/renameLibrary.ts`. Diagnostic logs, updater downloads and installer handoff, and Playwright profile setup, fixture publication and test SQL have dedicated operational entry points.

@@ -13,36 +13,35 @@ export type WorkTab = {
   screen: WorkTabScreen
 }
 
+/** Application preferences shared by every window. */
 export type UserPersistence = {
   lastLibraryPath: string | null
-  appSidebarWidthPx: number
-  /** Application-wide sidebar expansion preference for this user. */
-  appSidebarExpanded: boolean
-  /** Whether Welcome has been displayed for this user. */
   hasShownWelcome: boolean
-  /** Settings sidebar sections collapsed on this machine; all others are expanded. */
+}
+
+/** Window layout and fixed screens survive library switches. */
+export type WindowUiState = {
+  id: string
+  appSidebarWidthPx: number
+  appSidebarExpanded: boolean
   settingsCollapsedSectionIds: string[]
-  /** Last scroll offset of the settings screen on this machine. */
   settingsScrollTopPx: number
-  /** Share of the single-prompt editor area given to a visible attached note on this machine. */
   singlePromptNoteFraction: number
-  /** Last selected fixed screen when no library is open. */
   selectedTabId: string | null
-  /** Last selected mockup, shared across libraries. */
   selectedMockupId: string | null
 }
 
-export const DEFAULT_USER_PERSISTENCE: UserPersistence = {
-  lastLibraryPath: null,
+/** Initial layout for a window with no saved preferences. */
+export const createWindowUiState = (id: string): WindowUiState => ({
+  id,
   appSidebarWidthPx: 275,
   appSidebarExpanded: true,
-  hasShownWelcome: false,
   settingsCollapsedSectionIds: [],
   settingsScrollTopPx: 0,
   singlePromptNoteFraction: 0.3,
   selectedTabId: 'home',
   selectedMockupId: null
-}
+})
 
 export const USER_PERSISTENCE_ID = 'user-persistence'
 
@@ -62,48 +61,6 @@ export type LoadUserPersistenceResult = AuthoritativeSnapshotQueryResult
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export const parseUserPersistence = (value: unknown): UserPersistence | null => {
-  if (!isRecord(value)) {
-    return null
-  }
-
-  const lastLibraryPath = value.lastLibraryPath
-  if (lastLibraryPath !== null && typeof lastLibraryPath !== 'string') {
-    return null
-  }
-
-  const appSidebarWidthPx =
-    typeof value.appSidebarWidthPx === 'number'
-      ? Math.round(value.appSidebarWidthPx)
-      : DEFAULT_USER_PERSISTENCE.appSidebarWidthPx
-
-  return {
-    lastLibraryPath,
-    appSidebarWidthPx,
-    appSidebarExpanded:
-      typeof value.appSidebarExpanded === 'boolean'
-        ? value.appSidebarExpanded
-        : DEFAULT_USER_PERSISTENCE.appSidebarExpanded,
-    hasShownWelcome: value.hasShownWelcome === true,
-    settingsCollapsedSectionIds: Array.isArray(value.settingsCollapsedSectionIds)
-      ? value.settingsCollapsedSectionIds.filter((id): id is string => typeof id === 'string')
-      : DEFAULT_USER_PERSISTENCE.settingsCollapsedSectionIds,
-    settingsScrollTopPx:
-      typeof value.settingsScrollTopPx === 'number'
-        ? Math.round(value.settingsScrollTopPx)
-        : DEFAULT_USER_PERSISTENCE.settingsScrollTopPx,
-    singlePromptNoteFraction:
-      typeof value.singlePromptNoteFraction === 'number'
-        ? value.singlePromptNoteFraction
-        : DEFAULT_USER_PERSISTENCE.singlePromptNoteFraction,
-    selectedMockupId: typeof value.selectedMockupId === 'string' ? value.selectedMockupId : null,
-    selectedTabId:
-      typeof value.selectedTabId === 'string'
-        ? value.selectedTabId
-        : DEFAULT_USER_PERSISTENCE.selectedTabId
-  }
 }
 
 /** Parses one persisted accordion section entry. */

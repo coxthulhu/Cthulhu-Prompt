@@ -1,3 +1,7 @@
+import { createCollectionViewState } from '@shared/domain/ui-state/TabSession'
+import { rows } from '../helpers/LibraryDatabaseHelpers'
+import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
@@ -7,6 +11,9 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createTestRequestId } from '../helpers/TestRequestId'
 import {
   readUserPersistence,
+  readSystemSettings,
+  runSqlStatement,
+  seedLibraryState,
   readLibraryState,
   readTabSession,
   readCollectionView,
@@ -172,6 +179,82 @@ const dragSidebarHandleBy = async (
   await mainWindow.mouse.up()
 }
 
+test('replaces invalid and unsaved settings from main without saving the discarded draft', async ({ testSetup, electronApp }) => {
+  /** Settings remain open during both main commits. */
+  const { mainWindow, testHelpers } = await testSetup.setupAndStart()
+  await testHelpers.navigateToSettingsScreen()
+  /** The same form field holds incomplete input and valid paced edits. */
+  const font = mainWindow.getByTestId('font-size-input')
+  for (const [draft, committed] of [['', 19], ['20', 21]] as const) {
+    await font.fill(draft)
+    await expect(font).toHaveValue(draft)
+    await electronApp.evaluate(({ app }, size) => { app.emit('test-set-font-size', size) }, committed)
+    await expect(font).toHaveValue(String(committed))
+  }
+  await waitForRendererPersistence(mainWindow)
+  expect((await readSystemSettings(electronApp)).promptFontSize).toBe(21)
+})
+
+test('upgrades all version-one sessions atomically and preserves the main window', async ({ electronApp }) => {
+  /** Prior profiles mixed window-specific and shared preferences. */
+  const path = 'C:/Libraries/First.cthulhuprompt'
+  await seedLibraryState(electronApp, null, 'application-user', null, { hasShownWelcome: true, appSidebarExpanded: false })
+  await seedLibraryState(electronApp, null, 'application-machine', null, {
+    lastLibraryPath: path, appSidebarWidthPx: 352, settingsScrollTopPx: 123, settingsCollapsedSectionIds: ['editor'],
+    selectedTabId: 'settings', singlePromptNoteFraction: 0.43
+  }, 'machine-specific')
+  /** Prior native geometry used a null entity ID. */
+  const bounds = { x: 100, y: 30, width: 1100, height: 700, isMaximized: false, isFullScreen: false }
+  await seedLibraryState(electronApp, null, 'window', null, bounds, 'machine-specific')
+  /** Legacy first tabs were deterministic strings and must be remapped together with their selection. */
+  const oldId = 'initial-first'
+  /** Portable legacy view without geometry. */
+  const { scrollTopByMode, treeScrollTopByMode, editorViewStates, ...view } = createCollectionViewState()
+  /** Legacy geometry used independent keys for the two editor layouts. */
+  const local = { scrollTopByMode: { ...scrollTopByMode, active: 138 }, treeScrollTopByMode,
+    editorViewStates: { ...editorViewStates, prompt: 'cursor' }, heights: {} }
+  await seedLibraryState(electronApp, 'first', 'tab-session-user', null, {
+    selectedTabId: oldId, tabs: [{ id: oldId, collectionId: 'tasks', openPromptId: null, lastAccessed: 3, search: 'find', view }],
+    lastClosedCollections: { tasks: view }
+  })
+  await seedLibraryState(electronApp, 'first', 'tab-session-machine', null, {
+    tabs: { [oldId]: { scrollTop: 25, view: local, singlePromptEditorViewStates: { prompt: 'single' } } },
+    lastClosedCollections: { tasks: local }
+  }, 'machine-specific')
+  await seedLibraryState(electronApp, 'second', 'tab-session-user', null, {
+    selectedTabId: 'home', tabs: [], lastClosedCollections: {}
+  })
+  await runSqlStatement(electronApp, 'UPDATE schema_version SET version = 1')
+  /** Re-enter the same schema initializer used by normal startup. */
+  const upgrade = () => electronApp.evaluate(({ app }) => { app.emit('test-upgrade-profile') })
+  await runSqlStatement(electronApp, `CREATE TEMP TRIGGER fail_upgrade BEFORE INSERT ON library_state
+    WHEN NEW.state_type = 'tab-machine' BEGIN SELECT RAISE(ABORT, 'Upgrade interrupted'); END`)
+  await expect(upgrade()).rejects.toThrow('Upgrade interrupted')
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 1 }])
+  expect(await readLibraryState(electronApp, null, 'window', null)).toEqual(bounds)
+  expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID)).toBeNull()
+  await runSqlStatement(electronApp, 'DROP TRIGGER fail_upgrade')
+  await upgrade()
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 2 }])
+  expect(await readUserPersistence(electronApp)).toEqual({ hasShownWelcome: 1, lastLibraryPath: path,
+    appSidebarWidthPx: 352, settingsScrollTopPx: 123, settingsCollapsedSectionIds: ['editor'] })
+  expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(bounds)
+  expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID)).toMatchObject({
+    appSidebarExpanded: false, selectedTabId: 'settings'
+  })
+  expect(await readLibraryState(electronApp, null, 'window-machine', MAIN_WINDOW_ID)).toMatchObject({ singlePromptNoteFraction: 0.43 })
+  /** The selected tab, machine geometry and portable choices must all refer to the same new GUID. */
+  const { user, machine } = await readTabSession(electronApp, 'first')
+  /** The old initial identity was replaced only once. */
+  const id = user!.selectedTabId
+  expect(id).toMatch(/^[a-f0-9]{32}$/)
+  expect(user!.tabs).toMatchObject([{ id, search: 'find', collectionId: 'tasks' }])
+  expect(machine!.tabs[id]).toEqual({ scrollTop: 25, view: local, singlePromptEditorViewStates: { prompt: 'single' } })
+  expect(machine!.lastClosedCollections.tasks).toMatchObject(local)
+  expect((await readTabSession(electronApp, 'second')).user).toMatchObject({ tabs: [], selectedTabId: 'home' })
+  expect(await rows(electronApp, "SELECT * FROM library_state WHERE state_type LIKE 'tab-session-%'")).toEqual([])
+})
+
 describe('User Persistence', () => {
   // Both sidebar modes restore a saved collapsed preference, and switching activities saves it expanded again.
   for (const screen of ['work-tab', 'settings']) {
@@ -212,7 +295,7 @@ describe('User Persistence', () => {
       await expect(toggle.locator('svg')).toContainClass('lucide-panel-left-open')
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await expect.poll(async () =>
-        (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded
+        (await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID))?.appSidebarExpanded
       ).toBe(false)
       await mainWindow.reload()
       await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
@@ -234,7 +317,7 @@ describe('User Persistence', () => {
       await nextActivity.click()
       await expect(sidebar).toBeVisible()
       await expect.poll(async () =>
-        (await readLibraryState(electronApp, null, 'application-user', null))?.appSidebarExpanded
+        (await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID))?.appSidebarExpanded
       ).toBe(true)
       await expect.poll(async () => (await readTabSession(electronApp, libraryId)).user?.selectedTabId).toBe(nextScreen === 'work-tab' ? (await readTabSession(electronApp, libraryId)).user?.tabs[0].id : nextScreen)
       await mainWindow.reload()

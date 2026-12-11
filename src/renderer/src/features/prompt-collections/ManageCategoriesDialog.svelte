@@ -136,38 +136,31 @@
       )
     })
   )
-  /** Normalized retained categories ready for atomic persistence. */
-  const normalizedDrafts = $derived<Category[]>(
-    drafts.map((draft) => ({
-      id: draft.id,
-      displayName: normalizeCategoryDisplayName(draft.displayName),
-      shortDescription: normalizeCategoryShortDescription(draft.shortDescription),
-      initialPromptText: draft.initialPromptText
-    }))
-  )
-  /** Normalized opening snapshot used to disable no-op saves. */
-  const normalizedOriginalCategories = $derived<Category[]>(
-    originalCategories.map((category) => ({
-      id: category.id,
-      displayName: normalizeCategoryDisplayName(category.displayName),
-      shortDescription: normalizeCategoryShortDescription(category.shortDescription),
-      initialPromptText: category.initialPromptText
-    }))
-  )
+  /** Compare just the editable category fields in list order. */
+  const normalize = (category: Category): Category => ({
+    id: category.id,
+    displayName: normalizeCategoryDisplayName(category.displayName),
+    shortDescription: normalizeCategoryShortDescription(category.shortDescription),
+    initialPromptText: category.initialPromptText
+  })
+  /** Complete retained category drafts for the atomic save. */
+  const normalizedDrafts = $derived(drafts.map(normalize))
+  /** Detect saved category changes without reacting to prompt or workflow counts. */
+  const stale = $derived(isDialogOpen && JSON.stringify(categories.map(normalize)) !== JSON.stringify(originalCategories))
   /** Whether retained drafts differ from the opening category snapshot, ignoring blank new drafts. */
   const hasChanges = $derived(
     JSON.stringify(
       normalizedDrafts.filter((draft) => draft.displayName || draft.shortDescription || draft.initialPromptText)
-    ) !== JSON.stringify(normalizedOriginalCategories)
+    ) !== JSON.stringify(originalCategories)
   )
   /** Submission availability after library, change, and draft validation. */
   const canSubmit = $derived(
-    isLibraryReady && !isSubmitting && hasChanges && areDraftsValid
+    isLibraryReady && !stale && !isSubmitting && hasChanges && areDraftsValid
   )
 
   /** Replaces transient dialog state with a fresh snapshot of authoritative categories. */
   const initializeDrafts = (): void => {
-    originalCategories = categories.map((category) => ({ ...category }))
+    originalCategories = categories.map(normalize)
     drafts = categories.map((category) => ({
       id: category.id,
       displayName: category.displayName,
@@ -274,6 +267,7 @@
   {isSubmitting}
   {canSubmit}
   {hasChanges}
+  {stale}
   {submissionError}
   onselect={selectDraft}
   onadd={addDraft}

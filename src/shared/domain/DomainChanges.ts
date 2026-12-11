@@ -7,7 +7,8 @@ import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCo
 import type { PromptWorkflowPersisted, PromptWorkflowSummaryData } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
 import type { Library } from '@shared/domain/library/Library'
-import type { UserPersistence } from '@shared/domain/user-persistence/UserPersistence'
+import type { LibraryTab, ClosedCollection } from './ui-state/TabSession'
+import type { UserPersistence, WindowUiState } from '@shared/domain/user-persistence/UserPersistence'
 import type { WindowPersistence } from './user-persistence/WindowPersistence'
 import type {
   LibraryUiState
@@ -32,7 +33,10 @@ export type DomainEntityMap = {
   windowState: WindowPersistence
   /** User-specific visibility independent of note content. */
   attachedNoteUiState: AttachedNoteUiState
+  windowUiState: WindowUiState
   libraryUiState: LibraryUiState
+  libraryTab: LibraryTab
+  closedCollection: ClosedCollection
 }
 export type DomainEntityType = keyof DomainEntityMap
 
@@ -136,6 +140,11 @@ export type DomainTarget = Pick<DomainChange, 'entityType' | 'id'>
 /** Builds the stable key used to compare domain target sets. */
 export const buildDomainTargetKey = (target: Pick<DomainChange<DomainEntityType>, 'entityType' | 'id'>): string =>
   `${target.entityType}:${target.id}`
+
+/** The latest close wins across windows. Optional cleanup also tolerates a prior deletion. */
+export const requiresRevisionExpectation = (
+  change: DomainChange<DomainEntityType>, policy: DomainTargetPolicy
+): boolean => change.entityType !== 'closedCollection' && (change.type !== 'delete' || policy !== 'deleteIfPresent')
 
 /** Reports whether a planner result represents a business-invariant conflict. */
 export const isDomainMutationConflict = (

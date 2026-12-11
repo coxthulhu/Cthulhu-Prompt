@@ -1,4 +1,5 @@
 import './app.css'
+import { receiveCommittedSnapshots } from './data/IpcFramework/AuthoritativeSnapshots'
 import { mount } from 'svelte'
 import { loadSystemSettings } from './data/Queries/SystemSettingsQuery'
 import { loadUserPersistence } from './data/Queries/UserPersistenceQuery'
@@ -12,6 +13,8 @@ initializeSvelteVirtualWindowHydrationControls()
 initializePlaywrightTestControls()
 
 const bootstrap = async (): Promise<void> => {
+  // Subscribe before startup queries so a commit during hydration cannot be missed.
+  window.windowControls.onCommittedSnapshots(receiveCommittedSnapshots)
   // Side effect: block first render until authoritative system settings are loaded.
   await loadSystemSettings()
   // Side effect: block first render until authoritative user persistence is loaded.

@@ -7,7 +7,6 @@ import { flushAllAutosaves } from '@renderer/data/UiState/autosave/AutosaveFlush
 
 /** Saves the complete ordered draft list, then opens navigateToProjectId when supplied; callers allocate stable draft IDs. */
 export const saveProjects = async (libraryId: string, projects: ProjectInfo[]): Promise<void> => {
-  await flushAllAutosaves()
   /** Current ownership determines which drafts require empty starter collections. */
   const library = libraryCollection.get(libraryId)
   if (!library) throw new Error('Library not loaded')
@@ -33,6 +32,7 @@ export const saveProjects = async (libraryId: string, projects: ProjectInfo[]): 
 
 /** Moves one project right after another, or first when previousProjectId is null, keeping the others' order. */
 export const moveProject = async (libraryId: string, projectId: string, previousProjectId: string | null): Promise<void> => {
+  await flushAllAutosaves()
   /** Saved projects in their current order. */
   const projects = libraryCollection.get(libraryId)!.projects
   /** Every other project, with the moved one inserted after its new predecessor below. */
