@@ -99,20 +99,6 @@ export const removeCollectionFromTabSession = (state: { tabs: LibraryTab[]; last
   }
 }
 
-/** Transfers deleted category selections to the collection while preserving selected content. */
-export const removeCategoriesFromTabSession = (state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> }, collectionId: string, categoryIds: string[]): void => {
-  /** Open views and the closed snapshot are independently owned. */
-  const views = [...state.tabs.filter((tab) => tab.collectionId === collectionId).map((tab) => tab.view)]
-  if (state.lastClosedCollections[collectionId]) views.push(state.lastClosedCollections[collectionId])
-  for (const view of views) {
-    for (const id of categoryIds) delete view.owners[id]
-    if (view.contentOwnerId && categoryIds.includes(view.contentOwnerId)) {
-      view.contentOwnerId = collectionId
-      if (view.selectedEntryId === 'category-details') view.selectedEntryId = 'collection-header'
-    }
-  }
-}
-
 /** Repairs all retained views after content disappears or moves outside this collection. */
 export const pruneCollectionTabViews = (
   state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> },
@@ -137,28 +123,5 @@ export const pruneCollectionTabViews = (
     if (tab.collectionId !== collectionId) continue
     for (const id of Object.keys(tab.singlePromptEditorViewStates)) if (!contentIds.includes(id) && !noteIds.includes(id)) delete tab.singlePromptEditorViewStates[id]
     if (tab.collectionId === collectionId && tab.openPromptId && !contentIds.includes(tab.openPromptId)) tab.openPromptId = null
-  }
-}
-
-/** Deletes editor locations and selection references atomically with their prompt or workflow. */
-export const removeContentFromTabSession = (
-  state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> },
-  collectionId: string,
-  contentId: string,
-  attachedNoteId?: string | null
-): void => {
-  /** Both the content and its attached note disappear in the same domain mutation. */
-  const removedIds = [contentId, ...(attachedNoteId ? [attachedNoteId] : [])]
-  /** Retained collection views remain independent while sharing the same content identities. */
-  const views = [...state.tabs.filter((tab) => tab.collectionId === collectionId).map((tab) => tab.view)]
-  if (state.lastClosedCollections[collectionId]) views.push(state.lastClosedCollections[collectionId])
-  for (const view of views) {
-    for (const id of removedIds) delete view.editorViewStates[id]
-    if (view.selectedEntryId === contentId) view.selectedEntryId = 'collection-header'
-  }
-  for (const tab of state.tabs) {
-    if (tab.collectionId !== collectionId) continue
-    for (const id of removedIds) delete tab.singlePromptEditorViewStates[id]
-    if (tab.openPromptId === contentId) tab.openPromptId = null
   }
 }

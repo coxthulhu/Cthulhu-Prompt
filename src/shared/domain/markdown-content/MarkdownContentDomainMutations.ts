@@ -1,5 +1,4 @@
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
-import { removeContentFromTabSession } from '@shared/domain/ui-state/TabSession'
 import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
 import type {
@@ -523,11 +522,8 @@ const createDeletePlanner = (
   }
   /** Category-order reference removed with the deleted content. */
   const entry = createContentEntryRef(kind, command.contentId)
+  // Tab sessions are repaired by the renderer and on library open, so deletion never conflicts on UI state.
   return [
-    ...(state.get('libraryUiState', command.libraryId) ? [{
-      type: 'update' as const, entityType: 'libraryUiState' as const, id: command.libraryId,
-      recipe: (draft) => removeContentFromTabSession(draft, command.promptCollectionId, command.contentId, content.attachedNoteId)
-    } satisfies DomainChange] : []),
     {
       type: 'update',
       entityType: 'promptCollection',
@@ -554,10 +550,10 @@ const createDeletePlanner = (
   ]
 }
 
-/** Plans prompt deletion and optional editor UI-state cleanup. */
+/** Plans prompt deletion and optional attached-note visibility cleanup. */
 export const planPromptDelete = createDeletePlanner('prompt')
 
-/** Plans workflow deletion and optional editor UI-state cleanup. */
+/** Plans workflow deletion and optional attached-note visibility cleanup. */
 export const planPromptWorkflowDelete = createDeletePlanner('workflow')
 
 /** Plans one complete editable prompt replacement. */

@@ -1,4 +1,3 @@
-import { removeCollectionFromTabSession } from '@shared/domain/ui-state/TabSession'
 import type { DomainChange, DomainPlanner } from '../DomainChanges'
 import { planDeletePromptCollectionDomainMutation } from '../prompt-collection/PromptCollectionDomainMutations'
 import { createStarterCollection, STARTER_COLLECTION_KINDS } from '../prompt-collection/PromptCollection'
@@ -84,19 +83,12 @@ export const planSaveProjects: DomainPlanner<SaveProjectsCommand> = (state, comm
   const deletedProjects = library.projects.filter((project) => !retainedIds.has(project.id))
   for (const project of deletedProjects) {
     for (const entry of project.collectionEntries) {
-      /** Existing collection cleanup covers notes, categories, editors, and optional UI state. */
+      /** Existing collection cleanup covers notes, categories, content, and attached-note visibility. */
       const plan = planDeletePromptCollectionDomainMutation(state, { libraryId: library.id, promptCollectionId: entry.id })
       if (!Array.isArray(plan)) return plan
-      changes.push(...plan.filter((change) => change.entityType !== 'library' && change.entityType !== 'libraryUiState'))
+      changes.push(...plan.filter((change) => change.entityType !== 'library'))
     }
   }
   changes.push({ type: 'update', entityType: 'library', id: library.id, recipe: (draft) => { draft.projects = projects } })
-  if (deletedProjects.length && state.get('libraryUiState', library.id)) {
-    changes.push({ type: 'update', entityType: 'libraryUiState', id: library.id, recipe: (draft) => {
-      for (const project of deletedProjects) {
-        for (const entry of project.collectionEntries) removeCollectionFromTabSession(draft, entry.id)
-      }
-    } })
-  }
   return changes
 }

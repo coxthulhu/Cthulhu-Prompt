@@ -1,4 +1,3 @@
-import { removeCollectionFromTabSession } from '@shared/domain/ui-state/TabSession'
 import { findCollectionProject, type Project } from '@shared/domain/library/Project'
 import { getCollectionNoteIds } from '@shared/domain/note/Note'
 import { deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
@@ -281,8 +280,8 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
   const contentIds = getMarkdownContentIds(promptCollection)
   /** Category IDs owned by the deleted collection. */
   const categoryIds = getPromptCollectionCategoryIds(promptCollection)
-  /** Complete domain changes applied atomically in meaningful ownership order. */
-  const changes: DomainChange[] = [
+  // Tab sessions are repaired by the renderer and on library open, so deletion never conflicts on UI state.
+  return [
     {
       type: 'update',
       entityType: 'library',
@@ -317,19 +316,6 @@ export const planDeletePromptCollectionDomainMutation: DomainPlanner<DeletePromp
       id: command.promptCollectionId
     }
   ]
-  /** Existing library screen state adjusted when it references the deleted collection. */
-  const libraryUiState = state.get('libraryUiState', command.libraryId)
-  if (libraryUiState) {
-    changes.push({
-      type: 'update',
-      entityType: 'libraryUiState',
-      id: command.libraryId,
-      recipe: (draft) => {
-        removeCollectionFromTabSession(draft, command.promptCollectionId)
-      }
-    })
-  }
-  return changes
 }
 
 /** Plans one collection reorder within its owning library. */

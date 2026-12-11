@@ -502,7 +502,7 @@
     saveTabSession()
   })
 
-  // Side effect: deleted collections release all their tab views and last-closed snapshots.
+  // Side effect: deletions release tab views and last-closed snapshots; domain deletions leave the saved session to this repair.
   $effect(() => {
     /** Current collection identities exclude deleted or externally removed collections. */
     const ids = new Set(selectedLibraryPromptCollections.map((collection) => collection.id))

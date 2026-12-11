@@ -12,10 +12,7 @@ import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helper
 import { focusMonacoEditor, isMonacoEditorFocused } from '../helpers/MonacoHelpers'
 import { setNewPromptFocus } from '../helpers/SettingsHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import {
-  readCollectionView,
-  seedTabSession
-} from '../helpers/UserPersistenceHelpers'
+import { readCollectionView } from '../helpers/UserPersistenceHelpers'
 import {
   beginCategoryHandleDrag,
   beginPromptHandleDrag,
@@ -1370,26 +1367,13 @@ describe('Prompt categories', () => {
   }) => {
     /** Category library with authoritative prompt and workflow collection-order ownership. */
     const filesystem = createCategorizedLibrary()
-    /** Deterministic library ID used to seed split startup UI-state collections. */
+    /** Deterministic library ID that owns the category's collection. */
     const libraryId = createDeterministicId(LIBRARY_PATH)
     /** An old timestamp makes the category deletion's modifiedAt update observable. */
     const initialModifiedAt = '2020-01-01T00:00:00.000Z'
     testSetup.setLibraryFixtures(filesystem, { 'categorized-prompt': initialModifiedAt })
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    await seedTabSession(electronApp, libraryId, {
-      collections: {
-        [PROMPT_ROOT_ID]: {
-          contentOwnerId: PROMPT_CATEGORY_ID,
-          selectedEntryId: 'categorized-prompt',
-          owners: {
-            [PROMPT_ROOT_ID]: { treeIsExpanded: false, contentSectionIsExpanded: false },
-            [PROMPT_CATEGORY_ID]: { treeIsExpanded: true, contentSectionIsExpanded: true }
-          }
-        }
-      },
-      tabCollectionId: PROMPT_ROOT_ID
-    })
-    /** Running category library hydrated from the split SQLite UI-state records. */
+    /** Running category library opened through the library dialog. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
@@ -1397,18 +1381,10 @@ describe('Prompt categories', () => {
     expect(await readRecord(electronApp, 'prompt', 'categorized-prompt')).toMatchObject({ category: PROMPT_CATEGORY_ID })
     expect(await readRecord(electronApp, 'promptWorkflow', 'categorized-workflow')).toMatchObject({ category: WORKFLOW_CATEGORY_ID })
 
-    await waitForRendererPersistence(mainWindow)
     /** Atomic retained-set response returned by the main-process IPC handler. */
-    const { saveResponse, rootOwnerBeforeDelete } = await mainWindow.evaluate(
-      async ({ categoryId, collectionId, libraryId }) => {
-        /** Read the session's actual revision after startup autosaves finish. */
-        const session = await (window as any).electron.ipcRenderer.invoke('load-library-ui-state', {
-          requestId: 'category-delete-session', clientId: (window as any).ipcClientId, payload: { libraryId }
-        })
-        /** Mounted collection selection can expand its root before the deletion command. */
-        const rootOwnerBeforeDelete = session.libraryUiState.data.tabs.find((tab: any) => tab.collectionId === collectionId).view.owners[collectionId]
-        /** The mutation must retain those live flags independently of the last-closed snapshot. */
-        const saveResponse = await (window as any).electron.ipcRenderer.invoke('save-categories', {
+    const saveResponse = await mainWindow.evaluate(
+      async ({ categoryId, collectionId, libraryId }) =>
+        (window as any).electron.ipcRenderer.invoke('save-categories', {
           requestId: 'save-categories-delete-test',
           clientId: (window as any).ipcClientId,
           payload: {
@@ -1436,18 +1412,10 @@ describe('Prompt categories', () => {
                 id: 'categorized-prompt',
                 expected: 'revision',
                 revision: 0
-              },
-              {
-                entityType: 'libraryUiState',
-                id: libraryId,
-                expected: 'revision',
-                revision: session.libraryUiState.revision
               }
             ]
           }
-        })
-        return { saveResponse, rootOwnerBeforeDelete }
-      },
+        }),
       { categoryId: PROMPT_CATEGORY_ID, collectionId: PROMPT_ROOT_ID, libraryId }
     )
 
@@ -1486,19 +1454,6 @@ describe('Prompt categories', () => {
             data: expect.objectContaining({
               id: 'categorized-prompt'
             })
-          }),
-          expect.objectContaining({
-            entityType: 'libraryUiState',
-            id: libraryId,
-            data: expect.objectContaining({
-              tabs: expect.arrayContaining([expect.objectContaining({ collectionId: PROMPT_ROOT_ID, view: expect.objectContaining({
-                contentOwnerId: PROMPT_ROOT_ID, selectedEntryId: 'categorized-prompt',
-                owners: expect.objectContaining({ [PROMPT_ROOT_ID]: rootOwnerBeforeDelete })
-              }) })]),
-              lastClosedCollections: expect.objectContaining({ [PROMPT_ROOT_ID]: expect.objectContaining({
-                owners: expect.objectContaining({ [PROMPT_ROOT_ID]: { treeIsExpanded: false, contentSectionIsExpanded: false } })
-              }) })
-            })
           })
         ])
       }
@@ -1515,25 +1470,6 @@ describe('Prompt categories', () => {
     )
     expect(deletedCategoryPrompt.data).not.toHaveProperty('category')
     expect(deletedCategoryPrompt.data.modifiedAt).not.toBe(initialModifiedAt)
-    await expect
-      .poll(async () => {
-        /** The active tab must transfer selection and drop the removed category's state. */
-        const view = await readCollectionView(electronApp, libraryId)
-        return {
-          contentOwnerId: view?.contentOwnerId,
-          categoryPresent: Boolean(view?.owners[PROMPT_CATEGORY_ID]),
-          rootState: { contentOwnerId: view?.contentOwnerId, selectedEntryId: view?.selectedEntryId, ...view?.owners[PROMPT_ROOT_ID] }
-        }
-      })
-      .toEqual({
-        contentOwnerId: PROMPT_ROOT_ID,
-        categoryPresent: false,
-        rootState: {
-          contentOwnerId: PROMPT_ROOT_ID,
-          selectedEntryId: 'categorized-prompt',
-          ...rootOwnerBeforeDelete
-        }
-      })
     await expect
       .poll(() =>
         findRecord(electronApp, 'category', 'displayName', 'Code Review').then(Boolean)

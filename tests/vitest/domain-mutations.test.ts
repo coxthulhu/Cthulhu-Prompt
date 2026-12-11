@@ -1,4 +1,3 @@
-import { createLibraryTab } from '../../src/shared/domain/ui-state/TabSession'
 import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
@@ -542,44 +541,6 @@ describe('shared domain mutation planners', () => {
       categories: [command.categories[0]!, command.categories[0]!]
     })
     expect(duplicatePlan).toMatchObject({ status: 'conflict' })
-  })
-
-  it('cleans deleted category selections in every tab while retaining unrelated selections', () => {
-    /** Collection and category shared by independent tab locations. */
-    const collection = createCollection('root', 'prompt', 'category')
-    /** Owning library graph used by the domain planner. */
-    const library = { id: 'library', libraryPath: 'C:\\Library', libraryName: 'Library', lastOpenedAt: null, projects: [{
-      id: 'project', name: 'Default Project', folderName: 'DefaultProject',
-      collectionEntries: [{ kind: 'collection' as const, id: collection.id }]
-    }] }
-    /** Active category details must become the collection header. */
-    const first = createLibraryTab('first')
-    first.collectionId = collection.id
-    first.view.contentOwnerId = 'category'
-    first.view.selectedEntryId = 'category-details'
-    first.view.owners.category = { treeIsExpanded: false, contentSectionIsExpanded: false }
-    /** A selected prompt must survive its category's removal. */
-    const second = createLibraryTab('second')
-    second.collectionId = collection.id
-    second.view.contentOwnerId = 'category'
-    second.view.selectedEntryId = 'retained-prompt'
-    /** Complete session whose views are updated atomically. */
-    const session = { libraryId: library.id, tabs: [first, second], selectedTabId: first.id, lastClosedCollections: {} }
-    /** Category deletion plan includes the session cleanup. */
-    const plan = planDeleteCategoryDomainMutation(createDomainState({
-      library: [library], promptCollection: [collection],
-      category: [{ id: 'category', displayName: 'Category', shortDescription: null, initialPromptText: '' }],
-      libraryUiState: [session]
-    }), { categoryId: 'category', promptCollectionId: collection.id, libraryId: library.id, modifiedAt: 'renderer-time' })
-    expect(Array.isArray(plan)).toBe(true)
-    if (!Array.isArray(plan)) return
-    /** Session mutation preserves independently owned row selections. */
-    const update = plan.find((change) => change.type === 'update' && change.entityType === 'libraryUiState')!
-    const next = produce(session, getUpdateRecipe<'libraryUiState'>(update))
-    expect(next.tabs.map((tab) => [tab.view.contentOwnerId, tab.view.selectedEntryId])).toEqual([
-      ['root', 'collection-header'], ['root', 'retained-prompt']
-    ])
-    expect(next.tabs[0].view.owners).toEqual({})
   })
 
   it('plans category details and group reordering', () => {

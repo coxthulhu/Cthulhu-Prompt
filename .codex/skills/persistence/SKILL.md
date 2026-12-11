@@ -22,6 +22,7 @@ description: Choose storage and domain mutation boundaries for Cthulhu Prompt co
 
 - Keep independently owned state separate so one writer cannot overwrite another's changes.
 - Save or delete related pieces atomically. Remove entity state when its owner disappears without affecting other entities or libraries.
+- Content mutations never target the library tab session. The renderer prunes tab locations that reference deleted content and autosaves them, and opening a library repairs any saved session that still does, so a tab-session conflict cannot roll back content.
 - Keep application-facing data contracts independent of storage layout.
 - Preserve existing values during migration. Commit imported data before removing its source, and make retries safe.
 - Retain invalid import sources and log the failure. Use defaults when no usable persisted state exists.

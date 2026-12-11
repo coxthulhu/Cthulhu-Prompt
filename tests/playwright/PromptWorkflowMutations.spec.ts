@@ -270,8 +270,6 @@ describe('Workflow mutations', () => {
       ]
     })
 
-    /** Current session revision participates in atomic editor-state cleanup. */
-    const session = await invoke('load-library-ui-state', { libraryId: LIBRARY_ID })
     const deleteResult = await invoke('delete-prompt-workflow', {
       command: {
         libraryId: LIBRARY_ID,
@@ -279,7 +277,6 @@ describe('Workflow mutations', () => {
         contentId: workflowId
       },
       expectations: [
-        { entityType: 'libraryUiState', id: LIBRARY_ID, expected: 'revision', revision: session.libraryUiState.revision },
         {
           entityType: 'promptCollection',
           id: DESTINATION_COLLECTION_ID,
@@ -307,8 +304,7 @@ describe('Workflow mutations', () => {
               statusFolders: expect.objectContaining({ active: expect.objectContaining({ categoryOrder: { categories: [{ categoryId: null, entries: [] }] } }) })
             })
           }),
-          { entityType: 'promptWorkflow', id: workflowId, deleted: true },
-          expect.objectContaining({ entityType: 'libraryUiState', id: LIBRARY_ID })
+          { entityType: 'promptWorkflow', id: workflowId, deleted: true }
         ])
       }
     })

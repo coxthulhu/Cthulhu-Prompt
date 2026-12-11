@@ -1,4 +1,3 @@
-import { removeCategoriesFromTabSession } from '@shared/domain/ui-state/TabSession'
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import type {
   DomainChange,
@@ -356,7 +355,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
 > = (state, command) => {
   /** collection whose complete retained category set is being saved. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
-  /** Library required for deleted-category navigation cleanup. */
+  /** Library that must own the requested collection. */
   const library = state.get('library', command.libraryId)
   /** Existing category IDs currently owned by the requested collection. */
   const ownedCategoryIds = promptCollection ? getPromptCollectionCategoryIds(promptCollection) : []
@@ -424,7 +423,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
     return createConflict('Category management conflict', conflictTargets)
   }
 
-  /** Atomic authoritative changes for category metadata, ordering, references, and UI state. */
+  /** Atomic authoritative changes for category metadata, ordering, and references. */
   const changes: DomainChange[] = []
   if (deletedCategoryIds.length > 0 || newCategoryIds.length > 0) {
     changes.push({
@@ -524,12 +523,7 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
     } })
   }
 
-  /** Category cleanup updates every independent tab and the last-closed snapshot atomically. */
-  if (deletedCategoryIds.length > 0 && state.get('libraryUiState', command.libraryId)) {
-    changes.push({ type: 'update', entityType: 'libraryUiState', id: command.libraryId, recipe: (draft) => {
-      removeCategoriesFromTabSession(draft, command.promptCollectionId, deletedCategoryIds)
-    } })
-  }
+  // Tab sessions are repaired by the renderer and on library open, so category deletion never conflicts on UI state.
   return changes
 }
 
@@ -627,12 +621,7 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
     }
   }
 
-  /** Category cleanup updates every independent tab and the last-closed snapshot atomically. */
-  if (state.get('libraryUiState', command.libraryId)) {
-    changes.push({ type: 'update', entityType: 'libraryUiState', id: command.libraryId, recipe: (draft) => {
-      removeCategoriesFromTabSession(draft, command.promptCollectionId, [command.categoryId])
-    } })
-  }
+  // Tab sessions are repaired by the renderer and on library open, so category deletion never conflicts on UI state.
   return changes
 }
 
