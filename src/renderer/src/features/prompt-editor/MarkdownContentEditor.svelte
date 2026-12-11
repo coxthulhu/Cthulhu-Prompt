@@ -859,6 +859,7 @@
       containerWidthPx={virtualWindowWidthPx}
       placeholderHeightPx={layout === 'screen' ? screenBodyEditorHeightPx : placeholderMonacoHeightPx}
       fixedHeightPx={layout === 'screen' ? screenBodyEditorHeightPx : undefined}
+      scrollBeyondLastLine={layout === 'screen'}
       overflowWidgetsDomNode={overflowHost}
       sizingConfig={promptEditorSizingConfig}
       {hydrationPriority}

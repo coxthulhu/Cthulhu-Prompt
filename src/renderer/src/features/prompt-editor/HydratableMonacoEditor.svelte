@@ -29,6 +29,8 @@
     sizingConfig: PromptEditorSizingConfig
     /** Optional exact editor height that disables content-based vertical resizing. */
     fixedHeightPx?: number
+    /** Lets the last line scroll to the top of a fixed-height editor, as in VS Code. */
+    scrollBeyondLastLine?: boolean
     /** Checks whether this editor or a related editing field owns wheel scrolling. */
     hasEditingFocus?: () => boolean
     scrollToWithinWindowBand?: ScrollToWithinWindowBand
@@ -73,6 +75,7 @@
     rowId,
     sizingConfig,
     fixedHeightPx,
+    scrollBeyondLastLine,
     hasEditingFocus,
     scrollToWithinWindowBand,
     onImmediateHydrationRequest,
@@ -200,6 +203,7 @@
     {rowId}
     {sizingConfig}
     {fixedHeightPx}
+    {scrollBeyondLastLine}
     {hasEditingFocus}
     {scrollToWithinWindowBand}
     {onChange}

@@ -31,6 +31,8 @@
     sizingConfig: PromptEditorSizingConfig
     /** Optional exact editor height that disables content-based vertical resizing. */
     fixedHeightPx?: number
+    /** Adds VS Code's dead space below the text, one line less than the editor height, so the last line can scroll to the top. */
+    scrollBeyondLastLine?: boolean
     /** Checks focus across related fields when this editor belongs to a prompt or workflow. */
     hasEditingFocus?: () => boolean
     /** Accessible name announced for the Monaco text field. */
@@ -72,6 +74,7 @@
     rowId,
     sizingConfig,
     fixedHeightPx,
+    scrollBeyondLastLine = false,
     hasEditingFocus,
     ariaLabel,
     scrollToWithinWindowBand,
@@ -168,7 +171,9 @@
     heightPx: number,
     selection: PromptCollectionFindSelection | null = null
   ) => {
-    onChange?.(value, { didResize, heightPx, contentHeightPx: editor?.getContentHeight() ?? heightPx, selection })
+    // The bottom of the last line excludes the dead space Monaco's content height includes when scrolling beyond it.
+    const contentHeightPx = editor ? editor.getBottomForLineNumber(editor.getModel()!.getLineCount()) : heightPx
+    onChange?.(value, { didResize, heightPx, contentHeightPx, selection })
   }
 
   const serializeEditorViewState = (
@@ -507,7 +512,7 @@
         // Use ordinary paste to avoid snippet markers from enhanced paste edits.
         pasteAs: { enabled: false },
         minimap: { enabled: false },
-        scrollBeyondLastLine: false,
+        scrollBeyondLastLine,
         wordWrap: 'on',
         wordWrapColumn: 80,
         fontSize: sizingConfig.fontSize,

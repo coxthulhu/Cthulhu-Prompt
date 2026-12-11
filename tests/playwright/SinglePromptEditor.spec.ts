@@ -92,6 +92,15 @@ const dragSplitHandle = async (page: Page, edge: 'top' | 'bottom') => {
   await page.mouse.up()
 }
 
+/** Scrolls an editor as far down as Monaco allows and returns its distance from the top of its last line. */
+const scrollToBottomAndReadLastLineOffset = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((section) => {
+    const editor = window.__cthulhuMonacoEditors!.find((entry) => section.contains(entry.container))!.editor
+    // Monaco clamps the offset to its scroll height, which includes any dead space below the last line.
+    editor.setScrollTop(editor.getScrollHeight())
+    return Math.abs(editor.getScrollTop() - editor.getTopForLineNumber(editor.getModel()!.getLineCount()))
+  })
+
 /** Reads the first prompt card fully inside the collection viewport once one is rendered. */
 const getFirstPromptIdInViewport = async (page: Page): Promise<string> => {
   await expect.poll(async () => (await getPromptIdsInViewport(page)).length).toBeGreaterThan(0)
@@ -341,6 +350,20 @@ describe('Single prompt editor', () => {
       // Settle layout and Monaco relayout before comparing.
       await mainWindow.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       expect(await readBody()).toEqual(anchored)
+    }
+  })
+
+  // Like VS Code, full-screen editors scroll through dead space until their last line reaches the top,
+  // so even text that fits its editor can scroll.
+  test('scrolls the body and attached note until their last lines reach the top', async ({ testSetup }) => {
+    const { mainWindow } = await startLibrary(testSetup, 'Line 1\nLine 2\nLine 3\nLine 4\nLine 5')
+    await openPrompt(mainWindow, 'p1')
+    await mainWindow.locator(SCREEN).getByTestId('attached-note-button').click()
+    await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
+    await mainWindow.keyboard.insertText('Note 1\nNote 2\nNote 3')
+
+    for (const selector of [BODY, NOTE]) {
+      expect(await scrollToBottomAndReadLastLineOffset(mainWindow, selector)).toBeLessThanOrEqual(1)
     }
   })
 })

@@ -40,7 +40,7 @@
     overlayRowElement?: HTMLDivElement | null
     /** Positions popups at the note editor's origin. */
     overflowPadding: string
-    /** Exact editor height chosen by a resizable layout instead of the note's content. */
+    /** Exact editor height chosen by a resizable layout instead of the note's content; that layout also scrolls beyond the last line. */
     fixedHeightPx?: number
     /** Keeps the note caret within the collection viewport. */
     scrollToWithinWindowBand?: ScrollToWithinWindowBand
@@ -149,6 +149,7 @@
     containerWidthPx={widthPx}
     placeholderHeightPx={fixedHeightPx ?? attachment.editorHeightPx}
     {fixedHeightPx}
+    scrollBeyondLastLine={fixedHeightPx !== undefined}
     overflowWidgetsDomNode={overflowHost}
     {sizingConfig}
     {hydrationPriority}
