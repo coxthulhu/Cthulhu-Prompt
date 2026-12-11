@@ -8,7 +8,7 @@ import { createTestRequestId } from './TestRequestId'
 import { buildLibraryFixture } from '../fixtures/LibraryDatabaseFixture'
 import type { LibraryListEntry } from '@shared/domain/library/Library'
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
-import { readLibraryState, seedLibraryState, runSqlStatement } from './UserPersistenceHelpers'
+import { markWelcomeShown, readLibraryState, seedLibraryState } from './UserPersistenceHelpers'
 import {
   setupLibraryScenario,
   type LibraryScenario,
@@ -245,13 +245,7 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
 
         setupAndStart: async (options: TestSetupOptions = {}): Promise<StartedTest> => {
           // Side effect: ordinary tests start as returning users; Welcome tests retain real defaults.
-          if (!options.firstLaunch) {
-            await runSqlStatement(
-              electronApp,
-              `UPDATE library_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
-                WHERE library_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`
-            )
-          }
+          if (!options.firstLaunch) await markWelcomeShown(electronApp)
           // Handle library setup if provided
           if (options.library && options.library.scenario !== 'none') {
             const libraryPath =

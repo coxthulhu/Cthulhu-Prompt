@@ -1,7 +1,7 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { readLibraryState, runSqlStatement, seedLibraryState, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
+import { markWelcomeShown, readLibraryState, runSqlStatement, seedLibraryState, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import type { ElectronApplication } from 'playwright'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
@@ -235,8 +235,7 @@ describe('App updates', () => {
     const libraryPath = '/libraries/update-overlay'
     testSetup.setLibraryFixtures(createLibraryWithCollections(libraryPath, []))
     await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(libraryPath)).path })
-    await runSqlStatement(electronApp, `UPDATE library_state SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))
-                WHERE library_id IS NULL AND entity_id IS NULL AND state_type = 'application-user'`)
+    await markWelcomeShown(electronApp)
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     await testSetup.pauseIpcChannel('load-library-by-path')
     await testSetup.completeStartup()

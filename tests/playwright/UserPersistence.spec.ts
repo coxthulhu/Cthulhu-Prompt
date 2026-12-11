@@ -10,10 +10,9 @@ import {
   readLibraryState,
   readTabSession,
   readCollectionView,
-  seedLibraryState,
   seedUserPersistence,
   seedWindowPersistence,
-  seedLibraryUiState,
+  seedTabSession
 } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -403,11 +402,9 @@ describe('User Persistence', () => {
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId: persistedPromptCollectionId },
-      promptCollectionViewEntries: []
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [persistedPromptCollectionId]: {} },
+      tabCollectionId: persistedPromptCollectionId
     })
 
     const { mainWindow } = await testSetup.setupAndStart({
@@ -419,68 +416,6 @@ describe('User Persistence', () => {
       'Development Tools'
     )
   })
-
-  test('resets invalid persisted prompt-collection startup screen to home and saves it', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const persistedLibraryPath = '/libraries/persisted-invalid-screen'
-    const libraryId = createDeterministicId(persistedLibraryPath)
-    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
-    await seedUserPersistence(electronApp, {
-      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
-    })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId: 'missing-collection-id' },
-      promptCollectionViewEntries: []
-    })
-
-    const { mainWindow } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    await expect(mainWindow.locator('[data-testid="home-screen"]')).toBeVisible()
-
-    await expect
-      .poll(async () => {
-        const persisted = await readTabSession(electronApp, libraryId)
-        return persisted.user?.selectedTabId
-      })
-      .toBe('home')
-  })
-
-  test('resets malformed persisted screen data to home and saves it', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const persistedLibraryPath = '/libraries/persisted-malformed-screen-data'
-    const libraryId = createDeterministicId(persistedLibraryPath)
-    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
-    await seedUserPersistence(electronApp, {
-      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
-    })
-    await seedLibraryState(electronApp, libraryId, 'library-navigation', null, {
-      selectedScreen: 'project', selectedScreenData: '{malformed',
-      lastCollectionId: null
-    })
-
-    const { mainWindow } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    await expect(mainWindow.locator('[data-testid="home-screen"]')).toBeVisible()
-
-    await expect
-      .poll(async () => {
-        const persisted = await readTabSession(electronApp, libraryId)
-        return persisted.user?.selectedTabId
-      })
-      .toBe('home')
-  })
-
-
 
   test('autosaves active prompt tree entry id in library persistence', async ({
     electronApp,
@@ -635,16 +570,9 @@ describe('User Persistence', () => {
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId: developmentPromptCollectionId },
-      promptCollectionViewEntries: [
-        {
-          contentOwnerId: developmentPromptCollectionId,
-          selectedEntryId: 'dev-2'
-        }
-      ]
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [developmentPromptCollectionId]: { selectedEntryId: 'dev-2' } },
+      tabCollectionId: developmentPromptCollectionId
     })
 
     const { mainWindow } = await testSetup.setupAndStart({
@@ -671,16 +599,9 @@ describe('User Persistence', () => {
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId, contentOwnerId: categoryId },
-      promptCollectionViewEntries: [
-        {
-          contentOwnerId: categoryId,
-          selectedEntryId: 'category-details'
-        }
-      ]
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [promptCollectionId]: { contentOwnerId: categoryId, selectedEntryId: 'category-details' } },
+      tabCollectionId: promptCollectionId
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -718,16 +639,9 @@ describe('User Persistence', () => {
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId, contentOwnerId: categoryId },
-      promptCollectionViewEntries: [
-        {
-          contentOwnerId: categoryId,
-          selectedEntryId: 'category-prompt'
-        }
-      ]
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [promptCollectionId]: { contentOwnerId: categoryId, selectedEntryId: 'category-prompt' } },
+      tabCollectionId: promptCollectionId
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -755,16 +669,9 @@ describe('User Persistence', () => {
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId: longPromptCollectionId },
-      promptCollectionViewEntries: [
-        {
-          contentOwnerId: longPromptCollectionId,
-          selectedEntryId: persistedPromptId
-        }
-      ]
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [longPromptCollectionId]: { selectedEntryId: persistedPromptId } },
+      tabCollectionId: longPromptCollectionId
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -789,16 +696,9 @@ describe('User Persistence', () => {
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: { promptCollectionId: developmentPromptCollectionId },
-      promptCollectionViewEntries: [
-        {
-          contentOwnerId: developmentPromptCollectionId,
-          selectedEntryId: 'missing-prompt-id'
-        }
-      ]
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [developmentPromptCollectionId]: { selectedEntryId: 'missing-prompt-id' } },
+      tabCollectionId: developmentPromptCollectionId
     })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({

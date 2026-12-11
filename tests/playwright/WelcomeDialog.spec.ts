@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { rows, seedLegacyLibraryVersion } from '../helpers/LibraryDatabaseHelpers'
+import { rows } from '../helpers/LibraryDatabaseHelpers'
 import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
 import {
   readUserPersistence,
@@ -9,8 +9,7 @@ import {
   runSqlQuery,
   runSqlStatement,
   seedUserPersistence,
-  seedLibraryUiState,
-  toSqlText
+  seedTabSession
 } from '../helpers/UserPersistenceHelpers'
 
 /** Shared Electron fixtures and assertions for the Welcome experience. */
@@ -66,7 +65,7 @@ describe('Welcome Dialog', () => {
     testSetup
   }) => {
     expect((await readUserPersistence(electronApp)).hasShownWelcome).toBe(0)
-    /** First launch retains the migrated SQLite default instead of seeding a returning user. */
+    /** First launch keeps the fresh profile's Welcome default instead of marking a returning user. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
     /** Visible introduction whose persistence must not depend on closing it. */
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
@@ -140,12 +139,7 @@ describe('Welcome Dialog', () => {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(libraryPath)).path,
       appSidebarWidthPx: 290
     })
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'settings',
-      selectedScreenData: null,
-      promptCollectionViewEntries: []
-    })
+    await seedTabSession(electronApp, libraryId, { collections: {}, selectedTabId: 'settings' })
     /** Startup restores the saved screen even when Welcome has never been shown. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
     /** Welcome over the restored Settings screen. */
@@ -217,16 +211,13 @@ describe('Welcome Dialog', () => {
     testSetup.setLibraryFixtures({
       ...createLibraryWithRulesetCollections(libraryPath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
       ...createLibraryWithCollections(libraryPath, [{
-        folderName: 'MyPrompts', displayName: 'My Prompts',
-        prompts: [{ id: 'existing-task', title: '', fallbackTitle: 'New Prompt 2', promptText: 'Existing task text' }]
+        folderName: 'MyTasks2', displayName: 'My Tasks 2',
+        prompts: [{ id: 'existing-task', title: '', fallbackTitle: 'New Task 2', promptText: 'Existing task text' }]
       }])
     })
     testSetup.selectLibraryFixture(libraryPath)
-    /** The existing managed database still uses the previous task naming defaults. */
-    const { name, path } = await testSetup.prepareLibraryFixture()
-    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(path)} AS fixture`)
-    await seedLegacyLibraryVersion(electronApp, 2)
-    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+    /** Publishing the managed database lists it in the catalog without opening it. */
+    const { name } = await testSetup.prepareLibraryFixture()
     /** Welcome can still be read with no library open. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ firstLaunch: true })
     /** Dialog shared by startup and Home. */

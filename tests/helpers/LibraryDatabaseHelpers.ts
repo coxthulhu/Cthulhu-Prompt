@@ -1,8 +1,8 @@
 import type { ElectronApplication } from 'playwright'
 import type { DomainEntityMap } from '@shared/domain/DomainChanges'
 import type { Project } from '@shared/domain/library/Project'
-import type { PromptCollection, PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
-import { runSqlQuery, runSqlStatement, toSqlText } from './UserPersistenceHelpers'
+import type { PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
+import { runSqlQuery, toSqlText } from './UserPersistenceHelpers'
 
 /** Library entities that can be inspected independently of the renderer cache. */
 type Kind = 'prompt' | 'promptRuleset' | 'promptCollection' | 'note' | 'category'
@@ -13,50 +13,6 @@ export const rows = async (app: ElectronApplication, sql: string) => {
   const result = await runSqlQuery(app, sql)
   if (!result.success) throw new Error(result.error)
   return result.rows!
-}
-
-/** Ruleset names stored by earlier library versions: templates through version 7, then instruction sets in version 8. */
-export const legacyRulesetTerminology = {
-  7: { label: 'templates', kind: 'promptTemplate', text: 'templateText', references: 'templates', collectionKind: 'template',
-    untitled: 'New Template', starter: 'My Templates' },
-  8: { label: 'instruction sets', kind: 'promptInstructionSet', text: 'instructionSetText', references: 'instructionSets',
-    collectionKind: 'instructionSet', untitled: 'New Instruction Set', starter: 'My Instruction Sets' }
-} as const
-
-/** Rewrites an attached current-format fixture with the ruleset kinds and fields stored by an earlier version. */
-export const seedLegacyRulesetTerminology = async (app: ElectronApplication, version: keyof typeof legacyRulesetTerminology): Promise<void> => {
-  /** Stored names written in place of the current ruleset names. */
-  const legacy = legacyRulesetTerminology[version]
-  await runSqlStatement(app, `UPDATE fixture.records SET kind = '${legacy.kind}',
-    data = json_set(json_remove(data, '$.rulesetText'), '$.${legacy.text}', json_extract(data, '$.rulesetText'))
-    WHERE kind = 'promptRuleset'`)
-  await runSqlStatement(app, `UPDATE fixture.records SET data = json_set(json_remove(data, '$.rulesets'), '$.${legacy.references}', data -> '$.rulesets')
-    WHERE kind = 'prompt' AND json_type(data, '$.rulesets') IS NOT NULL`)
-  await runSqlStatement(app, `UPDATE fixture.records SET data = replace(data, '"kind":"ruleset"', '"kind":"${legacy.collectionKind}"')
-    WHERE kind = 'promptCollection'`)
-}
-
-/** Writes the actual pre-v4 collection format to an attached fixture before testing migration. */
-export const seedLegacyLibraryVersion = async (app: ElectronApplication, version: 2 | 3): Promise<void> => {
-  await seedLegacyRulesetTerminology(app, 7)
-  for (const row of await rows(app, "SELECT data FROM fixture.records WHERE kind = 'promptCollection'")) {
-    /** The fixture builder produces current-format collection records. */
-    const collection: PromptCollection = JSON.parse(String(row.data))
-    for (const folder of ['completed', 'archived'] as const) {
-      /** Legacy files retained order within each of these two lists. */
-      const { entries } = collection.statusFolders[folder]
-      /** Simulate the old writer independently of the production migration. */
-      const legacy = {
-        ordering: 'finalizedAt',
-        promptIds: entries.filter((entry) => entry.kind !== 'note').map((entry) => entry.id),
-        noteIds: entries.filter((entry) => entry.kind === 'note').map((entry) => entry.id)
-      }
-      await runSqlStatement(app, `UPDATE fixture.records SET data = json_set(data, '$.statusFolders.${folder}', json(${toSqlText(JSON.stringify(legacy))}))
-        WHERE kind = 'promptCollection' AND id = ${toSqlText(collection.id)}`)
-    }
-  }
-  await runSqlStatement(app, 'ALTER TABLE fixture.library RENAME TO workspace')
-  await runSqlStatement(app, `PRAGMA fixture.user_version = ${version}`)
 }
 
 /** Reads one serialized domain record by a known SQL predicate. */

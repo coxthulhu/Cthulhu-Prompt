@@ -47,7 +47,6 @@ export const planRepairOpenedLibrary: DomainPlanner<RepairOpenedLibrary> = (_sta
   const changes = staleNoteIds.map((noteId) => deleteAttachedNoteUiState(libraryId, noteId))
   // Inserting the library rewrites its private order from the resolved projects.
   if (library) changes.push({ type: 'insert', entityType: 'library', id: libraryId, data: library })
-  // Inserting the session also retires any legacy tab rows.
   if (session) changes.push({ type: 'insert', entityType: 'libraryUiState', id: libraryId, data: session })
   return changes
 }

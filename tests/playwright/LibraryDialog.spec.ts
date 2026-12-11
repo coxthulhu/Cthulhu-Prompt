@@ -1,13 +1,11 @@
 import { basename, join } from 'node:path'
-import { readFile, readdir, rename, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
-import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
-import { createLegacyUnifiedStateDatabase } from '../fixtures/LegacyStateDatabase'
-import { findProject, legacyRulesetTerminology, readRecord, rows, seedLegacyLibraryVersion, seedLegacyRulesetTerminology } from '../helpers/LibraryDatabaseHelpers'
+import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
+import { readRecord, rows } from '../helpers/LibraryDatabaseHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import { migrateSqliteDatabase, readUserPersistence, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
+import { readUserPersistence, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 
 /** Managed-library lifecycle across the real renderer, main connection and profile filesystem. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -106,222 +104,6 @@ describe('Managed library databases', () => {
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
     expect(await rows(electronApp, 'SELECT name FROM content.library')).toEqual([{ name: 'Creation Retry' }])
     expect(await readFile(originalPath)).toEqual(originalFile)
-  })
-
-  test('restores existing filenames, prompts, tabs and picker history after an interrupted directory upgrade', async ({ testSetup, electronApp }) => {
-    /** Real profile directories let this test exercise the same file moves as an installed upgrade. */
-    const profile = await electronApp.evaluate(({ app }) => app.getPath('userData'))
-    const previous = join(profile, 'Workspaces')
-    const current = join(profile, 'Libraries')
-    for (const [id, name] of [['starter', 'Default Workspace'], ['writing', 'Field Notes']]) {
-      testSetup.setLibraryFixtures(fixture(id, name, id))
-      /** Each file has the last released portable schema, including the original identity table. */
-      const entry = await testSetup.prepareLibraryFixture(id)
-      await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(entry.path)} AS fixture`)
-      await runSqlStatement(electronApp, 'ALTER TABLE fixture.library RENAME TO workspace')
-      await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 5')
-      await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-    }
-    await rename(current, previous)
-    await createLegacyUnifiedStateDatabase(electronApp, 28)
-    /** The original machine state remembers the starter's old filename and a custom sidebar width. */
-    const preferences = { lastWorkspaceInfoPath: join(previous, 'DefaultWorkspace.cthulhuprompt'), appSidebarWidthPx: 310 }
-    /** Distinct tab IDs and a selected task tab distinguish restoration from first-launch seeding. */
-    const session = {
-      selectedTabId: 'saved-tasks', lastClosedCollections: {},
-      tabs: [{ id: 'saved-tasks', collectionId: 'tasks' }, { id: 'saved-blank', collectionId: null }]
-        .map((tab) => ({ ...tab, openPromptId: null, lastAccessed: 1, search: '', view: { accordionSections: [] } }))
-    }
-    await runSqlStatement(electronApp, `INSERT INTO workspace_state VALUES
-      (NULL, 'application-user', NULL, 'user-specific', '{"hasShownWelcome":true}'),
-      (NULL, 'application-machine', NULL, 'machine-specific', ${toSqlText(JSON.stringify(preferences))}),
-      ('starter', 'tab-session-user', NULL, 'user-specific', ${toSqlText(JSON.stringify(session))}),
-      ('writing', 'workspace-last-opened', NULL, 'machine-specific', '{"lastOpenedAt":123456}')`)
-    await runSqlStatement(electronApp, `CREATE TRIGGER interrupt_upgrade BEFORE UPDATE ON schema_version
-      WHEN NEW.version = 29 BEGIN SELECT RAISE(ABORT, 'interrupted upgrade'); END`)
-    await expect(migrateSqliteDatabase(electronApp)).rejects.toThrow('interrupted upgrade')
-    expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 28 }])
-    expect((await readdir(current)).sort()).toEqual(['DefaultWorkspace.cthulhuprompt', 'FieldNotes.cthulhuprompt'])
-    await runSqlStatement(electronApp, 'DROP TRIGGER interrupt_upgrade')
-    await migrateSqliteDatabase(electronApp)
-    expect(await readLibraryState(electronApp, null, 'application-machine', null)).toEqual({
-      lastLibraryPath: join(current, 'DefaultWorkspace.cthulhuprompt'), appSidebarWidthPx: 310
-    })
-    expect(await readLibraryState(electronApp, 'writing', 'library-last-opened', null)).toEqual({ lastOpenedAt: 123456 })
-    /** Startup restores the selected collection and its saved content from the moved file. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await expect(mainWindow.getByRole('tab', { name: 'Tasks', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await expect(mainWindow.getByRole('tab', { name: 'New Tab', exact: true })).toBeVisible()
-    await expect(mainWindow.getByTestId('prompt-title')).toHaveValue('Plan')
-    expect(await readRecord(electronApp, 'prompt', 'task')).toMatchObject({ promptText: 'Preserve this text' })
-    expect(await rows(electronApp, 'SELECT id, name FROM content.library')).toEqual([{ id: 'starter', name: 'Default Workspace' }])
-    await testHelpers.navigateToHomeScreen()
-    await mainWindow.getByTestId('open-library-button').click()
-    /** The catalog can list an unopened version-5 file and upgrade it when selected. */
-    const other = mainWindow.getByTestId('open-library-option').filter({ hasText: 'Field Notes' })
-    await expect(other.getByTestId('library-last-opened')).toBeVisible()
-    await other.click()
-    await expect.poll(() => rows(electronApp, 'SELECT id, name FROM content.library')).toEqual([{ id: 'writing', name: 'Field Notes' }])
-  })
-
-  test('migrates saved task names on open and retries a failed rename atomically', async ({ testSetup, electronApp }) => {
-    /** Existing library with both generations of fallback titles in the same collection. */
-    const path = '/libraries/task-names'
-    testSetup.setLibraryFixtures(createLibraryWithCollections(path, [{
-      folderName: 'MyPrompts', displayName: 'My Prompts', promptCollectionId: 'tasks',
-      prompts: [
-        { id: 'base', fallbackTitle: 'New Prompt', promptText: 'Keep New Prompt in the body.' },
-        { id: 'one', fallbackTitle: 'New Prompt 1', promptText: '' },
-        { id: 'taken', fallbackTitle: 'New Task', promptText: '' },
-        { id: 'named', title: 'New Prompt', promptText: '' },
-        { id: 'archived', fallbackTitle: 'New Prompt 4', promptText: '', status: PromptStatus.Archived, finalizedAt: '2026-11-01T12:00:00Z' }
-      ]
-    }]))
-    testSetup.selectLibraryFixture(path)
-    /** Preparing the fixture publishes a managed file without opening it. */
-    const { id, name, path: databasePath } = await testSetup.prepareLibraryFixture()
-    /** Attach only while seeding or inspecting the on-disk test database. */
-    const attach = `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`
-    await runSqlStatement(electronApp, attach)
-    await seedLegacyLibraryVersion(electronApp, 2)
-    await runSqlStatement(electronApp, `CREATE TRIGGER fixture.reject_rename BEFORE UPDATE ON records
-      WHEN OLD.kind = 'prompt' BEGIN SELECT RAISE(ABORT, 'test rename failure'); END`)
-    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-    /** Open through Home so the failure and retry exercise the production migration. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await mainWindow.getByTestId('open-library-button').click()
-    await mainWindow.getByTestId('open-library-option').getByText(name, { exact: true }).click()
-    await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Library' })).toContainText('test rename failure')
-    expect(await readLibraryState(electronApp, id, 'library-last-opened', null)).toBeNull()
-    await mainWindow.keyboard.press('Escape')
-    testSetup.removeRendererErrorsContaining('IPC invocation error')
-    await runSqlStatement(electronApp, attach)
-    expect(await rows(electronApp, 'PRAGMA fixture.user_version')).toEqual([{ user_version: 2 }])
-    expect(await rows(electronApp, "SELECT json_extract(data, '$.displayName') AS name FROM fixture.records WHERE kind = 'promptCollection' AND id = 'tasks'")).toEqual([{ name: 'My Prompts' }])
-    await runSqlStatement(electronApp, 'DROP TRIGGER fixture.reject_rename')
-    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-    await testHelpers.setupLibraryViaUI()
-    await testHelpers.navigateToPromptCollections('My Tasks')
-    expect(await readRecord(electronApp, 'promptCollection', 'tasks')).toMatchObject({ displayName: 'My Tasks', folderName: 'MyTasks' })
-    expect(await readRecord(electronApp, 'prompt', 'base')).toMatchObject({ title: '', fallbackTitle: 'New Task 2', promptText: 'Keep New Prompt in the body.' })
-    expect(await readRecord(electronApp, 'prompt', 'one')).toMatchObject({ fallbackTitle: 'New Task 1' })
-    expect(await readRecord(electronApp, 'prompt', 'taken')).toMatchObject({ fallbackTitle: 'New Task' })
-    expect(await readRecord(electronApp, 'prompt', 'named')).toMatchObject({ title: 'New Prompt' })
-    expect(await readRecord(electronApp, 'prompt', 'archived')).toMatchObject({ fallbackTitle: 'New Task 4' })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 9 }])
-    // A later user rename must survive another open after the upgrade has committed.
-    await waitForRendererPersistence(mainWindow)
-    await runSqlStatement(electronApp, `UPDATE content.records SET data = json_set(data, '$.displayName', 'My Prompts', '$.folderName', 'MyPrompts')
-      WHERE kind = 'promptCollection' AND id = 'tasks'`)
-    await mainWindow.reload()
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Prompts')
-  })
-
-  test('clears old category descriptions when a version 6 library opens', async ({ testSetup, electronApp }) => {
-    /** Library from the release immediately before Initial Prompt Text. */
-    const path = '/libraries/category-migration'
-    testSetup.setLibraryFixtures(fixture(path, 'Category Migration', 'library'))
-    testSetup.selectLibraryFixture(path)
-    /** Seed the old category shape before opening the library through Home. */
-    const { path: databasePath } = await testSetup.prepareLibraryFixture()
-    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
-    await runSqlStatement(electronApp, `INSERT INTO fixture.records VALUES ('category', 'review',
-      '{"id":"review","displayName":"Review","shortDescription":"Code reviews","description":"Category guidance."}')`)
-    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 6')
-    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-    /** The migrated record retains its metadata and starts with an empty prompt body. */
-    const { testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupLibraryViaUI()
-    expect(await readRecord(electronApp, 'category', 'review')).toEqual({
-      id: 'review', displayName: 'Review', shortDescription: 'Code reviews', initialPromptText: ''
-    })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 9 }])
-  })
-
-  for (const version of [7, 8] as const) {
-    /** Ruleset kinds, fields and default names stored by this earlier version. */
-    const legacy = legacyRulesetTerminology[version]
-
-    test(`renames stored ${legacy.label} to rulesets when a version ${version} library opens`, async ({ testSetup, electronApp }) => {
-      /** Library from a version that stored rulesets under earlier names. */
-      const path = '/libraries/ruleset-migration'
-      testSetup.setLibraryFixtures({
-        ...createLibraryWithRulesetCollections(path, [{
-          folderName: legacy.starter.replaceAll(' ', ''), displayName: legacy.starter, collectionId: 'starter', rulesets: [
-            { id: 'wrapper', title: 'Wrapper', rulesetText: 'Before [[PROMPT_TEXT]] after' },
-            { id: 'untitled', fallbackTitle: `${legacy.untitled} 2`, rulesetText: '' }
-          ]
-        }]),
-        ...createLibraryWithCollections(path, [{
-          folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
-          prompts: [{ id: 'task', title: 'Plan', promptText: 'Body', rulesets: [{ id: 'wrapper' }] }]
-        }])
-      })
-      testSetup.selectLibraryFixture(path)
-      /** Rewrite the current-format records with this version's kinds and fields before opening the library through Home. */
-      const { path: databasePath } = await testSetup.prepareLibraryFixture()
-      await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
-      await seedLegacyRulesetTerminology(electronApp, version)
-      /** Confirm the fixture holds the old names, so the assertions below can only pass through the migration. */
-      expect(await rows(electronApp, `SELECT kind, json_extract(data, '$.kind') AS collectionKind, data -> '$.${legacy.references}' AS refs
-        FROM fixture.records WHERE id IN ('wrapper', 'starter', 'task') ORDER BY id`)).toEqual([
-        { kind: 'promptCollection', collectionKind: legacy.collectionKind, refs: null },
-        { kind: 'prompt', collectionKind: null, refs: '[{"id":"wrapper"}]' },
-        { kind: legacy.kind, collectionKind: null, refs: null }
-      ])
-      await runSqlStatement(electronApp, `PRAGMA fixture.user_version = ${version}`)
-      await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-      await testHelpers.setupLibraryViaUI()
-      /** Every record keeps its identity and content under the ruleset kinds and fields. */
-      expect(await rows(electronApp, `SELECT kind, id FROM content.records WHERE kind IN ('${legacy.kind}', 'promptRuleset') ORDER BY id`))
-        .toEqual([{ kind: 'promptRuleset', id: 'untitled' }, { kind: 'promptRuleset', id: 'wrapper' }])
-      /** Migrated ruleset record that carried the old text field. */
-      const wrapper = await readRecord(electronApp, 'promptRuleset', 'wrapper')
-      expect(wrapper).toMatchObject({ title: 'Wrapper', rulesetText: 'Before [[PROMPT_TEXT]] after' })
-      expect(wrapper).not.toHaveProperty(legacy.text)
-      expect(await readRecord(electronApp, 'promptRuleset', 'untitled')).toMatchObject({ title: '', fallbackTitle: 'New Ruleset 2' })
-      /** Migrated task that referenced the ruleset through the old field. */
-      const task = await readRecord(electronApp, 'prompt', 'task')
-      expect(task).toMatchObject({ rulesets: [{ id: 'wrapper' }] })
-      expect(task).not.toHaveProperty(legacy.references)
-      expect(await readRecord(electronApp, 'promptCollection', 'starter')).toMatchObject({
-        kind: 'ruleset', displayName: 'My Rulesets', folderName: 'MyRulesets',
-        statusFolders: { active: { categoryOrder: { categories: [{ categoryId: null, entries: [
-          { kind: 'ruleset', id: 'wrapper' }, { kind: 'ruleset', id: 'untitled' }
-        ] }] } } }
-      })
-      expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 9 }])
-      /** The task still resolves its ruleset and copies the composed text. */
-      await testHelpers.navigateToPromptCollections('Tasks')
-      await stubClipboard(mainWindow)
-      await expect(mainWindow.locator('.prompt-editor-metadata-ruleset')).toHaveText('Wrapper')
-      await mainWindow.getByTestId('prompt-copy-button').click()
-      await expect.poll(() => readClipboardText(mainWindow)).toBe('Before Body after')
-    })
-  }
-
-  test('removes stored project abbreviations when a version 4 library opens', async ({ testSetup, electronApp }) => {
-    const path = '/libraries/project-metadata'
-    testSetup.setLibraryFixtures(fixture(path, 'Project Metadata', 'library'))
-    testSetup.selectLibraryFixture(path)
-    const { path: databasePath } = await testSetup.prepareLibraryFixture()
-    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
-    await runSqlStatement(electronApp, `UPDATE fixture.projects SET data = json_set(data,
-      '$.abbreviation', 'DE', '$.shortDescription', 'Summary', '$.description', 'Full description')`)
-    await runSqlStatement(electronApp, 'ALTER TABLE fixture.library RENAME TO workspace')
-    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 4')
-    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-
-    const { testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupLibraryViaUI()
-    await testHelpers.navigateToPromptCollections('Tasks')
-    expect(await findProject(electronApp, 'DefaultProject')).toEqual({
-      id: expect.any(String), name: 'Default Project', folderName: 'DefaultProject',
-      shortDescription: 'Summary', description: 'Full description'
-    })
-    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 9 }])
   })
 
   test('renames the default library file and restores its content and tabs at the new path', async ({ testSetup, electronApp }) => {
@@ -535,17 +317,16 @@ describe('Managed library databases', () => {
     await expect(mainWindow.getByTestId('library-ready-path')).toContainText('RenameRetry.cthulhuprompt')
   })
 
-  test('rejects a retired library database version without upgrading it', async ({ testSetup, electronApp }) => {
+  test('rejects an unsupported library database version without changing it', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     const path = (await readUserPersistence(electronApp)).lastLibraryPath!
-    await runSqlStatement(electronApp, 'ALTER TABLE content.library RENAME TO workspace')
-    await runSqlStatement(electronApp, 'PRAGMA content.user_version = 1')
+    await runSqlStatement(electronApp, 'PRAGMA content.user_version = 2')
     await testHelpers.clearLibraryViaUI()
     await mainWindow.getByTestId('open-library-button').click()
     await mainWindow.getByTestId('open-library-option').getByText('minimal', { exact: true }).click()
     await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Library' })).toContainText('Unsupported library database version')
     // The SQLite header stores user_version as a four-byte big-endian integer at offset 60.
-    expect((await readFile(path)).readUInt32BE(60)).toBe(1)
+    expect((await readFile(path)).readUInt32BE(60)).toBe(2)
     testSetup.removeRendererErrorsContaining('IPC invocation error')
   })
 

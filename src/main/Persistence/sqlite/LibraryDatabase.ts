@@ -1,7 +1,3 @@
-import { getCollectionContentKind, type PromptCollection, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
-import { getPromptStatusFolderContentIds } from '@shared/domain/markdown-content/MarkdownContent'
-import { PROMPT_STATUS_FOLDERS } from '@shared/domain/prompt/Prompt'
-import { resolveAvailablePromptFallbackTitle, type PromptFallbackTitleCandidate } from '@shared/domain/prompt/promptFallbackTitle'
 import Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -30,8 +26,8 @@ export interface LibraryContents extends LibrarySeedRecords {
 /** Kinds stored independently from the project membership and identity tables. */
 export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptRuleset', 'note']
 
-/** Version 9 renames instruction sets, which were templates before version 8, and their stored fields to rulesets. */
-const libraryDatabaseVersion = 9
+/** Library file schema version supported by this build. */
+const libraryDatabaseVersion = 1
 
 /** Initial records for a new library. */
 export const emptyContents = (id: string, name: string): LibraryContents => ({
@@ -58,9 +54,7 @@ const readLibraryCatalog = <T>(read: (db: Database.Database, entry: LibraryListE
     /** A read-only catalog lookup leaves the active attachment alone. */
     const db = new Database(path, { readonly: true, fileMustExist: true })
     try {
-      /** The picker can read older identities before their first writable open. */
-      const identityTable = Number(db.pragma('user_version', { simple: true })) < 6 ? 'workspace' : 'library'
-      const identity = db.prepare(`SELECT id, name FROM ${identityTable}`).get() as { id: string; name: string }
+      const identity = db.prepare('SELECT id, name FROM library').get() as { id: string; name: string }
       return read(db, { ...identity, path })
     } finally {
       db.close()
@@ -74,9 +68,9 @@ export const listLibraries = (): LibraryListEntry[] =>
 /** Pins the current library, then orders the rest by most recent open and name. */
 export const listLibraryPickerEntries = (): LibraryPickerEntry[] =>
   readLibraryCatalog((db, entry) => {
-    /** Indexed record counts include tasks, routines and rulesets in every status; unopened older files use their legacy ruleset kinds. */
+    /** Indexed record counts include tasks, routines and rulesets in every status. */
     const counts = db.prepare(`SELECT
-      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptRuleset', 'promptInstructionSet', 'promptTemplate')) AS promptCount,
+      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptRuleset')) AS promptCount,
       (SELECT COUNT(*) FROM records WHERE kind = 'promptCollection') AS collectionCount,
       (SELECT COUNT(*) FROM projects) AS projectCount`).get() as Pick<LibraryPickerEntry, 'promptCount' | 'collectionCount' | 'projectCount'>
     return {
@@ -187,10 +181,6 @@ let activeDatabasePath: string | null = null
 export const isAttachedLibrary = (path: string): boolean =>
   path.toLowerCase() === activeDatabasePath?.toLowerCase()
 
-/** Matches the database being opened before consuming its former application-wide tab preferences. */
-export const ownsAttachedLibrary = (id: string, path: string): boolean => isAttachedLibrary(path) &&
-  !!SqliteDataAccess.getDatabase().prepare('SELECT 1 FROM content.library WHERE id = ?').get(id)
-
 /** Releases the active file after pending edits have flushed. */
 export const detachLibrary = (): void => {
   if (!activeDatabasePath) return
@@ -207,19 +197,7 @@ export const attachLibrary = (path: string): { id: string; name: string } => {
   db.prepare('ATTACH DATABASE ? AS content').run(path)
   activeDatabasePath = path
   /** The library schema version belongs to the portable file. */
-  const version = Number(db.pragma('content.user_version', { simple: true }))
-  if (version < 2 || version > libraryDatabaseVersion) throw new Error('Unsupported library database version')
-  if (version < libraryDatabaseVersion) SqliteDataAccess.runTransaction(() => {
-    // Older upgrades derive entry kinds from the collection kind, so the ruleset names must exist first.
-    if (version < 9) upgradeRulesetTerminology(db, version < 8 ? legacyTemplateNames : legacyInstructionSetNames)
-    if (version < 4) upgradeFinalizedEntries(db)
-    if (version === 2) upgradeTaskNames(db)
-    if (version < 5) db.exec("UPDATE content.projects SET data = json_remove(data, '$.abbreviation') WHERE json_type(data, '$.abbreviation') IS NOT NULL")
-    if (version < 6) db.exec('ALTER TABLE content.workspace RENAME TO library')
-    if (version < 7) db.exec(`UPDATE content.records SET data = json_set(json_remove(data, '$.description'), '$.initialPromptText', '')
-      WHERE kind = 'category'`)
-    db.pragma(`content.user_version = ${libraryDatabaseVersion}`)
-  })
+  if (db.pragma('content.user_version', { simple: true }) !== libraryDatabaseVersion) throw new Error('Unsupported library database version')
   return db.prepare('SELECT id, name FROM content.library').get() as { id: string; name: string }
 }
 
@@ -289,131 +267,6 @@ export const needsLibraryOrderRepair = (library: Library): boolean => {
 /** Reads all content of one kind from the attached portable file for initial hydration. */
 export const readLibraryContent = (kind: ContentKind): { id: string; data: string }[] =>
   SqliteDataAccess.getDatabase().prepare('SELECT id, data FROM content.records WHERE kind = ?').all(kind) as { id: string; data: string }[]
-
-/** Finds an available starter name across all collection kinds in the same project. */
-const availableStarterSuffix = (db: Database.Database, projectId: string, folderName: string, excludeId = ''): string => {
-  /** Folder names are compared without spaces or case, excluding the collection being renamed. */
-  const used = new Set(db.prepare(`SELECT lower(json_extract(data, '$.folderName')) FROM content.records
-    JOIN content.project_collections ON collection_id = id
-    WHERE kind = 'promptCollection' AND project_id = ? AND id != ?`).pluck().all(projectId, excludeId))
-  /** The unsuffixed starter occupies position one. */
-  let suffix = 1
-  while (used.has(suffix === 1 ? folderName : folderName + suffix)) suffix++
-  return suffix === 1 ? '' : ` ${suffix}`
-}
-
-/** Version 2 and 3 files kept notes and prompt-like entries in separate final-folder lists. */
-type LegacyFinalFolder = { promptIds: string[]; noteIds: string[] }
-
-/** Seeds the tie order with existing tasks, routines, or rulesets followed by existing notes. */
-const upgradeFinalizedEntries = (db: Database.Database): void => {
-  /** Only the two final folders of each collection need a replacement. */
-  const collections = db.prepare(`SELECT id, json_extract(data, '$.kind') AS kind,
-    json_extract(data, '$.statusFolders.completed') AS completed, json_extract(data, '$.statusFolders.archived') AS archived
-    FROM content.records WHERE kind = 'promptCollection'`).all() as {
-    id: string; kind: PromptCollectionKind; completed: string; archived: string
-  }[]
-  /** Keep category layouts and all unrelated collection metadata intact. */
-  const save = db.prepare(`UPDATE content.records SET data = json_set(data,
-    '$.statusFolders.completed', json(?), '$.statusFolders.archived', json(?)) WHERE kind = 'promptCollection' AND id = ?`)
-  for (const collection of collections) {
-    /** Routines use the same record kind as tasks. */
-    const kind = getCollectionContentKind(collection.kind)
-    /** Encode each old list in its original order, retaining every member. */
-    const convert = (value: string): string => {
-      /** Legacy folder read from this library's portable database. */
-      const folder: LegacyFinalFolder = JSON.parse(value)
-      return JSON.stringify({ ordering: 'finalizedAt', entries: [
-        ...folder.promptIds.map((id) => ({ kind, id })),
-        ...folder.noteIds.map((id) => ({ kind: 'note', id }))
-      ] })
-    }
-    save.run(convert(collection.completed), convert(collection.archived), collection.id)
-  }
-}
-
-/** Stored ruleset names before version 8, when rulesets were templates. */
-const legacyTemplateNames = {
-  kind: 'promptTemplate', text: 'templateText', references: 'templates', collectionKind: 'template',
-  untitled: 'New Template', starter: 'My Templates'
-}
-
-/** Stored ruleset names in version 8, when rulesets were instruction sets. */
-const legacyInstructionSetNames: typeof legacyTemplateNames = {
-  kind: 'promptInstructionSet', text: 'instructionSetText', references: 'instructionSets', collectionKind: 'instructionSet',
-  untitled: 'New Instruction Set', starter: 'My Instruction Sets'
-}
-
-/** Renames one earlier version's stored kinds and fields, untitled defaults, and starter collection to rulesets. */
-const upgradeRulesetTerminology = (db: Database.Database, legacy: typeof legacyTemplateNames): void => {
-  // SQLite writes minified JSON, so the collection kind and every entry reference match the replaced text exactly.
-  db.exec(`UPDATE content.records SET kind = 'promptRuleset',
-      data = json_set(json_remove(data, '$.${legacy.text}'), '$.rulesetText', json_extract(data, '$.${legacy.text}'))
-    WHERE kind = '${legacy.kind}';
-    UPDATE content.records SET data = json_set(data, '$.fallbackTitle',
-      'New Ruleset' || substr(json_extract(data, '$.fallbackTitle'), ${legacy.untitled.length + 1}))
-    WHERE kind = 'promptRuleset' AND (json_extract(data, '$.fallbackTitle') = '${legacy.untitled}'
-      OR json_extract(data, '$.fallbackTitle') GLOB '${legacy.untitled} [1-9]*');
-    UPDATE content.records SET data = json_set(json_remove(data, '$.${legacy.references}'), '$.rulesets', data -> '$.${legacy.references}')
-    WHERE kind = 'prompt' AND json_type(data, '$.${legacy.references}') IS NOT NULL;
-    UPDATE content.records SET data = replace(data, '"kind":"${legacy.collectionKind}"', '"kind":"ruleset"') WHERE kind = 'promptCollection';`)
-  /** Ruleset collections still using the earlier starter name, with their owning project. */
-  const starters = db.prepare(`SELECT id, project_id AS projectId FROM content.records JOIN content.project_collections ON collection_id = id
-    WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'ruleset' AND json_extract(data, '$.displayName') = ?`)
-    .all(legacy.starter) as { id: string; projectId: string }[]
-  /** Only the naming fields change, so the collection keeps its identity, membership and tabs. */
-  const rename = db.prepare(`UPDATE content.records SET data = json_set(data, '$.displayName', ?, '$.folderName', ?)
-    WHERE kind = 'promptCollection' AND id = ?`)
-  for (const starter of starters) {
-    /** Reserve the same next suffix used for other starter collections. */
-    const suffix = availableStarterSuffix(db, starter.projectId, 'myrulesets', starter.id)
-    rename.run('My Rulesets' + suffix, 'MyRulesets' + suffix.trim(), starter.id)
-  }
-}
-
-/** Renames the old task defaults once, after folder conversion in the same transaction. */
-const upgradeTaskNames = (db: Database.Database): void => {
-  SqliteDataAccess.runTransaction(() => {
-    /** Only task collections own tasks, even though routines use the same record kind. */
-    const collections = db.prepare(`SELECT project_id AS projectId, data FROM content.records
-      JOIN content.project_collections ON collection_id = id
-      WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'prompt'`).all() as { projectId: string; data: string }[]
-    /** Read just the naming fields of untitled items, without loading their editor text. */
-    const untitled = db.prepare(`SELECT id, json_extract(data, '$.title') AS title, json_extract(data, '$.fallbackTitle') AS fallbackTitle
-      FROM content.records WHERE kind = 'prompt' AND json_extract(data, '$.title') = ''`).all() as PromptFallbackTitleCandidate[]
-    /** Status-folder membership supplies the title collision scope. */
-    const byId = new Map(untitled.map((item) => [item.id, item]))
-    /** The collection keeps its identity, membership and saved tab positions. */
-    const renameCollection = db.prepare(`UPDATE content.records SET data = json_set(data, '$.displayName', ?, '$.folderName', ?)
-      WHERE kind = 'promptCollection' AND id = ?`)
-    /** Touch only the generated title so user text and timestamps survive the migration. */
-    const renameTask = db.prepare("UPDATE content.records SET data = json_set(data, '$.fallbackTitle', ?) WHERE kind = 'prompt' AND id = ?")
-    for (const row of collections) {
-      /** The original collection supplies all ordered and finalized task IDs. */
-      const collection: PromptCollection = JSON.parse(row.data)
-      if (collection.displayName === 'My Prompts') {
-        /** Reserve the same next suffix used for other starter collections. */
-        const suffix = availableStarterSuffix(db, row.projectId, 'mytasks', collection.id)
-        renameCollection.run('My Tasks' + suffix, 'MyTasks' + suffix.trim(), collection.id)
-      }
-      for (const folder of PROMPT_STATUS_FOLDERS) {
-        /** Untitled siblings share the normal fallback-title numbering rules. */
-        const siblings = getPromptStatusFolderContentIds(collection, folder.id).flatMap((id) => byId.get(id) ?? [])
-        /** Existing names have priority over incoming defaults. */
-        const used = new Set(siblings.map((item) => item.fallbackTitle))
-        /** Translate only the base default and its generated positive integer suffixes. */
-        const renamed = siblings.filter((item) => /^New Prompt(?: [1-9]\d*)?$/.test(item.fallbackTitle))
-        // Reserve each direct translation before allocating a new number to any collision.
-        for (const item of renamed) item.fallbackTitle = item.fallbackTitle.replace('New Prompt', 'New Task')
-        for (const item of renamed) {
-          if (used.has(item.fallbackTitle)) item.fallbackTitle = resolveAvailablePromptFallbackTitle(siblings, item.id, item.fallbackTitle)
-          used.add(item.fallbackTitle)
-          renameTask.run(item.fallbackTitle, item.id)
-        }
-      }
-    }
-  })
-}
 
 /** Library metadata and private preferences commit together on the attached connection. */
 export const libraryDatabasePersistence: SqlitePersistenceLayer<Library, Record<string, never>> = {

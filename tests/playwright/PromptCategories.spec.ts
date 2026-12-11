@@ -14,7 +14,7 @@ import { setNewPromptFocus } from '../helpers/SettingsHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import {
   readCollectionView,
-  seedLibraryUiState
+  seedTabSession
 } from '../helpers/UserPersistenceHelpers'
 import {
   beginCategoryHandleDrag,
@@ -1373,26 +1373,18 @@ describe('Prompt categories', () => {
     const initialModifiedAt = '2020-01-01T00:00:00.000Z'
     testSetup.setLibraryFixtures(filesystem, { 'categorized-prompt': initialModifiedAt })
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    await seedLibraryUiState(electronApp, {
-      libraryId,
-      selectedScreen: 'project',
-      selectedScreenData: {
-        promptCollectionId: PROMPT_ROOT_ID,
-        contentOwnerId: PROMPT_CATEGORY_ID
-      },
-      lastCollectionId: PROMPT_ROOT_ID,
-      promptCollectionViewEntries: [
-        {
-          contentOwnerId: PROMPT_ROOT_ID,
-          selectedEntryId: 'collection-header',
-          treeIsExpanded: false,
-          contentSectionIsExpanded: false
-        },
-        {
+    await seedTabSession(electronApp, libraryId, {
+      collections: {
+        [PROMPT_ROOT_ID]: {
           contentOwnerId: PROMPT_CATEGORY_ID,
-          selectedEntryId: 'categorized-prompt'
+          selectedEntryId: 'categorized-prompt',
+          owners: {
+            [PROMPT_ROOT_ID]: { treeIsExpanded: false, contentSectionIsExpanded: false },
+            [PROMPT_CATEGORY_ID]: { treeIsExpanded: true, contentSectionIsExpanded: true }
+          }
         }
-      ]
+      },
+      tabCollectionId: PROMPT_ROOT_ID
     })
     /** Running category library hydrated from the split SQLite UI-state records. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({

@@ -9,7 +9,7 @@ import { clickPromptCollectionItem } from '../helpers/PromptCollectionHelpers'
 import {
   readCollectionView,
   seedUserPersistence,
-  seedLibraryUiState
+  seedTabSession
 } from '../helpers/UserPersistenceHelpers'
 
 /** Isolated suite for persisted status-mode viewport navigation. */
@@ -51,23 +51,19 @@ const startSavedLibrary = async (
   await seedUserPersistence(electronApp, {
     lastLibraryPath: (await testSetup.prepareLibraryFixture(LIBRARY_PATH)).path
   })
-  await seedLibraryUiState(electronApp, {
-    libraryId: LIBRARY_ID,
-    selectedScreen: 'project',
-    selectedScreenData: { promptCollectionId: 'Alpha' },
-    promptCollectionViewEntries: [
-      {
-        contentOwnerId: 'Alpha',
+  await seedTabSession(electronApp, LIBRARY_ID, {
+    collections: {
+      Alpha: {
         selectedEntryId: 'Alpha-Todo-10',
         selectedMode,
         scrollTopByMode: { active: initialActiveOffset, backlog: 900, completed: 271, archived: 389 }
       },
-      {
-        contentOwnerId: 'Beta',
+      Beta: {
         selectedEntryId: 'collection-settings',
         scrollTopByMode: { active: 223, completed: 317, archived: 431 }
       }
-    ]
+    },
+    tabCollectionId: 'Alpha'
   })
   return await testSetup.setupAndStart({ library: { scenario: 'none' } })
 }

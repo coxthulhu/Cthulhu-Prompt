@@ -7,7 +7,7 @@ import {
 import type {
   LibraryUiState
 } from '@shared/domain/ui-state/UiState'
-import { deleteLegacyTabSession, readTabSession, writeTabSession } from './TabSessionPersistence'
+import { readTabSession, writeTabSession } from './TabSessionPersistence'
 import { LibraryStateDataAccess } from './LibraryStateDataAccess'
 import { UserPersistenceDataAccess } from './UserPersistenceDataAccess'
 import type { SqlitePersistenceLayer } from '../PersistenceTypes'
@@ -65,7 +65,6 @@ export const libraryUiStateSqlitePersistence: SqlitePersistenceLayer<LibraryUiSt
   command: (libraryId, transition) => {
     if (transition.after) {
       writeTabSession(transition.after.data)
-      if (!transition.before) deleteLegacyTabSession(libraryId)
     } else {
       LibraryStateDataAccess.delete(libraryId, 'tab-session-user', null)
       LibraryStateDataAccess.delete(libraryId, 'tab-session-machine', null)

@@ -1,7 +1,7 @@
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { readTabSession, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryUiState, seedLibraryState } from '../helpers/UserPersistenceHelpers'
+import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
@@ -184,7 +184,7 @@ describe('Library tab sessions', () => {
     await tabs(mainWindow).nth(0).click()
     await mainWindow.getByTestId('sidebar-show-all-button').click()
     await expect.poll(async () => (await readTabSession(electronApp, ID)).user?.tabs[0].collectionId).toBeNull()
-    // Migration seeds the initial default snapshot; closing a nonfinal view must leave it untouched.
+    // The first open seeds the initial default snapshot; closing a nonfinal view must leave it untouched.
     expect((await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode).toEqual({})
     await tabs(mainWindow).nth(1).click()
     await mainWindow.getByTestId('sidebar-show-all-button').click()
@@ -266,46 +266,6 @@ describe('Library tab sessions', () => {
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('Tasks')
   })
 
-  test('imports a project selection and retains failed conversion sources for retry', async ({ electronApp, testSetup }) => {
-    testSetup.setLibraryFixtures(files)
-    await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(PATH)).path,
-      workTabs: [{ id: 'old-tab', title: 'New Tab', screen: 'new-tab' }], selectedTabId: 'old-tab' })
-    await seedLibraryUiState(electronApp, { libraryId: ID, selectedScreen: 'project', selectedScreenData: { promptCollectionId: 'tasks' },
-      promptCollectionViewEntries: [{ contentOwnerId: 'tasks', selectedEntryId: 'p1', scrollTopByMode: { active: 240 } }] })
-    /** A deleted content owner must survive a failed import, and an unrelated library keeps its own row. */
-    for (const libraryId of [ID, 'other']) {
-      await seedLibraryState(electronApp, libraryId, 'markdown-editor', 'deleted', { editorViewStateJson: 'old cursor' }, 'machine-specific')
-    }
-    /** Compare the original JSON bytes, including the navigation row that lacks a project ID. */
-    const sourceRows = () => runSqlQuery(electronApp, `SELECT state_type, entity_id, data_json FROM library_state
-      WHERE library_id = '${ID}' AND state_type IN ('library-navigation','collection-user','collection-machine','markdown-editor')
-      ORDER BY state_type, entity_id`)
-    /** Bytes to preserve if conversion fails while retiring its source rows. */
-    const original = await sourceRows()
-    await runSqlStatement(electronApp, `CREATE TRIGGER reject_tab_import BEFORE DELETE ON library_state
-      WHEN OLD.library_id = '${ID}' AND OLD.state_type = 'markdown-editor' BEGIN SELECT RAISE(ABORT, 'Tab import failure'); END`)
-    /** Startup attempts conversion while the injected SQLite failure is active. */
-    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-    await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Library' })).toContainText('Tab import failure')
-    await expect(tabs(mainWindow)).toHaveCount(0)
-    // Home may save current preferences before the user retries opening the library.
-    await waitForRendererPersistence(mainWindow)
-    expect(await sourceRows()).toEqual(original)
-    expect(await readTabSession(electronApp, ID)).toEqual({ user: null, machine: null })
-    // The first open's order repair shares the failed commit, so it rolls back with the import.
-    expect(await readLibraryState(electronApp, ID, 'project-order', null)).toBeNull()
-    await runSqlStatement(electronApp, 'DROP TRIGGER reject_tab_import')
-    testSetup.removeRendererErrorsContaining('Tab import failure')
-    testSetup.removeRendererErrorsContaining('IPC invocation error')
-    testSetup.removeRendererErrorsContaining('Failed to restore last library')
-    await reload(mainWindow)
-    await expect(tabs(mainWindow)).toHaveText(['New Tab', 'Tasks'])
-    await expect(tabs(mainWindow).first()).toHaveAttribute('aria-selected', 'true')
-    await tabs(mainWindow).last().click()
-    await expectOffset(mainWindow, 240)
-    expect((await sourceRows()).rows).toEqual([])
-    expect(await readLibraryState(electronApp, 'other', 'markdown-editor', 'deleted')).toEqual({ editorViewStateJson: 'old cursor' })
-  })
   test('restores independent New Tab scroll positions through Show All, switching, and reload', async ({ electronApp, testSetup }) => {
     testSetup.setLibraryFixtures(createLibraryWithCollections(PATH, Array.from({ length: 80 }, (_, index) => ({
       folderName: `Collection${String(index).padStart(2, '0')}`, displayName: `Collection ${index}`, promptCollectionId: `collection-${index}`

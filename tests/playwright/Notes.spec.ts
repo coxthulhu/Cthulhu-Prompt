@@ -1,4 +1,4 @@
-import { readOrder, readRecord, rows, seedLegacyLibraryVersion } from '../helpers/LibraryDatabaseHelpers'
+import { readOrder, readRecord, rows } from '../helpers/LibraryDatabaseHelpers'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
@@ -93,7 +93,7 @@ const invoke = (page: Page, channel: string, command: object, expectations: obje
 
 describe('Notes persistence and commands', () => {
   for (const kind of ['prompt', 'ruleset'] as const) {
-    test(`${kind} final ordering mixes notes with content and migrates old ties on open`, async ({ testSetup, electronApp }) => {
+    test(`${kind} final ordering mixes notes with content and survives reopening`, async ({ testSetup, electronApp }) => {
       /** Two owners and a standalone note already exist in the source collection. */
       const { mainWindow, testHelpers } = await startNotes(testSetup, kind)
       /** Exercise both final layouts across the two collection kinds. */
@@ -144,18 +144,6 @@ describe('Notes persistence and commands', () => {
       testSetup.selectLibraryFixture(LIBRARY)
       await testHelpers.setupLibraryViaUI()
       expect(await ordered()).toEqual([owner, note, neighbor, older])
-
-      await testHelpers.clearLibraryViaUI()
-      testSetup.selectLibraryFixture(LIBRARY)
-      /** Version 3 saved the same records but lost their cross-kind tie positions. */
-      const { path } = await testSetup.prepareLibraryFixture(LIBRARY)
-      await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(path)} AS fixture`)
-      await seedLegacyLibraryVersion(electronApp, 3)
-      await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
-      await testHelpers.setupLibraryViaUI()
-      expect((await readRecord(electronApp, 'promptCollection', location.promptCollectionId))!.statusFolders[folder])
-        .toEqual({ ordering: 'finalizedAt', entries: [owner, neighbor, older, note] })
-      expect(await ordered()).toEqual([owner, neighbor, note, older])
     })
 
     test(`${kind} attachment visibility is user-specific, isolated, and restored for finalized owners`, async ({ testSetup, electronApp }) => {

@@ -46,48 +46,6 @@ export const DEFAULT_USER_PERSISTENCE: UserPersistence = {
 
 export const USER_PERSISTENCE_ID = 'user-persistence'
 
-export type PersistedLibraryScreen =
-  | 'home'
-  | 'settings'
-  | 'mockups'
-  | 'test-screen'
-  | 'project'
-
-/** Persisted selection data for the project screen's selected collection. */
-export type ProjectLibraryScreenSelection = {
-  selectedScreen: 'project'
-  selectedScreenData: {
-    /** Persisted project identity, independent of the selected collection. */
-    projectId: string
-    promptCollectionId: string | null
-    /** collection or category owner containing the selected prompt-collection screen row. */
-    contentOwnerId: string | null
-    /** Prompt or ruleset shown in the single-prompt editor, or null for the collection view. */
-    openPromptId: string | null
-  }
-}
-
-export type LibraryScreenSelection =
-  | {
-      selectedScreen: 'home'
-      selectedScreenData: null
-    }
-  | {
-      selectedScreen: 'settings'
-      selectedScreenData: null
-    }
-  | {
-      selectedScreen: 'test-screen'
-      selectedScreenData: null
-    }
-  | {
-      selectedScreen: 'mockups'
-      selectedScreenData: {
-        mockupId: string | null
-      }
-    }
-  | ProjectLibraryScreenSelection
-
 /** Persisted collapse and configured sizing state for one accordion section. */
 export type LibraryAccordionSectionViewEntry = {
   id: string
@@ -145,90 +103,6 @@ export const parseUserPersistence = (value: unknown): UserPersistence | null => 
       typeof value.selectedTabId === 'string'
         ? value.selectedTabId
         : DEFAULT_USER_PERSISTENCE.selectedTabId
-  }
-}
-
-const parsePersistedLibraryScreen = (value: unknown): PersistedLibraryScreen | null => {
-  if (
-    value === 'home' ||
-    value === 'settings' ||
-    value === 'mockups' ||
-    value === 'test-screen' ||
-    value === 'project'
-  ) {
-    return value
-  }
-
-  return null
-}
-
-export const parseLibraryScreenSelection = (
-  selectedScreenValue: unknown,
-  selectedScreenData: unknown
-): LibraryScreenSelection | null => {
-  const selectedScreen = parsePersistedLibraryScreen(selectedScreenValue)
-  if (!selectedScreen) {
-    return null
-  }
-
-  if (
-    selectedScreen === 'home' ||
-    selectedScreen === 'settings' ||
-    selectedScreen === 'test-screen'
-  ) {
-    return selectedScreenData === null ? { selectedScreen, selectedScreenData } : null
-  }
-
-  if (selectedScreen === 'mockups') {
-    if (!isRecord(selectedScreenData)) {
-      return null
-    }
-
-    const mockupId = selectedScreenData.mockupId
-    if (mockupId !== null && typeof mockupId !== 'string') {
-      return null
-    }
-
-    return {
-      selectedScreen,
-      selectedScreenData: {
-        mockupId
-      }
-    }
-  }
-
-  if (!isRecord(selectedScreenData)) {
-    return null
-  }
-
-  /** Project identity is migrated before this parser reads persisted selections. */
-  const projectId = selectedScreenData.projectId
-  if (typeof projectId !== 'string') return null
-  const promptCollectionId = selectedScreenData.promptCollectionId
-  if (promptCollectionId !== null && typeof promptCollectionId !== 'string') {
-    return null
-  }
-
-  /** Selected content owner, defaulting old persisted data to the prompt collection. */
-  const contentOwnerId = selectedScreenData.contentOwnerId ?? promptCollectionId
-  if (contentOwnerId !== null && typeof contentOwnerId !== 'string') {
-    return null
-  }
-
-  /** Open single-prompt editor target, absent from data saved before the editor existed. */
-  const openPromptId = selectedScreenData.openPromptId ?? null
-  if (openPromptId !== null && typeof openPromptId !== 'string') {
-    return null
-  }
-
-  return {
-    selectedScreen,
-    selectedScreenData: {
-      projectId,
-      promptCollectionId,
-      contentOwnerId,
-      openPromptId
-    }
   }
 }
 

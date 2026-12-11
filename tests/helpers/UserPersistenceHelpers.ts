@@ -1,60 +1,9 @@
 import type { ElectronApplication } from 'playwright'
 import type { EventEmitter } from 'node:events'
+import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
+import { createCollectionViewState, type CollectionViewState } from '@shared/domain/ui-state/TabSession'
 import { createTestRequestId } from './TestRequestId'
 import { createDeterministicId } from '../fixtures/FixtureIds'
-
-/** Seed values for one collection or category view-state entry. */
-export type LibraryPromptCollectionUiStateSeedEntry = {
-  contentOwnerId: string
-  selectedEntryId: string
-  treeIsExpanded?: boolean
-  contentSectionIsExpanded?: boolean
-  /** Saved collection viewport offsets seeded for startup restoration tests. */
-  scrollTopByMode?: Partial<Record<'active' | 'backlog' | 'completed' | 'archived', number>>
-  /** Collection mode selected before startup. */
-  selectedMode?: 'active' | 'backlog' | 'completed' | 'archived'
-  /** Collection-specific optional sections visible before startup. */
-  shownFinalStatusGroups?: Partial<Record<'completed' | 'archived', boolean>>
-}
-
-/** Seed values for one library-scoped accordion instance. */
-export type AccordionUiStateSeedEntry = {
-  persistenceId: string
-  sections: Array<{
-    id: string
-    isExpanded: boolean
-    configuredExpandedHeightPx: number
-  }>
-}
-
-/** Persisted library state read directly from the test SQLite database. */
-export type LibraryUiStateSnapshot = {
-  libraryId: string
-  selectedScreen:
-    | 'home'
-    | 'settings'
-    | 'mockups'
-    | 'test-screen'
-    | 'project'
-  selectedScreenData:
-    | null
-    | { mockupId: string | null }
-    | {
-        promptCollectionId: string | null
-        /** collection or category owner containing the selected row. */
-        contentOwnerId?: string | null
-        /** Prompt shown in the single-prompt editor. */
-        openPromptId: string | null
-      }
-  lastCollectionId: string | null
-  promptCollectionViewEntries: Array<{
-    contentOwnerId: string
-    selectedEntryId: string
-    treeIsExpanded: boolean
-    contentSectionIsExpanded: boolean
-  }>
-  accordionViewEntries: AccordionUiStateSeedEntry[]
-}
 
 export const toSqlText = (value: string): string => {
   return `'${value.replace(/'/g, "''")}'`
@@ -93,20 +42,6 @@ export const runSqlStatement = async (electronApp: ElectronApplication, sql: str
   if (!result.success) {
     throw new Error(result.error ?? 'SQL query failed')
   }
-}
-
-/** Runs production startup migrations on the seeded in-memory SQLite database. */
-export const migrateSqliteDatabase = async (electronApp: ElectronApplication): Promise<void> => {
-  /** Correlation ID isolates this migration request from other test events. */
-  const requestId = createTestRequestId('migrate-database')
-  /** Main-process response reports migration failures to the test immediately. */
-  const result = await electronApp.evaluate(async ({ app }, id) => {
-    return await new Promise<{ success: boolean; error?: string }>((resolve) => {
-      ;(app as EventEmitter).once(`test-migrate-database-ready:${id}`, resolve)
-      app.emit('test-migrate-database', { requestId: id })
-    })
-  }, requestId)
-  if (!result.success) throw new Error(result.error)
 }
 
 /** Seeds a JSON state record directly, independently of the production adapters. */
@@ -159,8 +94,6 @@ export const seedUserPersistence = async (
     appSidebarWidthPx?: number
     settingsCollapsedSectionIds?: string[]
     settingsScrollTopPx?: number
-    /** Open work tabs in display order. */
-    workTabs?: Array<{ id: string; title: string; screen: string }>
     /** Selected work tab or title bar screen. */
     selectedTabId?: string | null
   }
@@ -170,9 +103,15 @@ export const seedUserPersistence = async (
     appSidebarWidthPx: data.appSidebarWidthPx ?? 275,
     settingsCollapsedSectionIds: data.settingsCollapsedSectionIds ?? [],
     settingsScrollTopPx: data.settingsScrollTopPx ?? 0,
-    workTabs: data.workTabs ?? [],
     selectedTabId: data.selectedTabId ?? null
   }, 'machine-specific')
+}
+
+/** Marks Welcome as shown while keeping other user preferences, including in a fresh profile without the row. */
+export const markWelcomeShown = async (electronApp: ElectronApplication): Promise<void> => {
+  await runSqlStatement(electronApp, `INSERT INTO library_state (library_id, state_type, entity_id, storage_scope, data_json)
+    VALUES (NULL, 'application-user', NULL, 'user-specific', '{"hasShownWelcome":true}')
+    ON CONFLICT DO UPDATE SET data_json = json_set(data_json, '$.hasShownWelcome', json('true'))`)
 }
 
 /** Seeds machine-local window geometry and display modes. */
@@ -183,62 +122,49 @@ export const seedWindowPersistence = async (
   await seedLibraryState(electronApp, null, 'window', null, data, 'machine-specific')
 }
 
-/** Seeds both halves of collection view state. */
-export const seedCollectionUiState = async (electronApp: ElectronApplication, libraryId: string, entry: LibraryPromptCollectionUiStateSeedEntry): Promise<void> => {
-  await seedLibraryState(electronApp, libraryId, 'collection-user', entry.contentOwnerId, {
-    selectedEntryId: entry.selectedEntryId,
-    treeIsExpanded: entry.treeIsExpanded ?? true,
-    contentSectionIsExpanded: entry.contentSectionIsExpanded ?? true,
-    selectedMode: entry.selectedMode ?? 'active',
-    shownFinalStatusGroups: entry.shownFinalStatusGroups ?? {}
-  })
-  await seedLibraryState(electronApp, libraryId, 'collection-machine', entry.contentOwnerId, {
-    scrollTopByMode: entry.scrollTopByMode ?? {}
-  }, 'machine-specific')
+/** Collection location accepted by the tab-session seeder, with its status mode written as the stored string. */
+type SeededCollectionView = Omit<CollectionViewState, 'selectedMode'> & { selectedMode: `${PromptStatusFolderId}` }
+
+/** Splits a seeded collection location into the portable and machine-local halves stored by a tab session. */
+const splitSeededView = (view: SeededCollectionView) => {
+  /** Pixel geometry and editor state belong to the machine-local half. */
+  const { scrollTopByMode, treeScrollTopByMode, editorViewStates, accordionSections, ...choices } = view
+  return {
+    user: { ...choices, accordionSections: accordionSections.map(({ id, isExpanded }) => ({ id, isExpanded })) },
+    machine: { scrollTopByMode, treeScrollTopByMode, editorViewStates,
+      heights: Object.fromEntries(accordionSections.map((section) => [section.id, section.configuredExpandedHeightPx])) }
+  }
 }
 
-/** Seeds library navigation and independently classified collection and accordion records. */
-export const seedLibraryUiState = async (
+/** Seeds both storage scopes of a saved tab session before the library opens. */
+export const seedTabSession = async (
   electronApp: ElectronApplication,
-  data: {
-    libraryId: string
-    selectedScreen:
-      | 'home'
-      | 'settings'
-      | 'mockups'
-      | 'test-screen'
-      | 'project'
-    selectedScreenData:
-      | null
-      | { mockupId: string | null }
-      | {
-          promptCollectionId: string | null
-          /** collection or category owner containing the selected row. */
-          contentOwnerId?: string | null
-          /** Prompt shown in the single-prompt editor. */
-          openPromptId?: string | null
-        }
-    lastCollectionId?: string | null
-    promptCollectionViewEntries: LibraryPromptCollectionUiStateSeedEntry[]
-    accordionViewEntries?: AccordionUiStateSeedEntry[]
+  libraryId: string,
+  session: {
+    /** Last-closed location of each collection; omitted fields use new-location defaults owned by the collection. */
+    collections: Record<string, Partial<SeededCollectionView>>
+    /** Listed collection shown by the only open tab, which starts selected. */
+    tabCollectionId?: string
+    /** Fixed screen selected when no tab is open. */
+    selectedTabId?: string
   }
 ): Promise<void> => {
-  await seedLibraryState(electronApp, data.libraryId, 'library-navigation', null, {
-    selectedScreen: data.selectedScreen,
-    selectedScreenData: data.selectedScreenData,
-    lastCollectionId: data.lastCollectionId ?? null
+  /** Complete location of each listed collection. */
+  const views = Object.fromEntries(Object.entries(session.collections).map(([id, view]) =>
+    [id, splitSeededView({ ...createCollectionViewState(), contentOwnerId: id, ...view })]))
+  /** Stable identity of the optional collection tab. */
+  const tabId = `tab-${session.tabCollectionId}`
+  /** The open tab starts from a copy of its collection's last-closed location. */
+  const tab = session.tabCollectionId ? views[session.tabCollectionId] : undefined
+  await seedLibraryState(electronApp, libraryId, 'tab-session-user', null, {
+    selectedTabId: tab ? tabId : session.selectedTabId ?? 'home',
+    tabs: tab ? [{ id: tabId, collectionId: session.tabCollectionId, openPromptId: null, lastAccessed: 0, search: '', view: tab.user }] : [],
+    lastClosedCollections: Object.fromEntries(Object.entries(views).map(([id, view]) => [id, view.user]))
   })
-  await runSqlStatement(electronApp, `DELETE FROM library_state WHERE library_id = ${toSqlText(data.libraryId)}
-    AND state_type IN ('collection-user', 'collection-machine', 'accordion-user', 'accordion-machine')`)
-  for (const entry of data.promptCollectionViewEntries) await seedCollectionUiState(electronApp, data.libraryId, entry)
-  for (const entry of data.accordionViewEntries ?? []) {
-    await seedLibraryState(electronApp, data.libraryId, 'accordion-user', entry.persistenceId, {
-      sections: entry.sections.map(({ id, isExpanded }) => ({ id, isExpanded }))
-    })
-    await seedLibraryState(electronApp, data.libraryId, 'accordion-machine', entry.persistenceId, {
-      heights: Object.fromEntries(entry.sections.map((section) => [section.id, section.configuredExpandedHeightPx]))
-    }, 'machine-specific')
-  }
+  await seedLibraryState(electronApp, libraryId, 'tab-session-machine', null, {
+    tabs: tab ? { [tabId]: { scrollTop: 0, view: tab.machine, singlePromptEditorViewStates: {} } } : {},
+    lastClosedCollections: Object.fromEntries(Object.entries(views).map(([id, view]) => [id, view.machine]))
+  }, 'machine-specific')
 }
 
 /** Reassembles the two renderer records for existing UI assertions. */
@@ -262,35 +188,7 @@ export const readUserPersistence = async (electronApp: ElectronApplication): Pro
   }
 }
 
-/** Reassembles persisted library state independently of the application adapters. */
-export const readLibraryUiState = async (electronApp: ElectronApplication, libraryId: string): Promise<LibraryUiStateSnapshot> => {
-  /** All rows are inspected together to avoid mixing snapshots during autosave. */
-  const result = await runSqlQuery(electronApp, `SELECT state_type, entity_id, data_json FROM library_state WHERE library_id = ${toSqlText(libraryId)}`)
-  if (!result.success) throw new Error(result.error)
-  /** Parsed records used to join accordion heights by their section IDs. */
-  const rows = (result.rows ?? []).map((row) => ({ type: row.state_type, id: String(row.entity_id), data: JSON.parse(String(row.data_json)) }))
-  /** Library navigation can be absent before the first screen selection. */
-  const navigation = rows.find((row) => row.type === 'library-navigation')?.data
-  return {
-    libraryId,
-    selectedScreen: navigation?.selectedScreen ?? 'home',
-    selectedScreenData: navigation?.selectedScreenData ?? null,
-    lastCollectionId: navigation?.lastCollectionId ?? Object.values(navigation?.lastCollectionIdByProject ?? {})[0] as string | null ?? null,
-    promptCollectionViewEntries: rows.filter((row) => row.type === 'collection-user').map((row) => ({
-      contentOwnerId: row.id, selectedEntryId: row.data.selectedEntryId,
-      treeIsExpanded: row.data.treeIsExpanded, contentSectionIsExpanded: row.data.contentSectionIsExpanded
-    })),
-    accordionViewEntries: rows.filter((row) => row.type === 'accordion-user').map((row) => ({
-      persistenceId: row.id,
-      sections: row.data.sections.map((section: { id: string; isExpanded: boolean }) => ({
-        ...section,
-        configuredExpandedHeightPx: rows.find((machine) => machine.type === 'accordion-machine' && machine.id === row.id)?.data.heights[section.id] ?? 1
-      }))
-    }))
-  }
-}
-
-/** Reads the new session's actual SQLite payloads without calling the production adapter. */
+/** Reads the session's actual SQLite payloads without calling the production adapter. */
 export const readTabSession = async (electronApp: ElectronApplication, libraryId: string) => {
   /** Both storage scopes are fetched together so an autosave cannot split the observation. */
   const result = await runSqlQuery(electronApp, `SELECT state_type, data_json FROM library_state WHERE library_id = ${toSqlText(libraryId)} AND state_type IN ('tab-session-user', 'tab-session-machine')`)

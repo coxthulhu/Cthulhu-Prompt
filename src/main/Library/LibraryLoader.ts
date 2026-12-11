@@ -29,7 +29,7 @@ type LibraryLoadPayload = Omit<
 >
 
 const buildLibraryLoadPayloadFromData = async (
-  library: Library, requestedPath: string, repairOrder: boolean, commit: MainDomainCommit
+  library: Library, repairOrder: boolean, commit: MainDomainCommit
 ): Promise<LibraryLoadPayload> => {
   const libraryId = library.id
   const promptCollections: LibraryLoadPayload['promptCollections'] = []
@@ -105,9 +105,9 @@ const buildLibraryLoadPayloadFromData = async (
     }
   }
 
-  /** New, imported or repaired tab session, or null when the saved one is current. */
-  const session = prepareLibraryTabSession(requestedPath, {
-    libraryId, projects: library.projects,
+  /** New or repaired tab session, or null when the saved one is current. */
+  const session = prepareLibraryTabSession({
+    libraryId,
     collections: promptCollections.map((entry) => entry.data),
     noteIds: notes.map((note) => note.id)
   })
@@ -148,7 +148,7 @@ export const loadLibraryByPath = (libraryPath: string): Promise<LoadLibraryByPat
     // A direct reload starts a fresh revision history from the file just attached.
     if (repairOrder) data.library.committedStore.remove(id)
     else data.library.committedStore.setFromDisk(id, library, {})
-    const payload = await buildLibraryLoadPayloadFromData(library, libraryPath, repairOrder, commit)
+    const payload = await buildLibraryLoadPayloadFromData(library, repairOrder, commit)
     return { success: true, ...payload }
   } catch (error) {
     detachLibrary()

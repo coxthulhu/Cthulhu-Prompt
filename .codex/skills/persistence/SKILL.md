@@ -1,6 +1,6 @@
 ---
 name: persistence
-description: Choose storage and domain mutation boundaries for Cthulhu Prompt content and preferences, including library lifecycle, legacy imports, and native window state.
+description: Choose storage and domain mutation boundaries for Cthulhu Prompt content and preferences, including library lifecycle, schema versions, and native window state.
 ---
 
 # Persistence
@@ -32,8 +32,8 @@ description: Choose storage and domain mutation boundaries for Cthulhu Prompt co
 Use domain mutations for application content and preferences. Renderer edits use the [shared domain mutation workflow](../tanstack-db/mutations/SKILL.md). Main-originated edits use `runMainDomainMutation`. When a file operation already holds the queue through `withMainDomainMutation`, use its supplied `commit`, which commits each dataset once. Plan every change to the live stores as one commit. Records that must stay out of the live stores, such as a library that is not open, commit to a scratch dataset from `createScratchDataset`. Keep storage queries read-only and apply writes through the entity adapters inside the framework's SQLite transaction.
 
 - **Create and first launch.** Seed the portable library identity, projects, membership and starter content through a scratch dataset that writes the temporary attached database. Publish the file after that commit. Save private project and collection order and starter tabs through a second scratch dataset. Remove the published file if private initialization fails. First launch then remembers the new library's path in its own mutation.
-- **Open and import.** Hydrate the attached file. Repair only stale or missing order and remove orphan order rows for that library. Initialize or repair tabs, prune attached-note preferences, and record the open time and remembered path through mutations. Convert legacy navigation and editor state in memory. Commit both session storage scopes and retire their sources together so a failed import can retry.
+- **Open.** Hydrate the attached file. Repair only stale or missing order and remove orphan order rows for that library. Initialize or repair tabs, prune attached-note preferences, and record the open time and remembered path through mutations.
 - **Rename and close.** Hold the main queue across the Windows file move and the mutation for the library name, path and startup preference. Restore the previous file on failure. On library close, flush pending edits before clearing caches and detaching.
 - **Window shutdown.** After renderer autosaves settle, await the native geometry and display-mode mutation before permitting confirmed close or handing off to the installer.
 
-Direct writes also occur during schema initialization and versioned upgrades (`SqliteDataAccess.ts`, `LibraryStateMigration.ts`, `LibraryDirectory.ts`, and `LibraryDatabase.ts`). File publication, removal and Windows rename belong to `LibraryDatabase.ts` and `Library/renameLibrary.ts`. Diagnostic logs, updater downloads and installer handoff, and Playwright profile setup, fixture publication and test SQL have dedicated operational entry points.
+Direct writes also occur during schema initialization (`SqliteDataAccess.ts` and `LibraryDatabase.ts`). Both the profile database and library files are at schema version 1 and reject any other version; a future schema change adds its upgrade step and raises the version. File publication, removal and Windows rename belong to `LibraryDatabase.ts` and `Library/renameLibrary.ts`. Diagnostic logs, updater downloads and installer handoff, and Playwright profile setup, fixture publication and test SQL have dedicated operational entry points.

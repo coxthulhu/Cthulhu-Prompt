@@ -1,7 +1,7 @@
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
 import { clickPromptCollectionItem } from '../helpers/PromptCollectionHelpers'
-import { readTabSession, readCollectionView, seedUserPersistence, seedLibraryUiState } from '../helpers/UserPersistenceHelpers'
+import { readTabSession, readCollectionView, seedUserPersistence, seedTabSession } from '../helpers/UserPersistenceHelpers'
 
 /** Real sidebar and startup coverage for collection-specific status navigation. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -26,28 +26,20 @@ const startLibrary = async (
     })), { settings: { libraryId: LIBRARY_ID } })
   })
   await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(LIBRARY_PATH)).path })
-  await seedLibraryUiState(electronApp, {
-    libraryId: LIBRARY_ID,
-    selectedScreen: 'project',
-    selectedScreenData: { promptCollectionId: 'Alpha' },
-    promptCollectionViewEntries: [
-      {
-        contentOwnerId: 'Alpha', selectedEntryId: 'collection-header', selectedMode,
-        shownFinalStatusGroups: {
-          completed: selectedMode === 'completed', archived: selectedMode === 'archived'
-        }
+  /** Every collection remembers the same collapsed status sections. */
+  const accordionSections = ['active', 'backlog', 'completed', 'archived'].map((id) => ({
+    id, isExpanded: false, configuredExpandedHeightPx: id === 'active' ? 400 : 200
+  }))
+  await seedTabSession(electronApp, LIBRARY_ID, {
+    collections: {
+      Alpha: {
+        selectedMode, accordionSections,
+        shownFinalStatusGroups: { completed: selectedMode === 'completed', archived: selectedMode === 'archived' }
       },
-      {
-        contentOwnerId: 'Rulesets', selectedEntryId: 'collection-header', selectedMode: 'active',
-        shownFinalStatusGroups: {}
-      }
-    ],
-    accordionViewEntries: [{
-      persistenceId: 'sidebar-prompt-statuses',
-      sections: ['active', 'backlog', 'completed', 'archived'].map((id) => ({
-        id, isExpanded: false, configuredExpandedHeightPx: id === 'active' ? 400 : 200
-      }))
-    }]
+      Beta: { accordionSections },
+      Rulesets: { accordionSections }
+    },
+    tabCollectionId: 'Alpha'
   })
   return testSetup.setupAndStart({ library: { scenario: 'none' } })
 }

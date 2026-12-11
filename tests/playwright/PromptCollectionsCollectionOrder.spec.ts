@@ -142,7 +142,7 @@ describe('Prompt Collection Order', () => {
   })
 
   test('rolls back the SQLite order and collection creation when the collection-order write fails', async ({ electronApp, testSetup }) => {
-    /** The favorites write follows the order write, so the order must roll back when it fails. */
+    /** A failed order write must roll back the collection creation that shares its transaction. */
     const libraryPath = '/libraries/sqlite-order-rollback'
     testSetup.setLibraryFixtures(createCombinedCollectionLibrary(libraryPath))
     testSetup.selectLibraryFixture(libraryPath)
