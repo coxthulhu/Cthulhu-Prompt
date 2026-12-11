@@ -3,12 +3,12 @@ import { attachedNoteUiStateCollection, getAttachedNoteVisible } from '@renderer
 import { createAttachedNoteUiStateKey } from '@shared/domain/ui-state/AttachedNoteUiState'
 import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { loadPromptCollectionInitial } from '@renderer/data/Queries/PromptCollectionQuery'
 import { setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
 import { deletePrompt, renamePrompt } from '@renderer/data/Mutations/PromptMutations'
-import { deletePromptRuleset, renamePromptRuleset } from '@renderer/data/Mutations/PromptRulesetMutations'
+import { deletePromptWorkflow, renamePromptWorkflow } from '@renderer/data/Mutations/PromptWorkflowMutations'
 import { deletePromptCollection } from '@renderer/data/Mutations/LibraryMutations'
 import { renamePromptCollection } from '@renderer/data/Mutations/PromptCollectionMutations'
 import { deleteCategory } from '@renderer/data/Mutations/CategoryMutations'
@@ -41,17 +41,17 @@ export const playwrightNoteControls = {
   getFinalizedEntries: (collectionId: string, folder: PromptStatusFolderId) =>
     getFinalizedEntries(promptCollectionsCollection.get(collectionId)!, folder, ({ kind, id }) => {
       if (kind === 'prompt') return promptsCollection.get(id)
-      if (kind === 'ruleset') return promptRulesetsCollection.get(id)
+      if (kind === 'workflow') return promptWorkflowsCollection.get(id)
       /** Only standalone notes have status metadata. */
       const note = notesCollection.get(id)
       return note?.kind === 'standalone' ? note : undefined
     }),
   /** Reads owner metadata to assert timestamp and relationship isolation. */
-  getOwner: (kind: 'prompt' | 'ruleset', id: string) =>
-    (kind === 'prompt' ? promptsCollection : promptRulesetsCollection).get(id),
+  getOwner: (kind: 'prompt' | 'workflow', id: string) =>
+    (kind === 'prompt' ? promptsCollection : promptWorkflowsCollection).get(id),
   /** Deletes through existing renderer wrappers, including attached-note cleanup. */
-  deleteOwner: (kind: 'prompt' | 'ruleset', collectionId: string, id: string) =>
-    (kind === 'prompt' ? deletePrompt : deletePromptRuleset)(collectionId, id),
-  renameOwner: (kind: 'prompt' | 'ruleset', id: string, title: string) =>
-    (kind === 'prompt' ? renamePrompt : renamePromptRuleset)(id, title)
+  deleteOwner: (kind: 'prompt' | 'workflow', collectionId: string, id: string) =>
+    (kind === 'prompt' ? deletePrompt : deletePromptWorkflow)(collectionId, id),
+  renameOwner: (kind: 'prompt' | 'workflow', id: string, title: string) =>
+    (kind === 'prompt' ? renamePrompt : renamePromptWorkflow)(id, title)
 }

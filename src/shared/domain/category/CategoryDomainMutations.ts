@@ -315,9 +315,9 @@ const collectCategoryDeletionTargets = (
       addUniqueTarget(targets, { entityType: 'prompt', id: prompt.id })
     }
   }
-  for (const promptRuleset of state.getAll('promptRuleset')) {
-    if (promptRuleset.category === categoryId) {
-      addUniqueTarget(targets, { entityType: 'promptRuleset', id: promptRuleset.id })
+  for (const promptWorkflow of state.getAll('promptWorkflow')) {
+    if (promptWorkflow.category === categoryId) {
+      addUniqueTarget(targets, { entityType: 'promptWorkflow', id: promptWorkflow.id })
     }
   }
   for (const note of state.getAll('note')) {
@@ -498,17 +498,17 @@ export const planSaveCategoriesDomainMutation: DomainPlanner<
       }
     })
   }
-  for (const promptRuleset of state.getAll('promptRuleset')) {
+  for (const promptWorkflow of state.getAll('promptWorkflow')) {
     if (
-      !promptRuleset.category ||
-      !deletedCategoryIds.includes(promptRuleset.category)
+      !promptWorkflow.category ||
+      !deletedCategoryIds.includes(promptWorkflow.category)
     ) {
       continue
     }
     changes.push({
       type: 'update',
-      entityType: 'promptRuleset',
-      id: promptRuleset.id,
+      entityType: 'promptWorkflow',
+      id: promptWorkflow.id,
       recipe: (draft) => {
         delete draft.category
         draft.modifiedAt = command.modifiedAt
@@ -614,10 +614,10 @@ export const planDeleteCategoryDomainMutation: DomainPlanner<
         }
       })
     }
-    if (target.entityType === 'promptRuleset') {
+    if (target.entityType === 'promptWorkflow') {
       changes.push({
         type: 'update',
-        entityType: 'promptRuleset',
+        entityType: 'promptWorkflow',
         id: target.id,
         recipe: (draft) => {
           delete draft.category
@@ -696,7 +696,7 @@ export const planMoveCategoryDomainMutation: DomainPlanner<MoveCategoryDomainCom
   ]
   if (!promptCollection) return createConflict('Category move conflict', targets)
 
-  /** Category order selected by the ruleset collection or prompt status-folder identity. */
+  /** Category order selected by the workflow collection or prompt status-folder identity. */
   const currentCategoryOrder =
     promptCollection.kind !== 'prompt'
       ? command.statusFolderId === null

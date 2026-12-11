@@ -16,11 +16,11 @@ import {
   buildNoteSnapshot,
   buildCategorySnapshot,
   buildPromptCollectionSnapshot,
-  buildPromptRulesetSnapshot,
+  buildPromptWorkflowSnapshot,
   buildLibrarySnapshot,
   getLoadedCategoryEntries,
   getLoadedPromptEntries,
-  getLoadedPromptRulesetEntries
+  getLoadedPromptWorkflowEntries
 } from '../Data/DataSnapshotHelpers'
 
 type LibraryLoadPayload = Omit<
@@ -37,7 +37,7 @@ const buildLibraryLoadPayloadFromData = async (
   const prompts: LibraryLoadPayload['prompts'] = []
   /** Full note records are available before any editor mounts. */
   const notes: LibraryLoadPayload['notes'] = []
-  const promptRulesets: LibraryLoadPayload['promptRulesets'] = []
+  const promptWorkflows: LibraryLoadPayload['promptWorkflows'] = []
   /** Every collection ID traversed while building the library payload, in project order. */
   const loadedPromptCollectionIds = getLibraryCollectionEntries(library).map((entry) => entry.id)
 
@@ -65,11 +65,11 @@ const buildLibraryLoadPayloadFromData = async (
       categories.push(buildCategorySnapshot(categoryEntry))
     }
 
-    if (promptCollectionSnapshot.data.kind === 'ruleset') {
-      /** Ruleset IDs in their category-view order. */
-      const rulesetIds = getMarkdownContentIds(promptCollectionSnapshot.data, 'ruleset')
-      for (const rulesetEntry of getLoadedPromptRulesetEntries(rulesetIds)) {
-        promptRulesets.push(buildPromptRulesetSnapshot(rulesetEntry))
+    if (promptCollectionSnapshot.data.kind === 'workflow') {
+      /** Workflow IDs in their category-view order. */
+      const workflowIds = getMarkdownContentIds(promptCollectionSnapshot.data, 'workflow')
+      for (const workflowEntry of getLoadedPromptWorkflowEntries(workflowIds)) {
+        promptWorkflows.push(buildPromptWorkflowSnapshot(workflowEntry))
       }
       continue
     }
@@ -90,8 +90,8 @@ const buildLibraryLoadPayloadFromData = async (
           ...(promptEntry.committed.category !== undefined
             ? { category: promptEntry.committed.category }
             : {}),
-          ...(promptEntry.committed.rulesets !== undefined
-            ? { rulesets: promptEntry.committed.rulesets }
+          ...(promptEntry.committed.workflows !== undefined
+            ? { workflows: promptEntry.committed.workflows }
             : {}),
           status: promptEntry.committed.status,
           ...(isFinalPromptStatus(promptEntry.committed.status) &&
@@ -128,7 +128,7 @@ const buildLibraryLoadPayloadFromData = async (
     notes,
     attachedNoteUiStates: await loadAttachedNoteUiStates(libraryId, [...attachedNoteIds]),
     prompts,
-    promptRulesets
+    promptWorkflows
   }
 }
 

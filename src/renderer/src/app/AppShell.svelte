@@ -108,7 +108,7 @@
     get showLineNumbers() {
       return systemSettingsQuery.data.showLineNumbers
     },
-    /** Exposes the current creation focus preference to prompt and ruleset editors. */
+    /** Exposes the current creation focus preference to prompt and workflow editors. */
     get newPromptFocus() {
       return systemSettingsQuery.data.newPromptFocus
     },
@@ -146,11 +146,11 @@
   const liveCollections = createLiveCollections()
   const libraryQuery = liveCollections.libraries
   const promptCollectionQuery = liveCollections.promptCollections
-  /** Prompts and rulesets whose titles name work tabs with a prompt open. */
+  /** Prompts and workflows whose titles name work tabs with a prompt open. */
   const promptQuery = liveCollections.prompts
   /** Loaded note identities preserve valid attached-editor locations during deletion cleanup. */
   const noteQuery = liveCollections.notes
-  const promptRulesetQuery = liveCollections.promptRulesets
+  const promptWorkflowQuery = liveCollections.promptWorkflows
 
   setLiveCollectionsContext(liveCollections)
   setSystemSettingsContext(systemSettings)
@@ -186,9 +186,9 @@
     /** Collection the tab shows, absent on its New Tab screen. */
     const collection = selectedLibraryPromptCollections.find((candidate) => candidate.id === tab.mode.collectionId)
     if (!collection) return toNewTab(tab.id)
-    /** Prompt, ruleset, or standalone note open in the tab's single-prompt editor, if any. */
+    /** Prompt, workflow, or standalone note open in the tab's single-prompt editor, if any. */
     const openPrompt = tab.mode.openPromptId
-      ? [...promptQuery.data, ...promptRulesetQuery.data, ...noteQuery.data.filter((note): note is StandaloneNote => note.kind === 'standalone')]
+      ? [...promptQuery.data, ...promptWorkflowQuery.data, ...noteQuery.data.filter((note): note is StandaloneNote => note.kind === 'standalone')]
           .find((content) => content.id === tab.mode.openPromptId)
       : undefined
     return {

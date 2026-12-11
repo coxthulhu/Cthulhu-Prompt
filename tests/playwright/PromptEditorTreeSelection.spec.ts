@@ -2,29 +2,29 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { focusMonacoEditor, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { stubClipboard } from '../helpers/ClipboardHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 
 /** Real Electron coverage of temporary editor-driven sidebar selection. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Isolated library used by both prompt and ruleset variants. */
+/** Isolated library used by both prompt and workflow variants. */
 const LIBRARY_PATH = '/libraries/editor-tree-selection'
 
 /** Builds enough short editors to scroll the sidebar independently of the main viewport. */
-const createSelectionLibrary = (kind: 'prompt' | 'ruleset', categorized = false) => {
+const createSelectionLibrary = (kind: 'prompt' | 'workflow', categorized = false) => {
   /** Stable content identities allow the same assertions for both content kinds. */
   const entries = Array.from({ length: categorized ? 3 : 35 }, (_, index) => ({
     id: `entry-${index}`, title: `Entry ${index}`, text: `Body ${index}.`
   }))
-  if (kind === 'ruleset') {
-    return createLibraryWithRulesetCollections(LIBRARY_PATH, [{
+  if (kind === 'workflow') {
+    return createLibraryWithWorkflowCollections(LIBRARY_PATH, [{
       folderName: 'Content', displayName: 'Content', collectionId: 'content',
-      rulesets: entries.filter((_, index) => !categorized || index === 0).map((entry) => ({
-        id: entry.id, title: entry.title, rulesetText: entry.text
+      workflows: entries.filter((_, index) => !categorized || index === 0).map((entry) => ({
+        id: entry.id, title: entry.title, workflowText: entry.text
       })),
       categories: categorized ? [{
         categoryName: 'Category', displayName: 'Category', categoryId: 'category',
-        rulesets: entries.slice(1).map((entry) => ({
-          id: entry.id, title: entry.title, rulesetText: entry.text
+        workflows: entries.slice(1).map((entry) => ({
+          id: entry.id, title: entry.title, workflowText: entry.text
         }))
       }] : []
     }])
@@ -33,7 +33,7 @@ const createSelectionLibrary = (kind: 'prompt' | 'ruleset', categorized = false)
   const structure = createLibraryWithCollections(LIBRARY_PATH, [{
     folderName: 'Content', displayName: 'Content', promptCollectionId: 'content',
     prompts: entries.map((entry, index) => ({
-      id: entry.id, title: entry.title, promptText: entry.text, rulesets: [],
+      id: entry.id, title: entry.title, promptText: entry.text, workflows: [],
       ...(categorized && index > 0 ? { category: 'category' } : {})
     }))
   }])
@@ -47,7 +47,7 @@ const createSelectionLibrary = (kind: 'prompt' | 'ruleset', categorized = false)
 
 describe('Editor-driven prompt tree selection', () => {
   // Both wrappers must share edit, activation, and scroll-release behavior.
-  for (const kind of ['prompt', 'ruleset'] as const) {
+  for (const kind of ['prompt', 'workflow'] as const) {
     test(`${kind} edits and toolbar activation hold selection until main scrolling or tree navigation`, async ({ testSetup }) => {
       testSetup.setLibraryFixtures(createSelectionLibrary(kind))
       testSetup.selectLibraryFixture(LIBRARY_PATH)
@@ -57,7 +57,7 @@ describe('Editor-driven prompt tree selection', () => {
       await testHelpers.navigateToPromptCollections('Content')
       await stubClipboard(mainWindow)
       /** Sidebar namespace distinguishes the two content kinds. */
-      const group = kind === 'ruleset' ? 'ruleset' : 'active'
+      const group = kind === 'workflow' ? 'workflow' : 'active'
       /** Initial overview selection belongs to the first editor. */
       const firstTreeRow = mainWindow.getByTestId(`prompt-tree-${group}-prompt-entry-0`)
       /** Second editor must take selection only after an actual interaction. */
@@ -109,7 +109,7 @@ describe('Editor-driven prompt tree selection', () => {
         await editor.getByTestId('prompt-previous-status-button').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
         await firstTreeRow.click()
-        await editor.getByTestId('prompt-ruleset-button').click()
+        await editor.getByTestId('prompt-workflow-button').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
         await expect(mainWindow.getByRole('dialog')).toBeVisible()
         await mainWindow.keyboard.press('Escape')
@@ -119,13 +119,13 @@ describe('Editor-driven prompt tree selection', () => {
       await editor.getByTestId('prompt-copy-button').click()
       await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
 
-      if (kind === 'ruleset') {
+      if (kind === 'workflow') {
         await firstTreeRow.click()
-        await editor.getByTestId('prompt-ruleset-parameter-prompt-text').click()
+        await editor.getByTestId('prompt-workflow-parameter-prompt-text').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
         // A configured parameter only focuses Monaco, but activating its button still selects.
         await firstTreeRow.click()
-        await editor.getByTestId('prompt-ruleset-parameter-prompt-text').click()
+        await editor.getByTestId('prompt-workflow-parameter-prompt-text').click()
         await expect(secondTreeRow).toHaveAttribute('aria-current', 'true')
       }
     })
@@ -138,7 +138,7 @@ describe('Editor-driven prompt tree selection', () => {
       await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Content kind determines the sidebar test IDs. */
-      const group = kind === 'ruleset' ? 'ruleset' : 'active'
+      const group = kind === 'workflow' ? 'workflow' : 'active'
       /** Collapsing the sidebar must leave the main editors available. */
       const category = mainWindow.getByTestId(`prompt-tree-${group}-category-toggle-button-Category`)
       /** Editor under the collapsed category whose edits must retain the collapsed state. */
@@ -172,11 +172,11 @@ describe('Editor-driven prompt tree selection', () => {
     test(`${kind} internal Monaco scrolling retains the edited selection`, async ({ testSetup }) => {
       /** Long second body ensures that the editor has its own scrollbar. */
       const body = Array.from({ length: 100 }, (_, index) => `Line ${index}`).join('\n')
-      testSetup.setLibraryFixtures(kind === 'ruleset'
-        ? createLibraryWithRulesetCollections(LIBRARY_PATH, [{
-            folderName: 'Content', displayName: 'Content', collectionId: 'content', rulesets: [
-              { id: 'first', title: 'First', rulesetText: 'Short.' },
-              { id: 'second', title: 'Second', rulesetText: body }
+      testSetup.setLibraryFixtures(kind === 'workflow'
+        ? createLibraryWithWorkflowCollections(LIBRARY_PATH, [{
+            folderName: 'Content', displayName: 'Content', collectionId: 'content', workflows: [
+              { id: 'first', title: 'First', workflowText: 'Short.' },
+              { id: 'second', title: 'Second', workflowText: body }
             ]
           }])
         : createLibraryWithCollections(LIBRARY_PATH, [{
@@ -191,7 +191,7 @@ describe('Editor-driven prompt tree selection', () => {
       await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Sidebar namespace for the long editor's selected row. */
-      const group = kind === 'ruleset' ? 'ruleset' : 'active'
+      const group = kind === 'workflow' ? 'workflow' : 'active'
       await focusMonacoEditor(mainWindow, promptEditorSelector('second'))
       await mainWindow.getByTestId('prompt-editor-second').getByTestId('prompt-title').fill('Edited')
       await focusMonacoEditor(mainWindow, promptEditorSelector('second'))

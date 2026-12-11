@@ -1,25 +1,25 @@
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { clickPromptCollectionItem } from '../helpers/PromptCollectionHelpers'
 import { readTabSession, readCollectionView, seedUserPersistence, seedTabSession } from '../helpers/UserPersistenceHelpers'
 
 /** Real sidebar and startup coverage for collection-specific status navigation. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Stable fixture path shared by the task and ruleset activities. */
+/** Stable fixture path shared by the task and workflow activities. */
 const LIBRARY_PATH = '/libraries/status-navigation'
 /** Stable identity for direct SQLite persistence assertions. */
 const LIBRARY_ID = 'status-navigation-library'
 /** Status modes exercised by the task-collection sidebar. */
 type Mode = 'active' | 'backlog' | 'completed' | 'archived'
 
-/** Starts two task collections and one ruleset collection with deliberately collapsed accordion sections. */
+/** Starts two task collections and one workflow collection with deliberately collapsed accordion sections. */
 const startLibrary = async (
   { electronApp, testSetup }: Pick<PlaywrightTestFixtures, 'electronApp' | 'testSetup'>,
   selectedMode: Mode = 'active'
 ) => {
   testSetup.setLibraryFixtures({
-    ...createLibraryWithRulesetCollections(LIBRARY_PATH, [{
-      folderName: 'Rulesets', displayName: 'Rulesets', collectionId: 'Rulesets'
+    ...createLibraryWithWorkflowCollections(LIBRARY_PATH, [{
+      folderName: 'Workflows', displayName: 'Workflows', collectionId: 'Workflows'
     }]),
     ...createLibraryWithCollections(LIBRARY_PATH, ['Alpha', 'Beta'].map((id) => ({
       folderName: id, displayName: id, promptCollectionId: id
@@ -37,7 +37,7 @@ const startLibrary = async (
         shownFinalStatusGroups: { completed: selectedMode === 'completed', archived: selectedMode === 'archived' }
       },
       Beta: { accordionSections },
-      Rulesets: { accordionSections }
+      Workflows: { accordionSections }
     },
     tabCollectionId: 'Alpha'
   })
@@ -46,7 +46,7 @@ const startLibrary = async (
 
 /** Reads saved modes and visibility independently of renderer-session memory. */
 const readNavigation = async (electronApp: PlaywrightTestFixtures['electronApp']) => {
-  return await Promise.all(['Alpha', 'Beta', 'Rulesets'].map(async (id) => {
+  return await Promise.all(['Alpha', 'Beta', 'Workflows'].map(async (id) => {
     /** Actual independently owned saved collection view. */
     const view = await readCollectionView(electronApp, LIBRARY_ID, id)
     return { id, mode: view?.selectedMode, shown: view?.shownFinalStatusGroups }
@@ -110,14 +110,14 @@ describe('Prompt collection status navigation', () => {
   })
 
   test('persists independent roots across other activities and a fresh renderer session', async ({ electronApp, testSetup }) => {
-    /** Task and ruleset collections share persistence plumbing while retaining separate navigation. */
+    /** Task and workflow collections share persistence plumbing while retaining separate navigation. */
     const { mainWindow, testHelpers } = await startLibrary({ electronApp, testSetup })
     await mainWindow.getByTestId('toggle-completed-prompts-button').click()
     await mainWindow.getByTestId('toggle-archived-prompts-button').click()
     await clickPromptCollectionItem(mainWindow, 'Beta')
     await mainWindow.getByTestId('toggle-completed-prompts-button').click()
     await mainWindow.getByTestId('prompt-collection-backlog-filter').click()
-    await testHelpers.navigateToPromptCollections('Rulesets')
+    await testHelpers.navigateToPromptCollections('Workflows')
     await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
     await testHelpers.navigateToPromptCollections('Beta')
     await expect(mainWindow.getByTestId('prompt-collection-backlog-filter')).toHaveAttribute('aria-pressed', 'true')
@@ -132,7 +132,7 @@ describe('Prompt collection status navigation', () => {
     await expect.poll(() => readNavigation(electronApp)).toEqual([
       { id: 'Alpha', mode: 'archived', shown: { completed: true, archived: true } },
       { id: 'Beta', mode: 'backlog', shown: { completed: true } },
-      { id: 'Rulesets', mode: 'active', shown: {} }
+      { id: 'Workflows', mode: 'active', shown: {} }
     ])
     await testHelpers.navigateToHomeScreen()
     await expect.poll(async () => (await readTabSession(electronApp, LIBRARY_ID)).user?.selectedTabId).toBe('home')
@@ -148,7 +148,7 @@ describe('Prompt collection status navigation', () => {
     // Persisted visibility does not count as a visit in the new session's return history.
     await mainWindow.getByTestId('toggle-archived-prompts-button').click()
     await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toHaveAttribute('aria-pressed', 'true')
-    await testHelpers.navigateToPromptCollections('Rulesets')
+    await testHelpers.navigateToPromptCollections('Workflows')
     await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
   })
 })

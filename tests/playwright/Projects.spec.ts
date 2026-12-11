@@ -2,7 +2,7 @@ import { findProject, readRecord, rows, projectPrompt } from '../helpers/Library
 import { showCollectionBrowser } from '../helpers/PromptCollectionHelpers'
 import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { readLibraryState, runSqlStatement, seedLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor } from '../helpers/MonacoHelpers'
@@ -76,8 +76,8 @@ const beginPointerDrag = async (page: Page, selector: string): Promise<void> => 
 const libraryFiles = (path: string) => ({
   ...createLibraryWithCollections(path, [{ folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
     prompts: [{ id: 'task', title: 'Keep Me', promptText: 'Preserved task body.' }] }]),
-  ...createLibraryWithRulesetCollections(path, [{ folderName: 'Rulesets', displayName: 'Rulesets', collectionId: 'rulesets',
-    rulesets: [{ id: 'wrapper', title: 'Shared Wrapper', rulesetText: 'Before [[PROMPT_TEXT]] After' }] }])
+  ...createLibraryWithWorkflowCollections(path, [{ folderName: 'Workflows', displayName: 'Workflows', collectionId: 'workflows',
+    workflows: [{ id: 'wrapper', title: 'Shared Wrapper', workflowText: 'Before [[PROMPT_TEXT]] After' }] }])
 })
 
 /** Three projects expose directory swaps and deletion followed by reuse of the same path. */
@@ -95,7 +95,7 @@ const batchLibraryFiles = (path: string) => ({
   }])).filter(([file]) => file.startsWith(`${path}/DefaultProject/`))
     .map(([file, bytes]) => [file.replace('/DefaultProject/', '/Removed/'), bytes])),
   [`${path}/Removed/ProjectInfo.json`]: JSON.stringify({ id: 'removed', name: 'Removed' }),
-  [`${path}/Removed/Rulesets`]: null
+  [`${path}/Removed/Workflows`]: null
 })
 
 describe('Persisted projects', () => {
@@ -109,7 +109,7 @@ describe('Persisted projects', () => {
     /** Real New Tab controls manage the new project and collection. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.setupLibraryViaUI()
-    await testHelpers.navigateToPromptCollections('Rulesets')
+    await testHelpers.navigateToPromptCollections('Workflows')
     await mainWindow.getByTestId('new-tab-button').click()
     await openNewProject(mainWindow)
     await projectNameInput(mainWindow).fill('Second Project')
@@ -127,18 +127,18 @@ describe('Persisted projects', () => {
     // Creating the collection opens it in the New Tab's place.
     await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(0)
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Rulesets', 'Tasks'])
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Workflows', 'Tasks'])
     testSetup.selectLibraryFixture(otherPath)
     await testHelpers.setupLibraryViaUI()
     await expect(mainWindow.getByTestId('new-tab-library-title')).toHaveText('project-isolation-other')
     testSetup.selectLibraryFixture(path)
     await testHelpers.setupLibraryViaUI()
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Rulesets', 'Tasks'])
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Workflows', 'Tasks'])
     await mainWindow.getByTestId('work-tab').getByRole('tab', { name: 'Tasks' }).click()
     await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
     await mainWindow.getByTestId('work-tab').getByRole('tab').first().click()
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Rulesets')
+    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Workflows')
   })
 
   test('renames a project from the sidebar gear and deletes the final project after confirmation', async ({ testSetup, electronApp }) => {
@@ -243,38 +243,38 @@ describe('Persisted projects', () => {
     await expect(projectNames(mainWindow).last()).toHaveText('Retry Project')
   })
 
-  test('keeps rulesets library-wide and repairs, reorders, and deletes projects independently', async ({ testSetup, electronApp }) => {
-    /** A ruleset-only project makes cross-project availability observable through the real picker. */
+  test('keeps workflows library-wide and repairs, reorders, and deletes projects independently', async ({ testSetup, electronApp }) => {
+    /** A workflow-only project makes cross-project availability observable through the real picker. */
     const path = '/libraries/project-order'
     /** Existing order is preserved before alphabetically appended discoveries. */
     const defaultId = createDeterministicId(`${path}:DefaultProject`)
     /** Disk project identities remain stable across reopening. */
     const alphaId = createDeterministicId(`${path}:Alpha`)
-    /** Zeta owns the ruleset collection used by the default project's task. */
+    /** Zeta owns the workflow collection used by the default project's task. */
     const zetaId = createDeterministicId(`${path}:Zeta`)
-    /** Relocate only the ruleset collection; its IDs and content remain unchanged. */
+    /** Relocate only the workflow collection; its IDs and content remain unchanged. */
     const filesystem = Object.fromEntries(Object.entries(libraryFiles(path)).map(([file, bytes]) => [
-      file.replace(`${path}/DefaultProject/Rulesets/Rulesets`, `${path}/Zeta/Rulesets/Rulesets`), bytes
+      file.replace(`${path}/DefaultProject/Workflows/Workflows`, `${path}/Zeta/Workflows/Workflows`), bytes
     ]))
     filesystem[`${path}/Zeta/Prompts`] = null
     filesystem[`${path}/Zeta/ProjectInfo.json`] = JSON.stringify({ id: zetaId, name: 'Zeta' })
     filesystem[`${path}/Alpha/Prompts`] = null
-    filesystem[`${path}/Alpha/Rulesets`] = null
+    filesystem[`${path}/Alpha/Workflows`] = null
     filesystem[`${path}/Alpha/ProjectInfo.json`] = JSON.stringify({ id: alphaId, name: 'Alpha' })
     await seedLibraryState(electronApp, createDeterministicId(path), 'project-order', null, { ids: ['missing', defaultId, defaultId] })
     testSetup.setLibraryFixtures(filesystem)
     testSetup.selectLibraryFixture(path)
-    /** Existing rail and ruleset picker provide user-visible evidence of the persisted graph. */
+    /** Existing rail and workflow picker provide user-visible evidence of the persisted graph. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.setupLibraryViaUI()
     await expect(projectNames(mainWindow)).toHaveText(['Default Project', 'Alpha', 'Zeta'])
     await showCollectionBrowser(mainWindow)
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
-    await mainWindow.getByTestId('prompt-ruleset-button').click()
-    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-wrapper')).toBeVisible()
-    await mainWindow.getByTestId('prompt-tree-ruleset-prompt-wrapper').click()
-    await mainWindow.getByTestId('prompt-ruleset-confirm-button').click()
-    await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'task'))?.rulesets).toEqual([{ id: 'wrapper' }])
+    await mainWindow.getByTestId('prompt-workflow-button').click()
+    await expect(mainWindow.getByTestId('prompt-tree-workflow-prompt-wrapper')).toBeVisible()
+    await mainWindow.getByTestId('prompt-tree-workflow-prompt-wrapper').click()
+    await mainWindow.getByTestId('prompt-workflow-confirm-button').click()
+    await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'task'))?.workflows).toEqual([{ id: 'wrapper' }])
     // New projects append without disturbing existing or discovered positions.
     await openNewProject(mainWindow)
     await projectNameInput(mainWindow).fill('Fresh Project')
@@ -361,7 +361,7 @@ describe('Persisted projects', () => {
     expect(await readRecord(electronApp, 'promptCollection', 'removed-tasks').then(Boolean)).toBe(false)
     expect(await rows(electronApp, `SELECT json_extract(data, '$.displayName') AS name FROM content.records
       JOIN content.project_collections ON collection_id = id WHERE kind = 'promptCollection' AND project_id = ${toSqlText(replacementId)} ORDER BY name`))
-      .toEqual([{ name: 'My Routines' }, { name: 'My Rulesets' }, { name: 'My Tasks' }])
+      .toEqual([{ name: 'My Routines' }, { name: 'My Tasks' }, { name: 'My Workflows' }])
     expect(await readLibraryState(electronApp, libraryId, 'collection-order', 'removed')).toBeNull()
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearLibraryViaUI()
@@ -461,7 +461,7 @@ describe('Persisted projects', () => {
       { libraryId: before.id, projects: [{ project }] },
       { libraryId: before.id, projects: [{ project: { ...project, folderName: 'Injected' }, starterCollections: null }] },
       { libraryId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p' } }] },
-      { libraryId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p', rulesetCollectionId: 't', extra: true } }] }
+      { libraryId: before.id, projects: [{ project, starterCollections: { promptCollectionId: 'p', workflowCollectionId: 't', extra: true } }] }
     ]) {
       /** The real handler must reject the entire command before planning or persisting. */
       const result = await mainWindow.evaluate((command) => window.electron.ipcRenderer.invoke('save-projects', {

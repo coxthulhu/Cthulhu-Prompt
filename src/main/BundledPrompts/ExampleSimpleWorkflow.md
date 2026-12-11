@@ -1,5 +1,5 @@
 ---
-title: "Example: Simple Ruleset"
+title: "Example: Simple Workflow"
 ---
 Here are the guidelines for your response:
 1. Be concise.

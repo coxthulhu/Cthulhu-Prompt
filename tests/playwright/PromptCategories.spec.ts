@@ -6,7 +6,7 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { openManageCategoriesFromSidebar } from '../helpers/PromptCollectionHelpers'
 import {
   createLibraryWithCollections,
-  createLibraryWithRulesetCollections
+  createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
 import { PROMPT_COLLECTION_HOST_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { focusMonacoEditor, isMonacoEditorFocused } from '../helpers/MonacoHelpers'
@@ -31,14 +31,14 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 const LIBRARY_PATH = '/libraries/prompt-categories'
 // Stable category IDs make frontmatter and category file ownership explicit.
 const PROMPT_CATEGORY_ID = '11111111111111111111111111111111'
-const RULESET_CATEGORY_ID = '22222222222222222222222222222222'
+const WORKFLOW_CATEGORY_ID = '22222222222222222222222222222222'
 // Stable second category ID verifies whole-group reordering.
 const SECOND_PROMPT_CATEGORY_ID = '44444444444444444444444444444444'
 // Stable pre-existing category ID used to verify index-1 insertion.
 const EXISTING_CATEGORY_ID = '33333333333333333333333333333333'
 // Stable root IDs are used as prompt-collection selector drag targets.
 const PROMPT_ROOT_ID = 'prompt-category-root'
-const RULESET_ROOT_ID = 'ruleset-category-root'
+const WORKFLOW_ROOT_ID = 'workflow-category-root'
 // Selector toggles the prompt root between active and completed modes.
 const TOGGLE_COMPLETED_BUTTON = '[data-testid="toggle-completed-prompts-button"]'
 
@@ -46,9 +46,9 @@ const TOGGLE_COMPLETED_BUTTON = '[data-testid="toggle-completed-prompts-button"]
 const readCategoryOrder = async (
   electronApp: any,
   orderPath: string
-) => (await findCollection(electronApp, orderPath.split('/').at(-3)!, orderPath.includes('/Rulesets/') ? 'ruleset' : 'prompt'))!.statusFolders.active.categoryOrder
+) => (await findCollection(electronApp, orderPath.split('/').at(-3)!, orderPath.includes('/Workflows/') ? 'workflow' : 'prompt'))!.statusFolders.active.categoryOrder
 
-/** Creates a library containing categorized prompts and rulesets. */
+/** Creates a library containing categorized prompts and workflows. */
 const createCategorizedLibrary = (): Record<string, string | null> => ({
   ...createLibraryWithCollections(LIBRARY_PATH, [
     {
@@ -75,17 +75,17 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
       ]
     }
   ]),
-  ...createLibraryWithRulesetCollections(LIBRARY_PATH, [
+  ...createLibraryWithWorkflowCollections(LIBRARY_PATH, [
     {
-      folderName: 'Rulesets',
-      displayName: 'Rulesets',
-      collectionId: RULESET_ROOT_ID,
-      rulesets: [
+      folderName: 'Workflows',
+      displayName: 'Workflows',
+      collectionId: WORKFLOW_ROOT_ID,
+      workflows: [
         {
-          id: 'categorized-ruleset',
-          title: 'Categorized Ruleset',
-          rulesetText: 'Categorized ruleset text.',
-          category: RULESET_CATEGORY_ID
+          id: 'categorized-workflow',
+          title: 'Categorized Workflow',
+          workflowText: 'Categorized workflow text.',
+          category: WORKFLOW_CATEGORY_ID
         }
       ]
     }
@@ -100,9 +100,9 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${LIBRARY_PATH}/DefaultProject/Rulesets/Rulesets/Categories/Writing.category.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Workflows/Workflows/Categories/Writing.category.json`]: JSON.stringify(
     {
-      id: RULESET_CATEGORY_ID,
+      id: WORKFLOW_CATEGORY_ID,
       displayName: 'Writing',
       shortDescription: null,
       initialPromptText: ''
@@ -129,13 +129,13 @@ const createCategorizedLibrary = (): Record<string, string | null> => ({
     null,
     2
   ),
-  [`${LIBRARY_PATH}/DefaultProject/Rulesets/Rulesets/Active/_CategoryOrder.json`]: JSON.stringify(
+  [`${LIBRARY_PATH}/DefaultProject/Workflows/Workflows/Active/_CategoryOrder.json`]: JSON.stringify(
     {
       categories: [
         { categoryId: null, entries: [] },
         {
-          categoryId: RULESET_CATEGORY_ID,
-          entries: [{ kind: 'ruleset', id: 'categorized-ruleset' }]
+          categoryId: WORKFLOW_CATEGORY_ID,
+          entries: [{ kind: 'workflow', id: 'categorized-workflow' }]
         }
       ]
     },
@@ -190,7 +190,7 @@ const startCategoryLibrary = async (
 describe('Prompt categories', () => {
   // Each collection kind copies the category body through the sidebar and the divider.
   for (const [collection, item, focus] of [
-    ['Prompts', 'task', 'editor'], ['My Routines', 'routine', 'title'], ['Rulesets', 'ruleset', 'editor']
+    ['Prompts', 'task', 'editor'], ['My Routines', 'routine', 'title'], ['Workflows', 'workflow', 'editor']
   ] as const) {
     test(`appends at the end of the initial text for each new ${item}`, async ({ testSetup, electronApp }) => {
       /** The fixture supplies all three collection kinds and their real creation controls. */
@@ -214,7 +214,7 @@ describe('Prompt categories', () => {
       const categoryEntries = async () => (await readOrder(electronApp, owner.id)).categories
         .find((group) => group.categoryId === category.id)!.entries
       /** The second creation inserts after the edited first entry in the same category. */
-      let action = mainWindow.getByTestId(`prompt-tree-${item === 'ruleset' ? 'ruleset' : 'active'}-category-empty-action-Review`)
+      let action = mainWindow.getByTestId(`prompt-tree-${item === 'workflow' ? 'workflow' : 'active'}-category-empty-action-Review`)
       for (const [index, suffix] of ['First entry', 'Second entry'].entries()) {
         await action.click()
         await expect.poll(categoryEntries).toHaveLength(index + 1)
@@ -231,23 +231,23 @@ describe('Prompt categories', () => {
         await expect(mainWindow.locator(editor).getByTestId('prompt-delete-button')).toBeVisible()
         await mainWindow.keyboard.type(suffix)
         await expect(mainWindow.locator(editor).getByTestId('prompt-archive-button')).toBeVisible()
-        await expect.poll(() => readRecord(electronApp, item === 'ruleset' ? 'promptRuleset' : 'prompt', id))
-          .toMatchObject({ category: category.id, [item === 'ruleset' ? 'rulesetText' : 'promptText']: initialText + suffix })
+        await expect.poll(() => readRecord(electronApp, item === 'workflow' ? 'promptWorkflow' : 'prompt', id))
+          .toMatchObject({ category: category.id, [item === 'workflow' ? 'workflowText' : 'promptText']: initialText + suffix })
         action = mainWindow.getByTestId(`prompt-divider-add-after-${id}`)
       }
     })
   }
 
-  // Each editable workflow reveals all add buttons only while that workflow is empty.
-  for (const workflow of ['active', 'backlog', 'ruleset'] as const) {
-    test(`reveals empty ${workflow} dividers and retains hover and focus colors`, async ({ testSetup }) => {
+  // Each editable folder reveals all add buttons only while that folder is empty.
+  for (const folder of ['active', 'backlog', 'workflow'] as const) {
+    test(`reveals empty ${folder} dividers and retains hover and focus colors`, async ({ testSetup }) => {
       /** Fixture retains Active prompts when checking the independently empty Backlog. */
       const filesystem = createCategorizedLibrary()
-      /** Content directory whose entries are removed for the empty workflow. */
-      const contentPath = workflow === 'ruleset' ? '/DefaultProject/Rulesets/Rulesets/Active/' : '/DefaultProject/Prompts/Prompts/Active/'
-      if (workflow !== 'backlog') {
+      /** Content directory whose entries are removed for the empty folder. */
+      const contentPath = folder === 'workflow' ? '/DefaultProject/Workflows/Workflows/Active/' : '/DefaultProject/Prompts/Prompts/Active/'
+      if (folder !== 'backlog') {
         for (const path of Object.keys(filesystem)) {
-          if (path.includes(contentPath) && (path.endsWith('.prompt.json') || path.endsWith('.ruleset.json'))) delete filesystem[path]
+          if (path.includes(contentPath) && (path.endsWith('.prompt.json') || path.endsWith('.workflow.json'))) delete filesystem[path]
         }
         /** Empty the matching groups while retaining the category headers under test. */
         const path = LIBRARY_PATH + contentPath + '_CategoryOrder.json'
@@ -255,11 +255,11 @@ describe('Prompt categories', () => {
         for (const group of order.categories) group.entries = []
         filesystem[path] = JSON.stringify(order)
       }
-      /** Window and navigation helpers for this empty workflow. */
+      /** Window and navigation helpers for this empty folder. */
       const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-      if (workflow === 'ruleset') await testHelpers.navigateToPromptCollections('Rulesets')
+      if (folder === 'workflow') await testHelpers.navigateToPromptCollections('Workflows')
       else await testHelpers.navigateToPromptCollections('Prompts')
-      if (workflow === 'backlog') await mainWindow.getByTestId('prompt-collection-backlog-filter').click()
+      if (folder === 'backlog') await mainWindow.getByTestId('prompt-collection-backlog-filter').click()
       await mainWindow.mouse.move(0, 0)
       /** Root and category add buttons must both be revealed without interaction. */
       const actions = mainWindow.locator('.promptDividerActions')
@@ -291,13 +291,13 @@ describe('Prompt categories', () => {
       await button.click()
       await expect(mainWindow.locator('[data-testid="prompt-title"]')).toHaveCount(1)
       await mainWindow.mouse.move(0, 0)
-      // Creation focuses the new editor; the nonempty workflow resumes hover-only visibility.
+      // Creation focuses the new editor; the nonempty folder resumes hover-only visibility.
       for (const action of await actions.all()) await expect(action).toHaveCSS('opacity', '0')
     })
   }
 
   // Preserve the actual button node when the first Uncategorized entry takes over the category boundary.
-  for (const contentKind of ['prompt', 'ruleset'] as const) {
+  for (const contentKind of ['prompt', 'workflow'] as const) {
     test(`retains the top ${contentKind} divider when adding before a category`, async ({ testSetup }) => {
       /** Categorized content remains populated while Uncategorized starts empty. */
       const filesystem = createCategorizedLibrary()
@@ -315,7 +315,7 @@ describe('Prompt categories', () => {
       }
       /** Window and navigation helpers for the category-boundary transition. */
       const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-      if (contentKind === 'ruleset') await testHelpers.navigateToPromptCollections('Rulesets')
+      if (contentKind === 'workflow') await testHelpers.navigateToPromptCollections('Workflows')
       else await testHelpers.navigateToPromptCollections('Prompts')
       /** Top button initially doubles as the first category drop boundary. */
       const button = mainWindow.getByTestId('prompt-divider-add-initial').first()
@@ -347,7 +347,7 @@ describe('Prompt categories', () => {
     await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt').then((item) => item?.title === 'Unknown Category Renamed')).toBe(true)
     await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt')).not.toHaveProperty('category')
 
-    await testHelpers.navigateToPromptCollections('Rulesets')
+    await testHelpers.navigateToPromptCollections('Workflows')
     await expect(mainWindow.locator('.prompt-editor-metadata-category')).toHaveCount(0)
   })
 
@@ -780,59 +780,59 @@ describe('Prompt categories', () => {
     })
   })
 
-  test('uses the same collapsed prompt-tree target behavior for rulesets', async ({
+  test('uses the same collapsed prompt-tree target behavior for workflows', async ({
     electronApp,
     testSetup
   }) => {
-    /** Ruleset root ID used by the isolated parity scenario. */
-    const rulesetRootId = 'ruleset-target-root'
-    /** Ruleset library with one Uncategorized and one categorized ruleset. */
-    const filesystem = createLibraryWithRulesetCollections(LIBRARY_PATH, [
+    /** Workflow root ID used by the isolated parity scenario. */
+    const workflowRootId = 'workflow-target-root'
+    /** Workflow library with one Uncategorized and one categorized workflow. */
+    const filesystem = createLibraryWithWorkflowCollections(LIBRARY_PATH, [
       {
-        folderName: 'RulesetTargets',
-        displayName: 'Ruleset Targets',
-        collectionId: rulesetRootId,
-        rulesets: [
+        folderName: 'WorkflowTargets',
+        displayName: 'Workflow Targets',
+        collectionId: workflowRootId,
+        workflows: [
           {
-            id: 'uncategorized-target-ruleset',
-            title: 'Uncategorized Target Ruleset',
-            rulesetText: 'Move this ruleset into Writing.'
+            id: 'uncategorized-target-workflow',
+            title: 'Uncategorized Target Workflow',
+            workflowText: 'Move this workflow into Writing.'
           }
         ],
         categories: [
           {
-            categoryId: RULESET_CATEGORY_ID,
+            categoryId: WORKFLOW_CATEGORY_ID,
             categoryName: 'Writing',
             displayName: 'Writing',
-            rulesets: [
+            workflows: [
               {
-                id: 'categorized-target-ruleset',
-                title: 'Categorized Target Ruleset',
-                rulesetText: 'Existing categorized ruleset.'
+                id: 'categorized-target-workflow',
+                title: 'Categorized Target Workflow',
+                workflowText: 'Existing categorized workflow.'
               }
             ]
           }
         ]
       }
     ])
-    /** Ruleset order path observed after the category drop. */
+    /** Workflow order path observed after the category drop. */
     const orderPath =
-      `${LIBRARY_PATH}/DefaultProject/Rulesets/RulesetTargets/Active/_CategoryOrder.json`
-    /** Started ruleset library exposing the shared editor and tree drag behavior. */
+      `${LIBRARY_PATH}/DefaultProject/Workflows/WorkflowTargets/Active/_CategoryOrder.json`
+    /** Started workflow library exposing the shared editor and tree drag behavior. */
     const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-    await testHelpers.navigateToPromptCollections('Ruleset Targets')
+    await testHelpers.navigateToPromptCollections('Workflow Targets')
 
-    /** Collapsed ruleset category header that owns the category-start target. */
+    /** Collapsed workflow category header that owns the category-start target. */
     const categoryHeader = mainWindow.locator(
-      '[data-testid="prompt-tree-ruleset-category-toggle-button-Writing"]'
+      '[data-testid="prompt-tree-workflow-category-toggle-button-Writing"]'
     )
     await categoryHeader.click()
     await expect(categoryHeader).toHaveAttribute('aria-expanded', 'false')
 
-    await beginPromptHandleDrag(mainWindow, 'uncategorized-target-ruleset')
+    await beginPromptHandleDrag(mainWindow, 'uncategorized-target-workflow')
     await moveActiveDragToTarget(
       mainWindow,
-      '[data-testid="prompt-tree-ruleset-category-toggle-button-Writing"]',
+      '[data-testid="prompt-tree-workflow-category-toggle-button-Writing"]',
       'bottom'
     )
     await finishActiveDrag(mainWindow)
@@ -841,10 +841,10 @@ describe('Prompt categories', () => {
       categories: [
         { categoryId: null, entries: [] },
         {
-          categoryId: RULESET_CATEGORY_ID,
+          categoryId: WORKFLOW_CATEGORY_ID,
           entries: [
-            { kind: 'ruleset', id: 'uncategorized-target-ruleset' },
-            { kind: 'ruleset', id: 'categorized-target-ruleset' }
+            { kind: 'workflow', id: 'uncategorized-target-workflow' },
+            { kind: 'workflow', id: 'categorized-target-workflow' }
           ]
         }
       ]
@@ -1368,7 +1368,7 @@ describe('Prompt categories', () => {
     electronApp,
     testSetup
   }) => {
-    /** Category library with authoritative prompt and ruleset collection-order ownership. */
+    /** Category library with authoritative prompt and workflow collection-order ownership. */
     const filesystem = createCategorizedLibrary()
     /** Deterministic library ID used to seed split startup UI-state collections. */
     const libraryId = createDeterministicId(LIBRARY_PATH)
@@ -1395,7 +1395,7 @@ describe('Prompt categories', () => {
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     expect(await readRecord(electronApp, 'prompt', 'categorized-prompt')).toMatchObject({ category: PROMPT_CATEGORY_ID })
-    expect(await readRecord(electronApp, 'promptRuleset', 'categorized-ruleset')).toMatchObject({ category: RULESET_CATEGORY_ID })
+    expect(await readRecord(electronApp, 'promptWorkflow', 'categorized-workflow')).toMatchObject({ category: WORKFLOW_CATEGORY_ID })
 
     await waitForRendererPersistence(mainWindow)
     /** Atomic retained-set response returned by the main-process IPC handler. */
@@ -1540,7 +1540,7 @@ describe('Prompt categories', () => {
       )
       .toBe(false)
     await expect.poll(() => readRecord(electronApp, 'prompt', 'categorized-prompt')).not.toHaveProperty('category')
-    await expect.poll(() => readRecord(electronApp, 'promptRuleset', 'categorized-ruleset')).toMatchObject({ category: RULESET_CATEGORY_ID })
+    await expect.poll(() => readRecord(electronApp, 'promptWorkflow', 'categorized-workflow')).toMatchObject({ category: WORKFLOW_CATEGORY_ID })
     expect(
       (await findCollection(electronApp, 'Prompts'))!.statusFolders.active.categoryOrder
     ).toEqual(deletedCategoryRoot.data.statusFolders.active.categoryOrder)

@@ -140,7 +140,7 @@ export const pruneCollectionTabViews = (
   }
 }
 
-/** Deletes editor locations and selection references atomically with their prompt or ruleset. */
+/** Deletes editor locations and selection references atomically with their prompt or workflow. */
 export const removeContentFromTabSession = (
   state: { tabs: LibraryTab[]; lastClosedCollections: Record<string, CollectionViewState> },
   collectionId: string,

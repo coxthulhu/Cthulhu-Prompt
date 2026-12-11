@@ -1,4 +1,4 @@
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { describe, expect, it } from 'vitest'
 import {
   parseCreateCategoryDomainCommand,
@@ -9,10 +9,10 @@ import {
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
   parseCreatePromptDomainCommand,
-  parseCreatePromptRulesetDomainCommand,
+  parseCreatePromptWorkflowDomainCommand,
   parseDeleteMarkdownContentDomainCommand,
   parseUpdatePromptDomainCommand,
-  parseUpdatePromptRulesetDomainCommand
+  parseUpdatePromptWorkflowDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import {
   parseCreatePromptCollectionDomainCommand,
@@ -60,7 +60,7 @@ describe('domain mutation command validation', () => {
   it('accepts root and markdown deletion commands and rejects legacy entity payloads', () => {
     /** Valid root deletion command carrying only library ownership intent. */
     const rootCommand = { libraryId: 'library', promptCollectionId: 'root' }
-    /** Valid prompt or ruleset deletion command carrying its exact owner. */
+    /** Valid prompt or workflow deletion command carrying its exact owner. */
     const contentCommand = {
       libraryId: 'library',
       promptCollectionId: 'root',
@@ -157,10 +157,10 @@ describe('domain mutation command validation', () => {
     expect(parseMoveCategoryDomainCommand(moveCommand)).toEqual(moveCommand)
   })
 
-  it('accepts prompt and ruleset creation commands with exact timestamps', () => {
+  it('accepts prompt and workflow creation commands with exact timestamps', () => {
     /** Shared valid creation timestamp. */
     const createdAt = '2026-08-30T12:00:00Z'
-    /** Valid prompt creation command with ordered ruleset references. */
+    /** Valid prompt creation command with ordered workflow references. */
     const promptCommand = {
       statusFolderId: PromptStatusFolderId.Active,
       promptCollectionId: 'prompts',
@@ -171,30 +171,30 @@ describe('domain mutation command validation', () => {
       createdAt,
       categoryId: null,
       previousEntryId: null,
-      rulesets: [{ id: 'ruleset' }]
+      workflows: [{ id: 'workflow' }]
     }
-    /** Valid ruleset creation command without prompt-only fields. */
-    const rulesetCommand = {
-      promptCollectionId: 'rulesets',
-      contentId: 'ruleset',
+    /** Valid workflow creation command without prompt-only fields. */
+    const workflowCommand = {
+      promptCollectionId: 'workflows',
+      contentId: 'workflow',
       title: '',
-      fallbackTitle: 'New Ruleset',
-      rulesetText: '',
+      fallbackTitle: 'New Workflow',
+      workflowText: '',
       createdAt,
       categoryId: null,
       previousEntryId: null
     }
     expect(parseCreatePromptDomainCommand(promptCommand)).toEqual(promptCommand)
-    expect(parseCreatePromptRulesetDomainCommand(rulesetCommand)).toEqual(rulesetCommand)
+    expect(parseCreatePromptWorkflowDomainCommand(workflowCommand)).toEqual(workflowCommand)
     expect(parseCreatePromptDomainCommand({ ...promptCommand, createdAt: 'invalid' })).toBeNull()
-    /** Ruleset command lacking the required explicit nullable category placement. */
-    const { categoryId: _categoryId, ...rulesetWithoutCategory } = rulesetCommand
-    expect(parseCreatePromptRulesetDomainCommand(rulesetWithoutCategory)).toBeNull()
+    /** Workflow command lacking the required explicit nullable category placement. */
+    const { categoryId: _categoryId, ...workflowWithoutCategory } = workflowCommand
+    expect(parseCreatePromptWorkflowDomainCommand(workflowWithoutCategory)).toBeNull()
     expect(
-      parseCreatePromptRulesetDomainCommand({ ...rulesetCommand, status: PromptStatus.Todo })
+      parseCreatePromptWorkflowDomainCommand({ ...workflowCommand, status: PromptStatus.Todo })
     ).toBeNull()
     expect(
-      parseCreatePromptDomainCommand({ ...promptCommand, rulesets: ['ruleset'] })
+      parseCreatePromptDomainCommand({ ...promptCommand, workflows: ['workflow'] })
     ).toBeNull()
   })
 
@@ -211,10 +211,10 @@ describe('domain mutation command validation', () => {
     expect(parseSetPromptLocationDomainCommand({ ...command, prompt: { id: 'legacy' } })).toBeNull()
   })
 
-  it.each([PromptRulesetStatus.Active, PromptRulesetStatus.Archived])('accepts ruleset location status %s', (status) => {
-    /** Valid ruleset location command sent through the same channel as prompts. */
+  it.each([PromptWorkflowStatus.Active, PromptWorkflowStatus.Archived])('accepts workflow location status %s', (status) => {
+    /** Valid workflow location command sent through the same channel as prompts. */
     const command = {
-      kind: 'ruleset',
+      kind: 'workflow',
       sourcePromptCollectionId: 'source',
       promptId: 'content',
       location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: null, status },
@@ -224,11 +224,11 @@ describe('domain mutation command validation', () => {
   })
 
   it.each([
-    ['ruleset', PromptStatus.Todo],
-    ['ruleset', PromptStatus.InProgress],
-    ['ruleset', PromptStatus.Backlog],
-    ['ruleset', PromptStatus.Completed],
-    ['prompt', PromptRulesetStatus.Active]
+    ['workflow', PromptStatus.Todo],
+    ['workflow', PromptStatus.InProgress],
+    ['workflow', PromptStatus.Backlog],
+    ['workflow', PromptStatus.Completed],
+    ['prompt', PromptWorkflowStatus.Active]
   ])('rejects %s location status %s', (kind, status) => {
     expect(parseSetPromptLocationDomainCommand({
       kind,
@@ -239,34 +239,34 @@ describe('domain mutation command validation', () => {
     })).toBeNull()
   })
 
-  it('accepts exact prompt and ruleset update commands', () => {
-    /** Valid prompt replacement command with explicit ruleset selection. */
+  it('accepts exact prompt and workflow update commands', () => {
+    /** Valid prompt replacement command with explicit workflow selection. */
     const promptCommand = {
       contentId: 'prompt',
       title: 'Prompt',
       fallbackTitle: '',
       modifiedAt: '2026-08-30T12:00:00Z',
       promptText: 'Updated prompt.',
-      rulesets: [{ id: 'ruleset' }]
+      workflows: [{ id: 'workflow' }]
     }
-    /** Valid ruleset replacement command without prompt-only fields. */
-    const rulesetCommand = {
-      contentId: 'ruleset',
-      title: 'Ruleset',
+    /** Valid workflow replacement command without prompt-only fields. */
+    const workflowCommand = {
+      contentId: 'workflow',
+      title: 'Workflow',
       fallbackTitle: '',
       modifiedAt: '2026-08-30T12:00:00Z',
-      rulesetText: 'Updated ruleset.'
+      workflowText: 'Updated workflow.'
     }
     expect(parseUpdatePromptDomainCommand(promptCommand)).toEqual(promptCommand)
-    expect(parseUpdatePromptRulesetDomainCommand(rulesetCommand)).toEqual(rulesetCommand)
+    expect(parseUpdatePromptWorkflowDomainCommand(workflowCommand)).toEqual(workflowCommand)
     /** Valid five-field prompt command used to expose unknown sixth-field acceptance. */
-    const { rulesets: _rulesets, ...promptWithoutRulesets } = promptCommand
+    const { workflows: _workflows, ...promptWithoutWorkflows } = promptCommand
     expect(
-      parseUpdatePromptDomainCommand({ ...promptWithoutRulesets, status: PromptStatus.Todo })
+      parseUpdatePromptDomainCommand({ ...promptWithoutWorkflows, status: PromptStatus.Todo })
     ).toBeNull()
     expect(
-      parseUpdatePromptRulesetDomainCommand({
-        ...rulesetCommand,
+      parseUpdatePromptWorkflowDomainCommand({
+        ...workflowCommand,
         modifiedAt: '2026-08-30T12:00:00.000Z'
       })
     ).toBeNull()

@@ -22,5 +22,5 @@ export const createFirstItemMessage = (kind: PromptCollectionKind): string => {
   return `Click the Add ${buttonLabel} button to create your first ${buttonLabel.toLowerCase()}.`
 }
 
-export const NO_RULESET_LABEL = 'No ruleset'
-export const RULESET_NOT_SELECTED_LABEL = 'Not selected'
+export const NO_WORKFLOW_LABEL = 'No workflow'
+export const WORKFLOW_NOT_SELECTED_LABEL = 'Not selected'

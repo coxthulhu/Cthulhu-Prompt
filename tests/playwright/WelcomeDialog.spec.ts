@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { rows } from '../helpers/LibraryDatabaseHelpers'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import {
   readUserPersistence,
   readTabSession,
@@ -71,13 +71,13 @@ describe('Welcome Dialog', () => {
     const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
     await expect(welcome).toBeVisible()
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
-    expect((await runSqlQuery(electronApp, "SELECT COUNT(*) AS count FROM content.records WHERE kind = 'promptRuleset'")).rows)
+    expect((await runSqlQuery(electronApp, "SELECT COUNT(*) AS count FROM content.records WHERE kind = 'promptWorkflow'")).rows)
       .toEqual([{ count: 3 }])
     await expect(welcome.getByRole('heading', { level: 2 })).toHaveText([
       'Make the library yours',
-      'Write a ruleset',
+      'Write a workflow',
       'Add a task',
-      'Pick a ruleset. Copy and go.'
+      'Pick a workflow. Copy and go.'
     ])
     await expect(welcome.getByRole('button', { name: 'Open My Tasks' })).toBeVisible()
     await expect(welcome.getByRole('button', { name: /library/i })).toHaveCount(0)
@@ -91,11 +91,11 @@ describe('Welcome Dialog', () => {
     await expect(steps.nth(0)).toContainText('tabs at the top to switch between open collections')
     await expect(steps.nth(0)).toContainText('open another collection, click + (New Tab)')
     await expect(steps.nth(1)).toContainText('Optional')
-    await expect(steps.nth(1)).toContainText('My Rulesets tab')
+    await expect(steps.nth(1)).toContainText('My Workflows tab')
     await expect(steps.nth(2)).toContainText('My Tasks tab')
     // The copy step names and shows the task editor's copy buttons.
-    await expect(steps.nth(3)).toContainText('click Copy with Ruleset to choose a ruleset')
-    await expect(steps.nth(3)).toContainText('or Copy without Ruleset to copy the task as written')
+    await expect(steps.nth(3)).toContainText('click Copy with Workflow to choose a workflow')
+    await expect(steps.nth(3)).toContainText('or Copy without Workflow to copy the task as written')
     await expect(steps.nth(3).locator('svg').first()).toContainClass('lucide-copy-layers')
     await expect.poll(async () => (await readUserPersistence(electronApp)).hasShownWelcome).toBe(1)
     await expect(welcome).toBeVisible()
@@ -104,7 +104,7 @@ describe('Welcome Dialog', () => {
     expect((await readUserPersistence(electronApp)).lastLibraryPath).toBe(join(profile, 'Libraries', 'DefaultLibrary.cthulhuprompt'))
     await welcome.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(welcome).toHaveCount(0)
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Workflows'])
     await expect(mainWindow.getByRole('tab', { name: 'My Tasks', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(3)
     await mainWindow.getByTestId('prompt-title').first().fill('My first edit')
@@ -193,23 +193,23 @@ describe('Welcome Dialog', () => {
     await mainWindow.getByTestId('nav-button-home').click()
     await mainWindow.getByTestId('show-welcome-button').click()
     await open.click()
-    await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
+    await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Workflows'])
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
     await mainWindow.getByTestId('work-tab-close').first().press('Enter')
-    await expect(tabs).toHaveText(['My Routines', 'My Rulesets'])
+    await expect(tabs).toHaveText(['My Routines', 'My Workflows'])
     await mainWindow.getByTestId('nav-button-home').click()
     await mainWindow.getByTestId('show-welcome-button').click()
     await open.click()
-    await expect(tabs).toHaveText(['My Routines', 'My Rulesets', 'My Tasks'])
+    await expect(tabs).toHaveText(['My Routines', 'My Workflows', 'My Tasks'])
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
   })
 
   test('leaves a populated catalog alone and opens a New Tab if My Tasks is absent', async ({ testSetup, electronApp }) => {
     /** An existing managed library with no remembered selection. */
     const libraryPath = '/libraries/welcome-open'
-    // A ruleset collection already owns the target name in this project.
+    // A workflow collection already owns the target name in this project.
     testSetup.setLibraryFixtures({
-      ...createLibraryWithRulesetCollections(libraryPath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
+      ...createLibraryWithWorkflowCollections(libraryPath, [{ folderName: 'MyTasks', displayName: 'My Tasks' }]),
       ...createLibraryWithCollections(libraryPath, [{
         folderName: 'MyTasks2', displayName: 'My Tasks 2',
         prompts: [{ id: 'existing-task', title: '', fallbackTitle: 'New Task 2', promptText: 'Existing task text' }]
@@ -296,8 +296,8 @@ describe('Welcome Dialog', () => {
         Math.abs(row.tip - row.description) <= 1 && !row.overflows
       )
     })).toBe(true)
-    await welcome.getByRole('heading', { name: 'Pick a ruleset. Copy and go.', exact: true }).scrollIntoViewIfNeeded()
-    await expect(welcome.getByRole('heading', { name: 'Pick a ruleset. Copy and go.', exact: true })).toBeInViewport()
+    await welcome.getByRole('heading', { name: 'Pick a workflow. Copy and go.', exact: true }).scrollIntoViewIfNeeded()
+    await expect(welcome.getByRole('heading', { name: 'Pick a workflow. Copy and go.', exact: true })).toBeInViewport()
     await expect(welcome.getByRole('button', { name: 'Open My Tasks' })).toBeInViewport({ ratio: 1 })
     await expect(welcome.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
   })

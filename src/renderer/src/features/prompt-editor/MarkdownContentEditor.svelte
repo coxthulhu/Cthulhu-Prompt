@@ -15,7 +15,7 @@
   import EditorSplitHandle from './EditorSplitHandle.svelte'
   import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
   import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-  import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+  import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
   import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
   import { setSinglePromptNoteFractionWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
   import { createPromptEditorModelUri, monaco } from '@renderer/common/Monaco'
@@ -66,10 +66,10 @@
   } from './promptEditorSizing'
   import { getPromptTokenCount } from './promptEditorCounts'
   import { PromptCollectionScreenMode } from '../prompt-collections/promptCollectionScreenMode'
-  import { PROMPT_TEXT_RULESET_PARAMETER } from './promptRulesetParameters'
-  import { applyPromptRulesets } from './promptRulesetEngine'
+  import { PROMPT_TEXT_WORKFLOW_PARAMETER } from './promptWorkflowParameters'
+  import { applyPromptWorkflows } from './promptWorkflowEngine'
 
-  // Shared editor implementation; prompt and ruleset wrappers provide the variant behavior.
+  // Shared editor implementation; prompt and workflow wrappers provide the variant behavior.
   let {
     layout = 'card',
     onOpen,
@@ -83,8 +83,8 @@
     initialText,
     contentKind = 'prompt',
     isNote = false,
-    metadataRulesetLabel = 'Ruleset',
-    metadataRulesetState = 'not-selected',
+    metadataWorkflowLabel = 'Workflow',
+    metadataWorkflowState = 'not-selected',
     modelUri = createPromptEditorModelUri(promptId),
     compactLayoutMaxWidthPx,
     rowId,
@@ -96,12 +96,12 @@
     shouldDehydrate,
     overlayRowElement,
     onHydrationChange,
-    copyRulesetTexts = [],
+    copyWorkflowTexts = [],
     onTitleChange,
     onTextChange,
     onInteraction,
-    onRulesetSelect,
-    onCopyWithRuleset,
+    onWorkflowSelect,
+    onCopyWithWorkflow,
     onCopySuccess,
     onBeforeCopy,
     screenMode = PromptCollectionScreenMode.Active,
@@ -138,17 +138,17 @@
       fallbackTitle: string
       modifiedAt: string
       text: string
-      rulesetName?: string
-      rulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
+      workflowName?: string
+      workflowState?: 'not-selected' | 'no-workflow' | 'selected'
       isEdited: boolean
     }
     /** Owning category's starter text, which an untitled entry may still hold and be deleted as blank. */
     initialText?: string
     contentKind?: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
-    /** Renders a standalone note in its collection instead of the collection's prompt or ruleset. */
+    /** Renders a standalone note in its collection instead of the collection's prompt or workflow. */
     isNote?: boolean
-    metadataRulesetLabel?: string | null
-    metadataRulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
+    metadataWorkflowLabel?: string | null
+    metadataWorkflowState?: 'not-selected' | 'no-workflow' | 'selected'
     modelUri?: monaco.Uri
     compactLayoutMaxWidthPx?: number
     rowId: string
@@ -162,15 +162,15 @@
     shouldDehydrate: boolean
     overlayRowElement?: HTMLDivElement | null
     onHydrationChange?: (isHydrated: boolean) => void
-    copyRulesetTexts?: readonly string[]
+    copyWorkflowTexts?: readonly string[]
     onTitleChange: (title: string) => void
     onTextChange: (text: string, measurement: TextMeasurement) => void
     /** Selects this editor after a content change or explicit control activation. */
     onInteraction?: () => void
-    onRulesetSelect?: () => void
-    onCopyWithRuleset?: () => Promise<boolean>
+    onWorkflowSelect?: () => void
+    onCopyWithWorkflow?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
-    /** Confirms prompt workflow changes before copying. */
+    /** Confirms prompt status changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
     screenMode?: PromptCollectionScreenMode
     status?: PromptContentStatus
@@ -183,7 +183,7 @@
     onDelete: () => void
     /** Archives this prompt without opening the delete confirmation dialog. */
     onArchive?: () => void
-    /** Restores an archived ruleset to the top of Active. */
+    /** Restores an archived workflow to the top of Active. */
     onRestore?: () => void
     onStatusChange?: (status: PromptStatus) => void
     onMoveUp: () => Promise<boolean>
@@ -193,10 +193,10 @@
     onSeparateNote?: (noteId: string) => void
   } = $props()
 
-  /** Names editor actions for the current task, ruleset, routine, or note. */
+  /** Names editor actions for the current task, workflow, routine, or note. */
   const itemLabel = $derived(isNote ? 'Note' : collectionItemLabel[contentKind])
-  /** Only rulesets themselves show the ruleset parameter bar. */
-  const showsRulesetParameters = $derived(contentKind === 'ruleset' && !isNote)
+  /** Only workflows themselves show the workflow parameter bar. */
+  const showsWorkflowParameters = $derived(contentKind === 'workflow' && !isNote)
   const systemSettings = getSystemSettingsContext()
   const promptNavigation = getPromptNavigationContext()
   /** Shared typography and line budget before the prompt and its note divide it. */
@@ -224,9 +224,9 @@
   const compactTitleLayout = $derived(
     isPromptEditorCompactLayout(titleAreaWidthPx, compactLayoutMaxWidthPx)
   )
-  // Derive the ruleset-only parameter bar height for rendering and virtual-row sizing.
+  // Derive the workflow-only parameter bar height for rendering and virtual-row sizing.
   const subtitleBarHeightPx = $derived(
-    showsRulesetParameters ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+    showsWorkflowParameters ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   )
   /** Editor locations remain bound to the screen that mounted this editor. */
   const editorViewStates = getTabStateContext()?.editorViewStates
@@ -262,10 +262,10 @@
   const tokenCount = $derived(getPromptTokenCount(draftText))
   // Derive configured state from the exact built-in token, regardless of occurrence count.
   const isPromptTextParameterConfigured = $derived(
-    draftText.includes(PROMPT_TEXT_RULESET_PARAMETER.token)
+    draftText.includes(PROMPT_TEXT_WORKFLOW_PARAMETER.token)
   )
   const promptTreeTitle = $derived(getPromptTitleText(promptDraftRecord))
-  const copyText = $derived(applyPromptRulesets(draftText, copyRulesetTexts))
+  const copyText = $derived(applyPromptWorkflows(draftText, copyWorkflowTexts))
   // Track shared tree-entry drag state so both prompt drag entry points dim this row.
   const isDragging = $derived.by(() => {
     const draggedEntry = promptEntryDragState.draggedEntry
@@ -377,7 +377,7 @@
   const SCREEN_NOTE_OVERFLOW_PADDING = `${PROMPT_EDITOR_SEPARATOR_HEIGHT_PX * 2 + ATTACHED_NOTE_HEADER_HEIGHT_PX + PROMPT_EDITOR_BODY_PADDING_TOP_PX + MONACO_VERTICAL_PADDING_PX}px ${OVERFLOW_RIGHT_PADDING_PX}px ${OVERFLOW_BOTTOM_PADDING_PX}px ${PROMPT_EDITOR_BODY_PADDING_LEFT_PX}px`
   /** One rendered line, the minimum height of each screen-layout editor. */
   const lineHeightPx = $derived(getLineHeightPx(systemSettings.promptFontSize))
-  /** Header, optional ruleset bar, separators, and body padding around the screen-layout body editor. */
+  /** Header, optional workflow bar, separators, and body padding around the screen-layout body editor. */
   const screenBodyChromePx = $derived(
     titleAreaHeightPx +
       PROMPT_EDITOR_SEPARATOR_HEIGHT_PX +
@@ -543,10 +543,10 @@
         return
       }
 
-      editor.executeEdits('insert-prompt-text-ruleset-parameter', [
+      editor.executeEdits('insert-prompt-text-workflow-parameter', [
         {
           range: selections?.[0] ?? new monaco.Selection(1, 1, 1, 1),
-          text: PROMPT_TEXT_RULESET_PARAMETER.token
+          text: PROMPT_TEXT_WORKFLOW_PARAMETER.token
         }
       ])
     }
@@ -651,7 +651,7 @@
     })
   })
 
-  // Side effect: reveal newly created prompts/rulesets and focus the preferred field once hydrated,
+  // Side effect: reveal newly created prompts/workflows and focus the preferred field once hydrated,
   // unless the user focused another element while hydration was pending.
   $effect(() => {
     const request = promptNavigation.promptFocusRequests.pending
@@ -774,13 +774,13 @@
     {onDelete}
     {onArchive}
     {onRestore}
-    {onRulesetSelect}
-    {onCopyWithRuleset}
+    {onWorkflowSelect}
+    {onCopyWithWorkflow}
     {onCopySuccess}
     {onBeforeCopy}
     {onStatusChange}
-    {metadataRulesetLabel}
-    {metadataRulesetState}
+    {metadataWorkflowLabel}
+    {metadataWorkflowState}
     copyLabel={`Copy ${itemLabel}`}
     copyTitle={`Copy ${itemLabel}`}
     deleteLabel={`Delete ${itemLabel.toLowerCase()}`}
@@ -817,27 +817,27 @@
   </PromptEditorTitleArea>
 {/snippet}
 
-<!-- Ruleset-only parameter bar shared by both layouts. -->
+<!-- Workflow-only parameter bar shared by both layouts. -->
 {#snippet subtitleBar()}
-  {#if showsRulesetParameters}
+  {#if showsWorkflowParameters}
     <EditorSubtitleBar
       icon={Layers}
-      title="Ruleset Parameters"
+      title="Workflow Parameters"
       configuredCount={isPromptTextParameterConfigured ? 1 : 0}
       totalCount={1}
-      actionsLabel="Ruleset parameters"
-      testId="prompt-ruleset-parameters-toolbar"
+      actionsLabel="Workflow parameters"
+      testId="prompt-workflow-parameters-toolbar"
     >
       {#snippet actions()}
         <ToolbarButton
           icon={Plus}
           pressedIcon={Check}
-          text={PROMPT_TEXT_RULESET_PARAMETER.name}
+          text={PROMPT_TEXT_WORKFLOW_PARAMETER.name}
           pressed={isPromptTextParameterConfigured}
           title={isPromptTextParameterConfigured
             ? 'Prompt text configured'
             : 'Add prompt text'}
-          testId="prompt-ruleset-parameter-prompt-text"
+          testId="prompt-workflow-parameter-prompt-text"
           onclick={handlePromptTextParameterClick}
         />
       {/snippet}
@@ -847,7 +847,7 @@
   {/if}
 {/snippet}
 
-<!-- Main prompt or ruleset text editor shared by both layouts. -->
+<!-- Main prompt or workflow text editor shared by both layouts. -->
 {#snippet bodyEditor()}
   {#key promptId}
     <MonacoEditorSection
@@ -879,7 +879,7 @@
         findRowHandlers.requestImmediateHydration = request
       }}
       onViewStateCapture={(viewStateJson) => {
-        if (!libraryId || (!promptsCollection.has(promptId) && !promptRulesetsCollection.has(promptId) && !notesCollection.has(promptId))) return
+        if (!libraryId || (!promptsCollection.has(promptId) && !promptWorkflowsCollection.has(promptId) && !notesCollection.has(promptId))) return
         if (editorViewStates && viewStateJson) editorViewStates[promptId] = viewStateJson
       }}
       onHydrationChange={handleHydrationChange}

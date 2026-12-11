@@ -1,9 +1,9 @@
-import { NO_RULESET_LABEL, RULESET_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
-import type { PromptFull, PromptRulesetReference } from '@shared/domain/prompt/Prompt'
-import type { PromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { NO_WORKFLOW_LABEL, WORKFLOW_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
+import type { PromptFull, PromptWorkflowReference } from '@shared/domain/prompt/Prompt'
+import type { PromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { StandaloneNote } from '@shared/domain/note/Note'
 
-/** Editor view model for one full prompt, ruleset, or standalone note, shared by the collection and single-prompt screens. */
+/** Editor view model for one full prompt, workflow, or standalone note, shared by the collection and single-prompt screens. */
 export type MarkdownContentDraftRecord = {
   id: string
   /** Marks a standalone note, whose text is its note body. */
@@ -14,25 +14,25 @@ export type MarkdownContentDraftRecord = {
   fallbackTitle: string
   modifiedAt: string
   text: string
-  rulesets?: PromptRulesetReference[] | null
-  rulesetName?: string
-  rulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
+  workflows?: PromptWorkflowReference[] | null
+  workflowName?: string
+  workflowState?: 'not-selected' | 'no-workflow' | 'selected'
   isEdited: boolean
 }
 
-/** Projects a full prompt with its resolved ruleset label and session edit marker. */
+/** Projects a full prompt with its resolved workflow label and session edit marker. */
 export const buildPromptDraftRecord = (
   prompt: PromptFull,
-  rulesetTitleById: Record<string, string>,
+  workflowTitleById: Record<string, string>,
   isEdited: boolean
 ): MarkdownContentDraftRecord => {
-  // Resolved names drive both the compact label and its additional-ruleset count.
-  const rulesetNames = (prompt.rulesets ?? []).flatMap((ruleset) => {
-    const title = rulesetTitleById[ruleset.id]
+  // Resolved names drive both the compact label and its additional-workflow count.
+  const workflowNames = (prompt.workflows ?? []).flatMap((workflow) => {
+    const title = workflowTitleById[workflow.id]
     return title === undefined ? [] : [title]
   })
-  // Missing references are skipped so the first available ruleset names the selection.
-  const rulesetName = rulesetNames[0]
+  // Missing references are skipped so the first available workflow names the selection.
+  const workflowName = workflowNames[0]
   return {
     id: prompt.id,
     attachedNoteId: prompt.attachedNoteId,
@@ -40,21 +40,21 @@ export const buildPromptDraftRecord = (
     fallbackTitle: prompt.fallbackTitle,
     modifiedAt: prompt.modifiedAt,
     text: prompt.promptText,
-    ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
-    rulesetName:
-      prompt.rulesets === undefined
-        ? RULESET_NOT_SELECTED_LABEL
-        : rulesetName === undefined
-          ? NO_RULESET_LABEL
-          : rulesetNames.length > 1
-            ? `${rulesetName} + ${rulesetNames.length - 1} More`
-            : rulesetName,
-    // Missing ruleset ids use the same indicator treatment as No Ruleset.
-    rulesetState:
-      prompt.rulesets === undefined
+    ...(prompt.workflows !== undefined ? { workflows: prompt.workflows } : {}),
+    workflowName:
+      prompt.workflows === undefined
+        ? WORKFLOW_NOT_SELECTED_LABEL
+        : workflowName === undefined
+          ? NO_WORKFLOW_LABEL
+          : workflowNames.length > 1
+            ? `${workflowName} + ${workflowNames.length - 1} More`
+            : workflowName,
+    // Missing workflow ids use the same indicator treatment as No Workflow.
+    workflowState:
+      prompt.workflows === undefined
         ? 'not-selected'
-        : rulesetName === undefined
-          ? 'no-ruleset'
+        : workflowName === undefined
+          ? 'no-workflow'
           : 'selected',
     isEdited
   }
@@ -71,16 +71,16 @@ export const buildNoteDraftRecord = (note: StandaloneNote, isEdited: boolean): M
   isEdited
 })
 
-/** Projects a full ruleset with its session edit marker. */
-export const buildRulesetDraftRecord = (
-  ruleset: PromptRulesetFull,
+/** Projects a full workflow with its session edit marker. */
+export const buildWorkflowDraftRecord = (
+  workflow: PromptWorkflowFull,
   isEdited: boolean
 ): MarkdownContentDraftRecord => ({
-  id: ruleset.id,
-  attachedNoteId: ruleset.attachedNoteId,
-  title: ruleset.title,
-  fallbackTitle: ruleset.fallbackTitle,
-  modifiedAt: ruleset.modifiedAt,
-  text: ruleset.rulesetText,
+  id: workflow.id,
+  attachedNoteId: workflow.attachedNoteId,
+  title: workflow.title,
+  fallbackTitle: workflow.fallbackTitle,
+  modifiedAt: workflow.modifiedAt,
+  text: workflow.workflowText,
   isEdited
 })

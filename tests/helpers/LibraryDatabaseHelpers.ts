@@ -5,7 +5,7 @@ import type { PromptCollectionKind } from '@shared/domain/prompt-collection/Prom
 import { runSqlQuery, toSqlText } from './UserPersistenceHelpers'
 
 /** Library entities that can be inspected independently of the renderer cache. */
-type Kind = 'prompt' | 'promptRuleset' | 'promptCollection' | 'note' | 'category'
+type Kind = 'prompt' | 'promptWorkflow' | 'promptCollection' | 'note' | 'category'
 
 /** Reads committed SQL rows and surfaces database errors immediately. */
 export const rows = async (app: ElectronApplication, sql: string) => {

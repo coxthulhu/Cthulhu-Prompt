@@ -8,12 +8,12 @@ This repository contains Cthulhu Prompt, an Electron application that stores and
 
 - **App Title Bar** — The custom Windows title bar holding the app icon, the Home, Settings, Mockups, and Test Screen buttons, the persisted work tabs and New Tab button, the App Updates button, and the window controls.
 - **App Sidebar** — The collapsible, resizable library panel that renders the active Collection or Settings sidebar beneath a shared title header; Home, New Tab, Mockups, and Test Screen hide it.
-- **Prompt Tree** — The folder-tree type component inside the App Sidebar that allows creating, reordering, and navigating to prompts/rulesets and italic standalone notes inside of a prompt/ruleset collection.
+- **Prompt Tree** — The folder-tree type component inside the App Sidebar that allows creating, reordering, and navigating to prompts/workflows and italic standalone notes inside of a prompt/workflow collection.
 - **Home Screen** — Opens, creates, closes, and summarizes the current library.
 - **New Tab Screen** — Lists library projects and collections, offers project and collection management, and opens a clicked collection in that tab, including collections already open elsewhere; each tab retains its search and scroll position.
 - **Library Tab Session** — Restores each tab's collection, single prompt, and screen locations, and seeds newly opened collections from the most recently accessed collection tab or their last-closed location.
-- **Prompt Collections Screen** — Manages and edits prompt collections, categories, prompts, and rulesets.
-- **Single Prompt Screen** — Shows one prompt, ruleset, or standalone note full screen beside the collection sidebar, with a resizable attached note and a path and Find scoped to that entry.
+- **Prompt Collections Screen** — Manages and edits prompt collections, categories, prompts, and workflows.
+- **Single Prompt Screen** — Shows one prompt, workflow, or standalone note full screen beside the collection sidebar, with a resizable attached note and a path and Find scoped to that entry.
 - **System Settings Screen** — Configures prompt editor appearance and layout settings and displays application information.
 - **Tab Collection Sidebar** — The App Sidebar collection mode beside a work tab's collection or single-prompt screen, holding the collection's title, a Show All button that returns the tab to its New Tab screen, and the prompt tree with its button bar.
 - **Settings Sidebar** — The App Sidebar mode on the System Settings Screen that shows a settings tree that scrolls to each settings section and row.

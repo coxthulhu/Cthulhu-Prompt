@@ -1,7 +1,7 @@
 import { getPromptStatusFolderDefinition } from '@shared/domain/prompt/Prompt'
 import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
 import { getPromptStatusFolderContentIds } from '@shared/domain/markdown-content/MarkdownContent'
-import type { PromptFull, PromptPersisted, PromptRulesetReference } from '@shared/domain/prompt/Prompt'
+import type { PromptFull, PromptPersisted, PromptWorkflowReference } from '@shared/domain/prompt/Prompt'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import type { Draft } from 'immer'
 import { resolvePromptTitleUpdateForPromptIds } from '@shared/domain/prompt/promptFallbackTitle'
@@ -21,10 +21,10 @@ type PromptOptimisticMutationOptions = {
 /** Returns the timestamp applied to one prompt edit. */
 const getPromptModifiedAt = (): string => getCurrentIsoSecondTimestamp()
 
-/** Finds sibling IDs and the owning workflow's fallback title for an optimistic rename. */
+/** Finds sibling IDs and the owning collection's fallback title for an optimistic rename. */
 const getPromptTitleContext = (promptId: string) => {
   for (const promptCollection of promptCollectionsCollection.values()) {
-    if (promptCollection.kind === 'ruleset') continue
+    if (promptCollection.kind === 'workflow') continue
     /** Siblings in the edited prompt's exact status group. */
     const promptIds = getPromptStatusFolderContentIds(
       promptCollection, getPromptStatusFolderDefinition(promptsCollection.get(promptId)!.status).id
@@ -100,15 +100,15 @@ export const setPromptText = (
   })
 }
 
-/** Replaces a prompt's ordered ruleset selection and schedules its autosave. */
-export const setPromptRulesets = (
+/** Replaces a prompt's ordered workflow selection and schedules its autosave. */
+export const setPromptWorkflows = (
   promptId: string,
-  rulesets: PromptRulesetReference[] | null
+  workflows: PromptWorkflowReference[] | null
 ): void => {
   const modifiedAt = getPromptModifiedAt()
   mutatePromptOptimistically(promptId, {
     mutatePrompt: (draft) => {
-      draft.rulesets = rulesets
+      draft.workflows = workflows
       draft.modifiedAt = modifiedAt
     }
   })

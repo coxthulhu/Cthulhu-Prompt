@@ -1,5 +1,5 @@
 export const DEFAULT_PROMPT_FALLBACK_TITLE = 'New Task'
-export const DEFAULT_PROMPT_RULESET_FALLBACK_TITLE = 'New Ruleset'
+export const DEFAULT_PROMPT_WORKFLOW_FALLBACK_TITLE = 'New Workflow'
 
 export type PromptFallbackTitleCandidate = {
   id: string

@@ -1,5 +1,5 @@
 import { createLibraryTab } from '../../src/shared/domain/ui-state/TabSession'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import type {
@@ -19,8 +19,8 @@ import {
 } from '@shared/domain/category/CategoryDomainMutations'
 import {
   planCreatePromptDomainMutation,
-  planCreatePromptRulesetDomainMutation,
-  planPromptRulesetUpdate,
+  planCreatePromptWorkflowDomainMutation,
+  planPromptWorkflowUpdate,
   planPromptUpdate,
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import {
@@ -86,7 +86,7 @@ const createDomainState = (
     category: [],
     prompt: [],
     note: [],
-    promptRuleset: [],
+    promptWorkflow: [],
     userPersistence: [],
     /** Complete graph includes independently persisted attachment preferences. */
     attachedNoteUiState: [],
@@ -111,7 +111,7 @@ const createCollection = (
   categoryId: string | null,
   entryId?: string
 ): PromptCollection => {
-  /** Category order shared by the selected prompt status folder or ruleset root. */
+  /** Category order shared by the selected prompt status folder or workflow root. */
   const categoryOrder = {
     categories: [
       { categoryId: null, entries: [] },
@@ -125,7 +125,7 @@ const createCollection = (
           ])
     ]
   }
-  /** Common root fields shared across the prompt/ruleset union. */
+  /** Common root fields shared across the prompt/workflow union. */
   const baseCollection = {
     id,
     folderName: id,
@@ -144,7 +144,7 @@ const createCollection = (
 }
 
 describe('shared domain mutation planners', () => {
-  for (const ownerKind of ['prompt', 'ruleset'] as const) {
+  for (const ownerKind of ['prompt', 'workflow'] as const) {
     it(`creates a visible ${ownerKind} note and its library preference in one plan`, () => {
       const owner = { id: 'owner', title: 'Owner', fallbackTitle: '', modifiedAt: 'old', status: PromptStatus.Todo }
       const collection = createCollection('root', ownerKind, 'category', owner.id)
@@ -156,7 +156,7 @@ describe('shared domain mutation planners', () => {
       const state = createDomainState({
         library: [library], promptCollection: [collection],
         ...(ownerKind === 'prompt' ? { prompt: [owner] } : {
-          promptRuleset: [{ ...owner, status: PromptRulesetStatus.Active }]
+          promptWorkflow: [{ ...owner, status: PromptWorkflowStatus.Active }]
         })
       })
       const command = { ownerKind, ownerId: owner.id, noteId: 'note', modifiedAt: '2026-10-27T12:00:00Z' }
@@ -174,11 +174,11 @@ describe('shared domain mutation planners', () => {
         data: { libraryId: 'library', noteId: 'note', visible: true } })
       expect(produce(owner, getUpdateRecipe<'prompt'>(plan[0]!))).toMatchObject({ attachedNoteId: 'note' })
       expect(planCreateAttachedNote(createDomainState({
-        prompt: [owner], promptRuleset: [{ ...owner, status: PromptRulesetStatus.Active }], promptCollection: [collection]
+        prompt: [owner], promptWorkflow: [{ ...owner, status: PromptWorkflowStatus.Active }], promptCollection: [collection]
       }), command)).toMatchObject({ status: 'conflict' })
       expect(planCreateAttachedNote(createDomainState({
         prompt: [{ ...owner, attachedNoteId: 'existing' }],
-        promptRuleset: [{ ...owner, status: PromptRulesetStatus.Active, attachedNoteId: 'existing' }]
+        promptWorkflow: [{ ...owner, status: PromptWorkflowStatus.Active, attachedNoteId: 'existing' }]
       }), command)).toMatchObject({ status: 'conflict' })
     })
   }
@@ -213,8 +213,8 @@ describe('shared domain mutation planners', () => {
   })
 
   it('rejects create and rename commands that reuse another collection type’s name in the project', () => {
-    /** Existing task and ruleset in the same project. */
-    const collections = [createCollection('Tasks', 'prompt', null), createCollection('Guides', 'ruleset', null)]
+    /** Existing task and workflow in the same project. */
+    const collections = [createCollection('Tasks', 'prompt', null), createCollection('Guides', 'workflow', null)]
     /** Both shared planners validate against this project even when called without a dialog. */
     const state = createDomainState({
       promptCollection: collections,
@@ -364,7 +364,7 @@ describe('shared domain mutation planners', () => {
       projects: [{ id: 'project', name: 'Default Project', folderName: 'DefaultProject',
         collectionEntries: [{ kind: 'collection' as const, id: collection.id }] }]
     }
-    /** Planner state containing summary-compatible prompt and ruleset projections. */
+    /** Planner state containing summary-compatible prompt and workflow projections. */
     const state = createDomainState({
       library: [library],
       promptCollection: [collection],
@@ -381,10 +381,10 @@ describe('shared domain mutation planners', () => {
           status: PromptStatus.Todo
         }
       ],
-      promptRuleset: [
+      promptWorkflow: [
         {
-          id: 'ruleset',
-          title: 'Ruleset',
+          id: 'workflow',
+          title: 'Workflow',
           fallbackTitle: '',
           modifiedAt: 'old',
           category: 'category'
@@ -404,17 +404,17 @@ describe('shared domain mutation planners', () => {
       'promptCollection:root',
       'category:category',
       'prompt:prompt',
-      'promptRuleset:ruleset'
+      'promptWorkflow:workflow'
     ])
 
     /** Prompt projection after applying the shared cleanup recipe. */
     const prompt = produce(state.get('prompt', 'prompt')!, getUpdateRecipe<'prompt'>(plan[2]!))
-    /** Ruleset projection after applying the shared cleanup recipe. */
-    const ruleset = produce(state.get('promptRuleset', 'ruleset')!, getUpdateRecipe<'promptRuleset'>(plan[3]!))
+    /** Workflow projection after applying the shared cleanup recipe. */
+    const workflow = produce(state.get('promptWorkflow', 'workflow')!, getUpdateRecipe<'promptWorkflow'>(plan[3]!))
     expect(prompt).not.toHaveProperty('category')
-    expect(ruleset).not.toHaveProperty('category')
+    expect(workflow).not.toHaveProperty('category')
     expect(prompt.modifiedAt).toBe('renderer-time')
-    expect(ruleset.modifiedAt).toBe('renderer-time')
+    expect(workflow.modifiedAt).toBe('renderer-time')
   })
 
   it('plans one deterministic multi-category save and rejects duplicate retained IDs', () => {
@@ -635,27 +635,27 @@ describe('shared domain mutation planners', () => {
       )
     ).toEqual([null, 'category-b', 'category-a'])
 
-    /** Ruleset root proving status-free roots use the same category reorder planner. */
-    const rulesetCollection = createCollection('rulesets', 'ruleset', 'category-a')
-    getMarkdownContentCategoryOrder(rulesetCollection).categories.push({
+    /** Workflow root proving status-free roots use the same category reorder planner. */
+    const workflowCollection = createCollection('workflows', 'workflow', 'category-a')
+    getMarkdownContentCategoryOrder(workflowCollection).categories.push({
       categoryId: 'category-b',
       entries: []
     })
-    /** Shared ruleset category reorder plan using its null status-folder identity. */
-    const rulesetMovePlan = planMoveCategoryDomainMutation(
-      createDomainState({ promptCollection: [rulesetCollection], category: categories }),
+    /** Shared workflow category reorder plan using its null status-folder identity. */
+    const workflowMovePlan = planMoveCategoryDomainMutation(
+      createDomainState({ promptCollection: [workflowCollection], category: categories }),
       {
-        promptCollectionId: rulesetCollection.id,
+        promptCollectionId: workflowCollection.id,
         statusFolderId: null,
         categoryId: 'category-b',
         previousCategoryId: null
       }
     )
-    expect(Array.isArray(rulesetMovePlan)).toBe(true)
-    if (!Array.isArray(rulesetMovePlan)) return
+    expect(Array.isArray(workflowMovePlan)).toBe(true)
+    if (!Array.isArray(workflowMovePlan)) return
     expect(
       getMarkdownContentCategoryOrder(
-        produce(rulesetCollection, getUpdateRecipe<'promptCollection'>(rulesetMovePlan[0]!))
+        produce(workflowCollection, getUpdateRecipe<'promptCollection'>(workflowMovePlan[0]!))
       ).categories.map((group) => group.categoryId)
     ).toEqual([null, 'category-b', 'category-a'])
   })
@@ -750,11 +750,11 @@ describe('shared domain mutation planners', () => {
     })
   })
 
-  it('plans prompt and ruleset creation with synchronized root placement', () => {
+  it('plans prompt and workflow creation with synchronized root placement', () => {
     /** Prompt root receiving one newly created prompt. */
     const promptRoot = createCollection('prompts', 'prompt', null)
-    /** Ruleset root receiving one newly created ruleset. */
-    const rulesetRoot = createCollection('rulesets', 'ruleset', null)
+    /** Workflow root receiving one newly created workflow. */
+    const workflowRoot = createCollection('workflows', 'workflow', null)
     /** Shared prompt creation plan. */
     const promptPlan = planCreatePromptDomainMutation(
       createDomainState({ promptCollection: [promptRoot] }),
@@ -784,44 +784,44 @@ describe('shared domain mutation planners', () => {
       ).categories[0]?.entries
     ).toEqual([{ kind: 'prompt', id: 'prompt' }])
 
-    /** Shared ruleset creation plan. */
-    const rulesetPlan = planCreatePromptRulesetDomainMutation(
-      createDomainState({ promptCollection: [rulesetRoot] }),
+    /** Shared workflow creation plan. */
+    const workflowPlan = planCreatePromptWorkflowDomainMutation(
+      createDomainState({ promptCollection: [workflowRoot] }),
       {
-        promptCollectionId: rulesetRoot.id,
-        contentId: 'ruleset',
+        promptCollectionId: workflowRoot.id,
+        contentId: 'workflow',
         title: '',
         fallbackTitle: '',
-        rulesetText: 'Ruleset',
+        workflowText: 'Workflow',
         createdAt: '2026-08-30T12:00:00Z',
         categoryId: null,
         previousEntryId: null
       }
     )
-    expect(Array.isArray(rulesetPlan)).toBe(true)
-    if (!Array.isArray(rulesetPlan)) return
-    expect(rulesetPlan[1]).toMatchObject({
+    expect(Array.isArray(workflowPlan)).toBe(true)
+    if (!Array.isArray(workflowPlan)) return
+    expect(workflowPlan[1]).toMatchObject({
       type: 'insert',
-      entityType: 'promptRuleset',
-      id: 'ruleset',
-      data: { fallbackTitle: 'New Ruleset', rulesetText: 'Ruleset' }
+      entityType: 'promptWorkflow',
+      id: 'workflow',
+      data: { fallbackTitle: 'New Workflow', workflowText: 'Workflow' }
     })
   })
 
-  it('plans prompt and ruleset autosaves as single content targets', () => {
+  it('plans prompt and workflow autosaves as single content targets', () => {
     /** Prompt root owning the full prompt update target. */
     const promptRoot = createCollection('prompts', 'prompt', null)
     getMarkdownContentCategoryOrder(promptRoot).categories[0]!.entries.push({
       kind: 'prompt',
       id: 'prompt'
     })
-    /** Ruleset root owning the full ruleset update target. */
-    const rulesetRoot = createCollection('rulesets', 'ruleset', null)
-    getMarkdownContentCategoryOrder(rulesetRoot).categories[0]!.entries.push({
-      kind: 'ruleset',
-      id: 'ruleset'
+    /** Workflow root owning the full workflow update target. */
+    const workflowRoot = createCollection('workflows', 'workflow', null)
+    getMarkdownContentCategoryOrder(workflowRoot).categories[0]!.entries.push({
+      kind: 'workflow',
+      id: 'workflow'
     })
-    /** Full prompt whose immutable ownership and workflow fields must survive autosave. */
+    /** Full prompt whose immutable ownership and status fields must survive autosave. */
     const prompt = {
       id: 'prompt',
       title: 'Old Prompt',
@@ -831,14 +831,14 @@ describe('shared domain mutation planners', () => {
       promptText: 'Old prompt.',
       status: PromptStatus.Todo
     }
-    /** Full ruleset whose immutable creation data must survive autosave. */
-    const ruleset = {
-      id: 'ruleset',
-      title: 'Old Ruleset',
+    /** Full workflow whose immutable creation data must survive autosave. */
+    const workflow = {
+      id: 'workflow',
+      title: 'Old Workflow',
       fallbackTitle: '',
       createdAt: 'created',
       modifiedAt: 'old',
-      rulesetText: 'Old ruleset.'
+      workflowText: 'Old workflow.'
     }
     /** Shared prompt autosave plan. */
     const promptPlan = planPromptUpdate(
@@ -849,7 +849,7 @@ describe('shared domain mutation planners', () => {
         fallbackTitle: '',
         modifiedAt: '2026-08-30T12:00:00Z',
         promptText: 'Updated prompt.',
-        rulesets: [{ id: 'ruleset' }]
+        workflows: [{ id: 'workflow' }]
       }
     )
     expect(Array.isArray(promptPlan)).toBe(true)
@@ -860,28 +860,28 @@ describe('shared domain mutation planners', () => {
       title: 'Updated Prompt',
       modifiedAt: '2026-08-30T12:00:00Z',
       promptText: 'Updated prompt.',
-      rulesets: [{ id: 'ruleset' }]
+      workflows: [{ id: 'workflow' }]
     })
 
-    /** Shared ruleset autosave plan. */
-    const rulesetPlan = planPromptRulesetUpdate(
-      createDomainState({ promptCollection: [rulesetRoot], promptRuleset: [ruleset] }),
+    /** Shared workflow autosave plan. */
+    const workflowPlan = planPromptWorkflowUpdate(
+      createDomainState({ promptCollection: [workflowRoot], promptWorkflow: [workflow] }),
       {
-        contentId: ruleset.id,
-        title: 'Updated Ruleset',
+        contentId: workflow.id,
+        title: 'Updated Workflow',
         fallbackTitle: '',
         modifiedAt: '2026-08-30T12:00:00Z',
-        rulesetText: 'Updated ruleset.'
+        workflowText: 'Updated workflow.'
       }
     )
-    expect(Array.isArray(rulesetPlan)).toBe(true)
-    if (!Array.isArray(rulesetPlan)) return
-    expect(rulesetPlan).toHaveLength(1)
-    expect(produce(ruleset, getUpdateRecipe<'promptRuleset'>(rulesetPlan[0]!))).toEqual({
-      ...ruleset,
-      title: 'Updated Ruleset',
+    expect(Array.isArray(workflowPlan)).toBe(true)
+    if (!Array.isArray(workflowPlan)) return
+    expect(workflowPlan).toHaveLength(1)
+    expect(produce(workflow, getUpdateRecipe<'promptWorkflow'>(workflowPlan[0]!))).toEqual({
+      ...workflow,
+      title: 'Updated Workflow',
       modifiedAt: '2026-08-30T12:00:00Z',
-      rulesetText: 'Updated ruleset.'
+      workflowText: 'Updated workflow.'
     })
   })
 
@@ -1183,61 +1183,61 @@ describe('shared domain mutation planners', () => {
     })
   })
 
-  it('plans cross-root ruleset movement and destination fallback resolution', () => {
-    /** Source ruleset root containing the blank-title ruleset. */
-    const source = createCollection('source', 'ruleset', null)
+  it('plans cross-root workflow movement and destination fallback resolution', () => {
+    /** Source workflow root containing the blank-title workflow. */
+    const source = createCollection('source', 'workflow', null)
     getMarkdownContentCategoryOrder(source).categories[0]!.entries.push({
-      kind: 'ruleset',
+      kind: 'workflow',
       id: 'moving'
     })
-    /** Destination ruleset root already containing the preferred fallback title. */
-    const destination = createCollection('destination', 'ruleset', null)
+    /** Destination workflow root already containing the preferred fallback title. */
+    const destination = createCollection('destination', 'workflow', null)
     getMarkdownContentCategoryOrder(destination).categories[0]!.entries.push({
-      kind: 'ruleset',
+      kind: 'workflow',
       id: 'existing'
     })
-    /** Shared ruleset movement plan. */
+    /** Shared workflow movement plan. */
     const plan = planSetPromptLocationDomainMutation(
       createDomainState({
         promptCollection: [source, destination],
-        promptRuleset: [
+        promptWorkflow: [
           {
             id: 'moving',
             title: '',
-            fallbackTitle: 'New Ruleset',
+            fallbackTitle: 'New Workflow',
             modifiedAt: 'now'
           },
           {
             id: 'existing',
             title: '',
-            fallbackTitle: 'New Ruleset',
+            fallbackTitle: 'New Workflow',
             modifiedAt: 'now'
           }
         ]
       }),
       {
-        kind: 'ruleset',
+        kind: 'workflow',
         sourcePromptCollectionId: 'source',
         promptId: 'moving',
-        location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: 'existing', status: PromptRulesetStatus.Active },
+        location: { promptCollectionId: 'destination', categoryId: null, previousEntryId: 'existing', status: PromptWorkflowStatus.Active },
         modifiedAt: '2026-08-30T12:00:00Z'
       }
     )
     expect(Array.isArray(plan)).toBe(true)
     if (!Array.isArray(plan)) return
-    /** Ruleset projection after applying the shared movement recipe. */
-    const movedRuleset = produce(
+    /** Workflow projection after applying the shared movement recipe. */
+    const movedWorkflow = produce(
       {
         id: 'moving',
         title: '',
-        fallbackTitle: 'New Ruleset',
+        fallbackTitle: 'New Workflow',
         modifiedAt: 'now'
       },
-      getUpdateRecipe<'promptRuleset'>(plan[2]!)
+      getUpdateRecipe<'promptWorkflow'>(plan[2]!)
     )
-    expect(movedRuleset.fallbackTitle).toBe('New Ruleset 1')
+    expect(movedWorkflow.fallbackTitle).toBe('New Workflow 1')
     // Pure movement retains the domain timestamp; persisted snapshots use filesystem mtime.
-    expect(movedRuleset.modifiedAt).toBe('now')
+    expect(movedWorkflow.modifiedAt).toBe('now')
   })
 })
 

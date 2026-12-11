@@ -24,14 +24,14 @@ export interface LibraryContents extends LibrarySeedRecords {
 }
 
 /** Kinds stored independently from the project membership and identity tables. */
-export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptRuleset', 'note']
+export const contentKinds: readonly ContentKind[] = ['promptCollection', 'category', 'prompt', 'promptWorkflow', 'note']
 
-/** Library file schema version supported by this build. */
-const libraryDatabaseVersion = 1
+/** Version 2 renames rulesets and their stored fields to workflows. */
+const libraryDatabaseVersion = 2
 
 /** Initial records for a new library. */
 export const emptyContents = (id: string, name: string): LibraryContents => ({
-  id, name, projects: [], promptCollection: [], category: [], prompt: [], promptRuleset: [], note: []
+  id, name, projects: [], promptCollection: [], category: [], prompt: [], promptWorkflow: [], note: []
 })
 
 /** The native database lives on the real filesystem, including in isolated Playwright profiles. */
@@ -68,9 +68,9 @@ export const listLibraries = (): LibraryListEntry[] =>
 /** Pins the current library, then orders the rest by most recent open and name. */
 export const listLibraryPickerEntries = (): LibraryPickerEntry[] =>
   readLibraryCatalog((db, entry) => {
-    /** Indexed record counts include tasks, routines and rulesets in every status. */
+    /** Indexed record counts include tasks, routines and workflows in every status; unopened version 1 files use 'promptRuleset'. */
     const counts = db.prepare(`SELECT
-      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptRuleset')) AS promptCount,
+      (SELECT COUNT(*) FROM records WHERE kind IN ('prompt', 'promptWorkflow', 'promptRuleset')) AS promptCount,
       (SELECT COUNT(*) FROM records WHERE kind = 'promptCollection') AS collectionCount,
       (SELECT COUNT(*) FROM projects) AS projectCount`).get() as Pick<LibraryPickerEntry, 'promptCount' | 'collectionCount' | 'projectCount'>
     return {
@@ -197,8 +197,51 @@ export const attachLibrary = (path: string): { id: string; name: string } => {
   db.prepare('ATTACH DATABASE ? AS content').run(path)
   activeDatabasePath = path
   /** The library schema version belongs to the portable file. */
-  if (db.pragma('content.user_version', { simple: true }) !== libraryDatabaseVersion) throw new Error('Unsupported library database version')
+  const version = db.pragma('content.user_version', { simple: true })
+  if (version !== 1 && version !== libraryDatabaseVersion) throw new Error('Unsupported library database version')
+  if (version === 1) SqliteDataAccess.runTransaction(() => {
+    upgradeWorkflowTerminology(db)
+    db.pragma(`content.user_version = ${libraryDatabaseVersion}`)
+  })
   return db.prepare('SELECT id, name FROM content.library').get() as { id: string; name: string }
+}
+
+/** Finds an available starter name across all collection kinds in the same project. */
+const availableStarterSuffix = (db: Database.Database, projectId: string, folderName: string, excludeId: string): string => {
+  /** Folder names are compared without spaces or case, excluding the collection being renamed. */
+  const used = new Set(db.prepare(`SELECT lower(json_extract(data, '$.folderName')) FROM content.records
+    JOIN content.project_collections ON collection_id = id
+    WHERE kind = 'promptCollection' AND project_id = ? AND id != ?`).pluck().all(projectId, excludeId))
+  /** The unsuffixed starter occupies position one. */
+  let suffix = 1
+  while (used.has(suffix === 1 ? folderName : folderName + suffix)) suffix++
+  return suffix === 1 ? '' : ` ${suffix}`
+}
+
+/** Renames version 1 ruleset kinds and fields, untitled ruleset defaults, and the ruleset starter collection to workflows. */
+const upgradeWorkflowTerminology = (db: Database.Database): void => {
+  // SQLite writes minified JSON, so the collection kind and every entry reference match the replaced text exactly.
+  db.exec(`UPDATE content.records SET kind = 'promptWorkflow',
+      data = json_set(json_remove(data, '$.rulesetText'), '$.workflowText', json_extract(data, '$.rulesetText'))
+    WHERE kind = 'promptRuleset';
+    UPDATE content.records SET data = json_set(data, '$.fallbackTitle', 'New Workflow' || substr(json_extract(data, '$.fallbackTitle'), 12))
+    WHERE kind = 'promptWorkflow' AND (json_extract(data, '$.fallbackTitle') = 'New Ruleset'
+      OR json_extract(data, '$.fallbackTitle') GLOB 'New Ruleset [1-9]*');
+    UPDATE content.records SET data = json_set(json_remove(data, '$.rulesets'), '$.workflows', data -> '$.rulesets')
+    WHERE kind = 'prompt' AND json_type(data, '$.rulesets') IS NOT NULL;
+    UPDATE content.records SET data = replace(data, '"kind":"ruleset"', '"kind":"workflow"') WHERE kind = 'promptCollection';`)
+  /** Workflow collections still using the ruleset starter name, with their owning project. */
+  const starters = db.prepare(`SELECT id, project_id AS projectId FROM content.records JOIN content.project_collections ON collection_id = id
+    WHERE kind = 'promptCollection' AND json_extract(data, '$.kind') = 'workflow' AND json_extract(data, '$.displayName') = 'My Rulesets'`)
+    .all() as { id: string; projectId: string }[]
+  /** Only the naming fields change, so the collection keeps its identity, membership and tabs. */
+  const rename = db.prepare(`UPDATE content.records SET data = json_set(data, '$.displayName', ?, '$.folderName', ?)
+    WHERE kind = 'promptCollection' AND id = ?`)
+  for (const starter of starters) {
+    /** Reserve the same next suffix used for other starter collections. */
+    const suffix = availableStarterSuffix(db, starter.projectId, 'myworkflows', starter.id)
+    rename.run('My Workflows' + suffix, 'MyWorkflows' + suffix.trim(), starter.id)
+  }
 }
 
 /** Orders live identities using the user's saved positions and then their display directory names. */

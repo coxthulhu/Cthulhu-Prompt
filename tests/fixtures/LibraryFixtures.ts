@@ -8,9 +8,9 @@ import {
   isFinalPromptStatus,
   PromptStatus,
   type PromptPersisted,
-  type PromptRulesetReference
+  type PromptWorkflowReference
 } from '@shared/domain/prompt/Prompt'
-import { PromptRulesetStatus, type PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus, type PromptWorkflowPersisted } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import {
   VIRTUAL_FIND_FIRST_PROMPT_INDEX,
   VIRTUAL_FIND_LAST_PROMPT_INDEX,
@@ -21,19 +21,19 @@ import {
 const createPromptCollectionInfo = (
   displayName: string,
   collectionId: string,
-  kind: 'prompt' | 'ruleset' = 'prompt'
+  kind: 'prompt' | 'workflow' = 'prompt'
 ) => {
   return { displayName, collectionId, kind }
 }
 
-/** Returns the CategoryOrder path for one prompt or ruleset status folder. */
+/** Returns the CategoryOrder path for one prompt or workflow status folder. */
 const getPromptCollectionCategoryOrderPath = (folderPath: string): string =>
   `${folderPath}/_CategoryOrder.json`
 
 
 /** Builds root category groups while preserving configured fixture order. */
 const categoryOrderFile = (
-  kind: 'prompt' | 'ruleset',
+  kind: 'prompt' | 'workflow',
   contents: Array<{
     id: string
     title?: string
@@ -84,39 +84,39 @@ export interface PromptCollectionConfig {
     modifiedAt?: string
     status?: PromptStatus
     finalizedAt?: string
-    rulesets?: PromptRulesetReference[] | null
+    workflows?: PromptWorkflowReference[] | null
     category?: string
   }>
 }
 
-/** Ruleset content owned by a fixture collection or category. */
-export interface PromptRulesetFixture {
+/** Workflow content owned by a fixture collection or category. */
+export interface PromptWorkflowFixture {
   id: string
   title?: string
   fallbackTitle?: string
-  rulesetText: string
+  workflowText: string
   createdAt?: string
   category?: string
 }
 
-/** Category fixture owned directly by a ruleset collection. */
-export interface PromptRulesetCategoryConfig {
+/** Category fixture owned directly by a workflow collection. */
+export interface PromptWorkflowCategoryConfig {
   categoryName: string
   displayName: string
   categoryId?: string
-  /** Body assigned to new rulesets in this fixture category. */
+  /** Body assigned to new workflows in this fixture category. */
   initialPromptText?: string
-  rulesets?: PromptRulesetFixture[]
+  workflows?: PromptWorkflowFixture[]
 }
 
-/** Ruleset collection fixture. */
-export interface PromptRulesetCollectionConfig {
+/** Workflow collection fixture. */
+export interface PromptWorkflowCollectionConfig {
   folderName: string
   displayName: string
   collectionId?: string
   description?: string
-  categories?: PromptRulesetCategoryConfig[]
-  rulesets?: PromptRulesetFixture[]
+  categories?: PromptWorkflowCategoryConfig[]
+  workflows?: PromptWorkflowFixture[]
 }
 
 /** Task-prompt input accepted by library fixture builders. */
@@ -193,7 +193,7 @@ const createPromptRecords = (
       modifiedAt: prompt.modifiedAt ?? new Date().toISOString(),
       status: prompt.status ?? PromptStatus.Todo,
       promptText: prompt.promptText,
-      ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
+      ...(prompt.workflows !== undefined ? { workflows: prompt.workflows } : {}),
       ...(prompt.category !== undefined ? { category: prompt.category } : {}),
       ...(isFinalPromptStatus(prompt.status ?? PromptStatus.Todo) && prompt.finalizedAt
         ? { finalizedAt: prompt.finalizedAt }
@@ -300,7 +300,7 @@ function createBasicLibrary(
       id: createDeterministicId(`${libraryPath}:DefaultProject`), name: 'Default Project'
     }),
     [`${libraryPath}/DefaultProject/Prompts`]: null,
-    [`${libraryPath}/DefaultProject/Rulesets`]: null,
+    [`${libraryPath}/DefaultProject/Workflows`]: null,
     [`${libraryPath}/library.json`]: JSON.stringify(
       { id: libraryId, name: libraryName },
       null,
@@ -335,30 +335,30 @@ export function createLibraryWithCollections(
   return structure
 }
 
-export function createLibraryWithRulesetCollections(
+export function createLibraryWithWorkflowCollections(
   libraryPath: string,
-  collectionConfigs: PromptRulesetCollectionConfig[]
+  collectionConfigs: PromptWorkflowCollectionConfig[]
 ): Record<string, string | null> {
   const structure = createBasicLibrary(libraryPath)
-  /** Creates one flat ruleset root with its category fixtures. */
-  const addCollection = (collection: PromptRulesetCollectionConfig): string => {
-    const folderPath = `${libraryPath}/DefaultProject/Rulesets/${collection.folderName}`
+  /** Creates one flat workflow root with its category fixtures. */
+  const addCollection = (collection: PromptWorkflowCollectionConfig): string => {
+    const folderPath = `${libraryPath}/DefaultProject/Workflows/${collection.folderName}`
     const collectionId =
-      collection.collectionId ?? createDeterministicId(`${libraryPath}:ruleset:${folderPath}`)
-    /** Root-owned rulesets that remain Uncategorized. */
-    const rootRulesets = collection.rulesets ?? []
-    /** Category fixtures owned by this ruleset root. */
+      collection.collectionId ?? createDeterministicId(`${libraryPath}:workflow:${folderPath}`)
+    /** Root-owned workflows that remain Uncategorized. */
+    const rootWorkflows = collection.workflows ?? []
+    /** Category fixtures owned by this workflow root. */
     const categoryFixtures = (collection.categories ?? []).map((category) => ({
       categoryId:
         category.categoryId ??
-        createDeterministicId(`${libraryPath}:ruleset:${folderPath}/${category.categoryName}`),
+        createDeterministicId(`${libraryPath}:workflow:${folderPath}/${category.categoryName}`),
       displayName: category.displayName,
       initialPromptText: category.initialPromptText ?? '',
-      rulesets: category.rulesets ?? []
+      workflows: category.workflows ?? []
     }))
 
     structure[`${folderPath}/_CollectionInfo.json`] = JSON.stringify(
-      createPromptCollectionInfo(collection.displayName, collectionId, 'ruleset'),
+      createPromptCollectionInfo(collection.displayName, collectionId, 'workflow'),
       null,
       2
     )
@@ -380,12 +380,12 @@ export function createLibraryWithRulesetCollections(
         2
       )
     }
-    /** Each ruleset record carries its category ID. */
-    const rulesets = [
-      ...rootRulesets,
+    /** Each workflow record carries its category ID. */
+    const workflows = [
+      ...rootWorkflows,
       ...categoryFixtures.flatMap((categoryFixture) =>
-        categoryFixture.rulesets.map((ruleset) => ({
-          ...ruleset,
+        categoryFixture.workflows.map((workflow) => ({
+          ...workflow,
           category: categoryFixture.categoryId
         }))
       )
@@ -395,13 +395,13 @@ export function createLibraryWithRulesetCollections(
         categories: [
           {
             categoryId: null,
-            entries: rootRulesets.map((ruleset) => ({ kind: 'ruleset', id: ruleset.id }))
+            entries: rootWorkflows.map((workflow) => ({ kind: 'workflow', id: workflow.id }))
           },
           ...categoryFixtures.map((categoryFixture) => ({
             categoryId: categoryFixture.categoryId,
-            entries: categoryFixture.rulesets.map((ruleset) => ({
-              kind: 'ruleset',
-              id: ruleset.id
+            entries: categoryFixture.workflows.map((workflow) => ({
+              kind: 'workflow',
+              id: workflow.id
             }))
           }))
         ]
@@ -410,21 +410,21 @@ export function createLibraryWithRulesetCollections(
       2
     )
 
-    for (const ruleset of rulesets) {
-      const title = ruleset.title ?? ''
-      const fallbackTitle = ruleset.fallbackTitle ?? ''
-      const rulesetData: PromptRulesetPersisted = {
-        id: ruleset.id,
+    for (const workflow of workflows) {
+      const title = workflow.title ?? ''
+      const fallbackTitle = workflow.fallbackTitle ?? ''
+      const workflowData: PromptWorkflowPersisted = {
+        id: workflow.id,
         title,
         fallbackTitle,
-        createdAt: ruleset.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
+        createdAt: workflow.createdAt ?? DEFAULT_PROMPT_TIMESTAMP,
         modifiedAt: new Date().toISOString(),
-        rulesetText: ruleset.rulesetText,
-        status: PromptRulesetStatus.Active,
-        ...(ruleset.category !== undefined ? { category: ruleset.category } : {})
+        workflowText: workflow.workflowText,
+        status: PromptWorkflowStatus.Active,
+        ...(workflow.category !== undefined ? { category: workflow.category } : {})
       }
-      structure[`${folderPath}/Active/${ruleset.id}.ruleset.json`] =
-        JSON.stringify(rulesetData)
+      structure[`${folderPath}/Active/${workflow.id}.workflow.json`] =
+        JSON.stringify(workflowData)
     }
 
     return collectionId

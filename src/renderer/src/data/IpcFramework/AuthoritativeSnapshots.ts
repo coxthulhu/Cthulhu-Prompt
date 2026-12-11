@@ -4,13 +4,13 @@ import { deleteNoteClientStates } from '@renderer/data/UiState/client-state/Note
 import type { AuthoritativeSnapshot } from '@shared/ipc/AuthoritativeSnapshot'
 import type { RendererDomainEntityType } from '@shared/domain/DomainChanges'
 import { createPromptFull, isPromptFull } from '@shared/domain/prompt/Prompt'
-import { createPromptRulesetFull, isPromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { createPromptWorkflowFull, isPromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptClientState } from '@renderer/data/UiState/client-state/PromptClientState'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptRulesetClientState } from '@renderer/data/UiState/client-state/PromptRulesetClientState'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowClientState } from '@renderer/data/UiState/client-state/PromptWorkflowClientState'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
@@ -34,8 +34,8 @@ export const getRendererRevisionCollection = (entityType: RendererDomainEntityTy
       return categoryCollection
     case 'prompt':
       return promptsCollection
-    case 'promptRuleset':
-      return promptRulesetsCollection
+    case 'promptWorkflow':
+      return promptWorkflowsCollection
     case 'userPersistence':
       return userPersistenceCollection
     case 'libraryUiState':
@@ -52,8 +52,8 @@ const reconcileRendererAuthoritativeSnapshot = (
     if (snapshot.entityType === 'note') deleteNoteClientStates([snapshot.id])
     // Side effect: shared client-state deletes also clear the content's measured editor heights.
     if (snapshot.entityType === 'prompt') promptClientState.deleteClientStates([snapshot.id])
-    if (snapshot.entityType === 'promptRuleset') {
-      promptRulesetClientState.deleteClientStates([snapshot.id])
+    if (snapshot.entityType === 'promptWorkflow') {
+      promptWorkflowClientState.deleteClientStates([snapshot.id])
     }
     return
   }
@@ -93,23 +93,23 @@ const reconcileRendererAuthoritativeSnapshot = (
       promptClientState.upsertClientStates([snapshot])
       return
     }
-    case 'promptRuleset': {
-      /** Current renderer ruleset inspected before authoritative text reconciliation. */
-      const currentRuleset = promptRulesetsCollection.get(snapshot.id)
+    case 'promptWorkflow': {
+      /** Current renderer workflow inspected before authoritative text reconciliation. */
+      const currentWorkflow = promptWorkflowsCollection.get(snapshot.id)
       if (
-        !currentRuleset ||
-        !isPromptRulesetFull(currentRuleset) ||
-        currentRuleset.rulesetText !== snapshot.data.rulesetText
+        !currentWorkflow ||
+        !isPromptWorkflowFull(currentWorkflow) ||
+        currentWorkflow.workflowText !== snapshot.data.workflowText
       ) {
         clearPromptEditorMeasuredHeight(snapshot.id)
       }
-      /** Full ruleset snapshot normalized for the renderer collection and client state. */
-      const promptRulesetSnapshot = {
+      /** Full workflow snapshot normalized for the renderer collection and client state. */
+      const promptWorkflowSnapshot = {
         ...snapshot,
-        data: createPromptRulesetFull(snapshot.data)
+        data: createPromptWorkflowFull(snapshot.data)
       }
-      promptRulesetsCollection.utils.upsertAuthoritative(promptRulesetSnapshot)
-      promptRulesetClientState.upsertClientStates([snapshot])
+      promptWorkflowsCollection.utils.upsertAuthoritative(promptWorkflowSnapshot)
+      promptWorkflowClientState.upsertClientStates([snapshot])
       return
     }
     case 'userPersistence':

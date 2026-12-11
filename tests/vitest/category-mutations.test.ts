@@ -5,13 +5,13 @@ import {
   createPromptSummary
 } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
-import { createPromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { createPromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
-import { promptRulesetClientStateCollection } from '@renderer/data/Collections/PromptRulesetClientStateCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
+import { promptWorkflowClientStateCollection } from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 
 /** Shared revision mutation mock exposes the deletion transaction contract. */
@@ -27,7 +27,7 @@ import {
   updateCategoryDetails
 } from '@renderer/data/Mutations/CategoryMutations'
 
-/** Stable category ID referenced across prompt and ruleset content. */
+/** Stable category ID referenced across prompt and workflow content. */
 const CATEGORY_ID = 'category-delete-test'
 /** Second stable category used to verify relative group movement. */
 const SIBLING_CATEGORY_ID = 'category-a'
@@ -37,8 +37,8 @@ const NEW_CATEGORY_ID = 'category-new'
 const ROOT_COLLECTION_ID = 'category-delete-root'
 /** Stable prompt ID affected by deletion. */
 const PROMPT_ID = 'category-delete-prompt'
-/** Stable ruleset ID affected by deletion. */
-const RULESET_ID = 'category-delete-ruleset'
+/** Stable workflow ID affected by deletion. */
+const WORKFLOW_ID = 'category-delete-workflow'
 /** Stable library ID owning the category root. */
 const LIBRARY_ID = 'category-delete-library'
 
@@ -51,11 +51,11 @@ describe('category mutations', () => {
     categoryCollection.utils.deleteAuthoritative(NEW_CATEGORY_ID)
     promptCollectionsCollection.utils.deleteAuthoritative(ROOT_COLLECTION_ID)
     promptsCollection.utils.deleteAuthoritative(PROMPT_ID)
-    promptRulesetsCollection.utils.deleteAuthoritative(RULESET_ID)
+    promptWorkflowsCollection.utils.deleteAuthoritative(WORKFLOW_ID)
     libraryCollection.utils.deleteAuthoritative(LIBRARY_ID)
     if (promptClientStateCollection.has(PROMPT_ID)) promptClientStateCollection.delete(PROMPT_ID)
-    if (promptRulesetClientStateCollection.has(RULESET_ID)) {
-      promptRulesetClientStateCollection.delete(RULESET_ID)
+    if (promptWorkflowClientStateCollection.has(WORKFLOW_ID)) {
+      promptWorkflowClientStateCollection.delete(WORKFLOW_ID)
     }
 
     categoryCollection.utils.upsertAuthoritative({
@@ -123,17 +123,17 @@ describe('category mutations', () => {
         status: PromptStatus.Todo
       })
     })
-    promptRulesetsCollection.utils.upsertAuthoritative({
-      id: RULESET_ID,
+    promptWorkflowsCollection.utils.upsertAuthoritative({
+      id: WORKFLOW_ID,
       revision: 5,
-      data: createPromptRulesetFull({
-        id: RULESET_ID,
-        title: 'Ruleset',
+      data: createPromptWorkflowFull({
+        id: WORKFLOW_ID,
+        title: 'Workflow',
         fallbackTitle: '',
         createdAt: '2026-01-01T00:00:00.000Z',
         modifiedAt: '2026-01-01T00:00:00.000Z',
         category: CATEGORY_ID,
-        rulesetText: 'Ruleset text.'
+        workflowText: 'Workflow text.'
       })
     })
     runRevisionMutation.mockResolvedValue(undefined)
@@ -373,9 +373,9 @@ describe('category mutations', () => {
       category: CATEGORY_ID,
       modifiedAt: '2026-01-01T00:00:00.000Z'
     }
-    /** Mutable ruleset state used to observe category and timestamp cleanup. */
-    const rulesetState = {
-      id: RULESET_ID,
+    /** Mutable workflow state used to observe category and timestamp cleanup. */
+    const workflowState = {
+      id: WORKFLOW_ID,
       category: CATEGORY_ID,
       modifiedAt: '2026-01-01T00:00:00.000Z'
     }
@@ -397,10 +397,10 @@ describe('category mutations', () => {
             update(promptState)
           }
         },
-        promptRuleset: {
-          update: (id: string, update: (draft: typeof rulesetState) => void) => {
-            expect(id).toBe(RULESET_ID)
-            update(rulesetState)
+        promptWorkflow: {
+          update: (id: string, update: (draft: typeof workflowState) => void) => {
+            expect(id).toBe(WORKFLOW_ID)
+            update(workflowState)
           }
         }
       }
@@ -413,9 +413,9 @@ describe('category mutations', () => {
     ])
     expect(deleteCategoryOptimistically).toHaveBeenCalledWith(CATEGORY_ID)
     expect(promptState).not.toHaveProperty('category')
-    expect(rulesetState).not.toHaveProperty('category')
+    expect(workflowState).not.toHaveProperty('category')
     expect(promptState.modifiedAt).not.toBe('2026-01-01T00:00:00.000Z')
-    expect(rulesetState.modifiedAt).toBe(promptState.modifiedAt)
+    expect(workflowState.modifiedAt).toBe(promptState.modifiedAt)
 
     /** IPC invocation spy returns a persistence failure before reconciliation. */
     const invoke = vi.fn().mockResolvedValue({ success: false, error: 'stop before commit' })
@@ -448,8 +448,8 @@ describe('category mutations', () => {
             revision: 4
           },
           {
-            entityType: 'promptRuleset',
-            id: RULESET_ID,
+            entityType: 'promptWorkflow',
+            id: WORKFLOW_ID,
             expected: 'revision',
             revision: 5
           }
@@ -460,7 +460,7 @@ describe('category mutations', () => {
 
   it('reconciles authoritative records and preserves edit markers after deletion', async () => {
     promptClientStateCollection.insert({ id: PROMPT_ID, isEdited: true })
-    promptRulesetClientStateCollection.insert({ id: RULESET_ID, isEdited: true })
+    promptWorkflowClientStateCollection.insert({ id: WORKFLOW_ID, isEdited: true })
     await deleteCategory(CATEGORY_ID)
 
     /** Revision mutation options registered by deleteCategory. */
@@ -501,16 +501,16 @@ describe('category mutations', () => {
           }
         },
         {
-          entityType: 'promptRuleset',
-          id: RULESET_ID,
+          entityType: 'promptWorkflow',
+          id: WORKFLOW_ID,
           revision: 6,
           data: {
-            id: RULESET_ID,
-            title: 'Ruleset',
+            id: WORKFLOW_ID,
+            title: 'Workflow',
             fallbackTitle: '',
             createdAt: '2026-01-01T00:00:00.000Z',
             modifiedAt: '2026-08-16T12:00:00.000Z',
-            rulesetText: 'Ruleset text.'
+            workflowText: 'Workflow text.'
           }
         }
       ]
@@ -534,15 +534,15 @@ describe('category mutations', () => {
       id: PROMPT_ID,
       isEdited: true
     })
-    expect(promptRulesetClientStateCollection.get(RULESET_ID)).toMatchObject({
-      id: RULESET_ID,
+    expect(promptWorkflowClientStateCollection.get(WORKFLOW_ID)).toMatchObject({
+      id: WORKFLOW_ID,
       isEdited: true
     })
     expect(promptsCollection.get(PROMPT_ID)).toMatchObject({
       loadingState: 'full',
       modifiedAt: '2026-08-16T12:00:00.000Z'
     })
-    expect(promptRulesetsCollection.get(RULESET_ID)).toMatchObject({
+    expect(promptWorkflowsCollection.get(WORKFLOW_ID)).toMatchObject({
       loadingState: 'full',
       modifiedAt: '2026-08-16T12:00:00.000Z'
     })

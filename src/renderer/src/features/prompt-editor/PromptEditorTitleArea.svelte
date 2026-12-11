@@ -25,16 +25,16 @@
     onDelete,
     onArchive,
     onRestore,
-    onRulesetSelect,
-    onCopyWithRuleset,
+    onWorkflowSelect,
+    onCopyWithWorkflow,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
     onSelectionChange,
     onTitleEditorFocus,
     inputRef = $bindable(null),
-    metadataRulesetLabel = 'Ruleset',
-    metadataRulesetState = 'not-selected',
+    metadataWorkflowLabel = 'Workflow',
+    metadataWorkflowState = 'not-selected',
     tokenCount,
     icon,
     copyLabel,
@@ -70,16 +70,16 @@
     {onDelete}
     {onArchive}
     {onRestore}
-    {onRulesetSelect}
-    {onCopyWithRuleset}
+    {onWorkflowSelect}
+    {onCopyWithWorkflow}
     {onCopySuccess}
     {onBeforeCopy}
     {onStatusChange}
     {onSelectionChange}
     {onTitleEditorFocus}
     bind:inputRef
-    {metadataRulesetLabel}
-    {metadataRulesetState}
+    {metadataWorkflowLabel}
+    {metadataWorkflowState}
     {tokenCount}
     {icon}
     {copyLabel}

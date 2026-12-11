@@ -6,7 +6,7 @@ import type { ElectronApplication, Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createLibraryWithCollections,
-  createLibraryWithRulesetCollections
+  createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
 import {
   finishActiveDrag,
@@ -21,7 +21,7 @@ const COMBINED_REPAIR_LIBRARY_PATH = '/libraries/collection-order-combined-repai
 const PROMPT_COLLECTION_SELECTOR_MENU = '[data-testid="new-tab-screen"]'
 const PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX = 'new-tab-collection-'
 /** Combined fallback order sorts both kinds' folder names together; equal names keep tasks first. */
-const COMBINED_ALPHABETICAL_IDS = ['prompt-alpha', 'ruleset-alpha', 'ruleset-beta', 'prompt-zulu']
+const COMBINED_ALPHABETICAL_IDS = ['prompt-alpha', 'workflow-alpha', 'workflow-beta', 'prompt-zulu']
 
 /** Reads stable IDs from the user's persisted combined SQLite order. */
 const readLibraryPromptCollectionIds = async (
@@ -74,9 +74,9 @@ const createCombinedCollectionLibrary = (libraryPath: string) => ({
     { folderName: 'Zulu', displayName: 'Zulu', promptCollectionId: 'prompt-zulu' },
     { folderName: 'alpha', displayName: 'Prompt Alpha', promptCollectionId: 'prompt-alpha' }
   ]),
-  ...createLibraryWithRulesetCollections(libraryPath, [
-    { folderName: 'Beta', displayName: 'Ruleset Beta', collectionId: 'ruleset-beta' },
-    { folderName: 'Alpha', displayName: 'Ruleset Alpha', collectionId: 'ruleset-alpha' }
+  ...createLibraryWithWorkflowCollections(libraryPath, [
+    { folderName: 'Beta', displayName: 'Workflow Beta', collectionId: 'workflow-beta' },
+    { folderName: 'Alpha', displayName: 'Workflow Alpha', collectionId: 'workflow-alpha' }
   ])
 })
 
@@ -119,7 +119,7 @@ describe('Prompt Collection Order', () => {
     expect(await readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual(originalOrder)
 
     await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow, 'ruleset')
+    await openCollectionCreation(mainWindow, 'workflow')
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('New Collection')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
     await expect.poll(() => readLibraryPromptCollectionIds(electronApp, libraryPath)).toEqual([
@@ -239,7 +239,7 @@ describe('Prompt Collection Order', () => {
 
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     const routineId = (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id
-    const initial = ['prompt-alpha', 'ruleset-alpha', 'ruleset-beta', routineId, 'prompt-zulu']
+    const initial = ['prompt-alpha', 'workflow-alpha', 'workflow-beta', routineId, 'prompt-zulu']
     await expect
       .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
       .toEqual(initial)
@@ -247,14 +247,14 @@ describe('Prompt Collection Order', () => {
       .poll(async () => await readPromptCollectionDropdownItemTestIds(mainWindow))
       .toEqual(initial.map((id) => `${PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX}${id}`))
 
-    // A ruleset collection can move ahead of task collections in the shared order.
-    await beginPromptCollectionDropdownDrag(mainWindow, 'ruleset-beta')
+    // A workflow collection can move ahead of task collections in the shared order.
+    await beginPromptCollectionDropdownDrag(mainWindow, 'workflow-beta')
     // The tile's left half drops before it.
     await moveActiveDragToTarget(mainWindow, promptCollectionDropdownItemSelector('prompt-alpha'), 'center', 'left')
     await finishActiveDrag(mainWindow)
     await expect
       .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
-      .toEqual(['ruleset-beta', 'prompt-alpha', 'ruleset-alpha', routineId, 'prompt-zulu'])
+      .toEqual(['workflow-beta', 'prompt-alpha', 'workflow-alpha', routineId, 'prompt-zulu'])
   })
 
   test('adds new collections to the top of the persisted collection order', async ({

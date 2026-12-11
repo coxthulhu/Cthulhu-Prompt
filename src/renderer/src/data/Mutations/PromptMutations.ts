@@ -26,7 +26,7 @@ const toPersisted = (prompt: PromptFull): PromptPersisted => ({
   modifiedAt: prompt.modifiedAt,
   ...(prompt.category !== undefined ? { category: prompt.category } : {}),
   promptText: prompt.promptText,
-  ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {}),
+  ...(prompt.workflows !== undefined ? { workflows: prompt.workflows } : {}),
   status: prompt.status,
   ...(isFinalPromptStatus(prompt.status) && prompt.finalizedAt
     ? { finalizedAt: prompt.finalizedAt }
@@ -63,7 +63,7 @@ const mutations = createMarkdownContentRendererMutations<
       createdAt: getCurrentIsoSecondTimestamp(),
       categoryId,
       previousEntryId,
-      ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {})
+      ...(prompt.workflows !== undefined ? { workflows: prompt.workflows } : {})
     })
   },
   updateDomain: {
@@ -75,7 +75,7 @@ const mutations = createMarkdownContentRendererMutations<
       fallbackTitle: prompt.fallbackTitle,
       modifiedAt: prompt.modifiedAt,
       promptText: prompt.promptText,
-      ...(prompt.rulesets !== undefined ? { rulesets: prompt.rulesets } : {})
+      ...(prompt.workflows !== undefined ? { workflows: prompt.workflows } : {})
     })
   },
   insertClientStateOptimistically: (collections, promptId) => {

@@ -119,9 +119,9 @@ export const planCollectionEntryMove = ({
   }))
 }
 
-export const MARKDOWN_CONTENT_KINDS = ['prompt', 'ruleset'] as const
+export const MARKDOWN_CONTENT_KINDS = ['prompt', 'workflow'] as const
 
-/** Returns the category order owned by one ordered prompt or ruleset collection. */
+/** Returns the category order owned by one ordered prompt or workflow collection. */
 export const getMarkdownContentCategoryOrder = (
   promptCollection: PromptCollection,
   statusFolderId: PromptStatusFolderId = PromptStatusFolderId.Active
@@ -132,7 +132,7 @@ export const getMarkdownContentCategoryOrder = (
   return layout.categoryOrder
 }
 
-/** Returns manually ordered content IDs from one prompt status folder or ruleset collection. */
+/** Returns manually ordered content IDs from one prompt status folder or workflow collection. */
 export const getOrderedMarkdownContentIds = (
   promptCollection: PromptCollection,
   kind: PromptCollectionContentKind,
@@ -159,7 +159,7 @@ export const getPromptStatusFolderContentIds = (
 ): string[] => getStatusFolderEntries(promptCollection.statusFolders[statusFolderId])
   .flatMap((entry) => entry.kind === getCollectionContentKind(promptCollection.kind) ? [entry.id] : [])
 
-/** Returns every content ID owned by one prompt or ruleset collection. */
+/** Returns every content ID owned by one prompt or workflow collection. */
 export const getMarkdownContentIds = (
   promptCollection: PromptCollection,
   kind: PromptCollectionContentKind = getCollectionContentKind(promptCollection.kind)

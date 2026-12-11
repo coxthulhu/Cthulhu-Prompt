@@ -1,12 +1,12 @@
 <script module lang="ts">
-  /** Set Ruleset stages a choice for confirmation; Copy with Ruleset sets and copies the clicked choice. */
-  export type RulesetDialogMode = 'set-ruleset' | 'copy-with-ruleset'
+  /** Set Workflow stages a choice for confirmation; Copy with Workflow sets and copies the clicked choice. */
+  export type WorkflowDialogMode = 'set-workflow' | 'copy-with-workflow'
 </script>
 
 <script lang="ts">
   import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
-  import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
-  import { NO_RULESET_LABEL } from '@renderer/common/emptyStateText'
+  import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
+  import { NO_WORKFLOW_LABEL } from '@renderer/common/emptyStateText'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import { SvelteSet } from 'svelte/reactivity'
   import { Ban, Check, Copy, FolderOpen, Layers } from '@lucide/svelte'
@@ -16,7 +16,7 @@
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import SelectionIndicator from '@renderer/common/cthulhu-ui/forms/SelectionIndicator.svelte'
-  import { type PromptRulesetReference } from '@shared/domain/prompt/Prompt'
+  import { type PromptWorkflowReference } from '@shared/domain/prompt/Prompt'
   import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
   import type { Category } from '@shared/domain/category/Category'
   import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
@@ -28,15 +28,15 @@
     type VirtualWindowItem,
     type VirtualWindowRowComponentProps
   } from '@renderer/common/virtual-window/virtualWindowTypes'
-  import { hasPromptTextToken } from './promptRulesetEngine'
+  import { hasPromptTextToken } from './promptWorkflowEngine'
   import { getMarkdownContentCategoryOrder } from '@shared/domain/markdown-content/MarkdownContent'
 
   // Virtual rows used to render complete collection cards and their category entries.
-  type RulesetDialogRow =
+  type WorkflowDialogRow =
     | {
         kind: 'base-collection-header'
         collection: PromptCollection
-        rulesetCount: number
+        workflowCount: number
       }
     | {
         kind: 'base-collection-header-spacer'
@@ -49,9 +49,9 @@
         endsVisibleBranch: boolean
       }
     | {
-        kind: 'ruleset'
+        kind: 'workflow'
         collectionId: string
-        rulesetId: string
+        workflowId: string
         indentCount: number
         isLastRow: boolean
       }
@@ -62,27 +62,27 @@
 
   // Props received by a virtualized base-collection header snippet.
   type BaseCollectionHeaderRowProps = VirtualWindowRowComponentProps<
-    Extract<RulesetDialogRow, { kind: 'base-collection-header' }>
+    Extract<WorkflowDialogRow, { kind: 'base-collection-header' }>
   >
 
   // Props received by the spacing row between a base-collection header and its content.
   type BaseCollectionHeaderSpacerRowProps = VirtualWindowRowComponentProps<
-    Extract<RulesetDialogRow, { kind: 'base-collection-header-spacer' }>
+    Extract<WorkflowDialogRow, { kind: 'base-collection-header-spacer' }>
   >
 
   // Props received by a virtualized category snippet.
   type CategoryRowProps = VirtualWindowRowComponentProps<
-    Extract<RulesetDialogRow, { kind: 'category' }>
+    Extract<WorkflowDialogRow, { kind: 'category' }>
   >
 
-  // Props received by a virtualized ruleset-option snippet.
-  type RulesetRowProps = VirtualWindowRowComponentProps<
-    Extract<RulesetDialogRow, { kind: 'ruleset' }>
+  // Props received by a virtualized workflow-option snippet.
+  type WorkflowRowProps = VirtualWindowRowComponentProps<
+    Extract<WorkflowDialogRow, { kind: 'workflow' }>
   >
 
   // Props received by a virtualized base-collection footer snippet.
   type BaseCollectionFooterRowProps = VirtualWindowRowComponentProps<
-    Extract<RulesetDialogRow, { kind: 'base-collection-footer' }>
+    Extract<WorkflowDialogRow, { kind: 'base-collection-footer' }>
   >
 
   // Public inputs and ordered-selection callback for the two dialog variants.
@@ -91,49 +91,49 @@
     libraryId: string | null
     /** Identifies the item being copied in the picker instructions. */
     itemLabel: 'task' | 'routine'
-    selectedRulesets?: PromptRulesetReference[] | null
-    mode?: RulesetDialogMode
-    onselect: (rulesets: PromptRulesetReference[] | null) => void | Promise<void>
+    selectedWorkflows?: PromptWorkflowReference[] | null
+    mode?: WorkflowDialogMode
+    onselect: (workflows: PromptWorkflowReference[] | null) => void | Promise<void>
     /** Applies a choice and copies the composed prompt from either dialog mode. */
-    onselectandcopy: (rulesets: PromptRulesetReference[] | null) => void | Promise<void>
+    onselectandcopy: (workflows: PromptWorkflowReference[] | null) => void | Promise<void>
   }
 
   let {
     open = $bindable(false),
     libraryId,
     itemLabel,
-    selectedRulesets,
-    mode = 'set-ruleset',
+    selectedWorkflows,
+    mode = 'set-workflow',
     onselect,
     onselectandcopy
   }: Props = $props()
 
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
-  // Reactive libraries determine which ruleset collections appear in the dialog.
+  // Reactive libraries determine which workflow collections appear in the dialog.
   const libraryQuery = liveCollections.libraries
-  // Reactive collections provide the complete ruleset-category hierarchy.
+  // Reactive collections provide the complete workflow-category hierarchy.
   const promptCollectionQuery = liveCollections.promptCollections
-  // Reactive authoritative rulesets keep picker titles and token eligibility current.
-  const promptRulesetQuery = liveCollections.promptRulesets
-  // Reactive category metadata supplies category rows inside each ruleset collection.
+  // Reactive authoritative workflows keep picker titles and token eligibility current.
+  const promptWorkflowQuery = liveCollections.promptWorkflows
+  // Reactive category metadata supplies category rows inside each workflow collection.
   const categoryQuery = liveCollections.categories
   // Collection expansion is local to one opening of the dialog.
-  /** Category IDs collapsed within the ruleset picker. */
+  /** Category IDs collapsed within the workflow picker. */
   const collapsedCategoryIds = new SvelteSet<string>()
   // Ordered available IDs stage full-dialog edits until confirmation.
-  let stagedRulesetIds = $state<string[]>([])
+  let stagedWorkflowIds = $state<string[]>([])
   // Tracks the opening edge so staging is initialized exactly once per opening.
   let wasOpen = $state(false)
   /** Distinguishes confirming an existing hidden selection from choosing a replacement. */
   let selectionChanged = $state(false)
   /** Archived references retained invisibly until an explicit choice replaces them. */
-  const hasArchivedSelection = $derived((selectedRulesets ?? []).some((reference) =>
-    promptRulesetQuery.data.some((ruleset) => ruleset.id === reference.id && ruleset.status === PromptRulesetStatus.Archived)))
-  // Calculated virtual row extent lets short ruleset collections size the dialog to their content.
-  let rulesetTreeContentHeightPx = $state(0)
+  const hasArchivedSelection = $derived((selectedWorkflows ?? []).some((reference) =>
+    promptWorkflowQuery.data.some((workflow) => workflow.id === reference.id && workflow.status === PromptWorkflowStatus.Archived)))
+  // Calculated virtual row extent lets short workflow collections size the dialog to their content.
+  let workflowTreeContentHeightPx = $state(0)
 
-  // Library currently supplying the ruleset collections.
+  // Library currently supplying the workflow collections.
   const selectedLibrary = $derived(
     libraryQuery.data.find((library) => library.id === libraryId) ?? null
   )
@@ -145,28 +145,28 @@
   const categoryById = $derived.by(() =>
     Object.fromEntries(categoryQuery.data.map((category) => [category.id, category]))
   )
-  // Titles for rulesets that can actually wrap prompt text.
-  const rulesetTitleById = $derived.by(() =>
+  // Titles for workflows that can actually wrap prompt text.
+  const workflowTitleById = $derived.by(() =>
     Object.fromEntries(
-      promptRulesetQuery.data.flatMap((ruleset) =>
-        ruleset.status !== PromptRulesetStatus.Archived && ruleset.loadingState === 'full' && hasPromptTextToken(ruleset.rulesetText)
-          ? [[ruleset.id, getPromptDisplayTitle(ruleset)] as const]
+      promptWorkflowQuery.data.flatMap((workflow) =>
+        workflow.status !== PromptWorkflowStatus.Archived && workflow.loadingState === 'full' && hasPromptTextToken(workflow.workflowText)
+          ? [[workflow.id, getPromptDisplayTitle(workflow)] as const]
           : []
       )
     )
   )
-  // Recursive usable-ruleset totals drive both collection visibility and header summaries.
-  const availableRulesetCountByCollectionId = $derived.by(() => {
+  // Recursive usable-workflow totals drive both collection visibility and header summaries.
+  const availableWorkflowCountByCollectionId = $derived.by(() => {
     const counts: Record<string, number> = {}
 
-    const countAvailableRulesets = (collection: PromptCollection): number => {
+    const countAvailableWorkflows = (collection: PromptCollection): number => {
       if (counts[collection.id] !== undefined) return counts[collection.id]
 
       const count = getMarkdownContentCategoryOrder(collection).categories
         .flatMap((group) => group.entries)
         .reduce(
           (total, entry) =>
-            total + (entry.kind === 'ruleset' && rulesetTitleById[entry.id] ? 1 : 0),
+            total + (entry.kind === 'workflow' && workflowTitleById[entry.id] ? 1 : 0),
           0
         )
       counts[collection.id] = count
@@ -174,50 +174,50 @@
     }
 
     for (const collection of promptCollectionQuery.data) {
-      if (collection.kind === 'ruleset') countAvailableRulesets(collection)
+      if (collection.kind === 'workflow') countAvailableWorkflows(collection)
     }
     return counts
   })
-  // ruleset collections with usable descendants retain library ordering.
-  const rulesetCollections = $derived.by(() =>
+  // workflow collections with usable descendants retain library ordering.
+  const workflowCollections = $derived.by(() =>
     (selectedLibrary ? getLibraryCollectionEntries(selectedLibrary) : []).flatMap((entry) => {
       const collection = promptCollectionById[entry.id]
-      return collection?.kind === 'ruleset' && availableRulesetCountByCollectionId[collection.id] > 0
+      return collection?.kind === 'workflow' && availableWorkflowCountByCollectionId[collection.id] > 0
         ? [collection]
         : []
     })
   )
   // Dialog icon matches the editor button that opened it.
-  const dialogIcon = $derived(mode === 'copy-with-ruleset' ? CopyLayersIcon : Layers)
+  const dialogIcon = $derived(mode === 'copy-with-workflow' ? CopyLayersIcon : Layers)
   // Title used for display and the accessible dialog name.
-  const dialogTitle = $derived(mode === 'copy-with-ruleset' ? 'Copy with Ruleset' : 'Set Ruleset')
+  const dialogTitle = $derived(mode === 'copy-with-workflow' ? 'Copy with Workflow' : 'Set Workflow')
   // Subtitle explains whether selection is staged or immediate.
   const dialogSubtitle = $derived(
-    mode === 'copy-with-ruleset'
-      ? `Click a ruleset to set it and copy this ${itemLabel}.`
-      : `Choose one ruleset, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
+    mode === 'copy-with-workflow'
+      ? `Click a workflow to set it and copy this ${itemLabel}.`
+      : `Choose one workflow, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
   )
-  // Shared row control switches from single-choice markers to copy glyphs in Copy with Ruleset.
-  const selectionControl = $derived(mode === 'copy-with-ruleset' ? 'copy' : 'radio')
+  // Shared row control switches from single-choice markers to copy glyphs in Copy with Workflow.
+  const selectionControl = $derived(mode === 'copy-with-workflow' ? 'copy' : 'radio')
 
-  // Keeps only the first occurrence of each currently available ruleset ID.
-  const normalizeRulesetIds = (rulesetIds: Iterable<string>): string[] => {
+  // Keeps only the first occurrence of each currently available workflow ID.
+  const normalizeWorkflowIds = (workflowIds: Iterable<string>): string[] => {
     const normalizedIds: string[] = []
     const seenIds = new SvelteSet<string>()
-    for (const rulesetId of rulesetIds) {
-      if (seenIds.has(rulesetId) || !rulesetTitleById[rulesetId]) continue
-      seenIds.add(rulesetId)
-      normalizedIds.push(rulesetId)
+    for (const workflowId of workflowIds) {
+      if (seenIds.has(workflowId) || !workflowTitleById[workflowId]) continue
+      seenIds.add(workflowId)
+      normalizedIds.push(workflowId)
     }
     return normalizedIds
   }
 
-  // Staged selection projected against the rulesets currently available in the ruleset collections.
-  const normalizedStagedRulesetIds = $derived(normalizeRulesetIds(stagedRulesetIds))
-  // The no-ruleset row is the active choice only while setting a ruleset with nothing staged.
-  const isNoRulesetActive = $derived(
-    mode === 'set-ruleset' &&
-      normalizedStagedRulesetIds.length === 0 &&
+  // Staged selection projected against the workflows currently available in the workflow collections.
+  const normalizedStagedWorkflowIds = $derived(normalizeWorkflowIds(stagedWorkflowIds))
+  // The no-workflow row is the active choice only while setting a workflow with nothing staged.
+  const isNoWorkflowActive = $derived(
+    mode === 'set-workflow' &&
+      normalizedStagedWorkflowIds.length === 0 &&
       (!hasArchivedSelection || selectionChanged)
   )
 
@@ -226,9 +226,9 @@
     if (open && !wasOpen) {
       collapsedCategoryIds.clear()
       selectionChanged = false
-      stagedRulesetIds =
-        mode === 'set-ruleset' && !hasArchivedSelection
-          ? normalizeRulesetIds((selectedRulesets ?? []).map((ruleset) => ruleset.id)).slice(
+      stagedWorkflowIds =
+        mode === 'set-workflow' && !hasArchivedSelection
+          ? normalizeWorkflowIds((selectedWorkflows ?? []).map((workflow) => workflow.id)).slice(
               0,
               1
             )
@@ -237,52 +237,52 @@
     wasOpen = open
   })
 
-  // Reports whether one ruleset category is expanded.
-  /** Returns whether a ruleset category is expanded. */
+  // Reports whether one workflow category is expanded.
+  /** Returns whether a workflow category is expanded. */
   const getCategoryExpanded = (categoryId: string): boolean =>
     !collapsedCategoryIds.has(categoryId)
 
   // Updates local expansion without changing prompt-tree persistence.
-  /** Updates ruleset category expansion without affecting prompt collections. */
+  /** Updates workflow category expansion without affecting prompt collections. */
   const handleCategoryExpandedChange = (categoryId: string, isExpanded: boolean): void => {
     if (isExpanded) collapsedCategoryIds.delete(categoryId)
     else collapsedCategoryIds.add(categoryId)
   }
 
-  // Filters one category group to usable ruleset drafts.
+  // Filters one category group to usable workflow drafts.
   const getAvailableEntries = (collection: PromptCollection, categoryId: string | null) =>
     getMarkdownContentCategoryOrder(collection).categories
       .find((group) => group.categoryId === categoryId)
       ?.entries.filter(
-        (entry) => entry.kind === 'ruleset' && Boolean(rulesetTitleById[entry.id])
+        (entry) => entry.kind === 'workflow' && Boolean(workflowTitleById[entry.id])
       ) ?? []
 
-  /** Copies with the chosen ruleset, or no rulesets, and closes the selector. */
-  const handleSelectAndCopy = (rulesetId: string | null): void => {
-    void onselectandcopy(rulesetId === null ? null : [{ id: rulesetId }])
+  /** Copies with the chosen workflow, or no workflows, and closes the selector. */
+  const handleSelectAndCopy = (workflowId: string | null): void => {
+    void onselectandcopy(workflowId === null ? null : [{ id: workflowId }])
     open = false
   }
 
-  // Copies with the clicked ruleset immediately or replaces the staged single selection.
-  const handleRulesetSelect = (rulesetId: string): void => {
-    if (mode === 'copy-with-ruleset') {
-      handleSelectAndCopy(rulesetId)
+  // Copies with the clicked workflow immediately or replaces the staged single selection.
+  const handleWorkflowSelect = (workflowId: string): void => {
+    if (mode === 'copy-with-workflow') {
+      handleSelectAndCopy(workflowId)
       return
     }
 
     selectionChanged = true
-    stagedRulesetIds = [rulesetId]
+    stagedWorkflowIds = [workflowId]
   }
 
-  // Selects the explicit no-ruleset option, copying immediately only in Copy with Ruleset.
-  const handleNoRulesetSelect = (): void => {
-    if (mode === 'copy-with-ruleset') {
+  // Selects the explicit no-workflow option, copying immediately only in Copy with Workflow.
+  const handleNoWorkflowSelect = (): void => {
+    if (mode === 'copy-with-workflow') {
       handleSelectAndCopy(null)
       return
     }
 
     selectionChanged = true
-    stagedRulesetIds = []
+    stagedWorkflowIds = []
   }
 
   // Persists the normalized staged selection and closes the full dialog.
@@ -291,32 +291,32 @@
       open = false
       return
     }
-    const rulesets = normalizedStagedRulesetIds.map((id) => ({ id }))
-    void onselect(rulesets.length > 0 ? rulesets : null)
+    const workflows = normalizedStagedWorkflowIds.map((id) => ({ id }))
+    void onselect(workflows.length > 0 ? workflows : null)
     open = false
   }
 
   /** Copies with the staged choice, or the unchanged hidden archived selection, and closes the full dialog. */
   const handleConfirmAndCopy = (): void => {
     if (hasArchivedSelection && !selectionChanged) {
-      void onselectandcopy(selectedRulesets ?? null)
+      void onselectandcopy(selectedWorkflows ?? null)
       open = false
       return
     }
-    handleSelectAndCopy(normalizedStagedRulesetIds[0] ?? null)
+    handleSelectAndCopy(normalizedStagedWorkflowIds[0] ?? null)
   }
 
   // Complete virtual row stream including card headers, bordered gutters, and footer caps.
-  const virtualItems = $derived.by((): VirtualWindowItem<RulesetDialogRow>[] => {
-    const items: VirtualWindowItem<RulesetDialogRow>[] = []
+  const virtualItems = $derived.by((): VirtualWindowItem<WorkflowDialogRow>[] => {
+    const items: VirtualWindowItem<WorkflowDialogRow>[] = []
 
-    for (const collection of rulesetCollections) {
+    for (const collection of workflowCollections) {
       items.push({
         id: `${collection.id}:header`,
         row: {
           kind: 'base-collection-header',
           collection: collection,
-          rulesetCount: availableRulesetCountByCollectionId[collection.id]
+          workflowCount: availableWorkflowCountByCollectionId[collection.id]
         }
       })
       items.push({
@@ -327,11 +327,11 @@
       const uncategorizedEntries = getAvailableEntries(collection, null)
       for (const [entryIndex, entry] of uncategorizedEntries.entries()) {
         items.push({
-          id: `${collection.id}:ruleset:${entry.id}`,
+          id: `${collection.id}:workflow:${entry.id}`,
           row: {
-            kind: 'ruleset',
+            kind: 'workflow',
             collectionId: collection.id,
-            rulesetId: entry.id,
+            workflowId: entry.id,
             indentCount: 0,
             isLastRow: entryIndex === uncategorizedEntries.length - 1
           }
@@ -358,11 +358,11 @@
         if (!isExpanded) continue
         for (const [entryIndex, entry] of categoryEntries.entries()) {
           items.push({
-            id: `${category.id}:ruleset:${entry.id}`,
+            id: `${category.id}:workflow:${entry.id}`,
             row: {
-              kind: 'ruleset',
+              kind: 'workflow',
               collectionId: collection.id,
-              rulesetId: entry.id,
+              workflowId: entry.id,
               indentCount: 1,
               isLastRow: entryIndex === categoryEntries.length - 1
             }
@@ -380,7 +380,7 @@
   })
 
   // Fixed-height registry lets all base-collection structure participate in virtualization.
-  const rowRegistry = defineVirtualWindowRowRegistry<RulesetDialogRow>({
+  const rowRegistry = defineVirtualWindowRowRegistry<WorkflowDialogRow>({
     'base-collection-header': {
       estimateHeight: () => 51,
       snippet: baseCollectionHeaderRow
@@ -393,9 +393,9 @@
       estimateHeight: () => 32,
       snippet: categoryRow
     },
-    ruleset: {
+    workflow: {
       estimateHeight: () => 32,
-      snippet: rulesetRow
+      snippet: workflowRow
     },
     'base-collection-footer': {
       estimateHeight: () => 18,
@@ -406,68 +406,68 @@
 
 <Dialog
   bind:open
-  class="promptRulesetSelectionDialog w-full max-w-[580px]"
+  class="promptWorkflowSelectionDialog w-full max-w-[580px]"
   icon={dialogIcon}
   title={dialogTitle}
   subtitle={dialogSubtitle}
-  submitText="Set Ruleset"
+  submitText="Set Workflow"
   submitIcon={Check}
-  submitTestId="prompt-ruleset-confirm-button"
-  showSubmitButton={mode === 'set-ruleset'}
+  submitTestId="prompt-workflow-confirm-button"
+  showSubmitButton={mode === 'set-workflow'}
   onsubmit={handleConfirm}
 >
   {#snippet secondaryActions()}
-    {#if mode === 'set-ruleset'}
+    {#if mode === 'set-workflow'}
       <Button
         icon={Copy}
-        text="Set Ruleset and Copy"
-        testId="prompt-ruleset-confirm-and-copy-button"
+        text="Set Workflow and Copy"
+        testId="prompt-workflow-confirm-and-copy-button"
         onclick={handleConfirmAndCopy}
       />
     {/if}
   {/snippet}
   <!-- Picker rows suppress native text highlighting during double-click selection. -->
-  <div class="prompt-ruleset-selection-body select-none" data-mode={mode}>
-    <div class="prompt-ruleset-no-ruleset-panel">
+  <div class="prompt-workflow-selection-body select-none" data-mode={mode}>
+    <div class="prompt-workflow-no-workflow-panel">
       <button
         type="button"
-        class="prompt-ruleset-no-ruleset-option"
-        data-row-state={isNoRulesetActive ? 'active' : 'idle'}
-        aria-pressed={mode === 'set-ruleset' ? isNoRulesetActive : undefined}
-        data-testid="prompt-ruleset-option-none"
-        onclick={handleNoRulesetSelect}
-        ondblclick={mode === 'set-ruleset' ? () => handleSelectAndCopy(null) : undefined}
+        class="prompt-workflow-no-workflow-option"
+        data-row-state={isNoWorkflowActive ? 'active' : 'idle'}
+        aria-pressed={mode === 'set-workflow' ? isNoWorkflowActive : undefined}
+        data-testid="prompt-workflow-option-none"
+        onclick={handleNoWorkflowSelect}
+        ondblclick={mode === 'set-workflow' ? () => handleSelectAndCopy(null) : undefined}
       >
-        <IconCell icon={Ban} variant="standard" class="prompt-ruleset-no-ruleset-icon" />
-        <span class="prompt-ruleset-no-ruleset-copy">
-          <strong class="text-sm font-semibold">{NO_RULESET_LABEL}</strong>
+        <IconCell icon={Ban} variant="standard" class="prompt-workflow-no-workflow-icon" />
+        <span class="prompt-workflow-no-workflow-copy">
+          <strong class="text-sm font-semibold">{NO_WORKFLOW_LABEL}</strong>
           <small class="text-xs">Use the {itemLabel} exactly as written</small>
         </span>
         <SelectionIndicator
           control={selectionControl}
-          checked={isNoRulesetActive}
-          class="prompt-ruleset-no-ruleset-control"
+          checked={isNoWorkflowActive}
+          class="prompt-workflow-no-workflow-control"
         />
       </button>
     </div>
 
-    <div class="prompt-ruleset-tree-label">
-      <span class="text-base">Ruleset Collections</span>
+    <div class="prompt-workflow-tree-label">
+      <span class="text-base">Workflow Collections</span>
     </div>
     <Separator class="mb-2" />
 
     <div
-      class="prompt-ruleset-selection-tree sidebarPromptTree"
-      style={`--ruleset-tree-content-height:${rulesetTreeContentHeightPx}px;`}
+      class="prompt-workflow-selection-tree sidebarPromptTree"
+      style={`--workflow-tree-content-height:${workflowTreeContentHeightPx}px;`}
     >
       <SvelteVirtualWindow
         items={virtualItems}
         {rowRegistry}
-        bind:contentHeightPx={rulesetTreeContentHeightPx}
+        bind:contentHeightPx={workflowTreeContentHeightPx}
         leftScrollPaddingPx={0}
         rightScrollPaddingPx={4}
-        testId="prompt-ruleset-selection-tree"
-        spacerTestId="prompt-ruleset-selection-tree-spacer"
+        testId="prompt-workflow-selection-tree"
+        spacerTestId="prompt-workflow-selection-tree-spacer"
       />
     </div>
   </div>
@@ -475,27 +475,27 @@
 
 {#snippet baseCollectionHeaderRow({ row }: BaseCollectionHeaderRowProps)}
   <div
-    class="prompt-ruleset-base-collection-header"
-    data-testid={`prompt-ruleset-base-collection-header-${row.collection.id}`}
+    class="prompt-workflow-base-collection-header"
+    data-testid={`prompt-workflow-base-collection-header-${row.collection.id}`}
   >
-    <IconCell icon={FolderOpen} variant="standard" class="prompt-ruleset-base-collection-icon" />
-    <span class="prompt-ruleset-base-collection-copy">
-      <span class="prompt-ruleset-base-collection-name truncate text-sm">{row.collection.displayName}</span>
-      <span class="prompt-ruleset-base-collection-count text-xs">{row.rulesetCount} {row.rulesetCount === 1 ? 'ruleset' : 'rulesets'}</span>
+    <IconCell icon={FolderOpen} variant="standard" class="prompt-workflow-base-collection-icon" />
+    <span class="prompt-workflow-base-collection-copy">
+      <span class="prompt-workflow-base-collection-name truncate text-sm">{row.collection.displayName}</span>
+      <span class="prompt-workflow-base-collection-count text-xs">{row.workflowCount} {row.workflowCount === 1 ? 'workflow' : 'workflows'}</span>
     </span>
   </div>
 {/snippet}
 
 {#snippet baseCollectionHeaderSpacerRow({ row }: BaseCollectionHeaderSpacerRowProps)}
   <div
-    class="prompt-ruleset-base-collection-header-spacer"
-    data-testid={`prompt-ruleset-base-collection-header-spacer-${row.collectionId}`}
+    class="prompt-workflow-base-collection-header-spacer"
+    data-testid={`prompt-workflow-base-collection-header-spacer-${row.collectionId}`}
     aria-hidden="true"
   ></div>
 {/snippet}
 
 {#snippet categoryRow({ row }: CategoryRowProps)}
-  <div class="prompt-ruleset-base-collection-content-row">
+  <div class="prompt-workflow-base-collection-content-row">
     <PromptTreeCategoryRow
       category={row.category}
       isActive={false}
@@ -512,21 +512,21 @@
   </div>
 {/snippet}
 
-{#snippet rulesetRow({ row }: RulesetRowProps)}
-  <div class="prompt-ruleset-base-collection-content-row">
+{#snippet workflowRow({ row }: WorkflowRowProps)}
+  <div class="prompt-workflow-base-collection-content-row">
     <PromptTreePromptRow
       collectionId={row.collectionId}
-      promptId={row.rulesetId}
-      promptTitle={rulesetTitleById[row.rulesetId]!}
-      isActive={mode === 'set-ruleset' && normalizedStagedRulesetIds.includes(row.rulesetId)}
+      promptId={row.workflowId}
+      promptTitle={workflowTitleById[row.workflowId]!}
+      isActive={mode === 'set-workflow' && normalizedStagedWorkflowIds.includes(row.workflowId)}
       isDragging={false}
       isPromptDragActive={false}
       indentCount={row.indentCount}
       isLastRow={row.isLastRow}
       {selectionControl}
-      onPromptSelect={(_collectionId, rulesetId) => handleRulesetSelect(rulesetId)}
-      onPromptDoubleClick={mode === 'set-ruleset'
-        ? (_collectionId, rulesetId) => handleSelectAndCopy(rulesetId)
+      onPromptSelect={(_collectionId, workflowId) => handleWorkflowSelect(workflowId)}
+      onPromptDoubleClick={mode === 'set-workflow'
+        ? (_collectionId, workflowId) => handleSelectAndCopy(workflowId)
         : undefined}
     />
   </div>
@@ -534,38 +534,38 @@
 
 {#snippet baseCollectionFooterRow({ row }: BaseCollectionFooterRowProps)}
   <div
-    class="prompt-ruleset-base-collection-footer"
-    data-testid={`prompt-ruleset-base-collection-footer-${row.collectionId}`}
+    class="prompt-workflow-base-collection-footer"
+    data-testid={`prompt-workflow-base-collection-footer-${row.collectionId}`}
     aria-hidden="true"
   ></div>
 {/snippet}
 
 <style>
-  :global(.promptRulesetSelectionDialog) {
+  :global(.promptWorkflowSelectionDialog) {
     min-height: 0;
   }
 
-  .prompt-ruleset-selection-body {
+  .prompt-workflow-selection-body {
     min-width: 0;
     padding-top: 14px;
   }
 
-  /* Copy with Ruleset options set and copy immediately, so the dialog keeps the pointer there; Set Ruleset options use
+  /* Copy with Workflow options set and copy immediately, so the dialog keeps the pointer there; Set Workflow options use
      the arrow because choosing the selected option again does nothing. */
-  .prompt-ruleset-selection-body[data-mode='copy-with-ruleset']
+  .prompt-workflow-selection-body[data-mode='copy-with-workflow']
     :is(
-      .prompt-ruleset-no-ruleset-option,
+      .prompt-workflow-no-workflow-option,
       :global(.sidebarPromptTreeSettingsButton),
       :global(.sidebarPromptTreeToggleButton)
     ) {
     cursor: pointer;
   }
 
-  .prompt-ruleset-no-ruleset-panel {
+  .prompt-workflow-no-workflow-panel {
     margin-bottom: 15px;
   }
 
-  .prompt-ruleset-no-ruleset-option {
+  .prompt-workflow-no-workflow-option {
     align-items: center;
     border: 1px solid var(--ui-neutral-normal-border);
     border-radius: var(--cthulhu-ui-radius-control);
@@ -582,59 +582,59 @@
     width: 100%;
   }
 
-  .prompt-ruleset-no-ruleset-option:hover {
+  .prompt-workflow-no-workflow-option:hover {
     background: var(--ui-neutral-subtle-action-hover-fill);
     color: var(--ui-normal-text);
   }
 
   /* Choosing the selected option again does nothing, so it keeps the brighter accent fill while hovered. */
-  .prompt-ruleset-no-ruleset-option[data-row-state='active'] {
+  .prompt-workflow-no-workflow-option[data-row-state='active'] {
     background: var(--ui-accent-action-hover-fill);
     border-color: var(--ui-accent-muted-border);
     color: var(--ui-normal-text);
   }
 
-  .prompt-ruleset-no-ruleset-option :global(.prompt-ruleset-no-ruleset-icon) {
+  .prompt-workflow-no-workflow-option :global(.prompt-workflow-no-workflow-icon) {
     color: var(--ui-normal-text);
   }
 
-  .prompt-ruleset-no-ruleset-copy {
+  .prompt-workflow-no-workflow-copy {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  .prompt-ruleset-no-ruleset-copy strong {
+  .prompt-workflow-no-workflow-copy strong {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-ruleset-no-ruleset-copy small {
+  .prompt-workflow-no-workflow-copy small {
     color: var(--ui-muted-text);
   }
 
-  .prompt-ruleset-tree-label {
+  .prompt-workflow-tree-label {
     align-items: flex-end;
     display: flex;
     justify-content: space-between;
     padding: 0 3px 8px;
   }
 
-  .prompt-ruleset-tree-label > span:first-child {
+  .prompt-workflow-tree-label > span:first-child {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-ruleset-tree-label span:last-child:not(:first-child) {
+  .prompt-workflow-tree-label span:last-child:not(:first-child) {
     color: var(--ui-muted-text);
   }
 
-  .prompt-ruleset-selection-tree {
-    height: min(var(--ruleset-tree-content-height), 470px, calc(100vh - 295px));
+  .prompt-workflow-selection-tree {
+    height: min(var(--workflow-tree-content-height), 470px, calc(100vh - 295px));
     width: 100%;
   }
 
-  .prompt-ruleset-base-collection-header {
+  .prompt-workflow-base-collection-header {
     align-items: center;
     background: var(--ui-card-normal-surface);
     border: 1px solid var(--ui-card-nested-border);
@@ -646,39 +646,39 @@
     padding: 7px 12px;
   }
 
-  .prompt-ruleset-base-collection-copy {
+  .prompt-workflow-base-collection-copy {
     display: grid;
     flex: 1 1 auto;
     gap: 1px;
     min-width: 0;
   }
 
-  .prompt-ruleset-base-collection-name {
+  .prompt-workflow-base-collection-name {
     color: var(--ui-normal-text);
     font-weight: var(--font-weight-semibold);
   }
 
-  .prompt-ruleset-base-collection-count {
+  .prompt-workflow-base-collection-count {
     color: var(--ui-muted-text);
   }
 
-  .prompt-ruleset-base-collection-header-spacer,
-  .prompt-ruleset-base-collection-content-row {
+  .prompt-workflow-base-collection-header-spacer,
+  .prompt-workflow-base-collection-content-row {
     background: var(--ui-card-solid-surface);
     border-left: 1px solid var(--ui-card-nested-border);
     border-right: 1px solid var(--ui-card-nested-border);
   }
 
-  .prompt-ruleset-base-collection-header-spacer {
+  .prompt-workflow-base-collection-header-spacer {
     height: 6px;
   }
 
-  .prompt-ruleset-base-collection-content-row {
+  .prompt-workflow-base-collection-content-row {
     height: 32px;
     padding-inline: 5px;
   }
 
-  .prompt-ruleset-base-collection-footer {
+  .prompt-workflow-base-collection-footer {
     background: var(--ui-card-solid-surface);
     border: 1px solid var(--ui-card-nested-border);
     border-radius: 0 0 var(--cthulhu-ui-radius-card) var(--cthulhu-ui-radius-card);

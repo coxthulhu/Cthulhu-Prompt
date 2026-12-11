@@ -23,18 +23,18 @@
     PROMPT_STATUS_FOLDER_REGISTRY,
     PromptStatus
   } from '@shared/domain/prompt/Prompt'
-  import { isPromptRulesetFull, PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+  import { isPromptWorkflowFull, PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
   import { getPromptDisplayTitle } from '@shared/domain/prompt/promptFallbackTitle'
   import { createPromptTreePromptDragController } from '@renderer/features/prompt-tree/promptTreeDrag'
   import type { CollectionSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
   import PromptEditor from '../prompt-editor/PromptEditor.svelte'
-  import PromptRulesetEditor from '../prompt-editor/PromptRulesetEditor.svelte'
+  import PromptWorkflowEditor from '../prompt-editor/PromptWorkflowEditor.svelte'
   import NoteEditor from '../prompt-editor/NoteEditor.svelte'
-  import PromptCopyWorkflow from '../prompt-editor/PromptCopyWorkflow.svelte'
+  import PromptCopyController from '../prompt-editor/PromptCopyController.svelte'
   import {
     buildNoteDraftRecord,
     buildPromptDraftRecord,
-    buildRulesetDraftRecord
+    buildWorkflowDraftRecord
   } from '../prompt-editor/markdownContentDraftRecord'
   import type { AttachedNoteLayout } from '../prompt-editor/attachedNoteSizing'
   import PromptCollectionFindIntegration from './find/PromptCollectionFindIntegration.svelte'
@@ -49,7 +49,7 @@
   import { deleteMarkdownContent, setMarkdownContentStatus } from './markdownContentActions'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from './promptCollectionScrollOffsets'
 
-  /** Full-screen editor for one prompt or ruleset, shown beside the unchanged collection sidebar. */
+  /** Full-screen editor for one prompt or workflow, shown beside the unchanged collection sidebar. */
   let { sidebarModeData }: {
     /** Project mode state that owns the open prompt, its collection, and its status group. */
     sidebarModeData: CollectionSidebarModeData
@@ -67,9 +67,9 @@
   const liveCollections = getLiveCollectionsContext()
   const collectionQuery = liveCollections.promptCollections
   const promptQuery = liveCollections.prompts
-  const rulesetQuery = liveCollections.promptRulesets
+  const workflowQuery = liveCollections.promptWorkflows
   const promptClientStateQuery = liveCollections.promptClientStates
-  const rulesetClientStateQuery = liveCollections.promptRulesetClientStates
+  const workflowClientStateQuery = liveCollections.promptWorkflowClientStates
   const categoryQuery = liveCollections.categories
   const noteQuery = liveCollections.notes
   const noteVisibilityQuery = liveCollections.attachedNoteUiStates
@@ -87,24 +87,24 @@
   /** Measured editor area that the screen-layout editor fills. */
   let editorAreaWidthPx = $state(0)
   let editorAreaHeightPx = $state(0)
-  /** Ruleset selection and copy confirmation shared with the collection screen. */
-  let copyWorkflow = $state<PromptCopyWorkflow | null>(null)
+  /** Workflow selection and copy confirmation shared with the collection screen. */
+  let copyController = $state<PromptCopyController | null>(null)
 
   const collection = $derived(collectionQuery.data.find((candidate) => candidate.id === collectionId) ?? null)
-  /** Drives editor labels, copy behavior, and the workflow shown for this tab. */
+  /** Drives editor labels, copy behavior, and the status folders shown for this tab. */
   const contentKind = $derived(collection?.kind ?? 'prompt')
-  /** Ruleset collections read the ruleset entity and editor model. */
-  const isRulesetCollection = $derived(contentKind === 'ruleset')
-  /** Standalone note open in this screen, absent for prompts and rulesets. */
+  /** Workflow collections read the workflow entity and editor model. */
+  const isWorkflowCollection = $derived(contentKind === 'workflow')
+  /** Standalone note open in this screen, absent for prompts and workflows. */
   const note = $derived(
     noteQuery.data.find((candidate): candidate is StandaloneNote => candidate.id === promptId && candidate.kind === 'standalone')
   )
-  /** Full prompt, ruleset, or standalone note, or null while unloaded or after deletion. */
+  /** Full prompt, workflow, or standalone note, or null while unloaded or after deletion. */
   const content = $derived.by(() => {
     if (note) return note
-    if (isRulesetCollection) {
-      const ruleset = rulesetQuery.data.find((candidate) => candidate.id === promptId)
-      return ruleset && isPromptRulesetFull(ruleset) ? ruleset : null
+    if (isWorkflowCollection) {
+      const workflow = workflowQuery.data.find((candidate) => candidate.id === promptId)
+      return workflow && isPromptWorkflowFull(workflow) ? workflow : null
     }
     const prompt = promptQuery.data.find((candidate) => candidate.id === promptId)
     return prompt && isPromptFull(prompt) ? prompt : null
@@ -115,7 +115,7 @@
   )
   /** Content can be shown only while it is loaded and still in this collection. */
   const isOpenable = $derived(isLoaded && content !== null && isInCollection)
-  const status = $derived(content?.status ?? (isRulesetCollection ? PromptRulesetStatus.Active : PromptStatus.Todo))
+  const status = $derived(content?.status ?? (isWorkflowCollection ? PromptWorkflowStatus.Active : PromptStatus.Todo))
   /** Status group currently owning the content. */
   const statusFolder = $derived(getPromptStatusFolderDefinition(status))
   /** Category owning the content in its status group, or null when uncategorized. */
@@ -126,14 +126,14 @@
   const categoryLabel = $derived(
     categoryId ? (categoryQuery.data.find((category) => category.id === categoryId)?.displayName ?? null) : null
   )
-  /** Canonical ruleset titles used to label a prompt's ruleset selection. */
-  const rulesetTitleById = $derived(
-    Object.fromEntries(rulesetQuery.data.map((ruleset) => [ruleset.id, getPromptDisplayTitle(ruleset)]))
+  /** Canonical workflow titles used to label a prompt's workflow selection. */
+  const workflowTitleById = $derived(
+    Object.fromEntries(workflowQuery.data.map((workflow) => [workflow.id, getPromptDisplayTitle(workflow)]))
   )
-  /** Full ruleset text applied when copying a prompt. */
-  const promptRulesetTextById = $derived(
+  /** Full workflow text applied when copying a prompt. */
+  const promptWorkflowTextById = $derived(
     Object.fromEntries(
-      rulesetQuery.data.flatMap((ruleset) => (isPromptRulesetFull(ruleset) ? [[ruleset.id, ruleset.rulesetText]] : []))
+      workflowQuery.data.flatMap((workflow) => (isPromptWorkflowFull(workflow) ? [[workflow.id, workflow.workflowText]] : []))
     )
   )
   /** Editor view model for the open content. */
@@ -142,15 +142,15 @@
     if ('noteText' in content) {
       return buildNoteDraftRecord(content, noteClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false)
     }
-    if ('rulesetText' in content) {
-      return buildRulesetDraftRecord(
+    if ('workflowText' in content) {
+      return buildWorkflowDraftRecord(
         content,
-        rulesetClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false
+        workflowClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false
       )
     }
     return buildPromptDraftRecord(
       content,
-      rulesetTitleById,
+      workflowTitleById,
       promptClientStateQuery.data.find((state) => state.id === promptId)?.isEdited ?? false
     )
   })
@@ -168,7 +168,7 @@
       editorHeightPx: 0
     }
   })
-  const ContentEditor = $derived(note ? NoteEditor : isRulesetCollection ? PromptRulesetEditor : PromptEditor)
+  const ContentEditor = $derived(note ? NoteEditor : isWorkflowCollection ? PromptWorkflowEditor : PromptEditor)
   const promptDragController = createPromptTreePromptDragController({
     getPromptCollections: () => collectionQuery.data
   })
@@ -336,7 +336,7 @@
             rowHeightPx={editorAreaHeightPx}
             hydrationPriority={0}
             shouldDehydrate={false}
-            copyRulesetTexts={copyWorkflow?.getCopyRulesetTexts(draft.rulesets) ?? []}
+            copyWorkflowTexts={copyController?.getCopyWorkflowTexts(draft.workflows) ?? []}
             screenMode={statusFolder.id}
             {status}
             finalizedAt={content?.finalizedAt ?? null}
@@ -347,16 +347,16 @@
               setMarkdownContentStatus(
                 collectionId,
                 promptId,
-                isRulesetCollection ? PromptRulesetStatus.Archived : PromptStatus.Archived
+                isWorkflowCollection ? PromptWorkflowStatus.Archived : PromptStatus.Archived
               )}
-            onRulesetSelect={isRulesetCollection || note
+            onWorkflowSelect={isWorkflowCollection || note
               ? undefined
-              : () => copyWorkflow?.openRulesetSelection(promptId, 'set-ruleset')}
-            onCopyWithRuleset={isRulesetCollection || note
+              : () => copyController?.openWorkflowSelection(promptId, 'set-workflow')}
+            onCopyWithWorkflow={isWorkflowCollection || note
               ? undefined
-              : () => copyWorkflow!.openRulesetSelection(promptId, 'copy-with-ruleset')}
-            onCopySuccess={isRulesetCollection || note ? undefined : () => copyWorkflow?.handlePromptCopySuccess(promptId)}
-            onBeforeCopy={isRulesetCollection || note ? undefined : () => copyWorkflow!.confirmPromptCopy(promptId)}
+              : () => copyController!.openWorkflowSelection(promptId, 'copy-with-workflow')}
+            onCopySuccess={isWorkflowCollection || note ? undefined : () => copyController?.handlePromptCopySuccess(promptId)}
+            onBeforeCopy={isWorkflowCollection || note ? undefined : () => copyController!.confirmPromptCopy(promptId)}
             onStatusChange={contentKind !== 'prompt'
               ? undefined
               : (nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
@@ -379,12 +379,12 @@
   {/snippet}
 </PromptCollectionFindIntegration>
 
-<PromptCopyWorkflow
-  bind:this={copyWorkflow}
+<PromptCopyController
+  bind:this={copyController}
   {libraryId}
   {contentKind}
   promptDraftById={draft ? { [promptId]: draft } : {}}
-  {promptRulesetTextById}
+  {promptWorkflowTextById}
   getStatus={() => status}
   onSetPromptStatus={(_promptId, nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
 />

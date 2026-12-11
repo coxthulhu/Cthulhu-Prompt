@@ -20,7 +20,7 @@
     icon?: LucideIcon
     /** Optional content count at the end of a collection row. */
     count?: number
-    /** Status or ruleset namespace used by this reusable row. */
+    /** Status or workflow namespace used by this reusable row. */
     testIdGroup?: import('./promptTreeTestIds').PromptTreeTestIdGroup
     collectionId: string
     promptId: string
@@ -49,7 +49,7 @@
     testId,
     icon: Icon,
     count,
-    testIdGroup = 'ruleset',
+    testIdGroup = 'workflow',
     collectionId,
     promptId,
     promptTitle,

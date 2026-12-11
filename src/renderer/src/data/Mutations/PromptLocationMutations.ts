@@ -1,26 +1,26 @@
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { getPromptStatusFolderDefinition, PromptStatus, type PromptContentStatus, type PromptLocation } from '@shared/domain/prompt/Prompt'
 import { planSetPromptLocationDomainMutation } from '@shared/domain/prompt/PromptDomainMutations'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { notesCollection } from '@renderer/data/Collections/NotesCollection'
 import { setNoteLocation } from '@renderer/data/Mutations/NoteMutations'
 import type { StandaloneNote } from '@shared/domain/note/Note'
 import { markPromptClientStateEdited } from '@renderer/data/Collections/PromptClientStateCollection'
-import { markPromptRulesetClientStateEdited } from '@renderer/data/Collections/PromptRulesetClientStateCollection'
+import { markPromptWorkflowClientStateEdited } from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
 import { runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 
 /** Reads a complete current location from canonical content or a standalone note and its collection ordering. */
 export const getPromptLocation = (promptCollectionId: string, promptId: string): PromptLocation => {
-  /** Loaded collection identifies the prompt or ruleset collection. */
+  /** Loaded collection identifies the prompt or workflow collection. */
   const collection = promptCollectionsCollection.get(promptCollectionId)!
   /** Canonical entry includes the exact status, including In Progress within Active. */
-  const prompt = (collection.kind === 'ruleset' ? promptRulesetsCollection : promptsCollection).get(promptId) ??
+  const prompt = (collection.kind === 'workflow' ? promptWorkflowsCollection : promptsCollection).get(promptId) ??
     notesCollection.get(promptId) as StandaloneNote
   /** Physical layout owning this prompt's ordering. */
-  const layout = collection.statusFolders[getPromptStatusFolderDefinition(prompt.status ?? (collection.kind === 'ruleset' ? PromptRulesetStatus.Active : PromptStatus.Todo)).id]
+  const layout = collection.statusFolders[getPromptStatusFolderDefinition(prompt.status ?? (collection.kind === 'workflow' ? PromptWorkflowStatus.Active : PromptStatus.Todo)).id]
   /** Current category order is authoritative for manually ordered locations. */
   const group = layout.ordering === 'category'
     ? layout.categoryOrder.categories.find((group) => group.entries.some((entry) => entry.id === promptId))
@@ -29,7 +29,7 @@ export const getPromptLocation = (promptCollectionId: string, promptId: string):
     promptCollectionId,
     categoryId: group ? group.categoryId : prompt.category ?? null,
     previousEntryId: group?.entries[group.entries.findIndex((entry) => entry.id === promptId) - 1]?.id ?? null,
-    status: prompt.status ?? (collection.kind === 'ruleset' ? PromptRulesetStatus.Active : PromptStatus.Todo)
+    status: prompt.status ?? (collection.kind === 'workflow' ? PromptWorkflowStatus.Active : PromptStatus.Todo)
   }
 }
 
@@ -37,7 +37,7 @@ export const getPromptLocation = (promptCollectionId: string, promptId: string):
 export const getPromptStatusLocation = (promptCollectionId: string, promptId: string, status: PromptContentStatus): PromptLocation => {
   /** Current placement retained when the status stays within the same physical layout. */
   const current = getPromptLocation(promptCollectionId, promptId)
-  /** Loaded collection supplies destination categories for prompts and rulesets. */
+  /** Loaded collection supplies destination categories for prompts and workflows. */
   const collection = promptCollectionsCollection.get(promptCollectionId)!
   /** Physical status folder determines whether the current placement can be retained. */
   const destinationStatus = getPromptStatusFolderDefinition(status)
@@ -56,12 +56,12 @@ export const getPromptStatusLocation = (promptCollectionId: string, promptId: st
   }
 }
 
-/** Sets a prompt, ruleset, or standalone note location through its shared atomic IPC mutation. */
+/** Sets a prompt, workflow, or standalone note location through its shared atomic IPC mutation. */
 export const setPromptLocation = async (sourcePromptCollectionId: string, promptId: string, location: PromptLocation): Promise<void> => {
   if (notesCollection.has(promptId)) return setNoteLocation(sourcePromptCollectionId, promptId, location)
   /** Source collection identifies the content kind used by both planners. */
   const source = promptCollectionsCollection.get(sourcePromptCollectionId)!
-  /** Current location determines whether a ruleset move should mark its editor as edited. */
+  /** Current location determines whether a workflow move should mark its editor as edited. */
   const current = getPromptLocation(sourcePromptCollectionId, promptId)
   /** Serializable command shared by optimistic and committed planning. */
   const command = { kind: source.kind, sourcePromptCollectionId, promptId, location, modifiedAt: getCurrentIsoSecondTimestamp() }
@@ -70,10 +70,10 @@ export const setPromptLocation = async (sourcePromptCollectionId: string, prompt
     ipc: { channel: 'set-prompt-location' },
     renderer: {
       mutate: ({ collections }) => {
-        if (source.kind !== 'ruleset') {
+        if (source.kind !== 'workflow') {
           collections.promptClientState.update(promptId, markPromptClientStateEdited)
         } else if (current.status === location.status) {
-          collections.promptRulesetClientState.update(promptId, markPromptRulesetClientStateEdited)
+          collections.promptWorkflowClientState.update(promptId, markPromptWorkflowClientStateEdited)
         }
       }
     }

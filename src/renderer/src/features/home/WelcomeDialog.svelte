@@ -54,9 +54,9 @@
     <NumberedStepRow
       number={2}
       icon={Layers}
-      title="Write a ruleset"
+      title="Write a workflow"
       badge="Optional"
-      description="Select the My Rulesets tab to write a reusable workflow. You can investigate a bug, implement a feature with Q&amp;A, or create mockups. Your task's text is added when you copy."
+      description="Select the My Workflows tab to write reusable steps for the AI to follow. You can investigate a bug, implement a feature with Q&amp;A, or create mockups. Your task's text is added when you copy."
     >
       {#snippet tip()}
         <span class="welcomeWorkflow">Investigate a bug</span>
@@ -80,8 +80,8 @@
     <NumberedStepRow
       number={4}
       icon={CopyLayersIcon}
-      title="Pick a ruleset. Copy and go."
-      description="In the task editor, click Copy with Ruleset to choose a ruleset and copy the combined text, or Copy without Ruleset to copy the task as written. Paste into your AI tool and send it off!"
+      title="Pick a workflow. Copy and go."
+      description="In the task editor, click Copy with Workflow to choose a workflow and copy the combined text, or Copy without Workflow to copy the task as written. Paste into your AI tool and send it off!"
     >
       {#snippet tip()}
         <Check size={16} class="welcomeCheck shrink-0" aria-hidden="true" />

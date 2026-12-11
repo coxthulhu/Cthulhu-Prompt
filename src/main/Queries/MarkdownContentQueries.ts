@@ -2,35 +2,35 @@ import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownC
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { PromptPersisted } from '@shared/domain/prompt/Prompt'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import type { PromptWorkflowPersisted } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import {
   buildPromptSnapshot,
-  buildPromptRulesetSnapshot,
+  buildPromptWorkflowSnapshot,
   getLoadedPromptEntries,
-  getLoadedPromptRulesetEntries
+  getLoadedPromptWorkflowEntries
 } from '../Data/DataSnapshotHelpers'
 
 export const loadPromptCollectionMarkdownContents = (
   promptCollections: Array<RevisionEnvelope<PromptCollection>>
 ): {
   promptIds: string[]
-  promptRulesetIds: string[]
+  promptWorkflowIds: string[]
   prompts: Array<RevisionEnvelope<PromptPersisted>>
-  promptRulesets: Array<RevisionEnvelope<PromptRulesetPersisted>>
+  promptWorkflows: Array<RevisionEnvelope<PromptWorkflowPersisted>>
 } => {
   const promptIds = promptCollections.flatMap((collection) =>
     getMarkdownContentIds(collection.data, 'prompt')
   )
-  const promptRulesetIds = promptCollections.flatMap((collection) =>
-    getMarkdownContentIds(collection.data, 'ruleset')
+  const promptWorkflowIds = promptCollections.flatMap((collection) =>
+    getMarkdownContentIds(collection.data, 'workflow')
   )
   const prompts = getLoadedPromptEntries(promptIds).map(buildPromptSnapshot)
   return {
     promptIds: prompts.map((prompt) => prompt.id),
-    promptRulesetIds,
+    promptWorkflowIds,
     prompts,
-    promptRulesets: getLoadedPromptRulesetEntries(promptRulesetIds).map(
-      buildPromptRulesetSnapshot
+    promptWorkflows: getLoadedPromptWorkflowEntries(promptWorkflowIds).map(
+      buildPromptWorkflowSnapshot
     )
   }
 }

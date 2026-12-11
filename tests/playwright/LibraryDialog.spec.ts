@@ -1,11 +1,12 @@
 import { basename, join } from 'node:path'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { readRecord, rows } from '../helpers/LibraryDatabaseHelpers'
+import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import { readUserPersistence, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryState } from '../helpers/UserPersistenceHelpers'
+import { readUserPersistence, readLibraryState, runSqlQuery, runSqlStatement, seedUserPersistence, seedLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
 
 /** Managed-library lifecycle across the real renderer, main connection and profile filesystem. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -101,7 +102,7 @@ describe('Managed library databases', () => {
     expect((await readUserPersistence(electronApp)).lastLibraryPath).toBe(originalPath)
     await runSqlStatement(electronApp, 'DROP TRIGGER reject_starter_tabs')
     await mainWindow.getByTestId('create-library-submit-button').click()
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets'])
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Workflows'])
     expect(await rows(electronApp, 'SELECT name FROM content.library')).toEqual([{ name: 'Creation Retry' }])
     expect(await readFile(originalPath)).toEqual(originalFile)
   })
@@ -156,7 +157,7 @@ describe('Managed library databases', () => {
     await mainWindow.reload()
     await expect(mainWindow.getByTestId('library-ready-path')).toHaveText(renamed)
     expect(await libraryIdentity()).toBe(originalId)
-    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Rulesets', 'New Tab'])
+    await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Workflows', 'New Tab'])
     await mainWindow.getByRole('tab', { name: 'My Tasks', exact: true }).click()
     await expect(mainWindow.getByTestId('prompt-title').first()).toHaveValue('Keep this edit')
   })
@@ -201,7 +202,7 @@ describe('Managed library databases', () => {
     await testHelpers.navigateToHomeScreen()
     await mainWindow.getByTestId('open-library-button').click()
     const dialog = mainWindow.getByRole('dialog', { name: 'Open Library' })
-    /** The current tile leads and counts the seeded tasks, routine, and rulesets. */
+    /** The current tile leads and counts the seeded tasks, routine, and workflows. */
     const options = dialog.getByTestId('open-library-option')
     await expect(options).toHaveCount(2)
     await expect(options.first()).toHaveAttribute('aria-current', 'true')
@@ -320,14 +321,88 @@ describe('Managed library databases', () => {
   test('rejects an unsupported library database version without changing it', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
     const path = (await readUserPersistence(electronApp)).lastLibraryPath!
-    await runSqlStatement(electronApp, 'PRAGMA content.user_version = 2')
+    await runSqlStatement(electronApp, 'PRAGMA content.user_version = 3')
     await testHelpers.clearLibraryViaUI()
     await mainWindow.getByTestId('open-library-button').click()
     await mainWindow.getByTestId('open-library-option').getByText('minimal', { exact: true }).click()
     await expect(mainWindow.getByRole('dialog', { name: 'Failed to Open Library' })).toContainText('Unsupported library database version')
     // The SQLite header stores user_version as a four-byte big-endian integer at offset 60.
-    expect((await readFile(path)).readUInt32BE(60)).toBe(2)
+    expect((await readFile(path)).readUInt32BE(60)).toBe(3)
     testSetup.removeRendererErrorsContaining('IPC invocation error')
+  })
+
+  test('renames stored rulesets to workflows when a version 1 library opens', async ({ testSetup, electronApp }) => {
+    /** Library whose version 1 records still use the ruleset kinds and fields. */
+    const path = '/libraries/workflow-migration'
+    testSetup.setLibraryFixtures({
+      ...createLibraryWithWorkflowCollections(path, [{
+        folderName: 'MyRulesets', displayName: 'My Rulesets', collectionId: 'starter', workflows: [
+          { id: 'wrapper', title: 'Wrapper', workflowText: 'Before [[PROMPT_TEXT]] after' },
+          { id: 'untitled', fallbackTitle: 'New Ruleset 2', workflowText: '' }
+        ]
+      }]),
+      ...createLibraryWithCollections(path, [{
+        folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks',
+        prompts: [{ id: 'task', title: 'Plan', promptText: 'Body', workflows: [{ id: 'wrapper' }] }]
+      }, {
+        // Version 1 stored an explicit No ruleset choice, which every routine has, as null.
+        folderName: 'Solo', displayName: 'Solo', promptCollectionId: 'solo',
+        prompts: [{ id: 'no-workflow', title: 'Alone', promptText: 'As written', workflows: null }]
+      }])
+    })
+    testSetup.selectLibraryFixture(path)
+    /** Rewrite the current-format records with the version 1 ruleset names before opening the library through Home. */
+    const { path: databasePath } = await testSetup.prepareLibraryFixture()
+    await runSqlStatement(electronApp, `ATTACH DATABASE ${toSqlText(databasePath)} AS fixture`)
+    await runSqlStatement(electronApp, `UPDATE fixture.records SET kind = 'promptRuleset',
+      data = json_set(json_remove(data, '$.workflowText'), '$.rulesetText', json_extract(data, '$.workflowText'))
+      WHERE kind = 'promptWorkflow'`)
+    await runSqlStatement(electronApp, `UPDATE fixture.records SET data = json_set(json_remove(data, '$.workflows'), '$.rulesets', data -> '$.workflows')
+      WHERE kind = 'prompt' AND json_type(data, '$.workflows') IS NOT NULL`)
+    await runSqlStatement(electronApp, `UPDATE fixture.records SET data = replace(data, '"kind":"workflow"', '"kind":"ruleset"')
+      WHERE kind = 'promptCollection'`)
+    /** Confirm the fixture holds the version 1 names, so the assertions below can only pass through the upgrade. */
+    expect(await rows(electronApp, `SELECT kind, json_extract(data, '$.kind') AS collectionKind, data -> '$.rulesets' AS refs
+      FROM fixture.records WHERE id IN ('wrapper', 'starter', 'task', 'no-workflow') ORDER BY id`)).toEqual([
+      { kind: 'prompt', collectionKind: null, refs: 'null' },
+      { kind: 'promptCollection', collectionKind: 'ruleset', refs: null },
+      { kind: 'prompt', collectionKind: null, refs: '[{"id":"wrapper"}]' },
+      { kind: 'promptRuleset', collectionKind: null, refs: null }
+    ])
+    await runSqlStatement(electronApp, 'PRAGMA fixture.user_version = 1')
+    await runSqlStatement(electronApp, 'DETACH DATABASE fixture')
+
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
+    await testHelpers.setupLibraryViaUI()
+    /** Every record keeps its identity and content under the workflow kinds and fields. */
+    expect(await rows(electronApp, `SELECT kind, id FROM content.records WHERE kind IN ('promptRuleset', 'promptWorkflow') ORDER BY id`))
+      .toEqual([{ kind: 'promptWorkflow', id: 'untitled' }, { kind: 'promptWorkflow', id: 'wrapper' }])
+    /** Upgraded workflow record that carried the ruleset text field. */
+    const wrapper = await readRecord(electronApp, 'promptWorkflow', 'wrapper')
+    expect(wrapper).toMatchObject({ title: 'Wrapper', workflowText: 'Before [[PROMPT_TEXT]] after' })
+    expect(wrapper).not.toHaveProperty('rulesetText')
+    expect(await readRecord(electronApp, 'promptWorkflow', 'untitled')).toMatchObject({ title: '', fallbackTitle: 'New Workflow 2' })
+    /** Upgraded task that referenced the workflow through the ruleset field. */
+    const task = await readRecord(electronApp, 'prompt', 'task')
+    expect(task).toMatchObject({ workflows: [{ id: 'wrapper' }] })
+    expect(task).not.toHaveProperty('rulesets')
+    /** Upgraded task whose explicit No ruleset choice must stay distinct from an undecided task. */
+    const noWorkflowTask = await readRecord(electronApp, 'prompt', 'no-workflow')
+    expect(noWorkflowTask).toMatchObject({ workflows: null })
+    expect(noWorkflowTask).not.toHaveProperty('rulesets')
+    expect(await readRecord(electronApp, 'promptCollection', 'starter')).toMatchObject({
+      kind: 'workflow', displayName: 'My Workflows', folderName: 'MyWorkflows',
+      statusFolders: { active: { categoryOrder: { categories: [{ categoryId: null, entries: [
+        { kind: 'workflow', id: 'wrapper' }, { kind: 'workflow', id: 'untitled' }
+      ] }] } } }
+    })
+    expect(await rows(electronApp, 'PRAGMA content.user_version')).toEqual([{ user_version: 2 }])
+    /** The task still resolves its workflow and copies the composed text. */
+    await testHelpers.navigateToPromptCollections('Tasks')
+    await stubClipboard(mainWindow)
+    await expect(mainWindow.locator('.prompt-editor-metadata-workflow')).toHaveText('Wrapper')
+    await mainWindow.getByTestId('prompt-copy-button').click()
+    await expect.poll(() => readClipboardText(mainWindow)).toBe('Before Body after')
   })
 
   test('rejects a remembered folder library without publishing a database', async ({ testSetup, electronApp }) => {

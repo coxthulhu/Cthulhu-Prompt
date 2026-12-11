@@ -13,10 +13,10 @@ export type NoteBase = {
   modifiedAt: string
 }
 
-/** Attachment metadata is supplied by its owning prompt or ruleset. */
+/** Attachment metadata is supplied by its owning prompt or workflow. */
 export type AttachedNote = NoteBase & { kind: 'attached' }
 
-/** Detached collection entry with its own title and workflow metadata. */
+/** Detached collection entry with its own title and status metadata. */
 export type StandaloneNote = NoteBase & {
   /** Distinguishes independently ordered notes. */
   kind: 'standalone'
@@ -28,7 +28,7 @@ export type StandaloneNote = NoteBase & {
   createdAt: string
   /** Collection-owned category, absent for Uncategorized. */
   category?: string
-  /** Workflow status accepted by the containing collection. */
+  /** Status accepted by the containing collection. */
   status: PromptContentStatus
   /** Time the note entered its current final status. */
   finalizedAt?: string
@@ -51,14 +51,14 @@ export const getCollectionNoteIds = (state: DomainState, collection: PromptColle
   ...getStandaloneNoteIds(collection),
   ...getMarkdownContentIds(collection).flatMap((id) => {
     /** Owner reference is the sole source of attachment membership. */
-    const owner = state.get(collection.kind === 'ruleset' ? 'promptRuleset' : 'prompt', id)
+    const owner = state.get(collection.kind === 'workflow' ? 'promptWorkflow' : 'prompt', id)
     return owner?.attachedNoteId ? [owner.attachedNoteId] : []
   })
 ]
 
-/** Resolves the prompt or ruleset referencing an attached note. */
+/** Resolves the prompt or workflow referencing an attached note. */
 export const findNoteOwner = (state: DomainState, noteId: string) => {
-  for (const entityType of ['prompt', 'promptRuleset'] as const) {
+  for (const entityType of ['prompt', 'promptWorkflow'] as const) {
     /** Owner whose front matter references this note. */
     const owner = state.getAll(entityType).find((content) => content.attachedNoteId === noteId)
     if (owner) return { entityType, owner }

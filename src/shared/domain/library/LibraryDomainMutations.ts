@@ -6,7 +6,7 @@ import { USER_PERSISTENCE_ID } from '../user-persistence/UserPersistence'
 
 /** Portable records produced together when seeding a library file. */
 export type LibrarySeedRecords = {
-  [K in 'promptCollection' | 'category' | 'prompt' | 'promptRuleset' | 'note']: DomainEntityMap[K][]
+  [K in 'promptCollection' | 'category' | 'prompt' | 'promptWorkflow' | 'note']: DomainEntityMap[K][]
 }
 
 /** Entity types written into an unpublished library file. */
@@ -21,7 +21,7 @@ export const planSeedLibrary: DomainPlanner<{ library: Library; records: Library
   for (const data of records.promptCollection) changes.push({ type: 'insert', entityType: 'promptCollection', id: data.id, data })
   for (const data of records.category) changes.push({ type: 'insert', entityType: 'category', id: data.id, data })
   for (const data of records.prompt) changes.push({ type: 'insert', entityType: 'prompt', id: data.id, data })
-  for (const data of records.promptRuleset) changes.push({ type: 'insert', entityType: 'promptRuleset', id: data.id, data })
+  for (const data of records.promptWorkflow) changes.push({ type: 'insert', entityType: 'promptWorkflow', id: data.id, data })
   for (const data of records.note) changes.push({ type: 'insert', entityType: 'note', id: data.id, data })
   return changes
 }

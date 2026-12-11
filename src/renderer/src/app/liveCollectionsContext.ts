@@ -15,15 +15,15 @@ import {
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import {
-  promptRulesetClientStateCollection,
-  type PromptRulesetClientStateRecord
-} from '@renderer/data/Collections/PromptRulesetClientStateCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+  promptWorkflowClientStateCollection,
+  type PromptWorkflowClientStateRecord
+} from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import type { Category } from '@shared/domain/category/Category'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import type { Prompt } from '@shared/domain/prompt/Prompt'
-import type { PromptRuleset } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import type { PromptWorkflow } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { Library } from '@shared/domain/library/Library'
 
 const LIVE_COLLECTIONS_CONTEXT = Symbol('live-collections')
@@ -37,11 +37,11 @@ export const createLiveCollections = () => ({
   libraries: useLiveQuery(libraryCollection) as { data: Library[] },
   promptCollections: useLiveQuery(promptCollectionsCollection) as { data: PromptCollection[] },
   prompts: useLiveQuery(promptsCollection) as { data: Prompt[] },
-  promptRulesets: useLiveQuery(promptRulesetsCollection) as { data: PromptRuleset[] },
+  promptWorkflows: useLiveQuery(promptWorkflowsCollection) as { data: PromptWorkflow[] },
   categories: useLiveQuery(categoryCollection) as { data: Category[] },
   promptClientStates: useLiveQuery(promptClientStateCollection) as { data: PromptClientStateRecord[] },
-  promptRulesetClientStates: useLiveQuery(promptRulesetClientStateCollection) as {
-    data: PromptRulesetClientStateRecord[]
+  promptWorkflowClientStates: useLiveQuery(promptWorkflowClientStateCollection) as {
+    data: PromptWorkflowClientStateRecord[]
   },
   promptCollectionClientStates: useLiveQuery(promptCollectionClientStateCollection) as {
     data: PromptCollectionClientStateRecord[]

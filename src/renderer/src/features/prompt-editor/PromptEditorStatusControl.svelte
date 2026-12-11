@@ -4,7 +4,7 @@
   import { promptStatusItems } from './promptStatusPresentation'
   import type { PromptStatus } from '@shared/domain/prompt/Prompt'
 
-  /** Current workflow state and its transition callback. */
+  /** Current status and its transition callback. */
   type Props = {
     status: PromptStatus
     onStatusChange: (status: PromptStatus) => void

@@ -2,7 +2,7 @@
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
   import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
   import { findCollectionProject } from '@shared/domain/library/Project'
-  import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+  import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
   import { getPromptStatusFolderDefinition } from '@shared/domain/prompt/Prompt'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import type {
@@ -69,7 +69,7 @@
   }
 
   type PromptTreeBulkExpansionRequest = {
-    /** Category workflow that owns this toolbar request. */
+    /** Category-ordered status folder that owns this toolbar request. */
     statusFolderId: PromptStatusFolderId
     screenCollectionId: string
     isExpanded: boolean
@@ -110,7 +110,7 @@
   const promptCollectionQuery = liveCollections.promptCollections
   const categoryQuery = liveCollections.categories
   const promptQuery = liveCollections.prompts
-  const promptRulesetQuery = liveCollections.promptRulesets
+  const promptWorkflowQuery = liveCollections.promptWorkflows
   /** Standalone notes count toward their status groups. */
   const noteQuery = liveCollections.notes
 
@@ -156,7 +156,7 @@
     collectionListState === 'ready' &&
       screenCollection !== null
   )
-  /** Category toolbar acts on the selected workflow, or the default while viewing final prompts. */
+  /** Category toolbar acts on the selected status folder, or the default while viewing final prompts. */
   const categoryToolbarGroupId = $derived(
     PROMPT_STATUS_FOLDER_REGISTRY[promptCollectionScreenMode].ordering === 'category'
       ? promptCollectionScreenMode
@@ -177,14 +177,14 @@
   )
   /** The selected collection determines the sidebar icon, names, and visible status groups. */
   const collectionKind = $derived(screenCollection?.kind ?? 'prompt')
-  /** Selects ruleset records only for ruleset collections. */
-  const isRulesetCollection = $derived(collectionKind === 'ruleset')
+  /** Selects workflow records only for workflow collections. */
+  const isWorkflowCollection = $derived(collectionKind === 'workflow')
   /** Exact group counts shown in the accordion headers, including standalone notes. */
   const selectedPromptStatusCounts = $derived(getPromptStatusGroupCounts(screenCollection, [
-    ...(isRulesetCollection ? promptRulesetQuery.data.map((ruleset) => ({ ...ruleset, status: ruleset.status ?? PromptRulesetStatus.Active })) : promptQuery.data),
+    ...(isWorkflowCollection ? promptWorkflowQuery.data.map((workflow) => ({ ...workflow, status: workflow.status ?? PromptWorkflowStatus.Active })) : promptQuery.data),
     ...noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [note] : [])
   ]))
-  /** Category workflows are always present; finalized groups follow their toggles. */
+  /** Category-ordered folders are always present; finalized groups follow their toggles. */
   const visibleStatusGroups = $derived(
     sidebarPromptStatusGroups.filter((group) =>
       (collectionKind === 'prompt' || group.id === 'active' || group.id === 'archived') && (group.ordering === 'category' || shownFinalStatusGroups[group.id])
@@ -309,7 +309,7 @@
     )
   }
 
-  /** Independent hover and rejection indicators for the workflow headers. */
+  /** Independent hover and rejection indicators for the status folder headers. */
   const statusHeaderDroppableState = createDroppableStateRegistry<PromptStatusFolderId>()
 
   /** Keeps a header transfer in the dragged prompt's retained category. */
@@ -318,7 +318,7 @@
     const draggedEntry = promptEntryDragState.draggedEntry
     return {
       collectionId: screenCollectionId,
-      // The drag location already resolves prompt and ruleset categories, including retained final ones.
+      // The drag location already resolves prompt and workflow categories, including retained final ones.
       categoryId: draggedEntry?.kind === 'content' ? draggedEntry.location.categoryId : null,
       targetEntryId: null,
       position: 'before',

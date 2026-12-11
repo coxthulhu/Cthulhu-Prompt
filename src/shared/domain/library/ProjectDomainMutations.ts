@@ -8,7 +8,7 @@ import { prepareProjectInfo, type Project, type ProjectInfo } from './Project'
 /** New projects carry stable starter identities generated before dispatch. */
 export type SaveProjectValue = {
   project: ProjectInfo
-  starterCollections: { promptCollectionId: string; rulesetCollectionId: string; routineCollectionId: string } | null
+  starterCollections: { promptCollectionId: string; workflowCollectionId: string; routineCollectionId: string } | null
 }
 
 /** Complete retained project list, in the order requested by the management dialog. */
@@ -37,7 +37,7 @@ export const parseSaveProjectsCommand = (value: unknown): SaveProjectsCommand | 
     /** Existing projects must explicitly omit starter creation with null. */
     const starters = value.starterCollections
     if (starters !== null && (!starters || typeof starters !== 'object' || Array.isArray(starters) ||
-      Object.keys(starters).length !== 3 || typeof starters.promptCollectionId !== 'string' || typeof starters.rulesetCollectionId !== 'string' || typeof starters.routineCollectionId !== 'string')) return null
+      Object.keys(starters).length !== 3 || typeof starters.promptCollectionId !== 'string' || typeof starters.workflowCollectionId !== 'string' || typeof starters.routineCollectionId !== 'string')) return null
   }
   return record as SaveProjectsCommand
 }

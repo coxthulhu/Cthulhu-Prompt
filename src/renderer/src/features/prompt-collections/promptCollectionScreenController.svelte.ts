@@ -1,10 +1,10 @@
 import { getTabStateContext } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { getPromptLocation, setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
 import {
   buildNoteDraftRecord,
   buildPromptDraftRecord,
-  buildRulesetDraftRecord,
+  buildWorkflowDraftRecord,
   type MarkdownContentDraftRecord
 } from '@renderer/features/prompt-editor/markdownContentDraftRecord'
 import type { StandaloneNote } from '@shared/domain/note/Note'
@@ -24,8 +24,8 @@ import {
   type PromptContentStatus
 } from '@shared/domain/prompt/Prompt'
 import {
-  isPromptRulesetFull
-} from '@shared/domain/prompt-ruleset/PromptRuleset'
+  isPromptWorkflowFull
+} from '@shared/domain/prompt-workflow/PromptWorkflow'
 import {
   getCategoryOrderCategoryIds,
   type PromptCollection,
@@ -49,8 +49,8 @@ import {
   promptCollectionClientStateCollection
 } from '@renderer/data/Collections/PromptCollectionClientStateCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
-import { promptRulesetClientStateCollection } from '@renderer/data/Collections/PromptRulesetClientStateCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
+import { promptWorkflowClientStateCollection } from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { findCollectionProject } from '@shared/domain/library/Project'
 import type { Category } from '@shared/domain/category/Category'
@@ -97,7 +97,7 @@ import {
 } from './promptCollectionScreenMode'
 import { getPromptStatusGroupCounts } from './promptStatusGroups'
 import { createPromptInCollection } from './createPromptInCollection'
-import { createPromptRulesetInCollection } from './createPromptRulesetInCollection'
+import { createPromptWorkflowInCollection } from './createPromptWorkflowInCollection'
 import { createStandaloneNote } from '@renderer/data/Mutations/NoteMutations'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import {
@@ -171,8 +171,8 @@ export const createPromptCollectionScreenController = ({
   const promptCollectionQuery = liveCollections.promptCollections
   const promptClientStateQuery = liveCollections.promptClientStates
   const promptQuery = liveCollections.prompts
-  const promptRulesetQuery = liveCollections.promptRulesets
-  const promptRulesetClientStateQuery = liveCollections.promptRulesetClientStates
+  const promptWorkflowQuery = liveCollections.promptWorkflows
+  const promptWorkflowClientStateQuery = liveCollections.promptWorkflowClientStates
   const promptCollectionClientStateQuery = liveCollections.promptCollectionClientStates
   const categoryQuery = liveCollections.categories
   const noteQuery = liveCollections.notes
@@ -190,20 +190,20 @@ export const createPromptCollectionScreenController = ({
   const contentKind = $derived<PromptCollectionKind>(
     screenCollection?.kind ?? 'prompt'
   )
-  const isRulesetCollection = $derived(contentKind === 'ruleset')
+  const isWorkflowCollection = $derived(contentKind === 'workflow')
   /** Session-latched prompt edit markers indexed by authoritative prompt ID. */
   const promptEditedById = $derived.by<Record<string, boolean>>(() =>
     Object.fromEntries(
       promptClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
     )
   )
-  /** Session-latched ruleset edit markers indexed by authoritative ruleset ID. */
-  const promptRulesetEditedById = $derived.by<Record<string, boolean>>(() =>
+  /** Session-latched workflow edit markers indexed by authoritative workflow ID. */
+  const promptWorkflowEditedById = $derived.by<Record<string, boolean>>(() =>
     Object.fromEntries(
-      promptRulesetClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
+      promptWorkflowClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited])
     )
   )
-  /** Standalone notes indexed by ID; they render as entries beside prompts and rulesets. */
+  /** Standalone notes indexed by ID; they render as entries beside prompts and workflows. */
   const standaloneNoteById = $derived.by<Record<string, StandaloneNote>>(() =>
     Object.fromEntries(noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [[note.id, note]] : []))
   )
@@ -211,20 +211,20 @@ export const createPromptCollectionScreenController = ({
   const noteEditedById = $derived.by<Record<string, boolean>>(() =>
     Object.fromEntries(noteClientStateQuery.data.map((clientState) => [clientState.id, clientState.isEdited]))
   )
-  /** Canonical ruleset titles used to label ruleset selections. */
-  const rulesetTitleById = $derived.by(() =>
+  /** Canonical workflow titles used to label workflow selections. */
+  const workflowTitleById = $derived.by(() =>
     Object.fromEntries(
-      promptRulesetQuery.data.map((ruleset) => [
-        ruleset.id,
-        getPromptTitleText(ruleset)
+      promptWorkflowQuery.data.map((workflow) => [
+        workflow.id,
+        getPromptTitleText(workflow)
       ])
     )
   )
-  /** Canonical full ruleset text used when applying selected rulesets. */
-  const promptRulesetTextById = $derived.by<Record<string, string>>(() =>
+  /** Canonical full workflow text used when applying selected workflows. */
+  const promptWorkflowTextById = $derived.by<Record<string, string>>(() =>
     Object.fromEntries(
-      promptRulesetQuery.data.flatMap((ruleset) =>
-        isPromptRulesetFull(ruleset) ? [[ruleset.id, ruleset.rulesetText]] : []
+      promptWorkflowQuery.data.flatMap((workflow) =>
+        isPromptWorkflowFull(workflow) ? [[workflow.id, workflow.workflowText]] : []
       )
     )
   )
@@ -234,11 +234,11 @@ export const createPromptCollectionScreenController = ({
     const noteDrafts = Object.values(standaloneNoteById).map((note) =>
       [note.id, buildNoteDraftRecord(note, noteEditedById[note.id] ?? false)] as const
     )
-    if (!isRulesetCollection) {
+    if (!isWorkflowCollection) {
       return Object.fromEntries([
         ...promptQuery.data.flatMap((prompt) =>
           isPromptFull(prompt)
-            ? [[prompt.id, buildPromptDraftRecord(prompt, rulesetTitleById, promptEditedById[prompt.id] ?? false)] as const]
+            ? [[prompt.id, buildPromptDraftRecord(prompt, workflowTitleById, promptEditedById[prompt.id] ?? false)] as const]
             : []
         ),
         ...noteDrafts
@@ -246,9 +246,9 @@ export const createPromptCollectionScreenController = ({
     }
 
     return Object.fromEntries([
-      ...promptRulesetQuery.data.flatMap((ruleset) =>
-        isPromptRulesetFull(ruleset)
-          ? [[ruleset.id, buildRulesetDraftRecord(ruleset, promptRulesetEditedById[ruleset.id] ?? false)] as const]
+      ...promptWorkflowQuery.data.flatMap((workflow) =>
+        isPromptWorkflowFull(workflow)
+          ? [[workflow.id, buildWorkflowDraftRecord(workflow, promptWorkflowEditedById[workflow.id] ?? false)] as const]
           : []
       ),
       ...noteDrafts
@@ -265,8 +265,8 @@ export const createPromptCollectionScreenController = ({
     }
     return promptsById
   })
-  const rulesetById = $derived.by(() =>
-    Object.fromEntries(promptRulesetQuery.data.map((ruleset) => [ruleset.id, ruleset]))
+  const workflowById = $derived.by(() =>
+    Object.fromEntries(promptWorkflowQuery.data.map((workflow) => [workflow.id, workflow]))
   )
   const promptCollectionClientStateById = $derived.by(() => {
     const clientStateById: Record<string, PromptCollectionClientStateRecord> = {}
@@ -297,15 +297,15 @@ export const createPromptCollectionScreenController = ({
         })
       : []
   )
-  /** Counts for every registered workflow shown in the collection filter, including standalone notes. */
+  /** Counts for every registered status folder shown in the collection filter, including standalone notes. */
   const statusGroupCounts = $derived(getPromptStatusGroupCounts(screenCollection, [
-    ...(isRulesetCollection ? promptRulesetQuery.data.map((ruleset) => ({ ...ruleset, status: ruleset.status ?? PromptRulesetStatus.Active })) : promptQuery.data),
+    ...(isWorkflowCollection ? promptWorkflowQuery.data.map((workflow) => ({ ...workflow, status: workflow.status ?? PromptWorkflowStatus.Active })) : promptQuery.data),
     ...Object.values(standaloneNoteById)
   ]))
   /** Finalized prompts and notes in the selected group, ordered by finalization time. */
   const selectedFinalizedPrompts = $derived.by(() => {
     if (!screenCollection || !isFinalMode) return []
-    return collectFinalizedPrompts(screenCollection, screenMode, { ...(isRulesetCollection ? rulesetById : promptById), ...standaloneNoteById })
+    return collectFinalizedPrompts(screenCollection, screenMode, { ...(isWorkflowCollection ? workflowById : promptById), ...standaloneNoteById })
   })
   /** Newest-first prompt IDs for the currently selected final status. */
   const orderedFinalizedPromptIds = $derived(
@@ -386,10 +386,10 @@ export const createPromptCollectionScreenController = ({
       lookupPersistedContentSectionExpandedState(screenCollectionId)
   )
 
-  /** Loaded entries, including standalone notes, eligible for the selected category-ordered workflow. */
+  /** Loaded entries, including standalone notes, eligible for the selected category-ordered status folder. */
   const orderedScreenEntryIds = $derived([
-    ...(isRulesetCollection
-      ? promptRulesetQuery.data.map((ruleset) => ruleset.id)
+    ...(isWorkflowCollection
+      ? promptWorkflowQuery.data.map((workflow) => workflow.id)
       : promptQuery.data.flatMap((prompt) =>
           getPromptStatusFolderDefinition(prompt.status).id === screenMode ? [prompt.id] : []
         )),
@@ -440,11 +440,11 @@ export const createPromptCollectionScreenController = ({
         finalizedAt: prompt.finalizedAt ?? null
       }
     }
-    if (isRulesetCollection) {
-      for (const ruleset of promptRulesetQuery.data) {
-        metadataById[ruleset.id] = {
-          status: ruleset.status ?? PromptRulesetStatus.Active,
-          finalizedAt: ruleset.finalizedAt ?? null
+    if (isWorkflowCollection) {
+      for (const workflow of promptWorkflowQuery.data) {
+        metadataById[workflow.id] = {
+          status: workflow.status ?? PromptWorkflowStatus.Active,
+          finalizedAt: workflow.finalizedAt ?? null
         }
       }
     }
@@ -818,12 +818,12 @@ export const createPromptCollectionScreenController = ({
     }
 
     for (const promptId of getMarkdownContentIds(cachedPromptCollection)) {
-      if (cachedPromptCollection.kind === 'ruleset') {
-        const ruleset = promptRulesetsCollection.get(promptId)
+      if (cachedPromptCollection.kind === 'workflow') {
+        const workflow = promptWorkflowsCollection.get(promptId)
         if (
-          !promptRulesetClientStateCollection.get(promptId) ||
-          !ruleset ||
-          !isPromptRulesetFull(ruleset)
+          !promptWorkflowClientStateCollection.get(promptId) ||
+          !workflow ||
+          !isPromptWorkflowFull(workflow)
         ) {
           return false
         }
@@ -1060,13 +1060,13 @@ export const createPromptCollectionScreenController = ({
       const persistence = createStandaloneNote(rowOwnerCollection.id, screenMode, target.categoryId, target.previousEntryId, noteId)
       selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, noteId)
       await runIpcBestEffort(() => persistence)
-    } else if (isRulesetCollection) {
-      const creation = createPromptRulesetInCollection(
+    } else if (isWorkflowCollection) {
+      const creation = createPromptWorkflowInCollection(
         rowOwnerCollection.id,
         target.previousEntryId,
         target.categoryId
       )
-      selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, creation.rulesetId)
+      selectCreatedPrompt(target.categoryId ?? rowOwnerCollection.id, creation.workflowId)
       await runIpcBestEffort(() => creation.persistence)
     } else {
       const creation = createPromptInCollection(
@@ -1226,7 +1226,7 @@ export const createPromptCollectionScreenController = ({
       ? null
       : (categories.find((category) => category.id === breadcrumbCategoryId) ?? null)
   )
-  /** Fixed status-group or ruleset label shown before the current category. */
+  /** Fixed status-group or workflow label shown before the current category. */
   const headerGroupLabel = $derived(
     PROMPT_STATUS_FOLDER_REGISTRY[screenMode].label
   )
@@ -1398,8 +1398,8 @@ export const createPromptCollectionScreenController = ({
     get promptDraftById(): Record<string, MarkdownContentDraftRecord> {
       return contentDraftById
     },
-    get promptRulesetTextById(): Record<string, string> {
-      return promptRulesetTextById
+    get promptWorkflowTextById(): Record<string, string> {
+      return promptWorkflowTextById
     },
     get promptMetadataByPromptId(): Record<string, PromptMetadata> {
       return promptMetadataByPromptId
@@ -1425,7 +1425,7 @@ export const createPromptCollectionScreenController = ({
     get activeHeaderRowId(): 'prompt-header' {
       return activeHeaderRowId
     },
-    /** Fixed breadcrumb label for the selected status group or rulesets. */
+    /** Fixed breadcrumb label for the selected status group or workflows. */
     get headerGroupLabel(): string {
       return headerGroupLabel
     },

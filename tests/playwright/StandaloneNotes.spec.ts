@@ -1,6 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { getMonacoEditorText, isMonacoEditorFocused, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector, promptTreePromptSelector } from '../helpers/PromptCollectionSelectors'
@@ -11,14 +11,14 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 /** Isolated library shared by every standalone-note scenario. */
 const LIBRARY = '/libraries/standalone-notes'
 /** Stable collection IDs let persisted order assertions read the collection directly. */
-const COLLECTION_ID = { prompt: 'notes-prompts', ruleset: 'notes-rulesets' } as const
+const COLLECTION_ID = { prompt: 'notes-prompts', workflow: 'notes-workflows' } as const
 /** Owner card whose attachment is separated. */
 const OWNER = promptEditorSelector('owner')
 /** Full-screen editor used by the single-prompt scenario. */
 const SCREEN = '[data-testid="single-prompt-screen"]'
 
 /** Starts a collection with optional filler entries above the owner and one neighbor below it. */
-const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'ruleset', fillerCount = 0) => {
+const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'workflow', fillerCount = 0) => {
   /** Leading entries give the owner room to sit at the bottom of the viewport. */
   const fillers = Array.from({ length: fillerCount }, (_, index) => ({ id: `filler-${index}`, title: `Filler ${index}`, text: `Filler ${index}\nSecond line\nThird line` }))
   /** Ordered entries shared by both collection kinds. */
@@ -26,15 +26,15 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'ruleset', fill
   testSetup.setLibraryFixtures(kind === 'prompt'
     ? createLibraryWithCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', promptCollectionId: COLLECTION_ID.prompt,
         prompts: entries.map(({ id, title, text }) => ({ id, title, promptText: text })) }])
-    : createLibraryWithRulesetCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', collectionId: COLLECTION_ID.ruleset,
-        rulesets: entries.map(({ id, title, text }) => ({ id, title, rulesetText: text })) }]))
+    : createLibraryWithWorkflowCollections(LIBRARY, [{ folderName: 'Content', displayName: 'Content', collectionId: COLLECTION_ID.workflow,
+        workflows: entries.map(({ id, title, text }) => ({ id, title, workflowText: text })) }]))
   testSetup.selectLibraryFixture(LIBRARY)
   /** Application, window, and navigation helpers for this fixture. */
   const started = await testSetup.setupAndStart({ library: { scenario: 'none' } })
   await started.testHelpers.setupLibraryViaUI()
   await started.testHelpers.navigateToPromptCollections('Content')
   // Fillers push the owner past the virtual window's mounted range, so reveal it through the tree.
-  if (fillerCount) await started.mainWindow.locator(promptTreePromptSelector('owner', kind === 'prompt' ? 'active' : 'ruleset')).click()
+  if (fillerCount) await started.mainWindow.locator(promptTreePromptSelector('owner', kind === 'prompt' ? 'active' : 'workflow')).click()
   await waitForMonacoEditor(started.mainWindow, OWNER)
   return started
 }
@@ -73,11 +73,11 @@ const readViewState = (page: Page, selector: string) => page.locator(selector).e
 })
 
 /** Reads the persisted active order as kind-qualified entries. */
-const readEntries = async (app: ElectronApplication, kind: 'prompt' | 'ruleset') =>
+const readEntries = async (app: ElectronApplication, kind: 'prompt' | 'workflow') =>
   (await readOrder(app, COLLECTION_ID[kind])).categories.flatMap((group) => group.entries.map((entry) => `${entry.kind}:${entry.id}`))
 
 describe('Standalone notes', () => {
-  for (const kind of ['prompt', 'ruleset'] as const) {
+  for (const kind of ['prompt', 'workflow'] as const) {
     // Covers the Separate Note visibility rule, the note card variant, focus, the tree row, counts, and persistence.
     test(`${kind} separates an attached note into a focused note card after its owner`, async ({ testSetup, electronApp }) => {
       const { mainWindow } = await startNotes(testSetup, kind)
@@ -112,12 +112,12 @@ describe('Standalone notes', () => {
       await expect(card.getByTestId('prompt-modified-time')).toContainText('Updated')
       await expect(card.getByTestId('prompt-open-button')).toBeVisible()
       await expect(card.getByTestId(kind === 'prompt' ? 'prompt-status-pill' : 'prompt-archive-button')).toBeVisible()
-      for (const absent of ['prompt-token-count', 'prompt-copy-button', 'prompt-ruleset-button', 'prompt-ruleset-parameters-toolbar', 'attached-note-button']) {
+      for (const absent of ['prompt-token-count', 'prompt-copy-button', 'prompt-workflow-button', 'prompt-workflow-parameters-toolbar', 'attached-note-button']) {
         await expect(card.getByTestId(absent)).toHaveCount(0)
       }
 
       /** Tree row selected for the new note in the collection's active tree. */
-      const treeRow = mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'ruleset'))
+      const treeRow = mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'workflow'))
       await expect(treeRow).toHaveAttribute('aria-current', 'true')
       await expect(treeRow.locator('.prompt-tree-prompt-label')).toHaveCSS('font-style', 'italic')
       await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 3')
@@ -129,11 +129,11 @@ describe('Standalone notes', () => {
         status: kind === 'prompt' ? 'Todo' : 'Active'
       })
       await expect.poll(() => readEntries(electronApp, kind)).toEqual([`${kind}:owner`, `note:${noteId}`, `${kind}:neighbor`])
-      await expect.poll(async () => (await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptRuleset', 'owner'))?.attachedNoteId).toBeUndefined()
+      await expect.poll(async () => (await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptWorkflow', 'owner'))?.attachedNoteId).toBeUndefined()
     })
   }
 
-  for (const kind of ['prompt', 'ruleset'] as const) {
+  for (const kind of ['prompt', 'workflow'] as const) {
     // Right-clicking Add Task offers Add Note, which creates an empty focused note at that divider with the view's status.
     test(`${kind} adds a standalone note from the divider's right-click menu`, async ({ testSetup, electronApp }) => {
       const { mainWindow } = await startNotes(testSetup, kind)
@@ -155,7 +155,7 @@ describe('Standalone notes', () => {
       await addButton.click({ button: 'right' })
       /** Menu portalled out of the divider. */
       const menu = mainWindow.getByTestId('prompt-divider-add-after-owner-menu')
-      await expect(menu.getByRole('menuitem')).toHaveText([kind === 'prompt' ? 'Add Task' : 'Add Ruleset', 'Add Note'])
+      await expect(menu.getByRole('menuitem')).toHaveText([kind === 'prompt' ? 'Add Task' : 'Add Workflow', 'Add Note'])
       /** Note item; hovering it leaves the divider, which must stay highlighted while its menu is open. */
       const noteItem = mainWindow.getByTestId('prompt-divider-add-after-owner-menu-note')
       await noteItem.hover()
@@ -173,7 +173,7 @@ describe('Standalone notes', () => {
       const noteSelector = promptEditorSelector(noteId)
       await expect(mainWindow.locator(noteSelector).getByTestId('prompt-note-label')).toHaveText('Note')
       await expect.poll(() => isMonacoEditorFocused(mainWindow, noteSelector)).toBe(true)
-      await expect(mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'ruleset'))).toHaveAttribute('aria-current', 'true')
+      await expect(mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'workflow'))).toHaveAttribute('aria-current', 'true')
       await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({
         kind: 'standalone',
         noteText: '',
@@ -357,9 +357,9 @@ describe('Standalone notes', () => {
     await expect.poll(async () => (await readRecord(electronApp, 'note', noteId)) ?? null).toBeNull()
   })
 
-  // Ruleset collections archive and restore notes like rulesets.
-  test('archives and restores a standalone note in a ruleset collection', async ({ testSetup, electronApp }) => {
-    const { mainWindow } = await startNotes(testSetup, 'ruleset')
+  // Workflow collections archive and restore notes like workflows.
+  test('archives and restores a standalone note in a workflow collection', async ({ testSetup, electronApp }) => {
+    const { mainWindow } = await startNotes(testSetup, 'workflow')
     const noteId = await separateNote(mainWindow)
     /** Note card that stays addressable across both status changes. */
     const card = mainWindow.locator(promptEditorSelector(noteId))
@@ -369,10 +369,10 @@ describe('Standalone notes', () => {
     await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 2')
     await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toContainText('Archived 1')
     await expect(card.getByTestId('prompt-finalized-time')).toContainText('Archived')
-    await card.getByTestId('ruleset-restore-button').click()
+    await card.getByTestId('workflow-restore-button').click()
     await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Active' })
     // Restoring returns the note to the top of its category.
-    await expect.poll(() => readEntries(electronApp, 'ruleset')).toEqual([`note:${noteId}`, 'ruleset:owner', 'ruleset:neighbor'])
+    await expect.poll(() => readEntries(electronApp, 'workflow')).toEqual([`note:${noteId}`, 'workflow:owner', 'workflow:neighbor'])
   })
 
   // Title, body, and keyboard moves use the paced note update and note location mutations.

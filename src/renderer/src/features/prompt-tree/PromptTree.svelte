@@ -81,12 +81,12 @@
     resolvePromptTreePromptMove
   } from './promptTreeDrag'
   import { createPromptInCollection } from '../prompt-collections/createPromptInCollection'
-  import { createPromptRulesetInCollection } from '../prompt-collections/createPromptRulesetInCollection'
+  import { createPromptWorkflowInCollection } from '../prompt-collections/createPromptWorkflowInCollection'
   import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '../prompt-collections/promptCollectionScrollOffsets'
 
   type CollectionListState = 'no-library' | 'loading' | 'empty' | 'ready'
   type PromptTreeBulkExpansionRequest = {
-    /** Exact category workflow receiving this toolbar request. */
+    /** Exact category-ordered status folder receiving this toolbar request. */
     statusFolderId: PromptCollectionScreenMode
     screenCollectionId: string
     isExpanded: boolean
@@ -131,12 +131,12 @@
   const liveCollections = getLiveCollectionsContext()
   const promptClientStateQuery = liveCollections.promptClientStates
   const promptQuery = liveCollections.prompts
-  const promptRulesetQuery = liveCollections.promptRulesets
+  const promptWorkflowQuery = liveCollections.promptWorkflows
   /** Live category metadata used by the selected collection's tree projection. */
   const categoryQuery = liveCollections.categories
   const noteQuery = liveCollections.notes
   const noteClientStateQuery = liveCollections.noteClientStates
-  /** Standalone notes indexed by ID; they appear as italic entries beside prompts and rulesets. */
+  /** Standalone notes indexed by ID; they appear as italic entries beside prompts and workflows. */
   const standaloneNoteById = $derived.by<Record<string, StandaloneNote>>(() =>
     Object.fromEntries(noteQuery.data.flatMap((note) => note.kind === 'standalone' ? [[note.id, note]] : []))
   )
@@ -151,8 +151,8 @@
 
       titlesById[prompt.id] = getPromptTitleText(prompt)
     }
-    for (const ruleset of promptRulesetQuery.data) {
-      titlesById[ruleset.id] = getPromptTitleText(ruleset)
+    for (const workflow of promptWorkflowQuery.data) {
+      titlesById[workflow.id] = getPromptTitleText(workflow)
     }
     for (const note of Object.values(standaloneNoteById)) {
       titlesById[note.id] = getPromptTitleText(note)
@@ -188,8 +188,8 @@
 
     return promptCollectionsById
   })
-  const rulesetById = $derived.by(() =>
-    Object.fromEntries(promptRulesetQuery.data.map((ruleset) => [ruleset.id, ruleset]))
+  const workflowById = $derived.by(() =>
+    Object.fromEntries(promptWorkflowQuery.data.map((workflow) => [workflow.id, workflow]))
   )
   /** Loaded category metadata indexed by stable ID. */
   const categoryById = $derived(
@@ -206,10 +206,10 @@
       promptCollections[0]!
     )
   })
-  /** Registry metadata for this exact workflow tree. */
+  /** Registry metadata for this exact status-folder tree. */
   const statusGroup = $derived(PROMPT_STATUS_FOLDER_REGISTRY[screenMode])
-  /** Ruleset trees have their own selector namespace. */
-  const testIdGroup = $derived(screenCollection?.kind === 'ruleset' && screenMode === 'active' ? 'ruleset' : screenMode)
+  /** Workflow trees have their own selector namespace. */
+  const testIdGroup = $derived(screenCollection?.kind === 'workflow' && screenMode === 'active' ? 'workflow' : screenMode)
   /** Virtualization test identity distinguishes simultaneously mounted trees. */
   const virtualWindowTestId = $derived(`prompt-tree-${testIdGroup}-virtual-window`)
   /** Final-status metadata for this tree, or null for a category-ordered tree. */
@@ -228,12 +228,12 @@
       return []
     }
 
-    return collectFinalizedPrompts(screenCollection, screenMode, { ...(screenCollection.kind === 'ruleset' ? rulesetById : promptById), ...standaloneNoteById })
+    return collectFinalizedPrompts(screenCollection, screenMode, { ...(screenCollection.kind === 'workflow' ? workflowById : promptById), ...standaloneNoteById })
   })
-  /** Whether a loaded entry belongs to this category-ordered tree; rulesets have only Active. */
+  /** Whether a loaded entry belongs to this category-ordered tree; workflows have only Active. */
   const isEntryInTree = (entry: CollectionContentEntry): boolean => {
-    if (entry.kind === 'ruleset') return Boolean(rulesetById[entry.id])
-    /** Prompts and notes carry the exact status that places them in this workflow. */
+    if (entry.kind === 'workflow') return Boolean(workflowById[entry.id])
+    /** Prompts and notes carry the exact status that places them in this status folder. */
     const record = entry.kind === 'note' ? standaloneNoteById[entry.id] : promptById[entry.id]
     return record !== undefined && getPromptStatusFolderDefinition(record.status).id === screenMode
   }
@@ -569,11 +569,11 @@
     isCreatingTreeContent = true
     /** Optimistic creation and its matching persistence promise. */
     const creation =
-      collection.kind === 'ruleset'
-        ? createPromptRulesetInCollection(collection.id, null, categoryId)
+      collection.kind === 'workflow'
+        ? createPromptWorkflowInCollection(collection.id, null, categoryId)
         : createPromptInCollection(collection.id, null, categoryId, screenMode)
-    /** Stable ID generated for the new prompt or ruleset. */
-    const contentId = 'rulesetId' in creation ? creation.rulesetId : creation.promptId
+    /** Stable ID generated for the new prompt or workflow. */
+    const contentId = 'workflowId' in creation ? creation.workflowId : creation.promptId
     /** Navigation row that selects the new content. */
     const row = promptIdToPromptNavigationRow(contentId)
 
@@ -763,7 +763,7 @@
         }
 
         if (
-          screenCollection.kind === 'ruleset' &&
+          screenCollection.kind === 'workflow' &&
           uncategorizedEntries.length === 0 &&
           groups.length === 1
         ) {
@@ -836,7 +836,7 @@
   {:else if collectionListState === 'empty'}
     <div class="sidebarPromptTreeStatus px-2 text-sm">Create a collection to get started.</div>
   {:else if collectionListState === 'ready'}
-    {#if screenCollection && isSelectedStatusTreeEmpty && (screenCollection.kind !== 'ruleset' || isFinalMode)}
+    {#if screenCollection && isSelectedStatusTreeEmpty && (screenCollection.kind !== 'workflow' || isFinalMode)}
       <DropTarget
         getOptions={() =>
           getPromptTreePromptDroppableOptions('empty-status', 'top', () => ({
@@ -930,8 +930,8 @@
   )}
   {@const isDragging = isPromptRowDragging(props.row.collection.id, props.row.promptId)}
   {@const note = standaloneNoteById[props.row.promptId]}
-  {@const promptContent = note ?? (props.row.collection.kind === 'ruleset'
-    ? rulesetById[props.row.promptId]!
+  {@const promptContent = note ?? (props.row.collection.kind === 'workflow'
+    ? workflowById[props.row.promptId]!
     : promptById[props.row.promptId]!)}
   {@const promptTitle =
     promptTreeTitleById[props.row.promptId] ?? getPromptTitleText(promptContent)}
@@ -943,7 +943,7 @@
       collectionId={props.row.categoryId ?? props.row.collection.id}
       promptId={props.row.promptId}
       {promptTitle}
-      status={props.row.collection.kind === 'ruleset' ? undefined : (note ?? promptById[props.row.promptId])?.status}
+      status={props.row.collection.kind === 'workflow' ? undefined : (note ?? promptById[props.row.promptId])?.status}
       isEdited={promptEditedById[props.row.promptId] ?? false}
       isNote={note !== undefined}
       {isActive}
@@ -1001,7 +1001,7 @@
   >
     {#snippet children({ isOver, isBlocked, edge })}
       <PromptTreeInlineActionRow
-        text={`${emptyItemsLabel('ruleset')}. Click to add.`}
+        text={`${emptyItemsLabel('workflow')}. Click to add.`}
         testId={`prompt-tree-${testIdGroup}-empty-state`}
         onclick={() => handleTreeContentAddToTop(null)}
       />

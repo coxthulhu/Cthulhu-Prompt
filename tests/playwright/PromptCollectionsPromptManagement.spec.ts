@@ -1133,7 +1133,7 @@ describe('Prompt collection prompt management', () => {
               id: 'copy-source',
               title: 'Copy Source',
               promptText: 'Source prompt',
-              rulesets: null
+              workflows: null
             }
           ]
         }
@@ -1172,14 +1172,14 @@ describe('Prompt collection prompt management', () => {
     const promptText = 'Copy line 1\nCopy line 2\nCopy line 3'
     await replacePromptText(mainWindow, newPromptId!, promptText)
 
-    const copyWithRulesetButton = mainWindow.locator(
-      `${promptEditorSelector(newPromptId!)} [data-testid="prompt-copy-with-ruleset-button"]`
+    const copyWithWorkflowButton = mainWindow.locator(
+      `${promptEditorSelector(newPromptId!)} [data-testid="prompt-copy-with-workflow-button"]`
     )
-    await copyWithRulesetButton.scrollIntoViewIfNeeded()
-    await copyWithRulesetButton.click()
+    await copyWithWorkflowButton.scrollIntoViewIfNeeded()
+    await copyWithWorkflowButton.click()
     await mainWindow
-      .getByRole('dialog', { name: 'Copy with Ruleset' })
-      .locator('[data-testid="prompt-ruleset-option-none"]')
+      .getByRole('dialog', { name: 'Copy with Workflow' })
+      .locator('[data-testid="prompt-workflow-option-none"]')
       .click()
 
     // Normalize clipboard line endings so the assertion stays stable on Windows.
@@ -1694,7 +1694,7 @@ describe('Prompt collection prompt management', () => {
   }) => {
     testSetup.setLibraryFixtures(buildStatusDragCategoryLibrary())
     testSetup.selectLibraryFixture(STATUS_DRAG_CATEGORY_LIBRARY_PATH)
-    /** Window and navigation helpers for the categorized workflow fixture. */
+    /** Window and navigation helpers for the categorized status-folder fixture. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })

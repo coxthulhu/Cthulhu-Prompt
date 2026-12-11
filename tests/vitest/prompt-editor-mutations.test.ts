@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPromptFull, PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
-import { createPromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { createPromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 
 /** Paced mutation spy exposing authoritative editor update recipes. */
 const mutatePacedRevisionUpdateTransaction = vi.hoisted(() => vi.fn())
@@ -18,29 +18,29 @@ vi.mock('@renderer/data/IpcFramework/RevisionCollections', () => ({
 }))
 
 import {
-  setPromptRulesets,
+  setPromptWorkflows,
   setPromptText,
   setPromptTitle
 } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import {
-  setPromptRulesetText,
-  setPromptRulesetTitle
-} from '@renderer/data/UiState/client-state/PromptRulesetClientStateMutations.svelte.ts'
+  setPromptWorkflowText,
+  setPromptWorkflowTitle
+} from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
 
 /** Stable prompt edited through the renamed canonical setter APIs. */
 const PROMPT_ID = 'prompt-editor-mutation'
-/** Stable ruleset edited through the renamed canonical setter APIs. */
-const RULESET_ID = 'ruleset-editor-mutation'
-/** Editor measurement supplied to prompt and ruleset text setters. */
+/** Stable workflow edited through the renamed canonical setter APIs. */
+const WORKFLOW_ID = 'workflow-editor-mutation'
+/** Editor measurement supplied to prompt and workflow text setters. */
 const MEASUREMENT = { measuredHeightPx: 100, widthPx: 500, devicePixelRatio: 1 }
 
 describe('prompt editor mutations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     promptsCollection.utils.deleteAuthoritative(PROMPT_ID)
-    promptRulesetsCollection.utils.deleteAuthoritative(RULESET_ID)
+    promptWorkflowsCollection.utils.deleteAuthoritative(WORKFLOW_ID)
     promptCollectionsCollection.utils.deleteAuthoritative('prompt-editor-root')
-    promptCollectionsCollection.utils.deleteAuthoritative('ruleset-editor-root')
+    promptCollectionsCollection.utils.deleteAuthoritative('workflow-editor-root')
     mutatePacedRevisionUpdateTransaction.mockReturnValue(pacedTransaction)
     promptsCollection.utils.upsertAuthoritative({
       id: PROMPT_ID,
@@ -55,16 +55,16 @@ describe('prompt editor mutations', () => {
         status: PromptStatus.Todo
       })
     })
-    promptRulesetsCollection.utils.upsertAuthoritative({
-      id: RULESET_ID,
+    promptWorkflowsCollection.utils.upsertAuthoritative({
+      id: WORKFLOW_ID,
       revision: 1,
-      data: createPromptRulesetFull({
-        id: RULESET_ID,
-        title: 'Original Ruleset',
+      data: createPromptWorkflowFull({
+        id: WORKFLOW_ID,
+        title: 'Original Workflow',
         fallbackTitle: '',
         createdAt: '2026-08-28T10:00:00.000Z',
         modifiedAt: '2026-08-28T11:00:00.000Z',
-        rulesetText: 'Original ruleset text.'
+        workflowText: 'Original workflow text.'
       })
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
@@ -86,16 +86,16 @@ describe('prompt editor mutations', () => {
       }
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
-      id: 'ruleset-editor-root',
+      id: 'workflow-editor-root',
       revision: 1,
       data: {
-        id: 'ruleset-editor-root',
-        kind: 'ruleset',
-        folderName: 'Rulesets',
-        displayName: 'Rulesets',
+        id: 'workflow-editor-root',
+        kind: 'workflow',
+        folderName: 'Workflows',
+        displayName: 'Workflows',
         statusFolders: createPromptStatusFolderLayouts({ categoryOrders: { active: {
           categories: [
-            { categoryId: null, entries: [{ kind: 'ruleset', id: RULESET_ID }] }
+            { categoryId: null, entries: [{ kind: 'workflow', id: WORKFLOW_ID }] }
           ]
         } } }),
         settings: { collectionDescription: null }
@@ -153,7 +153,7 @@ describe('prompt editor mutations', () => {
         status: PromptStatus.Todo
       })
     })
-    setPromptRulesets(PROMPT_ID, [{ id: RULESET_ID }])
+    setPromptWorkflows(PROMPT_ID, [{ id: WORKFLOW_ID }])
     mutatePacedRevisionUpdateTransaction.mock.calls.at(-1)?.[0].mutateOptimistically({
       collections
     })
@@ -161,52 +161,52 @@ describe('prompt editor mutations', () => {
     expect(prompt).toMatchObject({
       title: 'Updated Prompt',
       promptText: 'Updated prompt text.',
-      rulesets: [{ id: RULESET_ID }]
+      workflows: [{ id: WORKFLOW_ID }]
     })
     expect(promptClientState).toEqual({ id: PROMPT_ID, isEdited: true })
   })
 
-  it('updates canonical ruleset fields while keeping client state marker-only', () => {
-    /** Mutable canonical ruleset receiving the optimistic setter recipes. */
-    const ruleset = structuredClone(promptRulesetsCollection.get(RULESET_ID)!)
-    /** Marker-only ruleset client state receiving the shared edited latch. */
-    const rulesetClientState = { id: RULESET_ID, isEdited: false }
-    /** Optimistic collections used to apply each registered ruleset setter recipe. */
+  it('updates canonical workflow fields while keeping client state marker-only', () => {
+    /** Mutable canonical workflow receiving the optimistic setter recipes. */
+    const workflow = structuredClone(promptWorkflowsCollection.get(WORKFLOW_ID)!)
+    /** Marker-only workflow client state receiving the shared edited latch. */
+    const workflowClientState = { id: WORKFLOW_ID, isEdited: false }
+    /** Optimistic collections used to apply each registered workflow setter recipe. */
     const collections = {
-      promptRuleset: {
-        update: (_id: string, update: (draft: typeof ruleset) => void) => update(ruleset)
+      promptWorkflow: {
+        update: (_id: string, update: (draft: typeof workflow) => void) => update(workflow)
       },
-      promptRulesetClientState: {
-        update: (_id: string, update: (clientState: typeof rulesetClientState) => void) =>
-          update(rulesetClientState)
+      promptWorkflowClientState: {
+        update: (_id: string, update: (clientState: typeof workflowClientState) => void) =>
+          update(workflowClientState)
       }
     }
 
-    setPromptRulesetTitle(RULESET_ID, 'Updated Ruleset')
+    setPromptWorkflowTitle(WORKFLOW_ID, 'Updated Workflow')
     mutatePacedRevisionUpdateTransaction.mock.calls.at(-1)?.[0].mutateOptimistically({
       collections
     })
-    promptRulesetsCollection.utils.upsertAuthoritative({
-      id: RULESET_ID,
+    promptWorkflowsCollection.utils.upsertAuthoritative({
+      id: WORKFLOW_ID,
       revision: 2,
-      data: createPromptRulesetFull({
-        id: RULESET_ID,
-        title: 'Updated Ruleset',
+      data: createPromptWorkflowFull({
+        id: WORKFLOW_ID,
+        title: 'Updated Workflow',
         fallbackTitle: '',
         createdAt: '2026-08-28T10:00:00.000Z',
-        modifiedAt: ruleset.modifiedAt,
-        rulesetText: 'Original ruleset text.'
+        modifiedAt: workflow.modifiedAt,
+        workflowText: 'Original workflow text.'
       })
     })
-    setPromptRulesetText(RULESET_ID, 'Updated ruleset text.', MEASUREMENT)
+    setPromptWorkflowText(WORKFLOW_ID, 'Updated workflow text.', MEASUREMENT)
     mutatePacedRevisionUpdateTransaction.mock.calls.at(-1)?.[0].mutateOptimistically({
       collections
     })
 
-    expect(ruleset).toMatchObject({
-      title: 'Updated Ruleset',
-      rulesetText: 'Updated ruleset text.'
+    expect(workflow).toMatchObject({
+      title: 'Updated Workflow',
+      workflowText: 'Updated workflow text.'
     })
-    expect(rulesetClientState).toEqual({ id: RULESET_ID, isEdited: true })
+    expect(workflowClientState).toEqual({ id: WORKFLOW_ID, isEdited: true })
   })
 })

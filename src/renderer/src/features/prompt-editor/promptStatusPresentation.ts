@@ -11,7 +11,7 @@ type QuickStatusAction = {
   status: PromptStatus
 }
 
-/** Presentation and explicit quick actions for one registered workflow status. */
+/** Presentation and explicit quick actions for one registered status. */
 type PromptStatusItem = SimpleSelectorButtonItem & {
   id: PromptStatus
   omitFromMenu?: boolean

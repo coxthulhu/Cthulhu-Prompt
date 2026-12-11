@@ -1,27 +1,27 @@
 import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { PromptStatus } from '../../src/shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
-  createLibraryWithRulesetCollections
+  createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-const LIBRARY_PATH = '/libraries/ruleset-mutations'
+const LIBRARY_PATH = '/libraries/workflow-mutations'
 /** The file-backed fixture derives the library ID from its root path. */
 const LIBRARY_ID = createDeterministicId(LIBRARY_PATH)
-const SOURCE_COLLECTION_ID = 'ruleset-source'
-const DESTINATION_COLLECTION_ID = 'ruleset-destination'
+const SOURCE_COLLECTION_ID = 'workflow-source'
+const DESTINATION_COLLECTION_ID = 'workflow-destination'
 
-describe('Ruleset mutations', () => {
-  test('creates, updates, moves, and deletes a ruleset through IPC', async ({
+describe('Workflow mutations', () => {
+  test('creates, updates, moves, and deletes a workflow through IPC', async ({
     electronApp,
     testSetup
   }) => {
     testSetup.setLibraryFixtures(
-      createLibraryWithRulesetCollections(LIBRARY_PATH, [
+      createLibraryWithWorkflowCollections(LIBRARY_PATH, [
         {
           folderName: 'Source',
           displayName: 'Source',
@@ -44,7 +44,7 @@ describe('Ruleset mutations', () => {
       await mainWindow.evaluate(
         async ({ ipcChannel, ipcPayload }) =>
           await window.electron.ipcRenderer.invoke(ipcChannel, {
-            requestId: `test-ruleset-${ipcChannel}-${Date.now()}-${Math.random()}`,
+            requestId: `test-workflow-${ipcChannel}-${Date.now()}-${Math.random()}`,
             clientId: window.ipcClientId,
             payload: ipcPayload
           }),
@@ -64,14 +64,14 @@ describe('Ruleset mutations', () => {
     const destinationCollection = destinationLoad.promptCollections.find(
       (collection: { id: string }) => collection.id === DESTINATION_COLLECTION_ID
     )
-    const rulesetId = 'ipc-ruleset'
-    const createResult = await invoke('create-prompt-ruleset', {
+    const workflowId = 'ipc-workflow'
+    const createResult = await invoke('create-prompt-workflow', {
       command: {
         promptCollectionId: SOURCE_COLLECTION_ID,
-        contentId: rulesetId,
+        contentId: workflowId,
         title: '',
         fallbackTitle: '',
-        rulesetText: 'Initial {{value}}.',
+        workflowText: 'Initial {{value}}.',
         createdAt: '2026-08-30T12:00:00Z',
         previousEntryId: null,
         categoryId: null
@@ -84,8 +84,8 @@ describe('Ruleset mutations', () => {
           revision: sourceCollection.revision
         },
         {
-          entityType: 'promptRuleset',
-          id: rulesetId,
+          entityType: 'promptWorkflow',
+          id: workflowId,
           expected: 'absent'
         }
       ]
@@ -97,53 +97,53 @@ describe('Ruleset mutations', () => {
         snapshots: expect.arrayContaining([
           expect.objectContaining({ entityType: 'promptCollection', id: SOURCE_COLLECTION_ID }),
           expect.objectContaining({
-            entityType: 'promptRuleset',
-            id: rulesetId,
+            entityType: 'promptWorkflow',
+            id: workflowId,
             data: expect.objectContaining({
               title: '',
-              fallbackTitle: 'New Ruleset',
-              rulesetText: 'Initial {{value}}.'
+              fallbackTitle: 'New Workflow',
+              workflowText: 'Initial {{value}}.'
             })
           })
         ])
       }
     })
-    /** Created ruleset snapshot returned by the generic domain response. */
-    const createdRuleset = createResult.payload.snapshots.find(
+    /** Created workflow snapshot returned by the generic domain response. */
+    const createdWorkflow = createResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
-        snapshot.entityType === 'promptRuleset' && snapshot.id === rulesetId
+        snapshot.entityType === 'promptWorkflow' && snapshot.id === workflowId
     )
-    /** Source collection snapshot after ruleset creation. */
+    /** Source collection snapshot after workflow creation. */
     const createdSourceCollection = createResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
         snapshot.entityType === 'promptCollection' && snapshot.id === SOURCE_COLLECTION_ID
     )
-    expect(createdRuleset.data.status).toBe(PromptRulesetStatus.Active)
+    expect(createdWorkflow.data.status).toBe(PromptWorkflowStatus.Active)
     expect(
-      (await readRecord(electronApp, 'promptRuleset', rulesetId))?.rulesetText
+      (await readRecord(electronApp, 'promptWorkflow', workflowId))?.workflowText
     ).toContain('Initial {{value}}.')
     expect(
       await readOrder(electronApp, SOURCE_COLLECTION_ID)
     ).toEqual({
       categories: [
-        { categoryId: null, entries: [{ kind: 'ruleset', id: rulesetId }] }
+        { categoryId: null, entries: [{ kind: 'workflow', id: workflowId }] }
       ]
     })
 
-    const updateResult = await invoke('update-prompt-ruleset', {
+    const updateResult = await invoke('update-prompt-workflow', {
       command: {
-        contentId: createdRuleset.id,
-        title: 'Renamed Ruleset',
+        contentId: createdWorkflow.id,
+        title: 'Renamed Workflow',
         fallbackTitle: '',
         modifiedAt: '2026-07-24T12:00:00Z',
-        rulesetText: 'Updated {{value}}.'
+        workflowText: 'Updated {{value}}.'
       },
       expectations: [
         {
-          entityType: 'promptRuleset',
-          id: createdRuleset.id,
+          entityType: 'promptWorkflow',
+          id: createdWorkflow.id,
           expected: 'revision',
-          revision: createdRuleset.revision
+          revision: createdWorkflow.revision
         }
       ]
     })
@@ -153,33 +153,33 @@ describe('Ruleset mutations', () => {
       payload: {
         snapshots: [
           {
-            entityType: 'promptRuleset',
-            id: createdRuleset.id,
+            entityType: 'promptWorkflow',
+            id: createdWorkflow.id,
             data: {
-              title: 'Renamed Ruleset',
+              title: 'Renamed Workflow',
               fallbackTitle: '',
-              rulesetText: 'Updated {{value}}.'
+              workflowText: 'Updated {{value}}.'
             }
           }
         ]
       }
     })
-    /** Updated ruleset snapshot returned by the single-target domain response. */
-    const updatedRuleset = updateResult.payload.snapshots[0]
+    /** Updated workflow snapshot returned by the single-target domain response. */
+    const updatedWorkflow = updateResult.payload.snapshots[0]
 
     expect(
-      (await readRecord(electronApp, 'promptRuleset', rulesetId))?.rulesetText
+      (await readRecord(electronApp, 'promptWorkflow', workflowId))?.workflowText
     ).toContain('Updated {{value}}.')
 
-    /** Complete ruleset destination accepted by the shared prompt-location channel. */
+    /** Complete workflow destination accepted by the shared prompt-location channel. */
     const locationCommand = {
-      kind: 'ruleset',
+      kind: 'workflow',
       sourcePromptCollectionId: SOURCE_COLLECTION_ID,
-      promptId: updatedRuleset.id,
-      location: { promptCollectionId: DESTINATION_COLLECTION_ID, categoryId: null, previousEntryId: null, status: PromptRulesetStatus.Active },
+      promptId: updatedWorkflow.id,
+      location: { promptCollectionId: DESTINATION_COLLECTION_ID, categoryId: null, previousEntryId: null, status: PromptWorkflowStatus.Active },
       modifiedAt: '2026-08-30T12:00:00Z'
     }
-    /** Invalid kinds, ruleset statuses, and nested fields must fail before persistence. */
+    /** Invalid kinds, workflow statuses, and nested fields must fail before persistence. */
     for (const command of [
       { ...locationCommand, kind: 'unknown' },
       ...[PromptStatus.Todo, PromptStatus.InProgress, PromptStatus.Backlog, PromptStatus.Completed].map((status) => ({
@@ -209,10 +209,10 @@ describe('Ruleset mutations', () => {
           revision: destinationCollection.revision
         },
         {
-          entityType: 'promptRuleset',
-          id: updatedRuleset.id,
+          entityType: 'promptWorkflow',
+          id: updatedWorkflow.id,
           expected: 'revision',
-          revision: updatedRuleset.revision
+          revision: updatedWorkflow.revision
         }
       ]
     })
@@ -236,7 +236,7 @@ describe('Ruleset mutations', () => {
                 categories: [
                   {
                     categoryId: null,
-                    entries: [{ kind: 'ruleset', id: 'ipc-ruleset' }]
+                    entries: [{ kind: 'workflow', id: 'ipc-workflow' }]
                   }
                 ]
               } }) })
@@ -250,14 +250,14 @@ describe('Ruleset mutations', () => {
       (snapshot: { entityType: string; id: string }) =>
         snapshot.entityType === 'promptCollection' && snapshot.id === DESTINATION_COLLECTION_ID
     )
-    /** Moved ruleset snapshot returned by the generic domain response. */
-    const movedRuleset = moveResult.payload.snapshots.find(
+    /** Moved workflow snapshot returned by the generic domain response. */
+    const movedWorkflow = moveResult.payload.snapshots.find(
       (snapshot: { entityType: string; id: string }) =>
-        snapshot.entityType === 'promptRuleset' && snapshot.id === rulesetId
+        snapshot.entityType === 'promptWorkflow' && snapshot.id === workflowId
     )
 
     expect(
-      (await readRecord(electronApp, 'promptRuleset', rulesetId))?.rulesetText
+      (await readRecord(electronApp, 'promptWorkflow', workflowId))?.workflowText
     ).toContain('Updated {{value}}.')
     expect(
       await readOrder(electronApp, SOURCE_COLLECTION_ID)
@@ -266,17 +266,17 @@ describe('Ruleset mutations', () => {
       await readOrder(electronApp, DESTINATION_COLLECTION_ID)
     ).toEqual({
       categories: [
-        { categoryId: null, entries: [{ kind: 'ruleset', id: rulesetId }] }
+        { categoryId: null, entries: [{ kind: 'workflow', id: workflowId }] }
       ]
     })
 
     /** Current session revision participates in atomic editor-state cleanup. */
     const session = await invoke('load-library-ui-state', { libraryId: LIBRARY_ID })
-    const deleteResult = await invoke('delete-prompt-ruleset', {
+    const deleteResult = await invoke('delete-prompt-workflow', {
       command: {
         libraryId: LIBRARY_ID,
         promptCollectionId: DESTINATION_COLLECTION_ID,
-        contentId: rulesetId
+        contentId: workflowId
       },
       expectations: [
         { entityType: 'libraryUiState', id: LIBRARY_ID, expected: 'revision', revision: session.libraryUiState.revision },
@@ -287,15 +287,15 @@ describe('Ruleset mutations', () => {
           revision: movedDestinationCollection.revision
         },
         {
-          entityType: 'promptRuleset',
-          id: rulesetId,
+          entityType: 'promptWorkflow',
+          id: workflowId,
           expected: 'revision',
-          revision: movedRuleset.revision
+          revision: movedWorkflow.revision
         }
       ]
     })
 
-    expect(await readRecord(electronApp, 'promptRuleset', rulesetId)).toBeNull()
+    expect(await readRecord(electronApp, 'promptWorkflow', workflowId)).toBeNull()
     expect(deleteResult).toMatchObject({
       success: true,
       payload: {
@@ -307,7 +307,7 @@ describe('Ruleset mutations', () => {
               statusFolders: expect.objectContaining({ active: expect.objectContaining({ categoryOrder: { categories: [{ categoryId: null, entries: [] }] } }) })
             })
           }),
-          { entityType: 'promptRuleset', id: rulesetId, deleted: true },
+          { entityType: 'promptWorkflow', id: workflowId, deleted: true },
           expect.objectContaining({ entityType: 'libraryUiState', id: LIBRARY_ID })
         ])
       }

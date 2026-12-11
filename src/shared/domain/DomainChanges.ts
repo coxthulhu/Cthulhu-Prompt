@@ -4,7 +4,7 @@ import type { Category } from '@shared/domain/category/Category'
 import type { Draft } from 'immer'
 import type { PromptPersisted, PromptSummaryData } from '@shared/domain/prompt/Prompt'
 import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
-import type { PromptRulesetPersisted, PromptRulesetSummaryData } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import type { PromptWorkflowPersisted, PromptWorkflowSummaryData } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
 import type { Library } from '@shared/domain/library/Library'
 import type { UserPersistence } from '@shared/domain/user-persistence/UserPersistence'
@@ -26,7 +26,7 @@ export type DomainEntityMap = {
   prompt: PromptPersisted
   /** Attached and standalone note records. */
   note: Note
-  promptRuleset: PromptRulesetPersisted
+  promptWorkflow: PromptWorkflowPersisted
   userPersistence: UserPersistence
   /** Geometry is owned exclusively by the native window. */
   windowState: WindowPersistence
@@ -42,10 +42,10 @@ export type RendererDomainEntityType = Exclude<DomainEntityType, 'windowState'>
 /** Entity projections that shared planners may read in either process. */
 export type DomainPlannerEntityMap = Omit<
   DomainEntityMap,
-  'prompt' | 'promptRuleset'
+  'prompt' | 'promptWorkflow'
 > & {
   prompt: PromptPersisted | PromptSummaryData
-  promptRuleset: PromptRulesetPersisted | PromptRulesetSummaryData
+  promptWorkflow: PromptWorkflowPersisted | PromptWorkflowSummaryData
 }
 
 /** Immer recipe applied to either a renderer projection or a full main-process entity. */

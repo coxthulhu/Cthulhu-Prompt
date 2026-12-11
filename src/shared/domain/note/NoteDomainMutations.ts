@@ -10,7 +10,7 @@ import {
   getContentStatusFolderEntryStatus, getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, isPromptStatusFolderId,
   type PromptLocation, type PromptStatusFolderId
 } from '@shared/domain/prompt/Prompt'
-import { isPromptRulesetStatus, PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { isPromptWorkflowStatus, PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { removeCategoryOrderEntry } from '@shared/domain/prompt-collection/PromptCollection'
 import { removeEntry } from '@shared/domain/OrderContainer'
 import { resolveAvailablePromptFallbackTitle, resolvePromptTitleUpdate } from '@shared/domain/prompt/promptFallbackTitle'
@@ -21,8 +21,8 @@ import { parsePromptLocation } from '@shared/domain/prompt/PromptDomainMutations
 /** Renderer-generated identity and timestamp for a new empty attachment. */
 export type CreateAttachedNoteCommand = {
   /** Owner entity collection. */
-  ownerKind: 'prompt' | 'ruleset'
-  /** Prompt or ruleset receiving its single attachment. */
+  ownerKind: 'prompt' | 'workflow'
+  /** Prompt or workflow receiving its single attachment. */
   ownerId: string
   /** New stable GUID. */
   noteId: string
@@ -42,7 +42,7 @@ export type NoteCommand = {
 export type CreateStandaloneNoteCommand = NoteCommand & {
   /** Collection receiving the note. */
   promptCollectionId: string
-  /** Manually ordered workflow folder whose entry status the note takes. */
+  /** Manually ordered status folder whose entry status the note takes. */
   statusFolderId: PromptStatusFolderId
   /** Destination category, or null for Uncategorized. */
   categoryId: string | null
@@ -62,7 +62,7 @@ export type UpdateNoteCommand = NoteCommand & {
 export type SetNoteLocationCommand = NoteCommand & {
   /** Claimed source used to reject stale ownership. */
   sourcePromptCollectionId: string
-  /** Destination constrained to the source collection's workflow. */
+  /** Destination constrained to the source collection's status folders. */
   location: PromptLocation
 }
 
@@ -80,7 +80,7 @@ const commandRecord = (value: unknown, fields: string[]): Record<string, unknown
 export const parseCreateAttachedNoteCommand = (value: unknown): CreateAttachedNoteCommand | null => {
   /** Validated command field set. */
   const record = commandRecord(value, ['ownerKind', 'ownerId', 'noteId', 'modifiedAt'])
-  return record && (record.ownerKind === 'prompt' || record.ownerKind === 'ruleset') && typeof record.ownerId === 'string'
+  return record && (record.ownerKind === 'prompt' || record.ownerKind === 'workflow') && typeof record.ownerId === 'string'
     ? record as CreateAttachedNoteCommand : null
 }
 
@@ -112,7 +112,7 @@ export const parseUpdateNoteCommand = (value: unknown): UpdateNoteCommand | null
 export const parseSetNoteLocationCommand = (value: unknown): SetNoteLocationCommand | null => {
   /** Top-level fields validated before inspecting placement. */
   const record = commandRecord(value, ['noteId', 'modifiedAt', 'sourcePromptCollectionId', 'location'])
-  // Nested location uses the same placement contract as prompts and rulesets.
+  // Nested location uses the same placement contract as prompts and workflows.
   if (!record || typeof record.sourcePromptCollectionId !== 'string' || !parsePromptLocation(record.location)) return null
   return record as SetNoteLocationCommand
 }
@@ -148,7 +148,7 @@ const siblingNotes = (state: DomainState, collectionId: string, status: Standalo
 /** Creates a visible empty note and the owner's relationship atomically, including finalized owners. */
 export const planCreateAttachedNote: DomainPlanner<CreateAttachedNoteCommand> = (state, command) => {
   /** Entity type selected by the validated owner kind. */
-  const entityType = command.ownerKind === 'prompt' ? 'prompt' : 'promptRuleset'
+  const entityType = command.ownerKind === 'prompt' ? 'prompt' : 'promptWorkflow'
   /** Owner must exist and have no current attachment. */
   const owner = state.get(entityType, command.ownerId)
   /** Required targets reconcile stale creation attempts. */
@@ -186,7 +186,7 @@ export const planCreateStandaloneNote: DomainPlanner<CreateStandaloneNoteCommand
   const targets: DomainTarget[] = [{ entityType: 'promptCollection', id: command.promptCollectionId }, { entityType: 'note', id: command.noteId }]
   if (!collection || layout?.ordering !== 'category' || state.get('note', command.noteId)) return { status: 'conflict', reason: 'Note creation conflict', targets }
   try {
-    /** Throws for folders the collection's workflow does not use, such as a ruleset Backlog. */
+    /** Throws for folders the collection kind does not use, such as a workflow Backlog. */
     const status = getContentStatusFolderEntryStatus(collection.kind, command.statusFolderId)
     /** Empty note whose fallback title avoids its folder siblings. */
     const note: StandaloneNote = {
@@ -240,15 +240,15 @@ export const planDetachNote: DomainPlanner<NoteCommand> = (state, command) => {
   const note = state.get('note', command.noteId)
   /** Relationship is authoritative even when filenames have changed. */
   const attachment = findNoteOwner(state, command.noteId)
-  /** Containing collection supplies workflow and ordering rules. */
+  /** Containing collection supplies status and ordering rules. */
   const collection = findCollection(state, command.noteId)
   /** Conflict targets restore the relevant owner and collection together. */
   const targets: DomainTarget[] = [{ entityType: 'note', id: command.noteId },
     ...(attachment ? [{ entityType: attachment.entityType, id: attachment.owner.id }] : []),
     ...(collection ? [{ entityType: 'promptCollection' as const, id: collection.id }] : [])]
   if (note?.kind !== 'attached' || !attachment || !collection) return { status: 'conflict', reason: 'Note detachment conflict', targets }
-  /** Rulesets written without an explicit status belong to Active. */
-  const status = attachment.owner.status ?? PromptRulesetStatus.Active
+  /** Workflows written without an explicit status belong to Active. */
+  const status = attachment.owner.status ?? PromptWorkflowStatus.Active
   if (isFinalPromptStatus(status)) return { status: 'conflict', reason: 'Cannot detach a finalized owner note', targets }
   /** Ordered folder in which the owner currently appears. */
   const folder = getPromptStatusFolderDefinition(status)
@@ -291,7 +291,7 @@ export const planDeleteNote: DomainPlanner<NoteCommand> = (state, command) => {
   return changes
 }
 
-/** Moves/reorders standalone notes while enforcing collection-kind and workflow boundaries. */
+/** Moves/reorders standalone notes while enforcing collection-kind and status-folder boundaries. */
 export const planSetNoteLocation: DomainPlanner<SetNoteLocationCommand> = (state, command) => {
   /** Standalone note selected by the command. */
   const note = state.get('note', command.noteId)
@@ -305,12 +305,12 @@ export const planSetNoteLocation: DomainPlanner<SetNoteLocationCommand> = (state
   const targets: DomainTarget[] = [{ entityType: 'note', id: command.noteId },
     ...[...new Set([source?.id ?? command.sourcePromptCollectionId, location.promptCollectionId])].map((id) => ({ entityType: 'promptCollection' as const, id }))]
   if (note?.kind !== 'standalone' || !source || !destination || source.id !== command.sourcePromptCollectionId || source.kind !== destination.kind ||
-    !(source.kind === 'prompt' ? isPromptStatus(location.status) : isPromptRulesetStatus(location.status))) {
+    !(source.kind === 'prompt' ? isPromptStatus(location.status) : isPromptWorkflowStatus(location.status))) {
     return { status: 'conflict', reason: 'Note location ownership conflict', targets }
   }
   /** Physical source and destination folders control manual versus automatic ordering. */
   const sourceFolder = getPromptStatusFolderDefinition(note.status)
-  /** Destination workflow definition. */
+  /** Destination status-folder definition. */
   const targetFolder = getPromptStatusFolderDefinition(location.status)
   try {
     /** Shared prompt and note ordering skips collection writes when the note does not move. */

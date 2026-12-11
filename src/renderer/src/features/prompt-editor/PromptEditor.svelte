@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RULESET_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
+  import { WORKFLOW_NOT_SELECTED_LABEL } from '@renderer/common/emptyStateText'
   import type { ComponentProps } from 'svelte'
   import {
     setPromptText,
@@ -9,8 +9,8 @@
 
   type Props = Omit<
     ComponentProps<typeof MarkdownContentEditor>,
-    | 'metadataRulesetLabel'
-    | 'metadataRulesetState'
+    | 'metadataWorkflowLabel'
+    | 'metadataWorkflowState'
     | 'modelUri'
     | 'compactLayoutMaxWidthPx'
     | 'onTitleChange'
@@ -23,8 +23,8 @@
 <MarkdownContentEditor
   {...props}
   {promptId}
-  metadataRulesetLabel={props.promptDraftRecord.rulesetName ?? RULESET_NOT_SELECTED_LABEL}
-  metadataRulesetState={props.promptDraftRecord.rulesetState ?? 'not-selected'}
+  metadataWorkflowLabel={props.promptDraftRecord.workflowName ?? WORKFLOW_NOT_SELECTED_LABEL}
+  metadataWorkflowState={props.promptDraftRecord.workflowState ?? 'not-selected'}
   onTitleChange={(title) => setPromptTitle(promptId, title)}
   onTextChange={(text, measurement) => setPromptText(promptId, text, measurement)}
 />

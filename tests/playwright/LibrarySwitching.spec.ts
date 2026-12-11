@@ -1,7 +1,7 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   createLibraryWithCollections,
-  createLibraryWithRulesetCollections
+  createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
 import { focusMonacoEditor, getMonacoEditorText, getMonacoCursorPosition, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 
@@ -16,17 +16,17 @@ const createSwitchingLibrary = (path: string, label: string): Record<string, str
     promptCollectionId: 'shared-prompt-collection',
     prompts: [{ id: 'shared-prompt', title: `${label} Prompt`, promptText: `${label} prompt body` }]
   }]),
-  ...createLibraryWithRulesetCollections(path, [{
-    folderName: 'Rulesets',
-    displayName: `${label} Rulesets`,
-    collectionId: 'shared-ruleset-collection',
-    rulesets: [{ id: 'shared-ruleset', title: `${label} Ruleset`, rulesetText: `${label} ruleset body` }]
+  ...createLibraryWithWorkflowCollections(path, [{
+    folderName: 'Workflows',
+    displayName: `${label} Workflows`,
+    collectionId: 'shared-workflow-collection',
+    workflows: [{ id: 'shared-workflow', title: `${label} Workflow`, workflowText: `${label} workflow body` }]
   }])
 })
 
 describe('Library switching', () => {
   // Exercise both content types because their authoritative and client-state collections differ.
-  for (const kind of ['prompt', 'ruleset'] as const) {
+  for (const kind of ['prompt', 'workflow'] as const) {
     test(`flushes ${kind} edits across repeated close and reopen`, async ({ testSetup }) => {
       /** Library reopened without restarting Electron. */
       const path = `/libraries/reopen-${kind}`
@@ -37,7 +37,7 @@ describe('Library switching', () => {
       /** Shared content editor whose persisted text must survive every teardown. */
       const editor = `[data-testid="prompt-editor-shared-${kind}"]`
       /** collection containing this content type. */
-      const collection = kind === 'prompt' ? 'A Prompts' : 'A Rulesets'
+      const collection = kind === 'prompt' ? 'A Prompts' : 'A Workflows'
       await testHelpers.setupLibraryViaUI()
 
       for (const cycle of [1, 2]) {
@@ -45,7 +45,7 @@ describe('Library switching', () => {
         await focusMonacoEditor(mainWindow, editor)
         await mainWindow.keyboard.press('Control+End')
         /** Block persistence so closing must wait for this edit before clearing memory. */
-        const updateChannel = kind === 'prompt' ? 'update-prompt' : 'update-prompt-ruleset'
+        const updateChannel = kind === 'prompt' ? 'update-prompt' : 'update-prompt-workflow'
         await testSetup.pauseIpcChannel(updateChannel)
         /** Cursor captured before unmounting to verify saved editor UI state also survives. */
         let savedCursor: Awaited<ReturnType<typeof getMonacoCursorPosition>> = null
@@ -94,9 +94,9 @@ describe('Library switching', () => {
       await testHelpers.navigateToHomeScreen()
       await expect(mainWindow.locator('[data-testid="open-library-button"]')).toBeEnabled()
       await expect(mainWindow.locator('[data-testid="library-ready-path"]')).toContainText('switch-' + label.toLowerCase() + '.cthulhuprompt')
-      for (const kind of ['prompt', 'ruleset'] as const) {
+      for (const kind of ['prompt', 'workflow'] as const) {
         /** Displayed root name selected through the default project. */
-        const folderName = `${label} ${kind === 'prompt' ? 'Prompts' : 'Rulesets'}`
+        const folderName = `${label} ${kind === 'prompt' ? 'Prompts' : 'Workflows'}`
         await testHelpers.navigateToPromptCollections(folderName)
         /** Editor reused across libraries to expose stale full-content snapshots. */
         const editor = `[data-testid="prompt-editor-shared-${kind}"]`

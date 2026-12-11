@@ -14,9 +14,9 @@ import {
 } from '../helpers/PromptDragDropHelpers'
 import type { CategoryOrder } from '@shared/domain/prompt-collection/PromptCollection'
 
-/** Repository test fixtures and assertions for the Backlog workflow. */
+/** Repository test fixtures and assertions for the Backlog status folder. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-/** Stable library and root paths used to inspect persisted workflow changes. */
+/** Stable library and root paths used to inspect persisted status changes. */
 const LIBRARY_PATH = '/libraries/backlog'
 /** Root containing shared categories and separate status directories. */
 const ROOT_PATH = `${LIBRARY_PATH}/DefaultProject/Prompts/Work`
@@ -50,7 +50,7 @@ const createBacklogLibrary = () => {
   return filesystem
 }
 
-/** Reads the authoritative order for one workflow, including empty categories. */
+/** Reads the authoritative order for one status folder, including empty categories. */
 const readOrder = async (electronApp: ElectronApplication, group: 'Active' | 'Backlog'): Promise<CategoryOrder> =>
   await databaseOrder(electronApp, 'backlog-root', group === 'Active' ? 'active' : 'backlog')
 
@@ -63,7 +63,7 @@ const readEntries = async (
   (await readOrder(electronApp, group)).categories.find((category) => category.categoryId === categoryId)!
     .entries.map((entry) => entry.id)
 
-/** Changes workflow through the visible collection filter. */
+/** Changes status folder through the visible collection filter. */
 const selectGroup = async (page: Page, group: 'active' | 'backlog' | 'completed') => {
   await page.locator(`[data-testid="prompt-collection-${group}-filter"]`).click()
 }
@@ -75,8 +75,8 @@ const selectStatus = async (page: Page, promptId: string, status: string) => {
 }
 
 describe('Backlog prompts', () => {
-  // Header transfers must prepend within the retained category and reject their own workflow.
-  test('drops onto workflow headers without snapping, expanding, or reordering the same section', async ({ testSetup, electronApp }) => {
+  // Header transfers must prepend within the retained category and reject their own status folder.
+  test('drops onto status folder headers without snapping, expanding, or reordering the same section', async ({ testSetup, electronApp }) => {
     testSetup.setLibraryFixtures(createBacklogLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Running editor and sidebar sharing the same categorized prompts. */
@@ -134,7 +134,7 @@ describe('Backlog prompts', () => {
       .toMatchObject({ status: 'Todo', category: 'alpha' })
 
     // Finalized headers retain category metadata and reject drops that would refresh their timestamp.
-    /** Previous finalization time must change when entering another finalized workflow. */
+    /** Previous finalization time must change when entering another finalized status folder. */
     let previousFinalizedAt: string | undefined
     for (const group of ['completed', 'archived'] as const) {
       // Supply distinct command timestamps while leaving timers and animation frames running normally.
@@ -189,7 +189,7 @@ describe('Backlog prompts', () => {
     await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Work')
 
-    /** Backlog ghost action whose workflow identity must drive prompt creation. */
+    /** Backlog ghost action whose status-folder identity must drive prompt creation. */
     const action = mainWindow.locator('[data-testid="prompt-tree-backlog-empty-status"]')
     await expect(action).toHaveText('No backlog tasks. Click to add.')
     await action.click()
@@ -198,7 +198,7 @@ describe('Backlog prompts', () => {
       'aria-pressed',
       'true'
     )
-    /** Newly created Backlog editor selected by its workflow status. */
+    /** Newly created Backlog editor selected by its status. */
     const editor = mainWindow.locator('[data-testid^="prompt-editor-"]').filter({
       has: mainWindow.locator('[data-testid="prompt-status-pill"]', { hasText: 'Backlog' })
     })
@@ -334,7 +334,7 @@ describe('Backlog prompts', () => {
     await expect(mainWindow.locator('[data-testid="prompt-tree-backlog-category-toggle-button-newcategory"]')).toBeVisible()
   })
 
-  test('uses dropdown and quick-button ordering while retaining Backlog ruleset selection and creation', async ({ testSetup, electronApp }) => {
+  test('uses dropdown and quick-button ordering while retaining Backlog workflow selection and creation', async ({ testSetup, electronApp }) => {
     testSetup.setLibraryFixtures(createBacklogLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     /** Window and navigation helpers for real editor transitions. */
@@ -357,17 +357,17 @@ describe('Backlog prompts', () => {
     await expect.poll(() => readEntries(electronApp, 'Backlog')).toEqual(['second', 'first'])
     await expect.poll(() => readEntries(electronApp, 'Active')).toEqual(['third'])
     await selectGroup(mainWindow, 'backlog')
-    /** Backlog copies without a ruleset until Set Ruleset makes a ruleset decision. */
+    /** Backlog copies without a workflow until Set Workflow makes a workflow decision. */
     const secondEditor = mainWindow.locator(promptEditorSelector('second'))
-    await expect(secondEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy without Ruleset')
-    await expect(secondEditor.locator('[data-testid="prompt-copy-with-ruleset-button"]')).toBeVisible()
-    await secondEditor.locator('[data-testid="prompt-ruleset-button"]').click()
-    await mainWindow.locator('[data-testid="prompt-ruleset-option-none"]').click()
-    await mainWindow.locator('[data-testid="prompt-ruleset-confirm-button"]').click()
+    await expect(secondEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy without Workflow')
+    await expect(secondEditor.locator('[data-testid="prompt-copy-with-workflow-button"]')).toBeVisible()
+    await secondEditor.locator('[data-testid="prompt-workflow-button"]').click()
+    await mainWindow.locator('[data-testid="prompt-workflow-option-none"]').click()
+    await mainWindow.locator('[data-testid="prompt-workflow-confirm-button"]').click()
     await expect(secondEditor.locator('[data-testid="prompt-status-pill"]')).toHaveText('Backlog')
     await expect(secondEditor.locator('[data-testid="prompt-copy-button"]')).toHaveAttribute('aria-label', 'Copy Task')
     await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'second')))
-      .toMatchObject({ status: 'Backlog', category: 'alpha', rulesets: null })
+      .toMatchObject({ status: 'Backlog', category: 'alpha', workflows: null })
     /** Right-hand quick action inserts at the top of its Active category. */
     const todoButton = secondEditor.locator('[data-testid="prompt-todo-button"]')
     /** Selector geometry verifies the quick action is on its right edge. */

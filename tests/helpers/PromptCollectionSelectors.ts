@@ -10,12 +10,12 @@ export const MONACO_PLACEHOLDER_SELECTOR = '[data-testid="monaco-placeholder"]'
 export const promptEditorSelector = (promptId: string): string =>
   `[data-testid="prompt-editor-${promptId}"]`
 
-/** Selects a prompt row in one explicit workflow or ruleset tree. */
-export const promptTreePromptSelector = (promptId: string, group: 'active' | 'completed' | 'archived' | 'backlog' | 'ruleset' = 'active'): string =>
+/** Selects a prompt row in one explicit status-folder or workflow tree. */
+export const promptTreePromptSelector = (promptId: string, group: 'active' | 'completed' | 'archived' | 'backlog' | 'workflow' = 'active'): string =>
   `[data-testid="prompt-tree-${group}-prompt-${promptId}"]`
 
 /** Returns the sidebar toggle selector for one category name. */
-export const promptTreeCategorySelector = (categoryName: string, group: 'active' | 'backlog' | 'ruleset' = 'active'): string =>
+export const promptTreeCategorySelector = (categoryName: string, group: 'active' | 'backlog' | 'workflow' = 'active'): string =>
   `[data-testid="prompt-tree-${group}-category-toggle-button-${categoryName.replace(/\s+/g, '')}"]`
 
 /** Returns the active tab to its collection browser. */

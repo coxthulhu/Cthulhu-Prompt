@@ -1,5 +1,5 @@
 import { collectionEntryRef } from '@shared/domain/OrderContainer'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { createStarterCollection, STARTER_COLLECTION_KINDS } from '@shared/domain/prompt-collection/PromptCollection'
 import { emptyContents, listLibraryPaths, publishInitializedLibrary } from '../Persistence/sqlite/LibraryDatabase'
 import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersistence'
@@ -13,14 +13,14 @@ import { parseMarkdownFrontmatter } from '../Persistence/MarkdownFrontmatter'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import { getCurrentIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import { promptEntryRef, promptRulesetEntryRef } from '@shared/domain/OrderContainer'
+import { promptEntryRef, promptWorkflowEntryRef } from '@shared/domain/OrderContainer'
 import changelogRoutineSource from '../BundledPrompts/UpdateChangelog.md?raw'
 import example1PromptSource from '../BundledPrompts/Example1.md?raw'
 import example2PromptSource from '../BundledPrompts/Example2.md?raw'
 import example3PromptSource from '../BundledPrompts/Example3.md?raw'
-import exampleBugFixRulesetSource from '../BundledPrompts/ExampleBugFixRuleset.md?raw'
-import exampleFeatureRulesetSource from '../BundledPrompts/ExampleFeatureRuleset.md?raw'
-import exampleSimpleRulesetSource from '../BundledPrompts/ExampleSimpleRuleset.md?raw'
+import exampleBugFixWorkflowSource from '../BundledPrompts/ExampleBugFixWorkflow.md?raw'
+import exampleFeatureWorkflowSource from '../BundledPrompts/ExampleFeatureWorkflow.md?raw'
+import exampleSimpleWorkflowSource from '../BundledPrompts/ExampleSimpleWorkflow.md?raw'
 import { createCollectionViewState, createLibraryTab } from '@shared/domain/ui-state/TabSession'
 import { createDefaultLibraryUiState } from '@shared/domain/ui-state/UiState'
 
@@ -29,24 +29,24 @@ const BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES = [
   'Features & Improvements',
   'Bug Fixes'
 ] as const
-type BundledRulesetKey = 'feature' | 'bugFix' | 'simple'
+type BundledWorkflowKey = 'feature' | 'bugFix' | 'simple'
 // Ordered bundled prompt sources used when initializing a library with examples.
 const BUNDLED_PROMPT_SOURCES: Array<{
   source: string
-  rulesetKey?: BundledRulesetKey
+  workflowKey?: BundledWorkflowKey
 }> = [
-  { source: example1PromptSource, rulesetKey: 'feature' },
+  { source: example1PromptSource, workflowKey: 'feature' },
   { source: example2PromptSource },
-  { source: example3PromptSource, rulesetKey: 'bugFix' }
+  { source: example3PromptSource, workflowKey: 'bugFix' }
 ]
-// Ordered bundled ruleset sources used when initializing a library with examples.
-const BUNDLED_RULESET_SOURCES: Array<{
-  key: BundledRulesetKey
+// Ordered bundled workflow sources used when initializing a library with examples.
+const BUNDLED_WORKFLOW_SOURCES: Array<{
+  key: BundledWorkflowKey
   source: string
 }> = [
-  { key: 'simple', source: exampleSimpleRulesetSource },
-  { key: 'feature', source: exampleFeatureRulesetSource },
-  { key: 'bugFix', source: exampleBugFixRulesetSource }
+  { key: 'simple', source: exampleSimpleWorkflowSource },
+  { key: 'feature', source: exampleFeatureWorkflowSource },
+  { key: 'bugFix', source: exampleBugFixWorkflowSource }
 ]
 
 /** Allocates a domain identity shared by library content and local session state. */
@@ -61,29 +61,29 @@ export const createLibrary = (libraryName: string, examples: boolean) => {
   /** Starter collections and tabs use the same order. */
   const collections = STARTER_COLLECTION_KINDS.map((kind) => createStarterCollection(newId(), kind))
   /** Each collection receives its own example content. */
-  const [prompts, routines, rulesets] = collections
+  const [prompts, routines, workflows] = collections
   source.promptCollection = collections
   source.projects.push({ id: newId(), name: 'Default Project', folderName: 'DefaultProject',
     collectionEntries: collections.map((collection) => collectionEntryRef(collection.id)) })
   if (examples) {
-    /** The bundled routine can be copied immediately without picking a ruleset. */
+    /** The bundled routine can be copied immediately without picking a workflow. */
     const changelog = parseMarkdownFrontmatter(changelogRoutineSource)
     /** The prompt record and its position share this identity. */
     const routineId = newId()
     source.prompt.push({ id: routineId, title: changelog.data.title, fallbackTitle: '', promptText: changelog.content.trimEnd(),
-      rulesets: null, status: PromptRulesetStatus.Active, createdAt: now, modifiedAt: now })
+      workflows: null, status: PromptWorkflowStatus.Active, createdAt: now, modifiedAt: now })
     routines.statusFolders.active.categoryOrder.categories[0].entries.push(promptEntryRef(routineId))
-    /** Resolve bundled ruleset keys to this library’s newly allocated IDs. */
-    const rulesetIds = new Map<BundledRulesetKey, string>()
-    for (const bundled of BUNDLED_RULESET_SOURCES) {
+    /** Resolve bundled workflow keys to this library’s newly allocated IDs. */
+    const workflowIds = new Map<BundledWorkflowKey, string>()
+    for (const bundled of BUNDLED_WORKFLOW_SOURCES) {
       /** Read the packaged example’s front matter and editor text. */
       const { data, content } = parseMarkdownFrontmatter(bundled.source)
-      /** Stable identity used by the new ruleset and its prompt references. */
+      /** Stable identity used by the new workflow and its prompt references. */
       const id = newId()
-      rulesetIds.set(bundled.key, id)
-      source.promptRuleset.push({ id, title: data.title, fallbackTitle: '', rulesetText: content.replace(/\r?\n$/, ''),
-        status: PromptRulesetStatus.Active, createdAt: now, modifiedAt: now })
-      rulesets.statusFolders.active.categoryOrder.categories[0].entries.push(promptRulesetEntryRef(id))
+      workflowIds.set(bundled.key, id)
+      source.promptWorkflow.push({ id, title: data.title, fallbackTitle: '', workflowText: content.replace(/\r?\n$/, ''),
+        status: PromptWorkflowStatus.Active, createdAt: now, modifiedAt: now })
+      workflows.statusFolders.active.categoryOrder.categories[0].entries.push(promptWorkflowEntryRef(id))
     }
     for (const displayName of BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES) {
       /** Each example category is shared by Active and Backlog. */
@@ -102,7 +102,7 @@ export const createLibrary = (libraryName: string, examples: boolean) => {
       const id = newId()
       source.prompt.push({ id, title: data.title, fallbackTitle: '', promptText: content.replace(/\r?\n$/, ''),
         category, status: PromptStatus.Todo, createdAt: now, modifiedAt: now,
-        ...(bundled.rulesetKey ? { rulesets: [{ id: rulesetIds.get(bundled.rulesetKey)! }] } : {}) })
+        ...(bundled.workflowKey ? { workflows: [{ id: workflowIds.get(bundled.workflowKey)! }] } : {}) })
       prompts.statusFolders.active.categoryOrder.categories.find((group) => group.categoryId === category)!.entries.push(promptEntryRef(id))
     }
   }

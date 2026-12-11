@@ -21,15 +21,15 @@ import {
   type PromptSummaryData
 } from '@shared/domain/prompt/Prompt'
 import {
-  createPromptRulesetFull,
-  type PromptRuleset,
-  type PromptRulesetSummaryData
-} from '@shared/domain/prompt-ruleset/PromptRuleset'
+  createPromptWorkflowFull,
+  type PromptWorkflow,
+  type PromptWorkflowSummaryData
+} from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { IpcMutationPayloadResult } from '@shared/ipc/IpcResult'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
@@ -123,13 +123,13 @@ const toPromptDomainProjection = (prompt: Prompt): DomainPlannerEntityMap['promp
   return projection as PromptSummaryData | DomainPlannerEntityMap['prompt']
 }
 
-/** Removes the renderer-only loading discriminator from a ruleset projection. */
-const toPromptRulesetDomainProjection = (
-  promptRuleset: PromptRuleset
-): DomainPlannerEntityMap['promptRuleset'] => {
+/** Removes the renderer-only loading discriminator from a workflow projection. */
+const toPromptWorkflowDomainProjection = (
+  promptWorkflow: PromptWorkflow
+): DomainPlannerEntityMap['promptWorkflow'] => {
   /** Loading discriminator excluded from shared domain planning. */
-  const { loadingState: _loadingState, ...projection } = promptRuleset
-  return projection as PromptRulesetSummaryData | DomainPlannerEntityMap['promptRuleset']
+  const { loadingState: _loadingState, ...projection } = promptWorkflow
+  return projection as PromptWorkflowSummaryData | DomainPlannerEntityMap['promptWorkflow']
 }
 
 /** Reads one entity from the renderer's authoritative revision collections. */
@@ -157,10 +157,10 @@ const getRendererDomainEntity = <TEntityType extends RendererDomainEntityType>(
         | DomainPlannerEntityMap[TEntityType]
         | undefined
     }
-    case 'promptRuleset': {
-      /** Renderer ruleset projected into its shared domain representation. */
-      const promptRuleset = promptRulesetsCollection.get(id)
-      return (promptRuleset ? toPromptRulesetDomainProjection(promptRuleset) : undefined) as
+    case 'promptWorkflow': {
+      /** Renderer workflow projected into its shared domain representation. */
+      const promptWorkflow = promptWorkflowsCollection.get(id)
+      return (promptWorkflow ? toPromptWorkflowDomainProjection(promptWorkflow) : undefined) as
         | DomainPlannerEntityMap[TEntityType]
         | undefined
     }
@@ -202,8 +202,8 @@ const getAllRendererDomainEntities = <TEntityType extends RendererDomainEntityTy
       return promptsCollection.toArray.map(toPromptDomainProjection) as Array<
         DomainPlannerEntityMap[TEntityType]
       >
-    case 'promptRuleset':
-      return promptRulesetsCollection.toArray.map(toPromptRulesetDomainProjection) as Array<
+    case 'promptWorkflow':
+      return promptWorkflowsCollection.toArray.map(toPromptWorkflowDomainProjection) as Array<
         DomainPlannerEntityMap[TEntityType]
       >
     case 'userPersistence':
@@ -245,8 +245,8 @@ const applyRendererDomainChange = (
     case 'prompt':
       collections.prompt.insert(createPromptFull(change.data))
       return
-    case 'promptRuleset':
-      collections.promptRuleset.insert(createPromptRulesetFull(change.data))
+    case 'promptWorkflow':
+      collections.promptWorkflow.insert(createPromptWorkflowFull(change.data))
       return
     default:
       collections[change.entityType].insert(change.data)

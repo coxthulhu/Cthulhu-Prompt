@@ -116,7 +116,7 @@ export class CollectionSidebarModeData {
     if (section) section.isExpanded = true
   }
 
-  /** Follows an open prompt's workflow without resizing the accordion. */
+  /** Follows an open prompt's status folder without resizing the accordion. */
   followOpenPromptGroup = (nextMode: PromptCollectionScreenMode): void => {
     this.view.selectedMode = nextMode
     this.rememberScreenMode()

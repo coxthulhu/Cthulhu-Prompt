@@ -65,11 +65,11 @@ export const createPromptEditorModelUri = (promptId: string): monaco.Uri => {
   return monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/prompts/${promptId}.md`)
 }
 
-export const createPromptRulesetEditorModelUri = (rulesetId: string): monaco.Uri => {
-  return monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/rulesets/${rulesetId}.md`)
+export const createPromptWorkflowEditorModelUri = (workflowId: string): monaco.Uri => {
+  return monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/workflows/${workflowId}.md`)
 }
 
-/** Keeps note models independent of their owning prompt or ruleset. */
+/** Keeps note models independent of their owning prompt or workflow. */
 export const createNoteEditorModelUri = (noteId: string): monaco.Uri =>
   monaco.Uri.file(`${PROMPT_EDITOR_MODEL_URI_ROOT}/notes/${noteId}.md`)
 

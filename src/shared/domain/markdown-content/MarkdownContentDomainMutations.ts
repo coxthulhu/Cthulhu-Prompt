@@ -1,6 +1,6 @@
 import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
 import { removeContentFromTabSession } from '@shared/domain/ui-state/TabSession'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { deleteAttachedNoteUiState } from '@shared/domain/ui-state/AttachedNoteUiState'
 import type {
   DomainChange,
@@ -16,7 +16,7 @@ import {
   placeMarkdownContentInCategoryOrder
 } from '@shared/domain/markdown-content/MarkdownContent'
 import { parseIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
-import { promptEntryRef, promptRulesetEntryRef, removeEntry } from '@shared/domain/OrderContainer'
+import { promptEntryRef, promptWorkflowEntryRef, removeEntry } from '@shared/domain/OrderContainer'
 import {
   getContentStatusFolderEntryStatus,
   getPromptStatusFolderDefinition,
@@ -25,7 +25,7 @@ import {
   type PromptContentStatus,
   PromptStatusFolderId,
   type PromptPersisted,
-  type PromptRulesetReference
+  type PromptWorkflowReference
 } from '@shared/domain/prompt/Prompt'
 import {
   collectionItemLabel,
@@ -34,10 +34,10 @@ import {
   type PromptCollectionContentKind
 } from '@shared/domain/prompt-collection/PromptCollection'
 import {
-  DEFAULT_PROMPT_RULESET_FALLBACK_TITLE,
+  DEFAULT_PROMPT_WORKFLOW_FALLBACK_TITLE,
   resolvePromptTitleUpdateForPromptIds
 } from '@shared/domain/prompt/promptFallbackTitle'
-import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import type { PromptWorkflowPersisted } from '@shared/domain/prompt-workflow/PromptWorkflow'
 
 /** Renderer-authored command for creating one prompt at an exact collection position. */
 export type CreatePromptDomainCommand = {
@@ -51,29 +51,29 @@ export type CreatePromptDomainCommand = {
   createdAt: string
   categoryId: string | null
   previousEntryId: string | null
-  rulesets?: PromptRulesetReference[] | null
+  workflows?: PromptWorkflowReference[] | null
 }
 
-/** Renderer-authored command for creating one ruleset at an exact collection position. */
-export type CreatePromptRulesetDomainCommand = {
+/** Renderer-authored command for creating one workflow at an exact collection position. */
+export type CreatePromptWorkflowDomainCommand = {
   promptCollectionId: string
   contentId: string
   title: string
   fallbackTitle: string
-  rulesetText: string
+  workflowText: string
   createdAt: string
   categoryId: string | null
   previousEntryId: string | null
 }
 
-/** Renderer-authored command for deleting one prompt or ruleset and its editor state. */
+/** Renderer-authored command for deleting one prompt or workflow and its editor state. */
 export type DeleteMarkdownContentDomainCommand = {
   libraryId: string
   promptCollectionId: string
   contentId: string
 }
 
-/** Strict runtime parser for prompt or ruleset deletion commands. */
+/** Strict runtime parser for prompt or workflow deletion commands. */
 export const parseDeleteMarkdownContentDomainCommand = (
   value: unknown
 ): DeleteMarkdownContentDomainCommand | null => {
@@ -98,26 +98,26 @@ export type UpdatePromptDomainCommand = {
   fallbackTitle: string
   modifiedAt: string
   promptText: string
-  rulesets?: PromptRulesetReference[] | null
+  workflows?: PromptWorkflowReference[] | null
 }
 
-/** Renderer-authored command for replacing editable ruleset fields. */
-export type UpdatePromptRulesetDomainCommand = {
+/** Renderer-authored command for replacing editable workflow fields. */
+export type UpdatePromptWorkflowDomainCommand = {
   contentId: string
   title: string
   fallbackTitle: string
   modifiedAt: string
-  rulesetText: string
+  workflowText: string
 }
 
-/** Parses one ordered ruleset reference array. */
-const parsePromptRulesetReferences = (
+/** Parses one ordered workflow reference array. */
+const parsePromptWorkflowReferences = (
   value: unknown
-): PromptRulesetReference[] | null | undefined => {
+): PromptWorkflowReference[] | null | undefined => {
   if (value === undefined || value === null) return value
   if (!Array.isArray(value)) return undefined
-  /** Strict ruleset references parsed from the command candidate. */
-  const references: PromptRulesetReference[] = []
+  /** Strict workflow references parsed from the command candidate. */
+  const references: PromptWorkflowReference[] = []
   for (const candidate of value) {
     if (
       typeof candidate !== 'object' ||
@@ -140,10 +140,10 @@ export const parseCreatePromptDomainCommand = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
-  /** Optional ruleset references parsed separately to retain undefined versus null. */
-  const rulesets = parsePromptRulesetReferences(record.rulesets)
-  /** Whether an invalid present rulesets value collapsed to undefined. */
-  const hasInvalidRulesets = 'rulesets' in record && record.rulesets !== undefined && rulesets === undefined
+  /** Optional workflow references parsed separately to retain undefined versus null. */
+  const workflows = parsePromptWorkflowReferences(record.workflows)
+  /** Whether an invalid present workflows value collapsed to undefined. */
+  const hasInvalidWorkflows = 'workflows' in record && record.workflows !== undefined && workflows === undefined
   /** Whether the command contains a field outside the exact prompt creation contract. */
   const hasUnknownField = Object.keys(record).some(
     (key) =>
@@ -156,7 +156,7 @@ export const parseCreatePromptDomainCommand = (
         'createdAt',
         'categoryId',
         'previousEntryId',
-        'rulesets',
+        'workflows',
         'statusFolderId'
       ].includes(key)
   )
@@ -173,7 +173,7 @@ export const parseCreatePromptDomainCommand = (
     parseIsoSecondTimestamp(record.createdAt) === null ||
     (record.categoryId !== null && typeof record.categoryId !== 'string') ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string') ||
-    hasInvalidRulesets
+    hasInvalidWorkflows
   ) {
     return null
   }
@@ -187,14 +187,14 @@ export const parseCreatePromptDomainCommand = (
     categoryId: record.categoryId,
     previousEntryId: record.previousEntryId,
     statusFolderId: record.statusFolderId,
-    ...(rulesets !== undefined ? { rulesets } : {})
+    ...(workflows !== undefined ? { workflows } : {})
   }
 }
 
-/** Strict runtime parser for ruleset creation commands. */
-export const parseCreatePromptRulesetDomainCommand = (
+/** Strict runtime parser for workflow creation commands. */
+export const parseCreatePromptWorkflowDomainCommand = (
   value: unknown
-): CreatePromptRulesetDomainCommand | null => {
+): CreatePromptWorkflowDomainCommand | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
@@ -204,7 +204,7 @@ export const parseCreatePromptRulesetDomainCommand = (
     typeof record.contentId !== 'string' ||
     typeof record.title !== 'string' ||
     typeof record.fallbackTitle !== 'string' ||
-    typeof record.rulesetText !== 'string' ||
+    typeof record.workflowText !== 'string' ||
     parseIsoSecondTimestamp(record.createdAt) === null ||
     (record.categoryId !== null && typeof record.categoryId !== 'string') ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string')
@@ -216,7 +216,7 @@ export const parseCreatePromptRulesetDomainCommand = (
     contentId: record.contentId,
     title: record.title,
     fallbackTitle: record.fallbackTitle,
-    rulesetText: record.rulesetText,
+    workflowText: record.workflowText,
     createdAt: record.createdAt as string,
     categoryId: record.categoryId,
     previousEntryId: record.previousEntryId
@@ -230,10 +230,10 @@ export const parseUpdatePromptDomainCommand = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
-  /** Optional ruleset references retaining undefined versus explicit null. */
-  const rulesets = parsePromptRulesetReferences(record.rulesets)
-  /** Whether a present rulesets field failed strict reference parsing. */
-  const hasInvalidRulesets = 'rulesets' in record && rulesets === undefined
+  /** Optional workflow references retaining undefined versus explicit null. */
+  const workflows = parsePromptWorkflowReferences(record.workflows)
+  /** Whether a present workflows field failed strict reference parsing. */
+  const hasInvalidWorkflows = 'workflows' in record && workflows === undefined
   /** Whether the command contains a field outside the exact prompt update contract. */
   const hasUnknownField = Object.keys(record).some(
     (key) =>
@@ -243,7 +243,7 @@ export const parseUpdatePromptDomainCommand = (
         'fallbackTitle',
         'modifiedAt',
         'promptText',
-        'rulesets'
+        'workflows'
       ].includes(key)
   )
   if (
@@ -254,7 +254,7 @@ export const parseUpdatePromptDomainCommand = (
     typeof record.fallbackTitle !== 'string' ||
     parseIsoSecondTimestamp(record.modifiedAt) === null ||
     typeof record.promptText !== 'string' ||
-    hasInvalidRulesets
+    hasInvalidWorkflows
   ) {
     return null
   }
@@ -264,14 +264,14 @@ export const parseUpdatePromptDomainCommand = (
     fallbackTitle: record.fallbackTitle,
     modifiedAt: record.modifiedAt as string,
     promptText: record.promptText,
-    ...(rulesets !== undefined ? { rulesets } : {})
+    ...(workflows !== undefined ? { workflows } : {})
   }
 }
 
-/** Strict runtime parser for ruleset update commands. */
-export const parseUpdatePromptRulesetDomainCommand = (
+/** Strict runtime parser for workflow update commands. */
+export const parseUpdatePromptWorkflowDomainCommand = (
   value: unknown
-): UpdatePromptRulesetDomainCommand | null => {
+): UpdatePromptWorkflowDomainCommand | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
@@ -281,7 +281,7 @@ export const parseUpdatePromptRulesetDomainCommand = (
     typeof record.title !== 'string' ||
     typeof record.fallbackTitle !== 'string' ||
     parseIsoSecondTimestamp(record.modifiedAt) === null ||
-    typeof record.rulesetText !== 'string'
+    typeof record.workflowText !== 'string'
   ) {
     return null
   }
@@ -290,7 +290,7 @@ export const parseUpdatePromptRulesetDomainCommand = (
     title: record.title,
     fallbackTitle: record.fallbackTitle,
     modifiedAt: record.modifiedAt as string,
-    rulesetText: record.rulesetText
+    workflowText: record.workflowText
   }
 }
 
@@ -308,7 +308,7 @@ export const planCreatePromptDomainMutation: DomainPlanner<CreatePromptDomainCom
     { entityType: 'promptCollection', id: command.promptCollectionId },
     { entityType: 'prompt', id: command.contentId }
   ]
-  if (!promptCollection || promptCollection.kind === 'ruleset' || existingPrompt ||
+  if (!promptCollection || promptCollection.kind === 'workflow' || existingPrompt ||
     (promptCollection.kind === 'routine' && command.statusFolderId !== PromptStatusFolderId.Active)) {
     return createConflict('Prompt creation conflict', targets)
   }
@@ -333,7 +333,7 @@ export const planCreatePromptDomainMutation: DomainPlanner<CreatePromptDomainCom
     createdAt: command.createdAt,
     modifiedAt: command.createdAt,
     promptText: command.promptText,
-    ...(command.rulesets !== undefined || promptCollection.kind === 'routine' ? { rulesets: command.rulesets ?? null } : {}),
+    ...(command.workflows !== undefined || promptCollection.kind === 'routine' ? { workflows: command.workflows ?? null } : {}),
     status: getContentStatusFolderEntryStatus(promptCollection.kind, command.statusFolderId)
   }
 
@@ -373,48 +373,48 @@ export const planCreatePromptDomainMutation: DomainPlanner<CreatePromptDomainCom
   }
 }
 
-/** Plans creation of one ruleset and its synchronized collection entry. */
-export const planCreatePromptRulesetDomainMutation: DomainPlanner<
-  CreatePromptRulesetDomainCommand
+/** Plans creation of one workflow and its synchronized collection entry. */
+export const planCreatePromptWorkflowDomainMutation: DomainPlanner<
+  CreatePromptWorkflowDomainCommand
 > = (state, command) => {
-  /** Ruleset collection that will own the new content. */
+  /** Workflow collection that will own the new content. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
-  /** Existing entity occupying the requested stable ruleset ID. */
-  const existingRuleset = state.get('promptRuleset', command.contentId)
-  /** Collection and ruleset targets returned for creation conflicts. */
+  /** Existing entity occupying the requested stable workflow ID. */
+  const existingWorkflow = state.get('promptWorkflow', command.contentId)
+  /** Collection and workflow targets returned for creation conflicts. */
   const targets: DomainTarget[] = [
     { entityType: 'promptCollection', id: command.promptCollectionId },
-    { entityType: 'promptRuleset', id: command.contentId }
+    { entityType: 'promptWorkflow', id: command.contentId }
   ]
-  if (!promptCollection || promptCollection.kind !== 'ruleset' || existingRuleset) {
-    return createConflict('Ruleset creation conflict', targets)
+  if (!promptCollection || promptCollection.kind !== 'workflow' || existingWorkflow) {
+    return createConflict('Workflow creation conflict', targets)
   }
 
-  /** Collision-free title fields for the new ruleset. */
+  /** Collision-free title fields for the new workflow. */
   const titleFields = resolvePromptTitleUpdateForPromptIds({
-    promptIds: getOrderedMarkdownContentIds(promptCollection, 'ruleset'),
-    lookupPrompt: (rulesetId) => state.get('promptRuleset', rulesetId),
+    promptIds: getOrderedMarkdownContentIds(promptCollection, 'workflow'),
+    lookupPrompt: (workflowId) => state.get('promptWorkflow', workflowId),
     promptId: command.contentId,
     currentFallbackTitle: command.fallbackTitle,
     nextTitle: command.title,
-    defaultFallbackTitle: DEFAULT_PROMPT_RULESET_FALLBACK_TITLE
+    defaultFallbackTitle: DEFAULT_PROMPT_WORKFLOW_FALLBACK_TITLE
   })
-  /** Initial ruleset data before category placement synchronization. */
-  const ruleset: PromptRulesetPersisted = {
+  /** Initial workflow data before category placement synchronization. */
+  const workflow: PromptWorkflowPersisted = {
     id: command.contentId,
     ...titleFields,
     createdAt: command.createdAt,
     modifiedAt: command.createdAt,
-    rulesetText: command.rulesetText,
-    status: PromptRulesetStatus.Active
+    workflowText: command.workflowText,
+    status: PromptWorkflowStatus.Active
   }
 
   try {
-    /** Validated ruleset data and category order for the requested placement. */
+    /** Validated workflow data and category order for the requested placement. */
     const placement = placeMarkdownContentInCategoryOrder(
       promptCollection.statusFolders.active.categoryOrder,
-      ruleset,
-      promptRulesetEntryRef(command.contentId),
+      workflow,
+      promptWorkflowEntryRef(command.contentId),
       command.categoryId,
       command.previousEntryId
     )
@@ -424,18 +424,18 @@ export const planCreatePromptRulesetDomainMutation: DomainPlanner<
         entityType: 'promptCollection',
         id: command.promptCollectionId,
         recipe: (draft) => {
-          if (draft.kind === 'ruleset') draft.statusFolders.active.categoryOrder = placement.categoryOrder
+          if (draft.kind === 'workflow') draft.statusFolders.active.categoryOrder = placement.categoryOrder
         }
       },
       {
         type: 'insert',
-        entityType: 'promptRuleset',
+        entityType: 'promptWorkflow',
         id: command.contentId,
         data: placement.content
       }
     ]
   } catch {
-    return createConflict('Ruleset creation conflict', targets)
+    return createConflict('Workflow creation conflict', targets)
   }
 }
 
@@ -446,12 +446,12 @@ const createConflict = (reason: string, targets: DomainTarget[]): DomainMutation
   targets
 })
 
-/** Returns the ordered reference corresponding to a prompt or ruleset channel. */
+/** Returns the ordered reference corresponding to a prompt or workflow channel. */
 const createContentEntryRef = (
   kind: PromptCollectionContentKind,
   contentId: string
 ): CollectionContentEntry =>
-  kind === 'prompt' ? promptEntryRef(contentId) : promptRulesetEntryRef(contentId)
+  kind === 'prompt' ? promptEntryRef(contentId) : promptWorkflowEntryRef(contentId)
 
 /** Summary-compatible markdown fields required by the shared movement planner. */
 type MarkdownContentDomainProjection = {
@@ -465,7 +465,7 @@ type MarkdownContentDomainProjection = {
   status?: PromptContentStatus
 }
 
-/** Reads one prompt or ruleset projection from shared domain state. */
+/** Reads one prompt or workflow projection from shared domain state. */
 const getMarkdownContent = (
   state: DomainState,
   kind: PromptCollectionContentKind,
@@ -473,9 +473,9 @@ const getMarkdownContent = (
 ): MarkdownContentDomainProjection | undefined =>
   kind === 'prompt'
     ? state.get('prompt', contentId)
-    : state.get('promptRuleset', contentId)
+    : state.get('promptWorkflow', contentId)
 
-/** Finds the collection that owns one prompt or ruleset. */
+/** Finds the collection that owns one prompt or workflow. */
 const findMarkdownContentOwner = (
   state: DomainState,
   kind: PromptCollectionContentKind,
@@ -488,13 +488,13 @@ const findMarkdownContentOwner = (
         getMarkdownContentIds(collection, kind).includes(contentId)
     )
 
-/** Creates a prompt- or ruleset-specific shared deletion planner. */
+/** Creates a prompt- or workflow-specific shared deletion planner. */
 const createDeletePlanner = (
   kind: PromptCollectionContentKind
 ): DomainPlanner<DeleteMarkdownContentDomainCommand> => (state, command) => {
   /** Requested collection that should own the deleted content. */
   const promptCollection = state.get('promptCollection', command.promptCollectionId)
-  /** Requested prompt or ruleset projection. */
+  /** Requested prompt or workflow projection. */
   const content = getMarkdownContent(state, kind, command.contentId)
   /** Library expected to own the requested collection. */
   const library = state
@@ -508,7 +508,7 @@ const createDeletePlanner = (
   const targets: DomainTarget[] = [
     { entityType: 'promptCollection', id: command.promptCollectionId },
     {
-      entityType: kind === 'prompt' ? 'prompt' : 'promptRuleset',
+      entityType: kind === 'prompt' ? 'prompt' : 'promptWorkflow',
       id: command.contentId
     }
   ]
@@ -548,7 +548,7 @@ const createDeletePlanner = (
     ] : []),
     {
       type: 'delete',
-      entityType: kind === 'prompt' ? 'prompt' : 'promptRuleset',
+      entityType: kind === 'prompt' ? 'prompt' : 'promptWorkflow',
       id: command.contentId
     } as DomainChange
   ]
@@ -557,8 +557,8 @@ const createDeletePlanner = (
 /** Plans prompt deletion and optional editor UI-state cleanup. */
 export const planPromptDelete = createDeletePlanner('prompt')
 
-/** Plans ruleset deletion and optional editor UI-state cleanup. */
-export const planPromptRulesetDelete = createDeletePlanner('ruleset')
+/** Plans workflow deletion and optional editor UI-state cleanup. */
+export const planPromptWorkflowDelete = createDeletePlanner('workflow')
 
 /** Plans one complete editable prompt replacement. */
 export const planPromptUpdate: DomainPlanner<UpdatePromptDomainCommand> = (
@@ -595,52 +595,52 @@ export const planPromptUpdate: DomainPlanner<UpdatePromptDomainCommand> = (
           modifiedAt: command.modifiedAt,
           promptText: command.promptText
         })
-        if (command.rulesets === undefined) delete draft.rulesets
-        else draft.rulesets = command.rulesets
+        if (command.workflows === undefined) delete draft.workflows
+        else draft.workflows = command.workflows
       }
     }
   ]
 }
 
-/** Plans one complete editable ruleset replacement. */
-export const planPromptRulesetUpdate: DomainPlanner<UpdatePromptRulesetDomainCommand> = (
+/** Plans one complete editable workflow replacement. */
+export const planPromptWorkflowUpdate: DomainPlanner<UpdatePromptWorkflowDomainCommand> = (
   state,
   command
 ) => {
-  /** Ruleset selected by the update command. */
-  const ruleset = state.get('promptRuleset', command.contentId)
-  /** collection owning the ruleset and its filename-collision group. */
-  const owner = findMarkdownContentOwner(state, 'ruleset', command.contentId)
-  /** Stable ruleset target returned for missing-content conflicts. */
+  /** Workflow selected by the update command. */
+  const workflow = state.get('promptWorkflow', command.contentId)
+  /** collection owning the workflow and its filename-collision group. */
+  const owner = findMarkdownContentOwner(state, 'workflow', command.contentId)
+  /** Stable workflow target returned for missing-content conflicts. */
   const targets: DomainTarget[] = [
-    { entityType: 'promptRuleset', id: command.contentId }
+    { entityType: 'promptWorkflow', id: command.contentId }
   ]
-  if (!ruleset || !owner || !('rulesetText' in ruleset)) {
-    return createConflict('Ruleset update conflict', targets)
+  if (!workflow || !owner || !('workflowText' in workflow)) {
+    return createConflict('Workflow update conflict', targets)
   }
   /** Collision-free title fields resolved against authoritative sibling state. */
   const titleFields = resolvePromptTitleUpdateForPromptIds({
     promptIds: getPromptStatusFolderContentIds(
       owner,
-      getPromptStatusFolderDefinition(ruleset.status ?? PromptRulesetStatus.Active).id
+      getPromptStatusFolderDefinition(workflow.status ?? PromptWorkflowStatus.Active).id
     ),
-    lookupPrompt: (rulesetId) => state.get('promptRuleset', rulesetId),
+    lookupPrompt: (workflowId) => state.get('promptWorkflow', workflowId),
     promptId: command.contentId,
-    currentTitle: ruleset.title,
+    currentTitle: workflow.title,
     currentFallbackTitle: command.fallbackTitle,
     nextTitle: command.title,
-    defaultFallbackTitle: DEFAULT_PROMPT_RULESET_FALLBACK_TITLE
+    defaultFallbackTitle: DEFAULT_PROMPT_WORKFLOW_FALLBACK_TITLE
   })
   return [
     {
       type: 'update',
-      entityType: 'promptRuleset',
+      entityType: 'promptWorkflow',
       id: command.contentId,
       recipe: (draft) => {
         Object.assign(draft, {
           ...titleFields,
           modifiedAt: command.modifiedAt,
-          rulesetText: command.rulesetText
+          workflowText: command.workflowText
         })
       }
     }

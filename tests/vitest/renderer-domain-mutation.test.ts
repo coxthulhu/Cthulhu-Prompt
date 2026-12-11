@@ -7,8 +7,8 @@ import { createAttachedNote } from '@renderer/data/Mutations/NoteMutations'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { promptRulesetClientStateCollection } from '@renderer/data/Collections/PromptRulesetClientStateCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowClientStateCollection } from '@renderer/data/Collections/PromptWorkflowClientStateCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import {
   SYSTEM_SETTINGS_CLIENT_STATE_ID,
   systemSettingsClientStateCollection
@@ -20,23 +20,23 @@ import {
 } from '@renderer/data/IpcFramework/RendererDomainMutation'
 import { submitAllPacedUpdateTransactionsAndWait } from '@renderer/data/IpcFramework/RevisionCollections'
 import {
-  setPromptRulesets,
+  setPromptWorkflows,
   setPromptText,
   setPromptTitle
 } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import {
-  setPromptRulesetText,
-  setPromptRulesetTitle
-} from '@renderer/data/UiState/client-state/PromptRulesetClientStateMutations.svelte.ts'
+  setPromptWorkflowText,
+  setPromptWorkflowTitle
+} from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
 import { mutateSystemSettingsClientStateWithAutosave } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte.ts'
 import type { DomainPlanner } from '@shared/domain/DomainChanges'
 import type {
   UpdatePromptDomainCommand,
-  UpdatePromptRulesetDomainCommand
+  UpdatePromptWorkflowDomainCommand
 } from '@shared/domain/markdown-content/MarkdownContentDomainMutations'
 import { createPromptFull, PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
-import { createPromptRulesetFull } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { createPromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import {
   clearPromptEditorMeasuredHeight,
@@ -48,15 +48,15 @@ import {
 const CATEGORY_ID = 'renderer-domain-framework'
 /** Stable prompt ID used to verify authoritative editor cache reconciliation. */
 const PROMPT_ID = 'renderer-domain-prompt'
-/** Stable ruleset ID used by autosave and reconciliation framework tests. */
-const RULESET_ID = 'renderer-domain-ruleset'
+/** Stable workflow ID used by autosave and reconciliation framework tests. */
+const WORKFLOW_ID = 'renderer-domain-workflow'
 /** Prompt-collection ID establishing prompt ownership for shared update planning. */
 const PROMPT_COLLECTION_ID = 'renderer-domain-prompt-collection'
-/** Ruleset-collection ID establishing ruleset ownership for shared update planning. */
-const RULESET_COLLECTION_ID = 'renderer-domain-ruleset-collection'
+/** Workflow-collection ID establishing workflow ownership for shared update planning. */
+const WORKFLOW_COLLECTION_ID = 'renderer-domain-workflow-collection'
 /** Absent prompt-collection UI-state ID used to verify optional renderer deletion. */
 const OPTIONAL_UI_STATE_ID = 'renderer-domain-library:absent-category'
-/** Editor measurement reused for prompt and ruleset autosave assertions. */
+/** Editor measurement reused for prompt and workflow autosave assertions. */
 const EDITOR_MEASUREMENT = {
   measuredHeightPx: 100,
   widthPx: 500,
@@ -176,19 +176,19 @@ describe('renderer domain mutation framework', () => {
     if (promptClientStateCollection.has(PROMPT_ID)) {
       promptClientStateCollection.delete(PROMPT_ID)
     }
-    if (promptRulesetClientStateCollection.has(RULESET_ID)) {
-      promptRulesetClientStateCollection.delete(RULESET_ID)
+    if (promptWorkflowClientStateCollection.has(WORKFLOW_ID)) {
+      promptWorkflowClientStateCollection.delete(WORKFLOW_ID)
     }
     if (systemSettingsClientStateCollection.has(SYSTEM_SETTINGS_CLIENT_STATE_ID)) {
       systemSettingsClientStateCollection.delete(SYSTEM_SETTINGS_CLIENT_STATE_ID)
     }
     promptsCollection.utils.deleteAuthoritative(PROMPT_ID)
-    promptRulesetsCollection.utils.deleteAuthoritative(RULESET_ID)
+    promptWorkflowsCollection.utils.deleteAuthoritative(WORKFLOW_ID)
     promptCollectionsCollection.utils.deleteAuthoritative(PROMPT_COLLECTION_ID)
-    promptCollectionsCollection.utils.deleteAuthoritative(RULESET_COLLECTION_ID)
+    promptCollectionsCollection.utils.deleteAuthoritative(WORKFLOW_COLLECTION_ID)
     systemSettingsCollection.utils.deleteAuthoritative(SYSTEM_SETTINGS_ID)
     clearPromptEditorMeasuredHeight(PROMPT_ID)
-    clearPromptEditorMeasuredHeight(RULESET_ID)
+    clearPromptEditorMeasuredHeight(WORKFLOW_ID)
     categoryCollection.utils.upsertAuthoritative({
       id: CATEGORY_ID,
       revision: 1,
@@ -253,7 +253,7 @@ describe('renderer domain mutation framework', () => {
     const touchedAcceptSpy = vi.spyOn(promptClientStateCollection.utils, 'acceptMutations')
     /** Untouched client-state collection that must not be accepted speculatively. */
     const untouchedAcceptSpy = vi.spyOn(
-      promptRulesetClientStateCollection.utils,
+      promptWorkflowClientStateCollection.utils,
       'acceptMutations'
     )
     /** IPC invoke spy returning authoritative success. */
@@ -439,7 +439,7 @@ describe('renderer domain mutation framework', () => {
     expect(promptsCollection.get(PROMPT_ID)).toMatchObject({ promptText: 'Server text.' })
   })
 
-  it('merges prompt and ruleset editor fields into their latest paced commands', async () => {
+  it('merges prompt and workflow editor fields into their latest paced commands', async () => {
     promptsCollection.utils.upsertAuthoritative({
       id: PROMPT_ID,
       revision: 1,
@@ -453,16 +453,16 @@ describe('renderer domain mutation framework', () => {
         status: PromptStatus.Todo
       })
     })
-    promptRulesetsCollection.utils.upsertAuthoritative({
-      id: RULESET_ID,
+    promptWorkflowsCollection.utils.upsertAuthoritative({
+      id: WORKFLOW_ID,
       revision: 1,
-      data: createPromptRulesetFull({
-        id: RULESET_ID,
-        title: 'Original Ruleset',
+      data: createPromptWorkflowFull({
+        id: WORKFLOW_ID,
+        title: 'Original Workflow',
         fallbackTitle: '',
         createdAt: '2026-08-30T10:00:00Z',
         modifiedAt: '2026-08-30T11:00:00Z',
-        rulesetText: 'Original ruleset text.'
+        workflowText: 'Original workflow text.'
       })
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
@@ -484,28 +484,28 @@ describe('renderer domain mutation framework', () => {
       }
     })
     promptCollectionsCollection.utils.upsertAuthoritative({
-      id: RULESET_COLLECTION_ID,
+      id: WORKFLOW_COLLECTION_ID,
       revision: 1,
       data: {
-        id: RULESET_COLLECTION_ID,
-        kind: 'ruleset',
-        folderName: 'Rulesets',
-        displayName: 'Rulesets',
+        id: WORKFLOW_COLLECTION_ID,
+        kind: 'workflow',
+        folderName: 'Workflows',
+        displayName: 'Workflows',
         statusFolders: createPromptStatusFolderLayouts({ categoryOrders: { active: {
           categories: [
-            { categoryId: null, entries: [{ kind: 'ruleset', id: RULESET_ID }] }
+            { categoryId: null, entries: [{ kind: 'workflow', id: WORKFLOW_ID }] }
           ]
         } } }),
         settings: { collectionDescription: null }
       }
     })
     promptClientStateCollection.insert({ id: PROMPT_ID, isEdited: false })
-    promptRulesetClientStateCollection.insert({ id: RULESET_ID, isEdited: false })
+    promptWorkflowClientStateCollection.insert({ id: WORKFLOW_ID, isEdited: false })
     /** IPC implementation echoing each complete editor replacement as authoritative truth. */
     const invoke = vi.fn(
       async (
         channel: string,
-        request: { payload: { command: UpdatePromptDomainCommand | UpdatePromptRulesetDomainCommand } }
+        request: { payload: { command: UpdatePromptDomainCommand | UpdatePromptWorkflowDomainCommand } }
       ) => {
         if (channel === 'update-prompt') {
           /** Latest merged prompt command persisted by the paced transaction. */
@@ -525,7 +525,7 @@ describe('renderer domain mutation framework', () => {
                     createdAt: '2026-08-30T10:00:00Z',
                     modifiedAt: command.modifiedAt,
                     promptText: command.promptText,
-                    ...(command.rulesets !== undefined ? { rulesets: command.rulesets } : {}),
+                    ...(command.workflows !== undefined ? { workflows: command.workflows } : {}),
                     status: PromptStatus.Todo
                   }
                 }
@@ -533,23 +533,23 @@ describe('renderer domain mutation framework', () => {
             }
           }
         }
-        /** Latest merged ruleset command persisted by the paced transaction. */
-        const command = request.payload.command as UpdatePromptRulesetDomainCommand
+        /** Latest merged workflow command persisted by the paced transaction. */
+        const command = request.payload.command as UpdatePromptWorkflowDomainCommand
         return {
           success: true,
           payload: {
             snapshots: [
               {
-                entityType: 'promptRuleset',
-                id: RULESET_ID,
+                entityType: 'promptWorkflow',
+                id: WORKFLOW_ID,
                 revision: 2,
                 data: {
-                  id: RULESET_ID,
+                  id: WORKFLOW_ID,
                   title: command.title,
                   fallbackTitle: command.fallbackTitle,
                   createdAt: '2026-08-30T10:00:00Z',
                   modifiedAt: command.modifiedAt,
-                  rulesetText: command.rulesetText
+                  workflowText: command.workflowText
                 }
               }
             ]
@@ -564,9 +564,9 @@ describe('renderer domain mutation framework', () => {
 
     setPromptTitle(PROMPT_ID, 'Updated Prompt')
     setPromptText(PROMPT_ID, 'Updated prompt text.', EDITOR_MEASUREMENT)
-    setPromptRulesets(PROMPT_ID, [{ id: RULESET_ID }])
-    setPromptRulesetTitle(RULESET_ID, 'Updated Ruleset')
-    setPromptRulesetText(RULESET_ID, 'Updated ruleset text.', EDITOR_MEASUREMENT)
+    setPromptWorkflows(PROMPT_ID, [{ id: WORKFLOW_ID }])
+    setPromptWorkflowTitle(WORKFLOW_ID, 'Updated Workflow')
+    setPromptWorkflowText(WORKFLOW_ID, 'Updated workflow text.', EDITOR_MEASUREMENT)
     await submitAllPacedUpdateTransactionsAndWait()
 
     expect(invoke).toHaveBeenCalledTimes(2)
@@ -578,7 +578,7 @@ describe('renderer domain mutation framework', () => {
             contentId: PROMPT_ID,
             title: 'Updated Prompt',
             promptText: 'Updated prompt text.',
-            rulesets: [{ id: RULESET_ID }]
+            workflows: [{ id: WORKFLOW_ID }]
           }),
           expectations: [
             {
@@ -592,18 +592,18 @@ describe('renderer domain mutation framework', () => {
       })
     )
     expect(invoke).toHaveBeenCalledWith(
-      'update-prompt-ruleset',
+      'update-prompt-workflow',
       expect.objectContaining({
         payload: expect.objectContaining({
           command: expect.objectContaining({
-            contentId: RULESET_ID,
-            title: 'Updated Ruleset',
-            rulesetText: 'Updated ruleset text.'
+            contentId: WORKFLOW_ID,
+            title: 'Updated Workflow',
+            workflowText: 'Updated workflow text.'
           }),
           expectations: [
             {
-              entityType: 'promptRuleset',
-              id: RULESET_ID,
+              entityType: 'promptWorkflow',
+              id: WORKFLOW_ID,
               expected: 'revision',
               revision: 1
             }
@@ -612,52 +612,52 @@ describe('renderer domain mutation framework', () => {
       })
     )
     expect(promptClientStateCollection.get(PROMPT_ID)?.isEdited).toBe(true)
-    expect(promptRulesetClientStateCollection.get(RULESET_ID)?.isEdited).toBe(true)
+    expect(promptWorkflowClientStateCollection.get(WORKFLOW_ID)?.isEdited).toBe(true)
     expect(lookupPromptEditorMeasuredHeight(PROMPT_ID, 500, 1)).toBe(100)
-    expect(lookupPromptEditorMeasuredHeight(RULESET_ID, 500, 1)).toBe(100)
+    expect(lookupPromptEditorMeasuredHeight(WORKFLOW_ID, 500, 1)).toBe(100)
   })
 
-  it('clears cached editor measurements when authoritative ruleset text differs', async () => {
-    promptRulesetsCollection.utils.upsertAuthoritative({
-      id: RULESET_ID,
+  it('clears cached editor measurements when authoritative workflow text differs', async () => {
+    promptWorkflowsCollection.utils.upsertAuthoritative({
+      id: WORKFLOW_ID,
       revision: 1,
-      data: createPromptRulesetFull({
-        id: RULESET_ID,
-        title: 'Ruleset',
+      data: createPromptWorkflowFull({
+        id: WORKFLOW_ID,
+        title: 'Workflow',
         fallbackTitle: '',
         createdAt: '2026-08-30T10:00:00Z',
         modifiedAt: '2026-08-30T11:00:00Z',
-        rulesetText: 'Local text.'
+        workflowText: 'Local text.'
       })
     })
-    recordPromptEditorMeasuredHeight(RULESET_ID, EDITOR_MEASUREMENT, true)
-    /** Ruleset update planner used to route one authoritative text snapshot. */
-    const planRulesetText: DomainPlanner<{ rulesetText: string }> = (_state, command) => [
+    recordPromptEditorMeasuredHeight(WORKFLOW_ID, EDITOR_MEASUREMENT, true)
+    /** Workflow update planner used to route one authoritative text snapshot. */
+    const planWorkflowText: DomainPlanner<{ workflowText: string }> = (_state, command) => [
       {
         type: 'update',
-        entityType: 'promptRuleset',
-        id: RULESET_ID,
+        entityType: 'promptWorkflow',
+        id: WORKFLOW_ID,
         recipe: (draft) => {
-          Object.assign(draft, { rulesetText: command.rulesetText })
+          Object.assign(draft, { workflowText: command.workflowText })
         }
       }
     ]
-    /** IPC response whose authoritative ruleset text differs from the optimistic command. */
+    /** IPC response whose authoritative workflow text differs from the optimistic command. */
     const invoke = vi.fn().mockResolvedValue({
       success: true,
       payload: {
         snapshots: [
           {
-            entityType: 'promptRuleset',
-            id: RULESET_ID,
+            entityType: 'promptWorkflow',
+            id: WORKFLOW_ID,
             revision: 2,
             data: {
-              id: RULESET_ID,
-              title: 'Ruleset',
+              id: WORKFLOW_ID,
+              title: 'Workflow',
               fallbackTitle: '',
               createdAt: '2026-08-30T10:00:00Z',
               modifiedAt: '2026-08-30T12:00:00Z',
-              rulesetText: 'Server text.'
+              workflowText: 'Server text.'
             }
           }
         ]
@@ -669,14 +669,14 @@ describe('renderer domain mutation framework', () => {
     })
 
     await runImmediateRendererDomainMutation({
-      mutation: { command: { rulesetText: 'Optimistic text.' }, plan: planRulesetText },
-      ipc: { channel: 'test-renderer-ruleset-reconcile' },
+      mutation: { command: { workflowText: 'Optimistic text.' }, plan: planWorkflowText },
+      ipc: { channel: 'test-renderer-workflow-reconcile' },
       renderer: {}
     })
 
-    expect(lookupPromptEditorMeasuredHeight(RULESET_ID, 500, 1)).toBeNull()
-    expect(promptRulesetsCollection.get(RULESET_ID)).toMatchObject({
-      rulesetText: 'Server text.'
+    expect(lookupPromptEditorMeasuredHeight(WORKFLOW_ID, 500, 1)).toBeNull()
+    expect(promptWorkflowsCollection.get(WORKFLOW_ID)).toMatchObject({
+      workflowText: 'Server text.'
     })
   })
 

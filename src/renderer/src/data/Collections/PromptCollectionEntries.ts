@@ -32,7 +32,7 @@ export const getPromptCollectionActiveEntryIds = (promptCollection: PromptCollec
     getCollectionContentKind(promptCollection.kind),
     PromptStatusFolderId.Active
   ).flatMap((entryId) => {
-    if (promptCollection.kind === 'ruleset') return [entryId]
+    if (promptCollection.kind === 'workflow') return [entryId]
     /** Loaded prompt used to exclude registry-defined final statuses. */
     const prompt = promptsCollection.get(entryId)
     return prompt && isFinalPromptStatus(prompt.status) ? [] : [entryId]

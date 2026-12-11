@@ -159,24 +159,24 @@
   ]
   /** Option card samples give the cards different bullet counts, and one bullet long enough to wrap, so the cards
       show their equal heights and hanging bullet lines. */
-  const optionCardSelectorItems: OptionCardSelectorItem<'tasks' | 'rulesets'>[] = [
+  const optionCardSelectorItems: OptionCardSelectorItem<'tasks' | 'workflows'>[] = [
     {
       id: 'tasks',
       label: 'Task Prompts',
       bullets: [
         'One-time tasks for individual pieces of work',
         'Refined with the AI and checked off when they are complete',
-        'Guided by applied rulesets'
+        'Guided by applied workflows'
       ],
       icon: FileText,
       testId: 'test-screen-option-card-tasks'
     },
     {
-      id: 'rulesets',
-      label: 'Rulesets',
+      id: 'workflows',
+      label: 'Workflows',
       bullets: ['Reusable instructions that wrap a task', 'Describe how the AI should work and respond'],
       icon: Layers,
-      testId: 'test-screen-option-card-rulesets'
+      testId: 'test-screen-option-card-workflows'
     }
   ]
   const iconButtonMoreOptionsItems: DropdownPopupMoreOptionsItem[] = [
@@ -232,7 +232,7 @@
   let popupAnchor = $state<HTMLElement>()
   let selectedDetailedDropdownItem = $state(detailedDropdownItems[0]!)
   /** Interactive option card selection in the Selectors gallery. */
-  let selectedOptionCardId = $state<'tasks' | 'rulesets'>('tasks')
+  let selectedOptionCardId = $state<'tasks' | 'workflows'>('tasks')
   let testLoadingOverlayActive = $state(false)
   // Gallery controls update the shared progress bar's value and percentage together.
   let progressBarValue = $state(64)
@@ -517,7 +517,7 @@
               <div class="flex flex-wrap items-center gap-6 p-4">
                 <CountDisplay icon={FileText} count={24} label="Prompts" />
                 <CountDisplay icon={Folders} count={3} label="Collections" />
-                <CountDisplay count={0} label="Rulesets" />
+                <CountDisplay count={0} label="Workflows" />
               </div>
               <DisplayRow
                 icon={FileText}
@@ -670,7 +670,7 @@
                     variant="tile"
                     icon={Layers}
                     text="Code Review"
-                    detailParts={['6 Rulesets', 'Yesterday']}
+                    detailParts={['6 Workflows', 'Yesterday']}
                     openInTab
                     chevron="navigate-on-hover"
                     testId="test-screen-open-tile-selector"

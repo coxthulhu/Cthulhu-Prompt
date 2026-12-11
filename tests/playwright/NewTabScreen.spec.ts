@@ -2,7 +2,7 @@ import type { ElectronApplication, Locator, Page } from 'playwright'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import {
   createLibraryWithCollections,
-  createLibraryWithRulesetCollections
+  createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
@@ -16,7 +16,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 const libraryPath = '/libraries/new-tab'
 /** Identity owning the seeded project and collection orders. */
 const libraryId = createDeterministicId(libraryPath)
-/** Default project holding two task collections and a ruleset collection. */
+/** Default project holding two task collections and a workflow collection. */
 const defaultProjectId = createDeterministicId(`${libraryPath}:DefaultProject`)
 /** Second project holding one collection of each kind. */
 const harborProjectId = 'harbor'
@@ -27,7 +27,7 @@ const moveToProject = (files: Record<string, string | null>, folderName: string)
     .filter(([file]) => file.startsWith(`${libraryPath}/DefaultProject/`))
     .map(([file, bytes]) => [file.replace('/DefaultProject/', `/${folderName}/`), bytes]))
 
-/** Both projects' collections, with prompt and ruleset counts that tell the tiles apart. */
+/** Both projects' collections, with prompt and workflow counts that tell the tiles apart. */
 const libraryFiles = {
   ...createLibraryWithCollections(libraryPath, [
     {
@@ -42,19 +42,19 @@ const libraryFiles = {
       prompts: [{ id: 'feature-1', title: 'Search Bar', promptText: 'Add a search bar.' }]
     }
   ]),
-  ...createLibraryWithRulesetCollections(libraryPath, [{
+  ...createLibraryWithWorkflowCollections(libraryPath, [{
     folderName: 'CodeReview', displayName: 'Code Review', collectionId: 'code-review',
-    rulesets: [{ id: 'review-1', title: 'Review', rulesetText: 'Review [[PROMPT_TEXT]]' }]
+    workflows: [{ id: 'review-1', title: 'Review', workflowText: 'Review [[PROMPT_TEXT]]' }]
   }]),
   ...moveToProject(createLibraryWithCollections(libraryPath, [{
     folderName: 'EndpointTests', displayName: 'Endpoint Tests', promptCollectionId: 'endpoint-tests',
     prompts: [{ id: 'endpoint-1', title: 'Auth Endpoint', promptText: 'Test the auth endpoint.' }]
   }]), 'HarborApi'),
-  ...moveToProject(createLibraryWithRulesetCollections(libraryPath, [{
+  ...moveToProject(createLibraryWithWorkflowCollections(libraryPath, [{
     folderName: 'ReleaseNotes', displayName: 'Release Notes', collectionId: 'release-notes',
-    rulesets: [
-      { id: 'notes-1', title: 'Notes', rulesetText: 'Notes [[PROMPT_TEXT]]' },
-      { id: 'notes-2', title: 'Summary', rulesetText: 'Summary [[PROMPT_TEXT]]' }
+    workflows: [
+      { id: 'notes-1', title: 'Notes', workflowText: 'Notes [[PROMPT_TEXT]]' },
+      { id: 'notes-2', title: 'Summary', workflowText: 'Summary [[PROMPT_TEXT]]' }
     ]
   }]), 'HarborApi'),
   [`${libraryPath}/HarborApi/ProjectInfo.json`]: JSON.stringify({ id: harborProjectId, name: 'Harbor API' })
@@ -65,9 +65,9 @@ const tileText = {
   routines: /My Routines\s*0 Routines/,
   bugTriage: /Bug Triage\s*2 Tasks/,
   featureWork: /Feature Work\s*1 Task(?!s)/,
-  codeReview: /Code Review\s*1 Ruleset(?!s)/,
+  codeReview: /Code Review\s*1 Workflow(?!s)/,
   endpointTests: /Endpoint Tests\s*1 Task(?!s)/,
-  releaseNotes: /Release Notes\s*2 Rulesets/
+  releaseNotes: /Release Notes\s*2 Workflows/
 }
 
 /** Project sections in display order. */
@@ -370,7 +370,7 @@ describe('New Tab Screen', () => {
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveAttribute('aria-selected', 'true')
     await expectSectionNames(mainWindow, ['Harbor API', 'Default Project', 'Lantern Mobile'])
     await expect(getSections(mainWindow).nth(2).locator('[data-testid^="new-tab-collection-"]'))
-      .toHaveText([/My Tasks\s*0 Tasks/, tileText.routines, /My Rulesets\s*0 Rulesets/])
+      .toHaveText([/My Tasks\s*0 Tasks/, tileText.routines, /My Workflows\s*0 Workflows/])
 
     // Edit Project opens Manage Projects to that project, and a rename shows on the New Tab screen.
     await mainWindow.getByTestId(`new-tab-edit-project-${harborProjectId}`).click()
@@ -383,13 +383,13 @@ describe('New Tab Screen', () => {
     await expect(mainWindow.getByTestId(`new-tab-project-title-${harborProjectId}`)).toHaveText('Harbor Web')
   })
 
-  test('creates task, ruleset, and routine collections in a project from its New Collection dialog type picker', async ({ electronApp, testSetup }) => {
+  test('creates task, workflow, and routine collections in a project from its New Collection dialog type picker', async ({ electronApp, testSetup }) => {
     const mainWindow = await openNewTab(electronApp, testSetup)
     /** Creation dialog opened by each project's New Collection button. */
     const dialog = mainWindow.getByRole('dialog', { name: 'Create Collection' })
     const taskOption = dialog.getByTestId('create-prompt-collection-type-prompt')
     const routineOption = dialog.getByTestId('create-prompt-collection-type-routine')
-    const rulesetOption = dialog.getByTestId('create-prompt-collection-type-ruleset')
+    const workflowOption = dialog.getByTestId('create-prompt-collection-type-workflow')
     const nameInput = dialog.getByTestId('create-prompt-collection-name-input')
     const createButton = dialog.getByTestId('create-prompt-collection-button')
     const nameError = dialog.getByTestId('create-prompt-collection-name-error')
@@ -397,26 +397,26 @@ describe('New Tab Screen', () => {
     // The focused name field sits above three equal-width cards. Task is selected by default.
     await mainWindow.getByTestId(`new-tab-new-collection-${harborProjectId}`).click()
     await expect(dialog.getByTestId('create-prompt-collection-type-selector').getByRole('button')).toHaveText([
-      /Task Prompts\s*Describes one piece of work.*Apply a ruleset to guide the work/,
+      /Task Prompts\s*Describes one piece of work.*Apply a workflow to guide the work/,
       /Routine Prompts\s*Save work you do repeatedly/,
-      /Rulesets\s*Wraps a task when applied to it.*Sets response rules, like "be concise"/
+      /Workflows\s*Wraps a task when applied to it.*Sets response rules, like "be concise"/
     ])
     const typeFieldBox = (await dialog.getByTestId('create-prompt-collection-type-field').boundingBox())!
     const nameFieldBox = (await dialog.getByTestId('prompt-collection-name-field').boundingBox())!
     expect(nameFieldBox.y + nameFieldBox.height).toBeLessThanOrEqual(typeFieldBox.y)
     const taskBox = (await taskOption.boundingBox())!
     const routineBox = (await routineOption.boundingBox())!
-    const rulesetBox = (await rulesetOption.boundingBox())!
+    const workflowBox = (await workflowOption.boundingBox())!
     expect(Math.abs(taskBox.x - typeFieldBox.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(routineBox.x - (taskBox.x + taskBox.width + 12))).toBeLessThanOrEqual(1)
-    expect(Math.abs(rulesetBox.x - (routineBox.x + routineBox.width + 12))).toBeLessThanOrEqual(1)
-    expect(Math.abs(routineBox.width - rulesetBox.width)).toBeLessThanOrEqual(1)
-    expect(Math.abs(rulesetBox.x + rulesetBox.width - (typeFieldBox.x + typeFieldBox.width))).toBeLessThanOrEqual(1)
-    expect(Math.abs(rulesetBox.width - taskBox.width)).toBeLessThanOrEqual(1)
-    expect(Math.abs(rulesetBox.y - taskBox.y)).toBeLessThanOrEqual(1)
-    expect(Math.abs(rulesetBox.height - taskBox.height)).toBeLessThanOrEqual(1)
+    expect(Math.abs(workflowBox.x - (routineBox.x + routineBox.width + 12))).toBeLessThanOrEqual(1)
+    expect(Math.abs(routineBox.width - workflowBox.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(workflowBox.x + workflowBox.width - (typeFieldBox.x + typeFieldBox.width))).toBeLessThanOrEqual(1)
+    expect(Math.abs(workflowBox.width - taskBox.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(workflowBox.y - taskBox.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(workflowBox.height - taskBox.height)).toBeLessThanOrEqual(1)
     await expect(taskOption).toHaveAttribute('aria-pressed', 'true')
-    await expect(rulesetOption).toHaveAttribute('aria-pressed', 'false')
+    await expect(workflowOption).toHaveAttribute('aria-pressed', 'false')
     await expect(taskOption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await expect(taskOption).toHaveCSS('border-top-color',
       await resolvePaletteColor(mainWindow.locator('body'), '--ui-accent-normal-border'))
@@ -424,9 +424,9 @@ describe('New Tab Screen', () => {
       await resolvePaletteColor(mainWindow.locator('body'), '--ui-accent-action-fill'))
     await expect(nameInput).toBeFocused()
 
-    // The existing ruleset reserves its name for both types, including case and whitespace variants.
-    await rulesetOption.click()
-    await expect(rulesetOption).toHaveAttribute('aria-pressed', 'true')
+    // The existing workflow reserves its name for both types, including case and whitespace variants.
+    await workflowOption.click()
+    await expect(workflowOption).toHaveAttribute('aria-pressed', 'true')
     await expect(taskOption).toHaveAttribute('aria-pressed', 'false')
     await nameInput.fill('releaseNOTES')
     await expect(nameError).toHaveText('A collection with this name already exists')
@@ -434,7 +434,7 @@ describe('New Tab Screen', () => {
     await taskOption.click()
     await expect(nameError).toHaveText('A collection with this name already exists')
     await expect(createButton).toBeDisabled()
-    await rulesetOption.click()
+    await workflowOption.click()
     await nameInput.fill('Endpoint Tests')
     await expect(nameError).toHaveText('A collection with this name already exists')
     await expect(createButton).toBeDisabled()
@@ -475,14 +475,14 @@ describe('New Tab Screen', () => {
 
   test('keeps existing same-name collections and allows renaming one to a name used in another project', async ({ electronApp, testSetup }) => {
     /** The default project already has a task collection named Bug Triage. */
-    const mainWindow = await openNewTab(electronApp, testSetup, createLibraryWithRulesetCollections(libraryPath, [{
-      folderName: 'BugTriage', displayName: 'Bug Triage', collectionId: 'bug-triage-rulesets'
+    const mainWindow = await openNewTab(electronApp, testSetup, createLibraryWithWorkflowCollections(libraryPath, [{
+      folderName: 'BugTriage', displayName: 'Bug Triage', collectionId: 'bug-triage-workflows'
     }]))
     await expect(mainWindow.getByTestId('new-tab-collection-bug-triage')).toContainText('Bug Triage')
-    await mainWindow.getByTestId('new-tab-collection-bug-triage-rulesets').click()
+    await mainWindow.getByTestId('new-tab-collection-bug-triage-workflows').click()
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Bug Triage')
     await mainWindow.getByTestId('prompt-collection-title-edit').click()
-    /** Rename dialog for the ruleset half of the existing pair. */
+    /** Rename dialog for the workflow half of the existing pair. */
     const dialog = mainWindow.getByRole('dialog', { name: 'Rename Collection' })
     /** Project-wide validation runs as the collection name is edited. */
     const nameInput = dialog.getByTestId('rename-prompt-collection-name-input')
@@ -497,7 +497,7 @@ describe('New Tab Screen', () => {
     await renameButton.click()
     await expect(dialog).toHaveCount(0)
     await mainWindow.getByTestId('new-tab-button').click()
-    await expect(mainWindow.getByTestId('new-tab-collection-bug-triage-rulesets')).toContainText('Release Notes')
+    await expect(mainWindow.getByTestId('new-tab-collection-bug-triage-workflows')).toContainText('Release Notes')
     await expect(mainWindow.getByTestId('new-tab-collection-bug-triage')).toContainText('Bug Triage')
     await expect(mainWindow.getByTestId('new-tab-collection-release-notes')).toContainText('Release Notes')
   })

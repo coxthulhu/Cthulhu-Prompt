@@ -1,53 +1,53 @@
 <script lang="ts">
   import { Copy } from '@lucide/svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
-  import { setPromptRulesets } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
+  import { setPromptWorkflows } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
   import {
     isPromptStatus,
     PROMPT_STATUS_BEHAVIORS,
     PromptStatus,
     type PromptContentStatus,
-    type PromptRulesetReference
+    type PromptWorkflowReference
   } from '@shared/domain/prompt/Prompt'
-  import PromptRulesetSelectionDialog, { type RulesetDialogMode } from './PromptRulesetSelectionDialog.svelte'
-  import { applyPromptRulesets } from './promptRulesetEngine'
+  import PromptWorkflowSelectionDialog, { type WorkflowDialogMode } from './PromptWorkflowSelectionDialog.svelte'
+  import { applyPromptWorkflows } from './promptWorkflowEngine'
   import type { MarkdownContentDraftRecord } from './markdownContentDraftRecord'
 
-  /** Ruleset selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
+  /** Workflow selection, copy confirmation, and copy-driven status changes shared by prompt editor screens. */
   let {
     libraryId,
     contentKind,
     promptDraftById,
-    promptRulesetTextById,
+    promptWorkflowTextById,
     getStatus,
     onSetPromptStatus
   }: {
     libraryId: string | null
-    /** Rulesets are copied verbatim and never select rulesets of their own. */
+    /** Workflows are copied verbatim and never select workflows of their own. */
     contentKind: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
     /** Editor view models for every prompt that can open these dialogs. */
     promptDraftById: Record<string, MarkdownContentDraftRecord>
-    /** Full ruleset text applied to copied prompts. */
-    promptRulesetTextById: Record<string, string>
-    /** Current workflow status of one prompt. */
+    /** Full workflow text applied to copied prompts. */
+    promptWorkflowTextById: Record<string, string>
+    /** Current status of one prompt. */
     getStatus: (promptId: string) => PromptContentStatus
     /** Applies the status change that follows a successful copy. */
     onSetPromptStatus: (promptId: string, status: PromptContentStatus) => void
   } = $props()
 
-  let isRulesetSelectionDialogOpen = $state(false)
-  /** Prompt whose rulesets the open selection dialog edits. */
-  let rulesetSelectionPromptId = $state<string | null>(null)
-  let rulesetSelectionMode = $state<RulesetDialogMode>('set-ruleset')
-  /** Settles the open dialog's pending copy so Copy with Ruleset can show its copied state. */
-  let resolveRulesetCopy: ((copied: boolean) => void) | null = null
+  let isWorkflowSelectionDialogOpen = $state(false)
+  /** Prompt whose workflows the open selection dialog edits. */
+  let workflowSelectionPromptId = $state<string | null>(null)
+  let workflowSelectionMode = $state<WorkflowDialogMode>('set-workflow')
+  /** Settles the open dialog's pending copy so Copy with Workflow can show its copied state. */
+  let resolveWorkflowCopy: ((copied: boolean) => void) | null = null
   /** Suspends either copy action until the user accepts its status change. */
   let pendingCopyConfirmation = $state<{
     status: PromptContentStatus
     resolve: (confirmed: boolean) => void
   } | null>(null)
 
-  /** Confirms copying only when it moves a prompt out of an inactive workflow. */
+  /** Confirms copying only when it moves a prompt out of an inactive status. */
   export const confirmPromptCopy = (promptId: string): Promise<boolean> => {
     /** Current status supplies both the confirmation condition and its explanation. */
     const status = getStatus(promptId)
@@ -65,64 +65,64 @@
     pendingCopyConfirmation = null
   }
 
-  /** Returns the full text of each selected ruleset that is still available. */
-  export const getCopyRulesetTexts = (
-    selectedRulesets: PromptRulesetReference[] | null | undefined
+  /** Returns the full text of each selected workflow that is still available. */
+  export const getCopyWorkflowTexts = (
+    selectedWorkflows: PromptWorkflowReference[] | null | undefined
   ): string[] => {
-    if (contentKind === 'ruleset') return []
-    return (selectedRulesets ?? []).flatMap((ruleset) => {
-      const selectedRulesetText = promptRulesetTextById[ruleset.id]
-      return selectedRulesetText === undefined ? [] : [selectedRulesetText]
+    if (contentKind === 'workflow') return []
+    return (selectedWorkflows ?? []).flatMap((workflow) => {
+      const selectedWorkflowText = promptWorkflowTextById[workflow.id]
+      return selectedWorkflowText === undefined ? [] : [selectedWorkflowText]
     })
   }
 
-  /** Opens Set Ruleset or Copy with Ruleset for one prompt; resolves whether the dialog copied it. */
-  export const openRulesetSelection = (promptId: string, mode: RulesetDialogMode): Promise<boolean> => {
-    rulesetSelectionPromptId = promptId
-    rulesetSelectionMode = mode
-    isRulesetSelectionDialogOpen = true
+  /** Opens Set Workflow or Copy with Workflow for one prompt; resolves whether the dialog copied it. */
+  export const openWorkflowSelection = (promptId: string, mode: WorkflowDialogMode): Promise<boolean> => {
+    workflowSelectionPromptId = promptId
+    workflowSelectionMode = mode
+    isWorkflowSelectionDialogOpen = true
     return new Promise((resolve) => {
-      resolveRulesetCopy = resolve
+      resolveWorkflowCopy = resolve
     })
   }
 
   // Side effect: a dialog that closes without starting a copy settles its pending copy as not copied.
   $effect(() => {
-    if (isRulesetSelectionDialogOpen) return
-    resolveRulesetCopy?.(false)
-    resolveRulesetCopy = null
+    if (isWorkflowSelectionDialogOpen) return
+    resolveWorkflowCopy?.(false)
+    resolveWorkflowCopy = null
   })
 
-  /** Copy without Ruleset records No ruleset, which turns the button into the standard Copy. */
+  /** Copy without Workflow records No workflow, which turns the button into the standard Copy. */
   export const handlePromptCopySuccess = (promptId: string): void => {
-    if (promptDraftById[promptId]!.rulesets === undefined) {
-      setPromptRulesets(promptId, null)
+    if (promptDraftById[promptId]!.workflows === undefined) {
+      setPromptWorkflows(promptId, null)
     }
   }
 
-  const handleRulesetSelect = (rulesets: PromptRulesetReference[] | null): void => {
-    if (!rulesetSelectionPromptId) return
-    setPromptRulesets(rulesetSelectionPromptId, rulesets)
+  const handleWorkflowSelect = (workflows: PromptWorkflowReference[] | null): void => {
+    if (!workflowSelectionPromptId) return
+    setPromptWorkflows(workflowSelectionPromptId, workflows)
   }
 
-  const handleRulesetSelectAndCopy = async (
-    rulesets: PromptRulesetReference[] | null
+  const handleWorkflowSelectAndCopy = async (
+    workflows: PromptWorkflowReference[] | null
   ): Promise<void> => {
-    if (!rulesetSelectionPromptId) return
+    if (!workflowSelectionPromptId) return
     /** Retains the selected prompt while confirmation is open. */
-    const promptId = rulesetSelectionPromptId
+    const promptId = workflowSelectionPromptId
     /** Claimed before the dialog closes, so closing does not settle this copy as not copied. */
-    const resolveCopied = resolveRulesetCopy
-    resolveRulesetCopy = null
+    const resolveCopied = resolveWorkflowCopy
+    resolveWorkflowCopy = null
     if (!(await confirmPromptCopy(promptId))) {
       resolveCopied?.(false)
       return
     }
     const promptDraft = promptDraftById[promptId]!
     await window.navigator.clipboard.writeText(
-      applyPromptRulesets(promptDraft.text, getCopyRulesetTexts(rulesets))
+      applyPromptWorkflows(promptDraft.text, getCopyWorkflowTexts(workflows))
     )
-    setPromptRulesets(promptId, rulesets)
+    setPromptWorkflows(promptId, workflows)
     /** Both copy actions share the same successful-copy status transition. */
     const status = getStatus(promptId)
     const nextStatus = contentKind === 'prompt' && isPromptStatus(status) ? PROMPT_STATUS_BEHAVIORS[status].copyStatus : undefined
@@ -131,19 +131,19 @@
   }
 </script>
 
-<PromptRulesetSelectionDialog
-  bind:open={isRulesetSelectionDialogOpen}
+<PromptWorkflowSelectionDialog
+  bind:open={isWorkflowSelectionDialogOpen}
   itemLabel={contentKind === 'routine' ? 'routine' : 'task'}
   {libraryId}
-  mode={rulesetSelectionMode}
-  selectedRulesets={rulesetSelectionPromptId
-    ? promptDraftById[rulesetSelectionPromptId]?.rulesets
+  mode={workflowSelectionMode}
+  selectedWorkflows={workflowSelectionPromptId
+    ? promptDraftById[workflowSelectionPromptId]?.workflows
     : undefined}
-  onselect={handleRulesetSelect}
-  onselectandcopy={handleRulesetSelectAndCopy}
+  onselect={handleWorkflowSelect}
+  onselectandcopy={handleWorkflowSelectAndCopy}
 />
 
-<!-- Informational confirmation is shared by Copy and both ruleset dialogs' copy actions. -->
+<!-- Informational confirmation is shared by Copy and both workflow dialogs' copy actions. -->
 <ConfirmationDialog
   open={pendingCopyConfirmation !== null}
   variant="informational"

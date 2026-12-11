@@ -27,7 +27,7 @@ export const setAttachedNoteVisible = async (libraryId: string, noteId: string, 
 
 /** Creates and reveals one empty attachment in a single optimistic transaction. */
 export const createAttachedNote = async (
-  ownerKind: 'prompt' | 'ruleset',
+  ownerKind: 'prompt' | 'workflow',
   ownerId: string,
   noteId = compactGuid(crypto.randomUUID())
 ): Promise<string> => {

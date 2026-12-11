@@ -8,7 +8,7 @@ export const createLibrarySeedDataset = (): DomainDataset => createScratchDatase
   promptCollection: contentPersistence('promptCollection', 'starter'),
   category: contentPersistence('category', 'starter'),
   prompt: contentPersistence('prompt', 'starter'),
-  promptRuleset: contentPersistence('promptRuleset', 'starter'),
+  promptWorkflow: contentPersistence('promptWorkflow', 'starter'),
   note: contentPersistence('note', 'starter')
 })
 

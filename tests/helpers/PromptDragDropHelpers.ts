@@ -23,8 +23,8 @@ export type TargetHorizontalAlign = 'left' | 'center' | 'right'
 export const promptHandleSelector = (promptId: string): string =>
   `${promptEditorSelector(promptId)} [data-testid="prompt-drag-handle"]`
 
-/** Selects a prompt boundary within one exact workflow tree. */
-export const promptTreePromptDropIndicatorSelector = (promptId: string, group: 'active' | 'completed' | 'archived' | 'backlog' | 'ruleset' = 'active'): string =>
+/** Selects a prompt boundary within one exact status-folder tree. */
+export const promptTreePromptDropIndicatorSelector = (promptId: string, group: 'active' | 'completed' | 'archived' | 'backlog' | 'workflow' = 'active'): string =>
   `[data-testid="prompt-tree-${group}-drop-indicator-prompt-${promptId}"]`
 
 export const dragGhostSelector = '[data-testid="drag-ghost"]'
@@ -144,7 +144,7 @@ export const beginPromptHandleDrag = async (page: Page, promptId: string): Promi
 }
 
 /** Starts a drag from the prompt's current group-specific row. */
-export const beginPromptTreeRowDrag = async (page: Page, promptId: string, group: 'active' | 'completed' | 'archived' | 'backlog' | 'ruleset' = 'active'): Promise<void> => {
+export const beginPromptTreeRowDrag = async (page: Page, promptId: string, group: 'active' | 'completed' | 'archived' | 'backlog' | 'workflow' = 'active'): Promise<void> => {
   await beginDragFromLocator(
     page,
     page.locator(promptTreePromptSelector(promptId, group)),
@@ -170,8 +170,8 @@ export const beginCategoryHandleDrag = async (
 export const beginPromptTreeCategoryRowDrag = async (
   page: Page,
   categoryName: string,
-  // Category reordering belongs to the selected workflow.
-  group: 'active' | 'backlog' | 'ruleset' = 'active'
+  // Category reordering belongs to the selected status folder.
+  group: 'active' | 'backlog' | 'workflow' = 'active'
 ): Promise<void> => {
   await beginDragFromLocator(
     page,

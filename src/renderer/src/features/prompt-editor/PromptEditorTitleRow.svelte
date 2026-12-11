@@ -24,20 +24,20 @@
     onDelete?: () => void
     /** Archives a prompt through the shared final-status mutation. */
     onArchive?: () => void
-    /** Restores an archived ruleset to the top of Active. */
+    /** Restores an archived workflow to the top of Active. */
     onRestore?: () => void
-    onRulesetSelect?: () => void
-    onCopyWithRuleset?: () => Promise<boolean>
+    onWorkflowSelect?: () => void
+    onCopyWithWorkflow?: () => Promise<boolean>
     onCopySuccess?: () => void | Promise<void>
-    /** Confirms prompt workflow changes before copying. */
+    /** Confirms prompt status changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
     onStatusChange?: (status: import('@shared/domain/prompt/Prompt').PromptStatus) => void
     onSelectionChange?: (selection: PromptCollectionFindSelection) => void
     /** Moves focus to the body, placing its caret at the start for ArrowDown. */
     onTitleEditorFocus?: (atStart: boolean) => void | Promise<void>
     inputRef?: HTMLInputElement | null
-    metadataRulesetLabel?: string | null
-    metadataRulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
+    metadataWorkflowLabel?: string | null
+    metadataWorkflowState?: 'not-selected' | 'no-workflow' | 'selected'
     tokenCount: number
     icon?: LucideIcon
     copyLabel?: string
@@ -90,16 +90,16 @@
     onDelete,
     onArchive,
     onRestore,
-    onRulesetSelect,
-    onCopyWithRuleset,
+    onWorkflowSelect,
+    onCopyWithWorkflow,
     onCopySuccess,
     onBeforeCopy,
     onStatusChange,
     onSelectionChange,
     onTitleEditorFocus,
     inputRef = $bindable(null),
-    metadataRulesetLabel = 'Ruleset',
-    metadataRulesetState = 'not-selected',
+    metadataWorkflowLabel = 'Workflow',
+    metadataWorkflowState = 'not-selected',
     tokenCount,
     icon = FileText,
     copyLabel,
@@ -262,7 +262,7 @@
 
   const handleCopySuccess = async () => {
     await onCopySuccess?.()
-    /** Optional workflow transition configured for successful copying. */
+    /** Optional status transition configured for successful copying. */
     const nextStatus = isPromptStatus(status) ? PROMPT_STATUS_BEHAVIORS[status].copyStatus : undefined
     if (nextStatus) await onStatusChange?.(nextStatus)
   }
@@ -404,17 +404,17 @@
             <span data-testid="prompt-modified-time" title={modifiedFullLabel}>{modifiedUpdatedLabel}</span>
           {/if}
         {:else}
-        {#if metadataRulesetLabel}
+        {#if metadataWorkflowLabel}
           <span
-            class="prompt-editor-metadata-ruleset"
-            data-ruleset-state={metadataRulesetState}
-            title={metadataRulesetLabel}
+            class="prompt-editor-metadata-workflow"
+            data-workflow-state={metadataWorkflowState}
+            title={metadataWorkflowLabel}
           >
-            <Layers class="prompt-editor-metadata-ruleset-icon h-3 w-3 shrink-0" />
-            {metadataRulesetLabel}
+            <Layers class="prompt-editor-metadata-workflow-icon h-3 w-3 shrink-0" />
+            {metadataWorkflowLabel}
           </span>
         {/if}
-        {#if metadataRulesetLabel && modifiedAt}
+        {#if metadataWorkflowLabel && modifiedAt}
           <SeparatorDot />
         {/if}
         {#if modifiedAt}
@@ -422,7 +422,7 @@
             {modifiedUpdatedLabel}
           </span>
         {/if}
-        {#if metadataRulesetLabel || modifiedAt}
+        {#if metadataWorkflowLabel || modifiedAt}
           <SeparatorDot />
         {/if}
         <span data-testid="prompt-token-count">{tokenCountLabel}</span>
@@ -444,9 +444,9 @@
         <PromptEditorButtonBar
           {draftText}
           {copyText}
-          {onRulesetSelect}
-          {onCopyWithRuleset}
-          rulesetSelectionState={metadataRulesetState}
+          {onWorkflowSelect}
+          {onCopyWithWorkflow}
+          workflowSelectionState={metadataWorkflowState}
           {copyLabel}
           {copyTitle}
           onCopySuccess={handleCopySuccess}
@@ -472,7 +472,7 @@
             icon={Undo2}
             label="Restore to Active"
             title="Restore to Active"
-            testId="ruleset-restore-button"
+            testId="workflow-restore-button"
             onclick={onRestore}
           />
         {/if}
@@ -648,21 +648,21 @@
     color: var(--ui-normal-text);
   }
 
-  .prompt-editor-metadata-ruleset {
+  .prompt-editor-metadata-workflow {
     align-items: center;
     display: inline-flex;
     gap: 4px;
   }
 
-  .prompt-editor-metadata-ruleset[data-ruleset-state='not-selected'] {
+  .prompt-editor-metadata-workflow[data-workflow-state='not-selected'] {
     color: var(--ui-secondary-text);
   }
 
-  .prompt-editor-metadata-ruleset[data-ruleset-state='no-ruleset'] {
+  .prompt-editor-metadata-workflow[data-workflow-state='no-workflow'] {
     color: var(--ui-muted-text);
   }
 
-  .prompt-editor-metadata-ruleset[data-ruleset-state='selected'] {
+  .prompt-editor-metadata-workflow[data-workflow-state='selected'] {
     color: var(--ui-normal-text);
   }
 

@@ -4,14 +4,14 @@ import { findCollection, findRecord, readOrder, readRecord, rows } from '../help
 import { promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { beginPromptTreeRowDrag, finishActiveDrag, moveActiveDragToTarget } from '../helpers/PromptDragDropHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 
 /** Real editor and SQLite coverage for repeatable prompts. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Routine collections', () => {
-  test('copies active and archived routines with rulesets and restores them after fullscreen archiving', async ({ testSetup, electronApp }) => {
-    /** First launch supplies the bundled routine and the starter ruleset collection. */
+  test('copies active and archived routines with workflows and restores them after fullscreen archiving', async ({ testSetup, electronApp }) => {
+    /** First launch supplies the bundled routine and the starter workflow collection. */
     const { mainWindow } = await testSetup.setupAndStart({ firstLaunch: true })
     await mainWindow.getByRole('button', { name: 'Open My Tasks' }).click()
     await mainWindow.getByRole('tab', { name: 'My Routines' }).click()
@@ -24,7 +24,7 @@ describe('Routine collections', () => {
     await expect(editor.getByTestId('prompt-status-pill')).toHaveCount(0)
     await expect(mainWindow.getByTestId('prompt-collection-backlog-filter')).toHaveCount(0)
     await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toHaveCount(0)
-    await expect(editor.locator('.prompt-editor-metadata-ruleset')).toHaveText('No ruleset')
+    await expect(editor.locator('.prompt-editor-metadata-workflow')).toHaveText('No workflow')
     for (let copy = 0; copy < 2; copy++) {
       await mainWindow.evaluate(() => navigator.clipboard.writeText(''))
       await editor.getByRole('button', { name: 'Copy Routine', exact: true }).click()
@@ -41,17 +41,17 @@ describe('Routine collections', () => {
     await expect(screen).toHaveCount(0)
     await mainWindow.getByTestId('prompt-collection-archived-filter').click()
     await expect(editor.getByTestId('prompt-title-status-indicator')).toHaveAttribute('data-status', 'Archived')
-    /** Select-and-copy must apply the ruleset without reopening the archived routine. */
-    const ruleset = (await findRecord(electronApp, 'promptRuleset', 'title', 'Example: Simple Ruleset'))!
-    await editor.getByTestId('prompt-ruleset-button').click()
-    await mainWindow.getByTestId(`prompt-tree-ruleset-prompt-${ruleset.id}`).dblclick()
+    /** Select-and-copy must apply the workflow without reopening the archived routine. */
+    const workflow = (await findRecord(electronApp, 'promptWorkflow', 'title', 'Example: Simple Workflow'))!
+    await editor.getByTestId('prompt-workflow-button').click()
+    await mainWindow.getByTestId(`prompt-tree-workflow-prompt-${workflow.id}`).dblclick()
     /** Both copy paths should yield the same wrapped text. */
-    const wrapped = ruleset.rulesetText.replace('[[PROMPT_TEXT]]', routine.promptText)
+    const wrapped = workflow.workflowText.replace('[[PROMPT_TEXT]]', routine.promptText)
     await expect.poll(() => readClipboardText(mainWindow)).toBe(wrapped)
     await waitForRendererPersistence(mainWindow)
-    /** Copying again must preserve even the archive timestamp and saved ruleset choice. */
+    /** Copying again must preserve even the archive timestamp and saved workflow choice. */
     const archived = await readRecord(electronApp, 'prompt', routine.id)
-    expect(archived).toMatchObject({ status: 'Archived', rulesets: [{ id: ruleset.id }], finalizedAt: expect.any(String) })
+    expect(archived).toMatchObject({ status: 'Archived', workflows: [{ id: workflow.id }], finalizedAt: expect.any(String) })
     await mainWindow.evaluate(() => navigator.clipboard.writeText(''))
     await editor.getByRole('button', { name: 'Copy Routine', exact: true }).click()
     await expect.poll(() => readClipboardText(mainWindow)).toBe(wrapped)
@@ -63,7 +63,7 @@ describe('Routine collections', () => {
     await mainWindow.getByTestId('prompt-divider-add-initial').click()
     /** A newly inserted blank routine is immediately copy-ready and uses immediate deletion. */
     const blank = mainWindow.locator('[data-testid^="prompt-editor-"]').filter({ has: mainWindow.getByPlaceholder('New Routine...', { exact: true }) }).last()
-    await expect(blank.locator('.prompt-editor-metadata-ruleset')).toHaveText('No ruleset')
+    await expect(blank.locator('.prompt-editor-metadata-workflow')).toHaveText('No workflow')
     await blank.getByRole('button', { name: 'Delete routine', exact: true }).click()
     await expect(mainWindow.getByPlaceholder('New Routine...', { exact: true })).toHaveCount(0)
     // Exercise the routine drag payload and the Archived header's drop target together.
@@ -105,14 +105,14 @@ describe('Routine collections', () => {
       { kind: 'prompt', id: routine.id }, { kind: 'note', id: noteId }
     ])
     expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ kind: 'standalone', status: 'Active' })
-    for (const [folder, kind] of [['MyTasks', 'prompt'], ['MyRulesets', 'ruleset'], ['OtherRoutines', 'routine']] as const) {
-      /** Only the final destination shares the routine workflow. */
+    for (const [folder, kind] of [['MyTasks', 'prompt'], ['MyWorkflows', 'workflow'], ['OtherRoutines', 'routine']] as const) {
+      /** Only the final destination shares the routine collection kind. */
       const destination = (await findCollection(electronApp, folder, kind))!
       /** Archived is valid in all three destination kinds, isolating the same-kind rule. */
       const archiveNote = mainWindow.evaluate(({ sourceId, destinationId, noteId, status }) =>
         window.playwrightTestControls!.notes.setNoteLocation(sourceId, noteId, {
           promptCollectionId: destinationId, categoryId: null, previousEntryId: null, status
-        }), { sourceId: source.id, destinationId: destination.id, noteId, status: PromptRulesetStatus.Archived })
+        }), { sourceId: source.id, destinationId: destination.id, noteId, status: PromptWorkflowStatus.Archived })
       if (kind !== 'routine') {
         await expect(archiveNote).rejects.toThrow('Note location ownership conflict')
       } else {
@@ -122,7 +122,7 @@ describe('Routine collections', () => {
         expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Archived', finalizedAt: expect.any(String) })
         await mainWindow.evaluate(({ id, noteId, status }) => window.playwrightTestControls!.notes.setNoteLocation(id, noteId, {
           promptCollectionId: id, categoryId: null, previousEntryId: null, status
-        }), { id: destination.id, noteId, status: PromptRulesetStatus.Active })
+        }), { id: destination.id, noteId, status: PromptWorkflowStatus.Active })
         expect((await readOrder(electronApp, destination.id)).categories[0].entries).toEqual([{ kind: 'note', id: noteId }])
         expect((await readRecord(electronApp, 'promptCollection', destination.id))!.statusFolders.archived.entries).toEqual([])
         expect(await readRecord(electronApp, 'note', noteId)).not.toHaveProperty('finalizedAt')

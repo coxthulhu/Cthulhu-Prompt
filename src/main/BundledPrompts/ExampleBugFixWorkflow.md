@@ -1,5 +1,5 @@
 ---
-title: "Example: Bug Fix Ruleset"
+title: "Example: Bug Fix Workflow"
 ---
 In this session, we are investigating an issue. Here are the steps you should follow:
 1. Read over the relevant code. Try to find a root cause analytically.

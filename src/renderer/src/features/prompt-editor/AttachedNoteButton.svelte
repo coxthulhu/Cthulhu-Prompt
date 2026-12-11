@@ -6,7 +6,7 @@
   import { deleteNote } from '@renderer/data/Mutations/NoteMutations'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
 
-  /** Shared note toolbar action for prompt and ruleset editors; the note header expands and collapses the note. */
+  /** Shared note toolbar action for prompt and workflow editors; the note header expands and collapses the note. */
   let { noteId, noteText = '', onadd }: {
     /** Existing attachment, absent until Add Note succeeds. */
     noteId?: string

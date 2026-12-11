@@ -1,6 +1,6 @@
 import type { PromptContentStatus, PromptPersisted } from '@shared/domain/prompt/Prompt'
-import type { PromptRulesetPersisted } from '@shared/domain/prompt-ruleset/PromptRuleset'
-import { removeEntry, type PromptEntryRef, type PromptRulesetEntryRef, type NoteEntryRef } from '@shared/domain/OrderContainer'
+import type { PromptWorkflowPersisted } from '@shared/domain/prompt-workflow/PromptWorkflow'
+import { removeEntry, type PromptEntryRef, type PromptWorkflowEntryRef, type NoteEntryRef } from '@shared/domain/OrderContainer'
 import type { RevisionEnvelope } from '@shared/ipc/Revision'
 import type { IpcResult } from '@shared/ipc/IpcResult'
 import {
@@ -10,24 +10,24 @@ import {
   getPromptStatusFolderDefinition
 } from '@shared/domain/prompt/Prompt'
 
-/** The collection owns the workflow, independently of the stored editor record. */
-export type PromptCollectionKind = 'prompt' | 'ruleset' | 'routine'
+/** The collection kind owns the status folders, independently of the stored editor record. */
+export type PromptCollectionKind = 'prompt' | 'workflow' | 'routine'
 
 /** Starter collections in their initial project and tab order. */
-export const STARTER_COLLECTION_KINDS = ['prompt', 'routine', 'ruleset'] as const
+export const STARTER_COLLECTION_KINDS = ['prompt', 'routine', 'workflow'] as const
 
-/** Routines share task prompt records and ruleset references. */
-export type PromptCollectionContentKind = 'prompt' | 'ruleset'
+/** Routines share task prompt records and workflow references. */
+export type PromptCollectionContentKind = 'prompt' | 'workflow'
 
 /** Resolves the record kind in category order and content storage. */
 export const getCollectionContentKind = (kind: PromptCollectionKind): PromptCollectionContentKind =>
-  kind === 'ruleset' ? 'ruleset' : 'prompt'
+  kind === 'workflow' ? 'workflow' : 'prompt'
 
 /** Singular noun used for content actions and collection summaries. */
-export const collectionItemLabel = { prompt: 'Task', ruleset: 'Ruleset', routine: 'Routine' } as const
+export const collectionItemLabel = { prompt: 'Task', workflow: 'Workflow', routine: 'Routine' } as const
 
 /** A collection member, identified by its record kind and ID in every status. */
-export type CollectionContentEntry = PromptEntryRef | PromptRulesetEntryRef | NoteEntryRef
+export type CollectionContentEntry = PromptEntryRef | PromptWorkflowEntryRef | NoteEntryRef
 
 /** One category and its ordered active content references. */
 export type CategoryOrderGroup = {
@@ -83,7 +83,7 @@ export const createPromptStatusFolderLayouts = ({
         ? {
             ordering: 'category',
             categoryOrder: categoryOrders[statusFolder.id] ?? {
-              // New category workflows inherit Active's categories with independent entry arrays.
+              // New category-ordered folders inherit Active's categories with independent entry arrays.
               categories: (categoryOrders[PromptStatusFolderId.Active] ?? createCollectionCategoryOrder())
                 .categories.map(({ categoryId }) => ({ categoryId, entries: [] }))
             }
@@ -275,14 +275,14 @@ export interface PromptContentCollection extends PromptCollectionBase {
   statusFolders: PromptStatusFolderLayouts
 }
 
-export interface PromptRulesetCollection extends PromptCollectionBase {
-  kind: 'ruleset'
-  settings: PromptRulesetCollectionSettings
-  /** Shared layouts; rulesets expose only Active and Archived. */
+export interface PromptWorkflowCollection extends PromptCollectionBase {
+  kind: 'workflow'
+  settings: PromptWorkflowCollectionSettings
+  /** Shared layouts; workflows expose only Active and Archived. */
   statusFolders: PromptStatusFolderLayouts
 }
 
-export type PromptCollection = PromptContentCollection | PromptRulesetCollection
+export type PromptCollection = PromptContentCollection | PromptWorkflowCollection
 
 /** Returns every independently ordered category layout owned by one collection. */
 export const getPromptCollectionCategoryOrders = (promptCollection: PromptCollection): CategoryOrder[] =>
@@ -305,7 +305,7 @@ export type PromptCollectionSettingsField = (typeof PROMPT_COLLECTION_SETTINGS_F
 
 export type PromptCollectionSettings = Record<PromptCollectionSettingsField, string | null>
 
-export type PromptRulesetCollectionSettings = PromptCollectionSettings
+export type PromptWorkflowCollectionSettings = PromptCollectionSettings
 
 export type PromptCollectionSettingsFieldMetadata = {
   field: PromptCollectionSettingsField
@@ -364,7 +364,7 @@ export type LoadPromptCollectionInitialResult = IpcResult<{
   prompts: Array<RevisionEnvelope<PromptPersisted>>
   /** Full notes available independently of owner editor hydration. */
   notes: Array<RevisionEnvelope<import('@shared/domain/note/Note').Note>>
-  promptRulesets: Array<RevisionEnvelope<PromptRulesetPersisted>>
+  promptWorkflows: Array<RevisionEnvelope<PromptWorkflowPersisted>>
   /** Visibility preferences independent of owner editor hydration. */
   attachedNoteUiStates: Array<RevisionEnvelope<import('@shared/domain/ui-state/AttachedNoteUiState').AttachedNoteUiState>>
 }>

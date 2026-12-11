@@ -1,22 +1,22 @@
 import { createPromptFull, createPromptSummary, isPromptFull, type PromptFull } from '@shared/domain/prompt/Prompt'
 import {
-  createPromptRulesetFull,
-  isPromptRulesetFull,
-  type PromptRulesetFull
-} from '@shared/domain/prompt-ruleset/PromptRuleset'
+  createPromptWorkflowFull,
+  isPromptWorkflowFull,
+  type PromptWorkflowFull
+} from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { LoadPromptCollectionInitialResult } from '@shared/domain/prompt-collection/PromptCollection'
 import type { LoadLibraryByPathResult } from '@shared/domain/library/Library'
 import type { PromptCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { promptsCollection } from '@renderer/data/Collections/PromptsCollection'
-import { promptRulesetsCollection } from '@renderer/data/Collections/PromptRulesetsCollection'
+import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWorkflowsCollection'
 import {
   deletePromptClientStates,
   upsertPromptClientStates
 } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import {
-  deletePromptRulesetClientStates,
-  upsertPromptRulesetClientStates
-} from '@renderer/data/UiState/client-state/PromptRulesetClientStateMutations.svelte.ts'
+  deletePromptWorkflowClientStates,
+  upsertPromptWorkflowClientStates
+} from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
 import { clearPromptEditorMeasuredHeights } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 
 /** Clears prompt measurements whose canonical full text is changing. */
@@ -32,19 +32,19 @@ const clearChangedPromptMeasurements = (prompts: PromptFull[]): void => {
   clearPromptEditorMeasuredHeights(changedPromptIds)
 }
 
-/** Clears ruleset measurements whose canonical full text is changing. */
-const clearChangedRulesetMeasurements = (rulesets: PromptRulesetFull[]): void => {
-  /** Ruleset IDs whose cached editor height no longer matches canonical text. */
-  const changedRulesetIds = rulesets.flatMap((ruleset) => {
-    /** Canonical ruleset record present before this authoritative load. */
-    const current = promptRulesetsCollection.get(ruleset.id)
+/** Clears workflow measurements whose canonical full text is changing. */
+const clearChangedWorkflowMeasurements = (workflows: PromptWorkflowFull[]): void => {
+  /** Workflow IDs whose cached editor height no longer matches canonical text. */
+  const changedWorkflowIds = workflows.flatMap((workflow) => {
+    /** Canonical workflow record present before this authoritative load. */
+    const current = promptWorkflowsCollection.get(workflow.id)
     return !current ||
-      !isPromptRulesetFull(current) ||
-      current.rulesetText !== ruleset.rulesetText
-      ? [ruleset.id]
+      !isPromptWorkflowFull(current) ||
+      current.workflowText !== workflow.workflowText
+      ? [workflow.id]
       : []
   })
-  clearPromptEditorMeasuredHeights(changedRulesetIds)
+  clearPromptEditorMeasuredHeights(changedWorkflowIds)
 }
 
 type MarkdownContentQueryAdapter = {
@@ -80,29 +80,29 @@ export const markdownContentQueryAdapters: readonly MarkdownContentQueryAdapter[
     }
   },
   {
-    kind: 'ruleset',
-    getLibraryIds: (result) => new Set(result.promptRulesets.map((ruleset) => ruleset.id)),
+    kind: 'workflow',
+    getLibraryIds: (result) => new Set(result.promptWorkflows.map((workflow) => workflow.id)),
     applyLibraryResult: (result) => {
-      const snapshots = result.promptRulesets.map((ruleset) => ({
-        ...ruleset,
-        data: createPromptRulesetFull(ruleset.data)
+      const snapshots = result.promptWorkflows.map((workflow) => ({
+        ...workflow,
+        data: createPromptWorkflowFull(workflow.data)
       }))
-      clearChangedRulesetMeasurements(snapshots.map((ruleset) => ruleset.data))
-      promptRulesetsCollection.utils.upsertManyAuthoritative(snapshots)
-      upsertPromptRulesetClientStates(snapshots.map((ruleset) => ruleset.data))
+      clearChangedWorkflowMeasurements(snapshots.map((workflow) => workflow.data))
+      promptWorkflowsCollection.utils.upsertManyAuthoritative(snapshots)
+      upsertPromptWorkflowClientStates(snapshots.map((workflow) => workflow.data))
     },
     applyCollectionResult: (result) => {
-      const snapshots = result.promptRulesets.map((ruleset) => ({
-        ...ruleset,
-        data: createPromptRulesetFull(ruleset.data)
+      const snapshots = result.promptWorkflows.map((workflow) => ({
+        ...workflow,
+        data: createPromptWorkflowFull(workflow.data)
       }))
-      clearChangedRulesetMeasurements(snapshots.map((ruleset) => ruleset.data))
-      promptRulesetsCollection.utils.upsertManyAuthoritative(snapshots)
-      upsertPromptRulesetClientStates(snapshots.map((ruleset) => ruleset.data))
+      clearChangedWorkflowMeasurements(snapshots.map((workflow) => workflow.data))
+      promptWorkflowsCollection.utils.upsertManyAuthoritative(snapshots)
+      upsertPromptWorkflowClientStates(snapshots.map((workflow) => workflow.data))
     },
-    delete: (rulesetIds) => {
-      promptRulesetsCollection.utils.deleteManyAuthoritative(rulesetIds)
-      deletePromptRulesetClientStates(rulesetIds)
+    delete: (workflowIds) => {
+      promptWorkflowsCollection.utils.deleteManyAuthoritative(workflowIds)
+      deletePromptWorkflowClientStates(workflowIds)
     }
   }
 ]

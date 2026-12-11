@@ -16,7 +16,7 @@ const mockDomainData = vi.hoisted(() => {
     category: new Map<string, Entry>(),
     prompt: new Map<string, Entry>(),
     note: new Map<string, Entry>(),
-    promptRuleset: new Map<string, Entry>(),
+    promptWorkflow: new Map<string, Entry>(),
     userPersistence: new Map<string, Entry>(),
     /** Native geometry is captured with the other main-process revisions. */
     windowState: new Map<string, Entry>(),
@@ -37,7 +37,7 @@ const mockDomainData = vi.hoisted(() => {
     category: { committedStore: createStore('category') },
     prompt: { committedStore: createStore('prompt') },
     note: { committedStore: createStore('note'), targetPolicy: 'requirePresent' },
-    promptRuleset: { committedStore: createStore('promptRuleset') },
+    promptWorkflow: { committedStore: createStore('promptWorkflow') },
     userPersistence: { committedStore: createStore('userPersistence') },
     windowState: { committedStore: createStore('windowState') },
     attachedNoteUiState: { committedStore: createStore('attachedNoteUiState'), targetPolicy: 'deleteIfPresent' },

@@ -19,7 +19,7 @@ export type PromptCollectionScreenCategoryEditorRow = PromptCollectionScreenCont
   categoryId: string
 }
 
-/** Prompt or ruleset editor row at one category placement. */
+/** Prompt or workflow editor row at one category placement. */
 export type PromptCollectionScreenPromptEditorRow = PromptCollectionScreenContentRow & {
   kind: 'prompt-editor'
   promptId: string
@@ -87,7 +87,7 @@ export type PromptCollectionScreenRow =
 /** Inputs used to project CategoryOrder into screen rows. */
 type BuildPromptCollectionScreenRowsOptions = {
   collection: PromptCollection
-  /** Exact category-ordered workflow being projected. */
+  /** Exact category-ordered status folder being projected. */
   statusFolderId?: PromptStatusFolderId
   categories: readonly Category[]
   promptIds: readonly string[]

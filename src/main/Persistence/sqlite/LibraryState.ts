@@ -34,7 +34,7 @@ export type LibraryStateData = {
   'library-last-opened': { lastOpenedAt: number }
   /** User-owned project order, keyed by library. */
   'project-order': { ids: string[] }
-  /** Combined task and ruleset order, keyed by project. */
+  /** Combined task and workflow order, keyed by project. */
   'collection-order': { entries: CollectionEntryRef[] }
   /** Portable visibility belonging only to an attached note. */
   'attached-note': { visible: boolean }

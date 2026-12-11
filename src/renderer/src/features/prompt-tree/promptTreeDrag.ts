@@ -38,7 +38,7 @@ export const resolvePromptTreePromptMove = (
 ): PromptTreePromptDropResult | null => {
   if (!dropPayload) return null
 
-  /** Exact source and destination workflow definitions. */
+  /** Exact source and destination status-folder definitions. */
   const sourceGroup = getPromptStatusFolderDefinition(sourcePayload.location.status)
   const destinationGroup = PROMPT_STATUS_FOLDER_REGISTRY[dropPayload.statusSection]
   if (!getContentStatusFolders(sourcePayload.contentKind).some((group) => group.id === destinationGroup.id)) return null

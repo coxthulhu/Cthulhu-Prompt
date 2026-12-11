@@ -1,6 +1,6 @@
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 
 /** Exercises overview highlights through the real sidebar and collection screen. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -26,7 +26,7 @@ describe('Prompt collection overview selection', () => {
     await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Tasks')
 
-    // Each workflow must highlight its own first entry without retaining another workflow's highlight.
+    // Each status folder must highlight its own first entry without retaining another folder's highlight.
     for (const [mode, status] of [['active', PromptStatus.Todo], ['backlog', PromptStatus.Backlog], ['completed', PromptStatus.Completed]] as const) {
       await mainWindow.getByTestId(`prompt-collection-${mode}-filter`).click()
       await mainWindow.getByTestId('sidebar-collection-overview-button').click()
@@ -43,15 +43,15 @@ describe('Prompt collection overview selection', () => {
   })
 
   // Both content kinds must retain a first category highlight even when that category is empty or collapsed.
-  for (const kind of ['prompt', 'ruleset'] as const) {
+  for (const kind of ['prompt', 'workflow'] as const) {
     test(`highlights an empty first category in a ${kind} collection while expanded and collapsed`, async ({ testSetup }) => {
-      testSetup.setLibraryFixtures(kind === 'ruleset'
-        ? createLibraryWithRulesetCollections(LIBRARY_PATH, [{
+      testSetup.setLibraryFixtures(kind === 'workflow'
+        ? createLibraryWithWorkflowCollections(LIBRARY_PATH, [{
             folderName: 'Content', displayName: 'Content', collectionId: 'content',
             categories: [
               { categoryName: 'First', displayName: 'First', categoryId: 'first' },
-              { categoryName: 'Second', displayName: 'Second', categoryId: 'second', rulesets: [
-                { id: 'later', title: 'Later', rulesetText: 'Later ruleset.' }
+              { categoryName: 'Second', displayName: 'Second', categoryId: 'second', workflows: [
+                { id: 'later', title: 'Later', workflowText: 'Later workflow.' }
               ] }
             ]
           }])
@@ -69,7 +69,7 @@ describe('Prompt collection overview selection', () => {
       await testHelpers.setupLibraryViaUI()
       await testHelpers.navigateToPromptCollections('Content')
       /** Category toggle controls expansion independently of the row highlight. */
-      const category = mainWindow.getByTestId(`prompt-tree-${kind === 'ruleset' ? 'ruleset' : 'active'}-category-toggle-button-First`)
+      const category = mainWindow.getByTestId(`prompt-tree-${kind === 'workflow' ? 'workflow' : 'active'}-category-toggle-button-First`)
       /** Category wrapper owns the visible active styling. */
       const categoryRow = mainWindow.locator('.sidebarPromptTreeRow').filter({ has: category })
       await expect(categoryRow).toHaveAttribute('data-row-state', 'active')
@@ -85,24 +85,24 @@ describe('Prompt collection overview selection', () => {
     })
   }
 
-  test('highlights the first ruleset and clears the highlight in an empty ruleset collection', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(createLibraryWithRulesetCollections(LIBRARY_PATH, [
-      { folderName: 'Content', displayName: 'Content', collectionId: 'content', rulesets: [
-        { id: 'first', title: 'First', rulesetText: 'First ruleset.' },
-        { id: 'second', title: 'Second', rulesetText: 'Second ruleset.' }
+  test('highlights the first workflow and clears the highlight in an empty workflow collection', async ({ testSetup }) => {
+    testSetup.setLibraryFixtures(createLibraryWithWorkflowCollections(LIBRARY_PATH, [
+      { folderName: 'Content', displayName: 'Content', collectionId: 'content', workflows: [
+        { id: 'first', title: 'First', workflowText: 'First workflow.' },
+        { id: 'second', title: 'Second', workflowText: 'Second workflow.' }
       ] },
       { folderName: 'Empty', displayName: 'Empty', collectionId: 'empty' }
     ]))
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    /** Real window and navigation helpers for populated and empty ruleset collections. */
+    /** Real window and navigation helpers for populated and empty workflow collections. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections('Content')
-    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-first')).toHaveAttribute('aria-current', 'true')
-    await mainWindow.getByTestId('prompt-tree-ruleset-prompt-second').click()
-    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-second')).toHaveAttribute('aria-current', 'true')
+    await expect(mainWindow.getByTestId('prompt-tree-workflow-prompt-first')).toHaveAttribute('aria-current', 'true')
+    await mainWindow.getByTestId('prompt-tree-workflow-prompt-second').click()
+    await expect(mainWindow.getByTestId('prompt-tree-workflow-prompt-second')).toHaveAttribute('aria-current', 'true')
     await mainWindow.getByTestId('sidebar-collection-overview-button').click()
-    await expect(mainWindow.getByTestId('prompt-tree-ruleset-prompt-first')).toHaveAttribute('aria-current', 'true')
+    await expect(mainWindow.getByTestId('prompt-tree-workflow-prompt-first')).toHaveAttribute('aria-current', 'true')
     await testHelpers.navigateToPromptCollections('Empty')
     await expect(mainWindow.locator('.sidebarPromptTree [aria-current="true"]')).toHaveCount(0)
     await expect(mainWindow.getByTestId('sidebar-collection-overview-button')).not.toHaveAttribute('data-active', 'true')

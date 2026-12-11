@@ -158,7 +158,7 @@
             screenCollectionId={controller.screenCollectionId}
             promptEditorSizingConfig={controller.promptEditorSizingConfig}
             promptDraftById={controller.promptDraftById}
-            promptRulesetTextById={controller.promptRulesetTextById}
+            promptWorkflowTextById={controller.promptWorkflowTextById}
             promptMetadataByPromptId={controller.promptMetadataByPromptId}
             promptCollections={controller.promptCollections}
             categories={controller.categories}

@@ -8,63 +8,63 @@
   type Props = {
     draftText: string
     copyText?: string
-    onRulesetSelect?: () => void
-    /** Opens the ruleset picker that copies as soon as a ruleset is chosen; resolves whether it copied. */
-    onCopyWithRuleset?: () => Promise<boolean>
-    // The prompt's ruleset decision controls whether Copy first copies without a ruleset.
-    rulesetSelectionState?: 'not-selected' | 'no-ruleset' | 'selected'
+    onWorkflowSelect?: () => void
+    /** Opens the workflow picker that copies as soon as a workflow is chosen; resolves whether it copied. */
+    onCopyWithWorkflow?: () => Promise<boolean>
+    // The prompt's workflow decision controls whether Copy first copies without a workflow.
+    workflowSelectionState?: 'not-selected' | 'no-workflow' | 'selected'
     copyLabel?: string
     copyTitle?: string
     onCopySuccess?: () => void | Promise<void>
-    /** Confirms prompt workflow changes before copying. */
+    /** Confirms prompt status changes before copying. */
     onBeforeCopy?: () => Promise<boolean>
   }
 
   let {
     draftText,
     copyText,
-    onRulesetSelect,
-    onCopyWithRuleset,
-    // Ruleset editors omit Copy with Ruleset and keep the standard Copy with this default state.
-    rulesetSelectionState = 'not-selected',
+    onWorkflowSelect,
+    onCopyWithWorkflow,
+    // Workflow editors omit Copy with Workflow and keep the standard Copy with this default state.
+    workflowSelectionState = 'not-selected',
     copyLabel = 'Copy Task',
     copyTitle = 'Copy Task',
     onCopySuccess,
     onBeforeCopy
   }: Props = $props()
 
-  /** Undecided prompts copy without a ruleset, which records No ruleset and turns this into the standard Copy. */
-  const isCopyWithoutRuleset = $derived(onCopyWithRuleset !== undefined && rulesetSelectionState === 'not-selected')
+  /** Undecided prompts copy without a workflow, which records No workflow and turns this into the standard Copy. */
+  const isCopyWithoutWorkflow = $derived(onCopyWithWorkflow !== undefined && workflowSelectionState === 'not-selected')
 </script>
 
 <IconButtonBar>
   <CopyButton
     text={copyText ?? draftText}
-    icon={isCopyWithoutRuleset ? CopyMinus : Copy}
-    label={isCopyWithoutRuleset ? 'Copy without Ruleset' : copyLabel}
-    title={isCopyWithoutRuleset ? 'Copy without Ruleset' : copyTitle}
+    icon={isCopyWithoutWorkflow ? CopyMinus : Copy}
+    label={isCopyWithoutWorkflow ? 'Copy without Workflow' : copyLabel}
+    title={isCopyWithoutWorkflow ? 'Copy without Workflow' : copyTitle}
     hoverVariant="accent"
     testId="prompt-copy-button"
     onCopied={onCopySuccess}
     {onBeforeCopy}
   />
-  {#if onCopyWithRuleset}
+  {#if onCopyWithWorkflow}
     <!-- Shows the same copied state as Copy once its dialog finishes copying. -->
     <CopyButton
-      copy={onCopyWithRuleset}
+      copy={onCopyWithWorkflow}
       icon={CopyLayersIcon}
-      label="Copy with Ruleset"
-      title="Copy with Ruleset"
-      testId="prompt-copy-with-ruleset-button"
+      label="Copy with Workflow"
+      title="Copy with Workflow"
+      testId="prompt-copy-with-workflow-button"
     />
   {/if}
-  {#if onRulesetSelect}
+  {#if onWorkflowSelect}
     <IconButton
       icon={Layers}
-      label="Set Ruleset"
-      title="Set Ruleset"
-      testId="prompt-ruleset-button"
-      onclick={onRulesetSelect}
+      label="Set Workflow"
+      title="Set Workflow"
+      testId="prompt-workflow-button"
+      onclick={onWorkflowSelect}
     />
   {/if}
 </IconButtonBar>

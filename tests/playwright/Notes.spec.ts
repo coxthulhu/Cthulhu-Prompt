@@ -1,9 +1,9 @@
 import { readOrder, readRecord, rows } from '../helpers/LibraryDatabaseHelpers'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
-import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
-import { createLibraryWithCollections, createLibraryWithRulesetCollections } from '../fixtures/LibraryFixtures'
+import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { readLibraryState, runSqlStatement, runSqlQuery, seedLibraryState, toSqlText } from '../helpers/UserPersistenceHelpers'
 
@@ -17,7 +17,7 @@ const LIBRARY_ID = createDeterministicId(LIBRARY)
 const ORIGINAL_TIME = '2020-01-01T00:00:00.000Z'
 
 /** Starts both collection kinds with categorized owners and a note-only filename collision. */
-const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'ruleset') => {
+const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'workflow') => {
   /** Task collection fixture retains ordered neighbors around the owner. */
   const prompts = createLibraryWithCollections(LIBRARY, [
     { folderName: 'Source', displayName: 'Source', promptCollectionId: 'prompt-source', prompts: [
@@ -26,28 +26,28 @@ const startNotes = async (testSetup: TestSetup, kind: 'prompt' | 'ruleset') => {
     ] },
     { folderName: 'Target', displayName: 'Target', promptCollectionId: 'prompt-target' }
   ])
-  /** Ruleset collections supply equivalent ordering without task statuses. */
-  const rulesets = createLibraryWithRulesetCollections(LIBRARY, [
-    { folderName: 'Source', displayName: 'Source', collectionId: 'ruleset-source', categories: [
-      { categoryName: 'Category', displayName: 'Category', categoryId: 'ruleset-category', rulesets: [
-        { id: 'ruleset-owner', title: 'Owner', rulesetText: 'Owner text' },
-        { id: 'ruleset-neighbor', title: 'Neighbor', rulesetText: 'Neighbor text' }
+  /** Workflow collections supply equivalent ordering without task statuses. */
+  const workflows = createLibraryWithWorkflowCollections(LIBRARY, [
+    { folderName: 'Source', displayName: 'Source', collectionId: 'workflow-source', categories: [
+      { categoryName: 'Category', displayName: 'Category', categoryId: 'workflow-category', workflows: [
+        { id: 'workflow-owner', title: 'Owner', workflowText: 'Owner text' },
+        { id: 'workflow-neighbor', title: 'Neighbor', workflowText: 'Neighbor text' }
       ] }
     ] },
-    { folderName: 'Target', displayName: 'Target', collectionId: 'ruleset-target' }
+    { folderName: 'Target', displayName: 'Target', collectionId: 'workflow-target' }
   ])
   /** Collection-kind directory and original owner path. */
-  const kindDirectory = kind === 'prompt' ? 'Prompts' : 'Rulesets'
+  const kindDirectory = kind === 'prompt' ? 'Prompts' : 'Workflows'
   /** Physical status folder shared by owners and notes. */
   const active = `${LIBRARY}/DefaultProject/${kindDirectory}/Source/Active`
   testSetup.setLibraryFixtures({
-    ...prompts, ...rulesets,
+    ...prompts, ...workflows,
     [`${LIBRARY}/DefaultProject/Prompts/Source/Categories/Category.category.json`]: JSON.stringify({
       id: 'prompt-category', displayName: 'Category', shortDescription: null, initialPromptText: ''
     }),
     [`${active}/Owner.note.json`]: JSON.stringify({
       id: 'blocker', kind: 'standalone', title: 'Blocker', fallbackTitle: '', createdAt: ORIGINAL_TIME,
-      modifiedAt: ORIGINAL_TIME, status: kind === 'prompt' ? PromptStatus.Todo : PromptRulesetStatus.Active, noteText: 'Unrelated note'
+      modifiedAt: ORIGINAL_TIME, status: kind === 'prompt' ? PromptStatus.Todo : PromptWorkflowStatus.Active, noteText: 'Unrelated note'
     })
   }, { [`${kind}-owner`]: ORIGINAL_TIME })
   testSetup.selectLibraryFixture(LIBRARY)
@@ -92,7 +92,7 @@ const invoke = (page: Page, channel: string, command: object, expectations: obje
 )
 
 describe('Notes persistence and commands', () => {
-  for (const kind of ['prompt', 'ruleset'] as const) {
+  for (const kind of ['prompt', 'workflow'] as const) {
     test(`${kind} final ordering mixes notes with content and survives reopening`, async ({ testSetup, electronApp }) => {
       /** Two owners and a standalone note already exist in the source collection. */
       const { mainWindow, testHelpers } = await startNotes(testSetup, kind)
@@ -101,7 +101,7 @@ describe('Notes persistence and commands', () => {
       /** Full location accepted by the normal note and content commands. */
       const location = {
         promptCollectionId: `${kind}-source`, categoryId: null, previousEntryId: null,
-        status: kind === 'prompt' ? PromptStatus.Completed : PromptRulesetStatus.Archived
+        status: kind === 'prompt' ? PromptStatus.Completed : PromptWorkflowStatus.Archived
       }
       /** The older note moves into this collection last while retaining its finalization time. */
       const olderLocation = { ...location, promptCollectionId: `${kind}-target` }
@@ -226,7 +226,7 @@ describe('Notes persistence and commands', () => {
       const noteId = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.createAttachedNote(kind, `${kind}-owner`), kind)
       expect(noteId).toMatch(/^[a-f0-9]{32}$/)
       expect(await readRecord(electronApp, 'note', 'blocker')).toMatchObject({ noteText: 'Unrelated note' })
-      expect(await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptRuleset', kind + '-owner')).toMatchObject({ attachedNoteId: noteId })
+      expect(await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptWorkflow', kind + '-owner')).toMatchObject({ attachedNoteId: noteId })
       expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ kind: 'attached', noteText: '' })
       expect(await invoke(mainWindow, 'create-attached-note', {
         ownerKind: kind, ownerId: `${kind}-owner`, noteId: 'second-attachment', modifiedAt: '2026-10-18T12:00:00Z'
@@ -242,11 +242,11 @@ describe('Notes persistence and commands', () => {
       expect(await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.getOwner(kind, `${kind}-owner`)!.modifiedAt, kind)).toBe(ownerTime)
       await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.renameOwner(kind, `${kind}-owner`, 'Neighbor'), kind)
       expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ noteText: body })
-      expect(await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptRuleset', kind + '-owner')).toMatchObject({ attachedNoteId: noteId })
+      expect(await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptWorkflow', kind + '-owner')).toMatchObject({ attachedNoteId: noteId })
       await mainWindow.evaluate((id) => window.playwrightTestControls!.notes.detachNote(id), noteId)
       expect(await readNote(mainWindow, noteId)).toMatchObject({ id: noteId, kind: 'standalone', noteText: body, title: '', fallbackTitle: 'New Note', category: `${kind}-category` })
       expect(await readRecord(electronApp, 'note', noteId)).toMatchObject({ kind: 'standalone' })
-      expect(await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptRuleset', kind + '-owner')).not.toHaveProperty('attachedNoteId')
+      expect(await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptWorkflow', kind + '-owner')).not.toHaveProperty('attachedNoteId')
       /** Category ordering contains the note immediately after its former owner. */
       const order = (await readOrder(electronApp, kind + '-source'))
       expect(order.categories.find((group) => group.categoryId === `${kind}-category`)?.entries).toEqual([
@@ -293,7 +293,7 @@ describe('Notes persistence and commands', () => {
         return id
       }, kind)
       /** Kind-specific ordered status. */
-      const status = kind === 'prompt' ? PromptStatus.InProgress : PromptRulesetStatus.Active
+      const status = kind === 'prompt' ? PromptStatus.InProgress : PromptWorkflowStatus.Active
       await mainWindow.evaluate(({ kind, noteId, status }) => window.playwrightTestControls!.notes.setNoteLocation(`${kind}-source`, noteId, {
         promptCollectionId: `${kind}-source`, categoryId: `${kind}-category`, previousEntryId: `${kind}-neighbor`, status
       }), { kind, noteId, status })
@@ -333,14 +333,14 @@ describe('Notes persistence and commands', () => {
       const finalId = await mainWindow.evaluate((kind) => window.playwrightTestControls!.notes.createAttachedNote(kind, `${kind}-owner`), kind)
       expect(await readRecord(electronApp, 'note', finalId)).toMatchObject({ kind: 'attached' })
       /** Movement between collection kinds is rejected even when the destination status is otherwise valid. */
-      const move = { noteId, source: `${kind}-source`, destination: `${kind === 'prompt' ? 'ruleset' : 'prompt'}-target`, status: PromptStatus.Archived }
+      const move = { noteId, source: `${kind}-source`, destination: `${kind === 'prompt' ? 'workflow' : 'prompt'}-target`, status: PromptStatus.Archived }
       /** The renderer runs the shared business rules before submitting revision expectations. */
       const moveNote = (request: typeof move) => mainWindow.evaluate(({ noteId, source, destination, status }) =>
         window.playwrightTestControls!.notes.setNoteLocation(source, noteId, {
           promptCollectionId: destination, categoryId: null, previousEntryId: null, status
         }), request)
       await expect(moveNote(move)).rejects.toThrow('Note location ownership conflict')
-      if (kind === 'ruleset') await expect(moveNote({ ...move, destination: 'ruleset-target', status: PromptStatus.Todo }))
+      if (kind === 'workflow') await expect(moveNote({ ...move, destination: 'workflow-target', status: PromptStatus.Todo }))
         .rejects.toThrow('Note location ownership conflict')
       await mainWindow.evaluate(({ kind, noteId, status }) => window.playwrightTestControls!.notes.setNoteLocation(`${kind}-source`, noteId, {
         promptCollectionId: `${kind}-target`, categoryId: null, previousEntryId: null, status

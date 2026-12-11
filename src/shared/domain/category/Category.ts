@@ -1,10 +1,10 @@
-/** Persisted category metadata owned by one collection prompt or ruleset collection. */
+/** Persisted category metadata owned by one collection prompt or workflow collection. */
 export type Category = {
   id: string
   displayName: string
   /** Optional single-sentence summary stored beside the display name. */
   shortDescription: string | null
-  /** Body copied verbatim when creating a task, routine, or ruleset in this category. */
+  /** Body copied verbatim when creating a task, routine, or workflow in this category. */
   initialPromptText: string
 }
 

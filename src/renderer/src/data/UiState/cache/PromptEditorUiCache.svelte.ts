@@ -3,7 +3,7 @@ import { createSessionMeasuredHeightCache } from './sessionUiCacheFactories.svel
 
 const editorMeasuredHeight = createSessionMeasuredHeightCache()
 
-/** Renderer-session measurements shared by prompt and ruleset editors. */
+/** Renderer-session measurements shared by prompt and workflow editors. */
 export const promptEditorUiCache = {
   editorMeasuredHeight
 }

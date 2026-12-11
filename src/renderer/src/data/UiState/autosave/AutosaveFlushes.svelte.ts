@@ -1,6 +1,6 @@
 import { flushPromptClientStateAutosaves } from '@renderer/data/UiState/client-state/PromptClientStateMutations.svelte.ts'
 import { flushNoteAutosaves } from '@renderer/data/Mutations/NoteMutations'
-import { flushPromptRulesetClientStateAutosaves } from '@renderer/data/UiState/client-state/PromptRulesetClientStateMutations.svelte.ts'
+import { flushPromptWorkflowClientStateAutosaves } from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
 import { flushSystemSettingsAutosaves } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte.ts'
 import { flushUserPersistenceAutosaves } from './UserPersistenceAutosave.svelte.ts'
 import { flushLibraryUiStateAutosaves } from './LibraryUiStateAutosave.svelte.ts'
@@ -10,7 +10,7 @@ type AutosaveFlushTask = () => Promise<void>
 const libraryScopedAutosaveFlushTasks: AutosaveFlushTask[] = [
   flushNoteAutosaves,
   flushPromptClientStateAutosaves,
-  flushPromptRulesetClientStateAutosaves,
+  flushPromptWorkflowClientStateAutosaves,
   flushSystemSettingsAutosaves,
   flushLibraryUiStateAutosaves
 ]

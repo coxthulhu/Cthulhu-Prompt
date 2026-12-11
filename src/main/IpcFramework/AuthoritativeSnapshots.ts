@@ -7,7 +7,7 @@ import {
   buildCategorySnapshot,
   buildPromptCollectionSnapshot,
   buildPromptSnapshot,
-  buildPromptRulesetSnapshot,
+  buildPromptWorkflowSnapshot,
   buildLibrarySnapshot
 } from '../Data/DataSnapshotHelpers'
 
@@ -60,12 +60,12 @@ const buildMainAuthoritativeSnapshot = (dataset: DomainDataset, target: DomainTa
         ? { entityType: 'prompt', ...buildPromptSnapshot(entry) }
         : { entityType: 'prompt', id: target.id, deleted: true }
     }
-    case 'promptRuleset': {
-      /** Current ruleset entry used by the established modified-time snapshot adapter. */
-      const entry = dataset.promptRuleset.committedStore.getEntry(target.id)
+    case 'promptWorkflow': {
+      /** Current workflow entry used by the established modified-time snapshot adapter. */
+      const entry = dataset.promptWorkflow.committedStore.getEntry(target.id)
       return entry
-        ? { entityType: 'promptRuleset', ...buildPromptRulesetSnapshot(entry) }
-        : { entityType: 'promptRuleset', id: target.id, deleted: true }
+        ? { entityType: 'promptWorkflow', ...buildPromptWorkflowSnapshot(entry) }
+        : { entityType: 'promptWorkflow', id: target.id, deleted: true }
     }
     case 'userPersistence':
     case 'attachedNoteUiState':

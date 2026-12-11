@@ -3,7 +3,7 @@ import { getPromptStatusFolderDefinition, PROMPT_STATUS_FOLDERS, PromptStatusFol
 
 import { getStatusFolderEntries, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 
-/** Renderer icons kept outside the shared workflow definitions. */
+/** Renderer icons kept outside the shared status-folder definitions. */
 const groupIcons = {
   [PromptStatusFolderId.Active]: { icon: ListTodo, toggleIcon: ListTodo },
   [PromptStatusFolderId.Completed]: { icon: CircleCheckBig, toggleIcon: Check },
@@ -11,7 +11,7 @@ const groupIcons = {
   [PromptStatusFolderId.Backlog]: { icon: Clock, toggleIcon: Clock }
 }
 
-/** Header filters show category workflows before finalized groups, with their renderer icons. */
+/** Header filters show category-ordered folders before finalized groups, with their renderer icons. */
 export const promptStatusGroups = [
   ...PROMPT_STATUS_FOLDERS.filter((group) => group.ordering === 'category'),
   ...PROMPT_STATUS_FOLDERS.filter((group) => group.ordering === 'finalizedAt')
@@ -20,12 +20,12 @@ export const promptStatusGroups = [
   ...groupIcons[group.id]
 }))
 
-/** Sidebar retains finalized sections above the category-ordered workflows. */
+/** Sidebar retains finalized sections above the category-ordered folders. */
 export const sidebarPromptStatusGroups = [
   ...promptStatusGroups.filter((group) => group.ordering === 'finalizedAt'),
   ...promptStatusGroups.filter((group) => group.ordering === 'category')
 ]
-/** Counts loaded prompts, rulesets, and standalone notes in each exact group owned by the selected collection. */
+/** Counts loaded prompts, workflows, and standalone notes in each exact group owned by the selected collection. */
 export const getPromptStatusGroupCounts = (
   collection: PromptCollection | null,
   entries: readonly { id: string; status: PromptContentStatus }[]

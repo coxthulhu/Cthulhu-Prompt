@@ -5,7 +5,7 @@
   import { noteEditorMeasuredHeight } from '@renderer/data/UiState/cache/NoteEditorUiCache.svelte.ts'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
   import { getAttachedNoteSectionHeight, getNoteSizingWithPrompt, getPromptSizingWithNote, type AttachedNoteLayout } from '../prompt-editor/attachedNoteSizing'
-  import { PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+  import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
   import { emptyCollectionMessage, createFirstItemMessage } from '@renderer/common/emptyStateText'
   import {
     type PromptCollection,
@@ -22,9 +22,9 @@
     type PromptContentStatus
   } from '@shared/domain/prompt/Prompt'
   import PromptEditor from '../prompt-editor/PromptEditor.svelte'
-  import PromptRulesetEditor from '../prompt-editor/PromptRulesetEditor.svelte'
+  import PromptWorkflowEditor from '../prompt-editor/PromptWorkflowEditor.svelte'
   import NoteEditor from '../prompt-editor/NoteEditor.svelte'
-  import PromptCopyWorkflow from '../prompt-editor/PromptCopyWorkflow.svelte'
+  import PromptCopyController from '../prompt-editor/PromptCopyController.svelte'
   import {
     clampMonacoHeightPx,
     EDITOR_SUBTITLE_BAR_HEIGHT_PX,
@@ -33,7 +33,7 @@
     getMonacoHeightFromRowPx,
     getPromptEditorTitleAreaWidthPx,
     getRowHeightPx,
-    PROMPT_RULESET_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX,
+    PROMPT_WORKFLOW_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX,
     type PromptEditorSizingConfig
   } from '../prompt-editor/promptEditorSizing'
   import PromptDivider from '../prompt-editor/PromptDivider.svelte'
@@ -140,7 +140,7 @@
     contentKind: PromptCollectionKind
     promptEditorSizingConfig: PromptEditorSizingConfig
     promptDraftById: Record<string, MarkdownContentDraftRecord>
-    promptRulesetTextById: Record<string, string>
+    promptWorkflowTextById: Record<string, string>
     promptMetadataByPromptId: Record<string, PromptMetadata>
     promptCollections: PromptCollection[]
     categories: Category[]
@@ -165,7 +165,7 @@
     onDeletePrompt: (target: PromptCollectionPromptTarget) => void
     onDeletePromptCollection: (promptCollectionId: string) => void
     onSetPromptStatus: (promptId: string, status: PromptContentStatus) => void
-    /** Opens one prompt or ruleset in the single-prompt editor. */
+    /** Opens one prompt or workflow in the single-prompt editor. */
     onOpenPrompt: (promptId: string) => void
     canMovePrompt: (target: PromptCollectionPromptTarget, direction: 'up' | 'down') => boolean
     onMovePromptUp: (target: PromptCollectionPromptTarget) => Promise<boolean>
@@ -196,7 +196,7 @@
     screenCollectionId,
     promptEditorSizingConfig,
     promptDraftById,
-    promptRulesetTextById,
+    promptWorkflowTextById,
     promptMetadataByPromptId,
     promptCollections,
     categories,
@@ -307,8 +307,8 @@
     }
   }
   let viewportMetrics = $state<VirtualWindowViewportMetrics | null>(null)
-  /** Ruleset selection and copy confirmation shared with the single-prompt editor. */
-  let copyWorkflow = $state<PromptCopyWorkflow | null>(null)
+  /** Workflow selection and copy confirmation shared with the single-prompt editor. */
+  let copyController = $state<PromptCopyController | null>(null)
   const promptDividerDroppableState = createDroppableStateRegistry<string>()
   /** Category-only divider target state keyed by virtual row ID. */
   const categoryDividerDroppableState = createDroppableStateRegistry<string>()
@@ -320,15 +320,15 @@
     status: PromptStatus.Todo,
     finalizedAt: null
   }
-  const isRulesetCollection = $derived(contentKind === 'ruleset')
-  /** Compact title-layout breakpoint for one entry; notes use the ruleset breakpoint. */
+  const isWorkflowCollection = $derived(contentKind === 'workflow')
+  /** Compact title-layout breakpoint for one entry; notes use the workflow breakpoint. */
   const getCompactLayoutMaxWidthPx = (promptId: string): number | undefined =>
-    isRulesetCollection || promptDraftById[promptId]!.isNote ? PROMPT_RULESET_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX : undefined
-  /** Ruleset parameter bar height for one entry; prompts and notes have none. */
+    isWorkflowCollection || promptDraftById[promptId]!.isNote ? PROMPT_WORKFLOW_EDITOR_COMPACT_LAYOUT_MAX_WIDTH_PX : undefined
+  /** Workflow parameter bar height for one entry; prompts and notes have none. */
   const getSubtitleBarHeightPx = (promptId: string): number =>
-    isRulesetCollection && !promptDraftById[promptId]!.isNote ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
+    isWorkflowCollection && !promptDraftById[promptId]!.isNote ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   const ContentEditorRow = $derived(
-    isRulesetCollection ? PromptRulesetEditor : PromptEditor
+    isWorkflowCollection ? PromptWorkflowEditor : PromptEditor
   )
   const promptCollectionById = $derived.by(
     () =>
@@ -690,7 +690,7 @@
       (entryId) => {
         /** Loaded status used to count only this group's prompts. */
         const status = promptMetadataByPromptId[entryId]?.status
-        return isRulesetCollection || (status !== undefined && getPromptStatusFolderDefinition(status).id === screenMode)
+        return isWorkflowCollection || (status !== undefined && getPromptStatusFolderDefinition(status).id === screenMode)
       }
     ).length
   }
@@ -767,7 +767,7 @@
         contentKind,
         isFinalMode
           ? finalModeDefinition!.label
-          : isRulesetCollection
+          : isWorkflowCollection
             ? undefined
             : PROMPT_STATUS_FOLDER_REGISTRY[screenMode].label
       )}
@@ -900,7 +900,7 @@
     categoryId: row.categoryId,
     promptId: row.promptId
   }}
-  <!-- Standalone notes share the row and omit copying and ruleset selection. -->
+  <!-- Standalone notes share the row and omit copying and workflow selection. -->
   {@const isNoteRow = promptDraftById[row.promptId]!.isNote === true}
   {@const RowEditor = isNoteRow ? NoteEditor : ContentEditorRow}
   <PromptCollectionSectionRow {rowHeightPx} indentLevel={row.indentLevel}>
@@ -916,11 +916,11 @@
         fallbackTitle: promptDraftById[row.promptId]!.fallbackTitle,
         modifiedAt: promptDraftById[row.promptId]!.modifiedAt,
         text: promptDraftById[row.promptId]!.text,
-        ...(promptDraftById[row.promptId]!.rulesetName
-          ? { rulesetName: promptDraftById[row.promptId]!.rulesetName }
+        ...(promptDraftById[row.promptId]!.workflowName
+          ? { workflowName: promptDraftById[row.promptId]!.workflowName }
           : {}),
-        ...(promptDraftById[row.promptId]!.rulesetState
-          ? { rulesetState: promptDraftById[row.promptId]!.rulesetState }
+        ...(promptDraftById[row.promptId]!.workflowState
+          ? { workflowState: promptDraftById[row.promptId]!.workflowState }
           : {}),
         isEdited: promptDraftById[row.promptId]!.isEdited
       }}
@@ -934,7 +934,7 @@
       {shouldDehydrate}
       {overlayRowElement}
       {onHydrationChange}
-      copyRulesetTexts={copyWorkflow?.getCopyRulesetTexts(promptDraftById[row.promptId]!.rulesets) ?? []}
+      copyWorkflowTexts={copyController?.getCopyWorkflowTexts(promptDraftById[row.promptId]!.workflows) ?? []}
       {screenMode}
       status={promptMetadata.status}
       finalizedAt={promptMetadata.finalizedAt}
@@ -944,18 +944,18 @@
       onDelete={() => onDeletePrompt(promptTarget)}
       onInteraction={() => onPromptInteraction(promptTarget)}
       onOpen={() => onOpenPrompt(row.promptId)}
-      onArchive={() => onSetPromptStatus(row.promptId, isRulesetCollection ? PromptRulesetStatus.Archived : PromptStatus.Archived)}
-      onRestore={contentKind !== 'prompt' && promptMetadata.status === PromptRulesetStatus.Archived
-        ? () => onSetPromptStatus(row.promptId, PromptRulesetStatus.Active)
+      onArchive={() => onSetPromptStatus(row.promptId, isWorkflowCollection ? PromptWorkflowStatus.Archived : PromptStatus.Archived)}
+      onRestore={contentKind !== 'prompt' && promptMetadata.status === PromptWorkflowStatus.Archived
+        ? () => onSetPromptStatus(row.promptId, PromptWorkflowStatus.Active)
         : undefined}
-      onRulesetSelect={isRulesetCollection || isNoteRow
+      onWorkflowSelect={isWorkflowCollection || isNoteRow
         ? undefined
-        : () => copyWorkflow?.openRulesetSelection(row.promptId, 'set-ruleset')}
-      onCopyWithRuleset={isRulesetCollection || isNoteRow
+        : () => copyController?.openWorkflowSelection(row.promptId, 'set-workflow')}
+      onCopyWithWorkflow={isWorkflowCollection || isNoteRow
         ? undefined
-        : () => copyWorkflow!.openRulesetSelection(row.promptId, 'copy-with-ruleset')}
-      onCopySuccess={isRulesetCollection || isNoteRow ? undefined : () => copyWorkflow?.handlePromptCopySuccess(row.promptId)}
-      onBeforeCopy={isRulesetCollection || isNoteRow ? undefined : () => copyWorkflow!.confirmPromptCopy(row.promptId)}
+        : () => copyController!.openWorkflowSelection(row.promptId, 'copy-with-workflow')}
+      onCopySuccess={isWorkflowCollection || isNoteRow ? undefined : () => copyController?.handlePromptCopySuccess(row.promptId)}
+      onBeforeCopy={isWorkflowCollection || isNoteRow ? undefined : () => copyController!.confirmPromptCopy(row.promptId)}
       onStatusChange={contentKind !== 'prompt' ? undefined : (status) => {
         onSetPromptStatus(row.promptId, status)
       }}
@@ -974,12 +974,12 @@
   <BottomSpacer scrollContainerHeightPx={virtualWindowHeightPx} />
 {/snippet}
 
-<PromptCopyWorkflow
-  bind:this={copyWorkflow}
+<PromptCopyController
+  bind:this={copyController}
   {libraryId}
   {contentKind}
   {promptDraftById}
-  {promptRulesetTextById}
+  {promptWorkflowTextById}
   getStatus={(promptId) => (promptMetadataByPromptId[promptId] ?? todoPromptMetadata).status}
   {onSetPromptStatus}
 />

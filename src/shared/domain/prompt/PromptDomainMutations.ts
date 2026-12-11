@@ -1,13 +1,13 @@
-import { isPromptRulesetStatus, PromptRulesetStatus } from '@shared/domain/prompt-ruleset/PromptRuleset'
+import { isPromptWorkflowStatus, PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import type { DomainChange, DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
 import { parseIsoSecondTimestamp } from '@shared/utilities/isoTimestamp'
 import { getPromptStatusFolderContentIds, planCollectionEntryMove } from '@shared/domain/markdown-content/MarkdownContent'
-import { promptRulesetEntryRef, promptEntryRef } from '@shared/domain/OrderContainer'
+import { promptWorkflowEntryRef, promptEntryRef } from '@shared/domain/OrderContainer'
 import { getPromptStatusFolderDefinition, isFinalPromptStatus, isPromptStatus, PromptStatus, type PromptLocation } from '@shared/domain/prompt/Prompt'
 import { collectionItemLabel, type PromptCollectionKind } from '@shared/domain/prompt-collection/PromptCollection'
 import { resolvePromptTitleUpdateForPromptIds } from '@shared/domain/prompt/promptFallbackTitle'
 
-/** Renderer-authored command setting the complete location of one prompt or ruleset. */
+/** Renderer-authored command setting the complete location of one prompt or workflow. */
 export type SetPromptLocationDomainCommand = {
   kind: PromptCollectionKind
   sourcePromptCollectionId: string
@@ -26,13 +26,13 @@ export const parsePromptLocation = (value: unknown): PromptLocation | null => {
     typeof record.promptCollectionId !== 'string' ||
     (record.categoryId !== null && typeof record.categoryId !== 'string') ||
     (record.previousEntryId !== null && typeof record.previousEntryId !== 'string') ||
-    (!isPromptStatus(record.status) && !isPromptRulesetStatus(record.status)) ||
+    (!isPromptStatus(record.status) && !isPromptWorkflowStatus(record.status)) ||
     (isFinalPromptStatus(record.status) && record.previousEntryId !== null)
   ) return null
   return record as PromptLocation
 }
 
-/** Strictly validates the unified IPC command and ruleset-specific status restrictions. */
+/** Strictly validates the unified IPC command and workflow-specific status restrictions. */
 export const parseSetPromptLocationDomainCommand = (value: unknown): SetPromptLocationDomainCommand | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated before selecting an entity collection. */
@@ -41,30 +41,30 @@ export const parseSetPromptLocationDomainCommand = (value: unknown): SetPromptLo
   const location = parsePromptLocation(record.location)
   if (
     Object.keys(record).length !== 5 ||
-    (record.kind !== 'prompt' && record.kind !== 'ruleset' && record.kind !== 'routine') ||
+    (record.kind !== 'prompt' && record.kind !== 'workflow' && record.kind !== 'routine') ||
     typeof record.sourcePromptCollectionId !== 'string' ||
     typeof record.promptId !== 'string' ||
     !location ||
-    (record.kind !== 'prompt' ? !isPromptRulesetStatus(location.status) : !isPromptStatus(location.status)) ||
+    (record.kind !== 'prompt' ? !isPromptWorkflowStatus(location.status) : !isPromptStatus(location.status)) ||
     parseIsoSecondTimestamp(record.modifiedAt) === null
   ) return null
   return { ...record, location } as SetPromptLocationDomainCommand
 }
 
-/** Plans ordering, ownership, and status metadata atomically for prompts and rulesets. */
+/** Plans ordering, ownership, and status metadata atomically for prompts and workflows. */
 export const planSetPromptLocationDomainMutation: DomainPlanner<SetPromptLocationDomainCommand> = (state, command) => {
   /** Explicit content kind and complete destination carried by the validated command. */
   const { kind, location, promptId } = command
   /** Authoritative collection selected by the command's validated content kind. */
-  const entityType = kind === 'ruleset' ? 'promptRuleset' : 'prompt'
+  const entityType = kind === 'workflow' ? 'promptWorkflow' : 'prompt'
   /** Canonical content whose current status determines its source layout. */
   const prompt = state.get(entityType, promptId)
   /** Claimed source collection used to verify ownership. */
   const source = state.get('promptCollection', command.sourcePromptCollectionId)
   /** Collection receiving the complete location. */
   const destination = state.get('promptCollection', location.promptCollectionId)
-  /** Current physical status folder, including older ruleset records with no status. */
-  const sourceStatus = getPromptStatusFolderDefinition(prompt?.status ?? (kind === 'ruleset' ? PromptRulesetStatus.Active : PromptStatus.Todo))
+  /** Current physical status folder, including older workflow records with no status. */
+  const sourceStatus = getPromptStatusFolderDefinition(prompt?.status ?? (kind === 'workflow' ? PromptWorkflowStatus.Active : PromptStatus.Todo))
   /** Actual owner included in conflict snapshots when the renderer source is stale. */
   const actualSource = state.getAll('promptCollection').find((collection) =>
     collection.kind === kind && getPromptStatusFolderContentIds(collection, sourceStatus.id).includes(promptId)
@@ -78,13 +78,13 @@ export const planSetPromptLocationDomainMutation: DomainPlanner<SetPromptLocatio
   if (
     !source || !destination || !prompt || source.kind !== kind || destination.kind !== kind ||
     actualSource?.id !== source.id ||
-    (kind !== 'prompt' ? !isPromptRulesetStatus(location.status) : !isPromptStatus(location.status))
+    (kind !== 'prompt' ? !isPromptWorkflowStatus(location.status) : !isPromptStatus(location.status))
   ) return { status: 'conflict', reason: 'Prompt location ownership conflict', targets }
 
-  /** Destination workflow and its category or finalization ordering. */
+  /** Destination status folder and its category or finalization ordering. */
   const destinationStatus = getPromptStatusFolderDefinition(location.status)
   /** Status changes own modified/finalized timestamps; pure moves retain their timestamps. */
-  const changesStatus = (prompt.status ?? (kind === 'ruleset' ? PromptRulesetStatus.Active : PromptStatus.Todo)) !== location.status
+  const changesStatus = (prompt.status ?? (kind === 'workflow' ? PromptWorkflowStatus.Active : PromptStatus.Todo)) !== location.status
   /** Finalization is retained within one final status and cleared on restoration. */
   const finalizedAt = isFinalPromptStatus(location.status)
     ? !changesStatus && prompt.finalizedAt ? prompt.finalizedAt : command.modifiedAt
@@ -102,7 +102,7 @@ export const planSetPromptLocationDomainMutation: DomainPlanner<SetPromptLocatio
       }).fallbackTitle
     : prompt.fallbackTitle
   /** Ordered reference shared by source removal and destination insertion. */
-  const entry = kind === 'ruleset' ? promptRulesetEntryRef(promptId) : promptEntryRef(promptId)
+  const entry = kind === 'workflow' ? promptWorkflowEntryRef(promptId) : promptEntryRef(promptId)
 
   try {
     /** Collection layout updates, empty when the content already sits at this location. */
