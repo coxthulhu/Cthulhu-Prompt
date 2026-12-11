@@ -924,6 +924,7 @@
           : {}),
         isEdited: promptDraftById[row.promptId]!.isEdited
       }}
+      initialText={isNoteRow ? undefined : categoryById[row.contentOwnerId]?.initialPromptText}
       {rowId}
       virtualWindowWidthPx={contentWidthPx}
       rowContentLeftOffsetPx={contentOffsetPx}

@@ -227,7 +227,10 @@ describe('Prompt categories', () => {
           await mainWindow.keyboard.press('Enter')
         }
         await expect.poll(() => isMonacoEditorFocused(mainWindow, editor)).toBe(true)
+        // Untouched initial text still offers Delete, and the first edit switches it to Archive.
+        await expect(mainWindow.locator(editor).getByTestId('prompt-delete-button')).toBeVisible()
         await mainWindow.keyboard.type(suffix)
+        await expect(mainWindow.locator(editor).getByTestId('prompt-archive-button')).toBeVisible()
         await expect.poll(() => readRecord(electronApp, item === 'ruleset' ? 'promptRuleset' : 'prompt', id))
           .toMatchObject({ category: category.id, [item === 'ruleset' ? 'rulesetText' : 'promptText']: initialText + suffix })
         action = mainWindow.getByTestId(`prompt-divider-add-after-${id}`)

@@ -329,6 +329,7 @@
             {promptId}
             {attachment}
             promptDraftRecord={draft}
+            initialText={note ? undefined : categoryQuery.data.find((category) => category.id === categoryId)?.initialPromptText}
             {rowId}
             virtualWindowWidthPx={editorAreaWidthPx}
             devicePixelRatio={window.devicePixelRatio}

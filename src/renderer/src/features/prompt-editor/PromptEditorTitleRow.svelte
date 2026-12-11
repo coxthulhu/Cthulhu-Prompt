@@ -11,6 +11,8 @@
     findRequest?: PromptCollectionFindRequest | null
     title: string
     draftText: string
+    /** Category starter text; an untitled body that still equals it counts as blank. */
+    initialText?: string
     copyText?: string
     modifiedAt?: string | null
     onTitleChange?: (value: string) => void
@@ -77,6 +79,7 @@
     findRequest,
     title,
     draftText,
+    initialText = '',
     copyText,
     modifiedAt = null,
     onTitleChange,
@@ -264,11 +267,15 @@
     if (nextStatus) await onStatusChange?.(nextStatus)
   }
 
+  /** Whether the prompt has no title and its body is empty or still exactly its category's starter text. */
+  const isBlank = $derived(
+    title.trim().length === 0 && (draftText.trim().length === 0 || draftText === initialText)
+  )
+
   // The delete action immediately removes blank prompts and confirms deletion for nonblank prompts.
   const handleDeleteClick = () => {
     if (!onDelete) return
-    const hasContent = title.trim().length > 0 || draftText.trim().length > 0
-    if (hasContent) {
+    if (!isBlank) {
       isDeleteDialogOpen = true
       return
     }
@@ -278,9 +285,7 @@
 
   /** Whether the split button's primary action archives this nonblank prompt. */
   const isArchiveDefaultAction = $derived(
-    onArchive !== undefined &&
-      status !== PromptStatus.Archived &&
-      (title.trim().length > 0 || draftText.trim().length > 0)
+    onArchive !== undefined && status !== PromptStatus.Archived && !isBlank
   )
   /** Main split-button icon matching its current default action. */
   const DeletePrimaryIcon = $derived(isArchiveDefaultAction ? Archive : Trash2)

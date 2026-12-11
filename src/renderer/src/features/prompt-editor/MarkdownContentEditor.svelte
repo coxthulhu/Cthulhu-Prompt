@@ -80,6 +80,7 @@
     screenCollectionId,
     libraryId,
     promptDraftRecord,
+    initialText,
     contentKind = 'prompt',
     isNote = false,
     metadataRulesetLabel = 'Ruleset',
@@ -141,6 +142,8 @@
       rulesetState?: 'not-selected' | 'no-ruleset' | 'selected'
       isEdited: boolean
     }
+    /** Owning category's starter text, which an untitled entry may still hold and be deleted as blank. */
+    initialText?: string
     contentKind?: import('@shared/domain/prompt-collection/PromptCollection').PromptCollectionKind
     /** Renders a standalone note in its collection instead of the collection's prompt or ruleset. */
     isNote?: boolean
@@ -755,6 +758,7 @@
     {findRequest}
     title={promptData.draft.title}
     draftText={promptData.draft.text}
+    {initialText}
     {copyText}
     modifiedAt={promptData.modifiedAt}
     {finalizedAt}

@@ -14,6 +14,7 @@
     findRequest,
     title,
     draftText,
+    initialText,
     copyText,
     modifiedAt = null,
     onTitleChange,
@@ -58,6 +59,7 @@
     {findRequest}
     {title}
     {draftText}
+    {initialText}
     {copyText}
     {modifiedAt}
     {onTitleChange}
