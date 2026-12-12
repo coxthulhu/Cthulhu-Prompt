@@ -1,4 +1,5 @@
-export const AUTOSAVE_MS = 2000
+/** Idle time after the latest edit before saving content, settings, or UI state. */
+export const AUTOSAVE_MS = 500
 
 export type AutosaveDraft = {
   dirty: boolean

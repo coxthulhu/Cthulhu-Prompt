@@ -1,3 +1,4 @@
+import { AUTOSAVE_MS } from '@renderer/data/UiState/autosave/draftAutosave'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   waitForMonacoEditor,
@@ -7,13 +8,39 @@ import {
   isMonacoEditorFocused
 } from '../helpers/MonacoHelpers'
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
-import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
+import { pauseEditorClock, waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 const DEVELOPMENT_EDITOR = '[data-testid="prompt-editor-dev-1"]'
 
 describe('Prompt Collections Autosave (Svelte)', () => {
+  test('restarts the autosave delay after each edit', async ({ testSetup, electronApp }) => {
+    /** Sample prompt with a known SQLite record. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
+    })
+    await testHelpers.navigateToPromptCollections('Development')
+    await focusMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
+    await pauseEditorClock(mainWindow)
+
+    /** Wait for submitted writes without flushing the pending debounce timer. */
+    const readSavedText = async () => {
+      await mainWindow.evaluate(() => window.playwrightTestControls!.waitForMutations())
+      return (await readRecord(electronApp, 'prompt', 'dev-1'))!.promptText
+    }
+    /** The original text must survive past the first edit's deadline. */
+    const originalText = await readSavedText()
+    await mainWindow.keyboard.insertText('autosave-')
+    await mainWindow.clock.runFor(AUTOSAVE_MS - 1)
+    await mainWindow.keyboard.insertText('reset')
+    await mainWindow.clock.runFor(AUTOSAVE_MS - 1)
+    expect(await readSavedText()).toBe(originalText)
+    await mainWindow.clock.runFor(1)
+    expect(await readSavedText()).toContain('autosave-reset')
+    await mainWindow.clock.resume()
+  })
+
   test('keeps the Monaco editor focused after autosave completes', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }

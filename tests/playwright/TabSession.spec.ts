@@ -7,7 +7,7 @@ import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop, scrollVirtualWindowTo } from '../helpers/VirtualWindowHelpers'
-import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
+import { pauseEditorClock, waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
 /** Integration coverage for the library-owned tab lifecycle. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -83,13 +83,14 @@ describe('Library tab sessions', () => {
   test('keeps a peer edit as one undo step between local edits and ignores a replay', async ({ testSetup, electronApp }) => {
     /** Both renderers share the prompt but have independent editor views. */
     const { mainWindow } = await start(testSetup)
-    /** Peer sends an immediate update to make its ordering against the two-second autosave deterministic. */
+    /** Peer sends an immediate update while the local draft is pending. */
     const peer = await openWindow(electronApp, mainWindow)
     await openTasks(mainWindow)
     /** The pending draft should only be saved if the user undoes the replacement. */
     const editor = '[data-testid="prompt-editor-p0"]'
     await focusMonacoEditor(mainWindow, editor)
     await setMonacoSelections(mainWindow, editor, [{ selectionStartLineNumber: 2, selectionStartColumn: 1, positionLineNumber: 2, positionColumn: 1 }])
+    await pauseEditorClock(mainWindow)
     await mainWindow.keyboard.type('new')
     await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe('First line newSecond line Third line')
     /** Observe real preload deliveries separately from the sender's IPC response. */
@@ -110,10 +111,19 @@ describe('Library tab sessions', () => {
     expect(await getMonacoCursorPosition(mainWindow, editor)).toEqual({ lineNumber: 2, column: 4 })
     expect(await peer.locator('body').getAttribute('data-echo')).toBeNull()
     await mainWindow.keyboard.type('keep')
-    // Replay the exact commit while another edit is debouncing.
+    // Confirm the replay reaches the local renderer while the next edit is still pending.
+    await mainWindow.evaluate(() => {
+      window.windowControls.onCommittedSnapshots(({ snapshots }) => {
+        if (snapshots.some((item) => item.entityType === 'prompt' && item.id === 'p0')) {
+          document.body.dataset.replayed = 'true'
+        }
+      })
+    })
     await electronApp.evaluate(({ BrowserWindow }, { channel, payload }) => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(channel, payload)
     }, { channel: COMMITTED_SNAPSHOTS_CHANNEL, payload: { libraryId: ID, snapshots: result.payload.snapshots } })
+    await expect(mainWindow.locator('body')).toHaveAttribute('data-replayed', 'true')
+    await mainWindow.clock.resume()
     await waitForRendererPersistence(mainWindow)
     expect((await readRecord(electronApp, 'prompt', 'p0'))?.promptText).toContain('keep')
 

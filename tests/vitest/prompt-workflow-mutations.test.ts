@@ -1,4 +1,5 @@
 import { setPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
+import { AUTOSAVE_MS } from '@renderer/data/UiState/autosave/draftAutosave'
 import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -97,7 +98,7 @@ describe('workflow mutations', () => {
   it('registers a paced update that sends a single-target workflow domain command', async () => {
     mutatePacedPromptWorkflowAutosaveUpdate({
       workflowId: 'paced-workflow',
-      debounceMs: 2000,
+      debounceMs: AUTOSAVE_MS,
       mutateContent: (workflow) => {
         workflow.title = 'Latest Paced Workflow'
         workflow.modifiedAt = '2026-07-24T11:30:00Z'
@@ -109,7 +110,7 @@ describe('workflow mutations', () => {
     expect(options).toMatchObject({
       collectionId: 'prompt-workflows',
       elementId: 'paced-workflow',
-      debounceMs: 2000
+      debounceMs: AUTOSAVE_MS
     })
 
     /** Generic invoke spy captures the latest replacement command. */
