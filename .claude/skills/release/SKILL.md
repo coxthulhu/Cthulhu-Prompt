@@ -25,6 +25,8 @@ Next version: `0.0.(x+1)` during alpha, otherwise `0.(n+1).0`.
    - `### Bug Fixes & Technical Changes` — one flat list of every bug fix, followed by technical changes that aren't visible in the UI.
 
    Write each Feature Updates and Bug Fixes & Technical Changes entry as one short sentence that plainly describes the new behavior, with no fixed leading verb, e.g. "Find no longer jumps to a match while typing." Leave out supporting detail such as every renamed label, affected screen, or migration step, and split unrelated changes into separate entries instead of joining them with "and".
+
+   Never mention library or profile schema or file versions, their upgrades, resets or migrations, or whether earlier versions of the app can open the files, even when a commit changes them.
 3. Open the new section in VS Code with `./scripts/wsl-vscode.sh CHANGELOG.md <line of ## X.Y.Z>` and stop. Do not continue until the user approves it; apply any requested edits and reopen the section in VS Code.
 4. Set the version in `package.json` and both top-level `version` fields of `package-lock.json`.
 5. Commit those three files as `Release vX.Y.Z`, then `git tag -a vX.Y.Z -m vX.Y.Z`.
