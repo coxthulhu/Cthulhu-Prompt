@@ -1,10 +1,32 @@
 # Changelog
 
+## 0.0.46
+
+### New Features
+
+- **Multiple Windows** - You can now open extra windows on your library to work in several collections side by side.
+  - Click the New Window button in the main window, which alone keeps Home, Settings, and App Updates.
+  - Each window has its own tabs, and edits show up in every window right away.
+  - Extra windows reopen with the library unless you close them individually.
+
+### Feature Updates
+
+- Rulesets are now called workflows.
+- Windows reopen on the monitor they were last on, even when maximized or spanning monitors.
+- Editors on the single prompt screen can scroll past the last line, as in VS Code.
+- Changes now save half a second after your last edit instead of two seconds.
+
+### Bug Fixes & Technical Changes
+
+- Untitled entries that still hold only their category's initial prompt text now delete without confirmation, like blank entries.
+- Windows no longer grow slightly each time they reopen at fractional display scaling.
+- Deleting content no longer saves tab locations in the same transaction, so a tab conflict can't roll back the deletion.
+
 ## 0.0.45
 
 ### Bug Fixes & Technical Changes
 
-- Profile and library files restart at schema version 1 and no longer upgrade from earlier versions.
+- Database updates.
 
 ## 0.0.44
 
@@ -25,7 +47,6 @@
 
 ### Bug Fixes & Technical Changes
 
-- Libraries upgrade to file version 9, which earlier versions of the app can't open.
 - Settings from the old SystemSettings.json file are no longer imported.
 - Library and app state save through main-process domain mutations.
 
@@ -67,7 +88,6 @@
 
 ### Bug Fixes & Technical Changes
 
-- Workspaces upgrade to file version 4, which earlier versions of the app can't open.
 - The Windows Installer download in release notes is labeled Recommended.
 
 ## 0.0.41
