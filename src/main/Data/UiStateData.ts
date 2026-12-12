@@ -1,7 +1,7 @@
 import type { LibrarySessionSnapshots } from '@shared/domain/ui-state/UiState'
 import type { DomainDataset } from './DomainDataset'
 import { createCommittedStore } from './CommittedStore'
-import { writeWindowTabs, writeLibraryTab, writeClosedCollection } from '../Persistence/sqlite/TabSessionPersistence'
+import { listLibraryWindowIds, writeWindowTabs, writeLibraryTab, writeClosedCollection } from '../Persistence/sqlite/TabSessionPersistence'
 import {
   attachedNoteUiStateSqlitePersistence,
   userPersistenceSqlitePersistence,
@@ -17,6 +17,14 @@ export const userPersistenceData = createRevisionData({
 
 /** Native geometry participates in main domain transactions across library switches. */
 export const windowStateData = createRevisionData({ persistence: windowStatePersistence })
+
+/** Hydrate native geometry only for saved windows that still need to be created. */
+export const loadMissingWindowStates = async (libraryId: string, openIds: string[]): Promise<string[]> => {
+  /** A main renderer reload must leave already-open windows untouched. */
+  const ids = listLibraryWindowIds(libraryId).filter((id) => !openIds.includes(id))
+  for (const id of ids) await windowStateData.loadDataFromPersistence(id, {})
+  return ids
+}
 
 /** Renderer preferences are loaded once for each native window. */
 export const windowUiStateData = createRevisionData({ persistence: windowUiStatePersistence })

@@ -28,7 +28,6 @@ const appUpdates: AppUpdatesApi = {
   check: () => electronAPI.ipcRenderer.invoke('app-updates-check'),
   download: () => electronAPI.ipcRenderer.invoke('app-updates-download'),
   install: () => electronAPI.ipcRenderer.invoke('app-updates-install'),
-  restart: () => electronAPI.ipcRenderer.invoke('app-updates-restart'),
   dismiss: () => electronAPI.ipcRenderer.invoke('app-updates-dismiss'),
   onChange: (callback) => {
     /** Electron's event object stays inside preload. */
@@ -71,6 +70,15 @@ const runtimeConfig = loadRuntimeConfig()
 const ipcClientId = compactGuid(crypto.randomUUID())
 
 const windowControls = {
+  /** Opens a new independent window in the attached library. */
+  newWindow: () => electronAPI.ipcRenderer.invoke('window-new'),
+  /** Restores saved windows once the main renderer has remembered the current library. */
+  restoreWindows: () => electronAPI.ipcRenderer.invoke('window-restore'),
+  /** Advertise only the IDs needed by the other windows' Open indicators. */
+  setOpenCollections: (ids: string[]) => electronAPI.ipcRenderer.send('open-collections', ids),
+  /** Receive current collection membership from the other windows. */
+  onOtherOpenCollections: (callback: (ids: string[]) => void) =>
+    electronAPI.ipcRenderer.on('other-open-collections', (_, ids: string[]) => callback(ids)),
   /** The event and sender stay in preload, only committed records cross the bridge. */
   onCommittedSnapshots: (callback: (payload: CommittedSnapshots) => void) =>
     electronAPI.ipcRenderer.on(COMMITTED_SNAPSHOTS_CHANNEL, (_event, payload: CommittedSnapshots) => callback(payload)),
@@ -91,7 +99,10 @@ const windowControls = {
     const listener = () => {
       callback()
     }
-    return electronAPI.ipcRenderer.on('window-close-requested', listener)
+    /** A close requested during launch can now reach the mounted renderer. */
+    const unsubscribe = electronAPI.ipcRenderer.on('window-close-requested', listener)
+    electronAPI.ipcRenderer.send('window-ready')
+    return unsubscribe
   }
 }
 

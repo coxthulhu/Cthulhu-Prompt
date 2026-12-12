@@ -153,16 +153,18 @@ export const seedTabSession = async (
     tabCollectionId?: string
     /** Fixed screen selected when no tab is open. */
     selectedTabId?: string
-  }
+  },
+  /** Optional extra window owning this saved session. */
+  windowId = MAIN_WINDOW_ID
 ): Promise<void> => {
   /** Complete location of each listed collection. */
   const views = Object.fromEntries(Object.entries(session.collections).map(([id, view]) =>
     [id, splitSeededView({ ...createCollectionViewState(), contentOwnerId: id, ...view })]))
   /** Stable identity of the optional collection tab. */
-  const tabId = createDeterministicId(`${libraryId}:tab-${session.tabCollectionId}`)
+  const tabId = createDeterministicId(`${libraryId}:${windowId}:tab-${session.tabCollectionId}`)
   /** The open tab starts from a copy of its collection's last-closed location. */
   const tab = session.tabCollectionId ? views[session.tabCollectionId] : undefined
-  await seedLibraryState(electronApp, libraryId, 'window-tabs', MAIN_WINDOW_ID, {
+  await seedLibraryState(electronApp, libraryId, 'window-tabs', windowId, {
     selectedTabId: tab ? tabId : session.selectedTabId ?? 'home', tabIds: tab ? [tabId] : []
   })
   if (tab) {

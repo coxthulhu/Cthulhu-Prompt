@@ -2,8 +2,8 @@ import { tick } from 'svelte'
 import type { AppUpdateState } from '@shared/runtime/AppUpdates'
 import { popupActivity } from '@renderer/common/cthulhu-ui/dialogs/popupActivity.svelte'
 
-/** Connects the shell's notification readiness and existing save preparation to the updater. */
-export const createAppUpdates = (canNotify: () => boolean, prepareRestart: () => Promise<void>) => {
+/** Connects the main window's notification readiness to the updater. */
+export const createAppUpdates = (canNotify: () => boolean) => {
   /** Renderer presentation state follows main while popup visibility remains local. */
   const updates = $state<{ snapshot: AppUpdateState | null; open: boolean }>({ snapshot: null, open: false })
   /** Immediate dismissal blocks reopen while its IPC acknowledgement is in flight. */
@@ -37,16 +37,6 @@ export const createAppUpdates = (canNotify: () => boolean, prepareRestart: () =>
   $effect(() => {
     if (!shouldNotify()) return
     void tick().then(() => { if (shouldNotify()) updates.open = true })
-  })
-
-  // Side effect: flush saves after rendering the final state, then begin the one-second countdown.
-  $effect(() => {
-    if (updates.snapshot?.status !== 'restarting') return
-    void (async () => {
-      await tick()
-      try { await prepareRestart() } catch (error) { console.error('Update save flush failed:', error) }
-      await window.appUpdates.restart()
-    })()
   })
 
   return {

@@ -27,7 +27,6 @@ export type AppUpdatesApi = {
   download: () => Promise<void>
   /** Requests installation of the downloaded update after saving renderer changes. */
   install: () => Promise<void>
-  restart: () => Promise<void>
   dismiss: () => Promise<void>
   onChange: (callback: (state: AppUpdateState) => void) => () => void
 }

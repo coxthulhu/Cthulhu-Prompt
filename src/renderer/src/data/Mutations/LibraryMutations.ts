@@ -36,13 +36,12 @@ export const createLibrary = async (
   )
 
 /** Finishes pending library edits before moving the open database on Windows. */
-export const renameLibrary = async (libraryId: string, libraryName: string): Promise<{ path: string }> => {
+export const renameLibrary = async (libraryId: string, libraryName: string): Promise<void> => {
   await submitAllPacedUpdateTransactionsAndWait()
   await waitForRevisionMutations()
-  /** Accept both revisions before reopening the library and saving subsequent preferences. */
+  /** Accept both revisions while keeping the live tabs and editors mounted. */
   const renamed = await ipcInvokeWithPayload<RenamedLibrary, RenameLibraryPayload>('rename-library', { libraryId, libraryName })
   reconcileRendererAuthoritativeSnapshots(renamed.snapshots)
-  return { path: renamed.path }
 }
 
 /** Flushes pending writes before releasing all library memory in both processes. */

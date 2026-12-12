@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
+import { getMainWindow, windowSessions } from '../IpcFramework/WindowSessions'
 import { gt, valid } from 'semver'
 import type { AppUpdateState } from '@shared/runtime/AppUpdates'
 import { createUpdateSource, type UpdateRelease, type UpdateSource } from './UpdateSource'
@@ -12,7 +13,7 @@ let release: UpdateRelease | null = null
 let source: UpdateSource
 /** Only the updater's own final quit may bypass the ordinary window-close guard. */
 let installing = false
-/** One restart timer prevents repeated renderer acknowledgements from restarting early. */
+/** Final countdown after every renderer has flushed. */
 let restartTimer: ReturnType<typeof setTimeout> | undefined
 /** Highest version attempted this session prevents automatic retries of failed downloads. */
 let attemptedVersion: string | null = null
@@ -30,15 +31,16 @@ export const isUpdateInstalling = (): boolean => installing
 /** Publishes an entire snapshot so late subscribers can recover with getState. */
 const publish = (changes: Partial<AppUpdateState>): void => {
   state = { ...state, ...changes }
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send('app-updates-changed', state)
-  }
+  getMainWindow()?.webContents.send('app-updates-changed', state)
 }
 
 /** Releases interaction and restart guards when an update fails while the app is open. */
 const updateFailed = (error: Error): void => {
   if (quitting) return
   console.error('Application update failed:', error)
+  if (installing) {
+    for (const { window } of windowSessions()) window.setEnabled(true)
+  }
   installing = false
   clearTimeout(restartTimer)
   restartTimer = undefined
@@ -111,7 +113,7 @@ const download = async (): Promise<void> => {
 }
 
 /** Registers the updater bridge and starts the shared startup/15-minute checking loop. */
-export const setupAppUpdater = (saveWindow: (window: BrowserWindow) => Promise<void>, substitute?: UpdateSource): void => {
+export const setupAppUpdater = (saveWindows: () => Promise<void>, substitute?: UpdateSource): void => {
   source = substitute ?? createUpdateSource(updateFailed)
   state = {
     mode: source.mode, currentVersion: source.currentVersion, currentReleaseDate: null,
@@ -121,28 +123,23 @@ export const setupAppUpdater = (saveWindow: (window: BrowserWindow) => Promise<v
   ipcMain.handle('app-updates-state', () => state)
   ipcMain.handle('app-updates-check', () => { void check(false) })
   ipcMain.handle('app-updates-download', () => { void download() })
-  ipcMain.handle('app-updates-install', () => {
-    if (state.status === 'ready') publish({ status: 'restarting' })
+  ipcMain.handle('app-updates-install', async ({ sender }) => {
+    if (sender !== getMainWindow()?.webContents || state.status !== 'ready') return
+    publish({ status: 'restarting' })
+    try {
+      await saveWindows()
+      restartTimer = setTimeout(() => {
+        try {
+          installing = true
+          source.install()
+        } catch (error) { updateFailed(error as Error) }
+      }, 1000)
+    } catch (error) { updateFailed(error as Error) }
   })
   ipcMain.handle('app-updates-dismiss', () => {
     if (state.status === 'ready' || (state.mode === 'portable' && state.status === 'available')) {
       publish({ notificationDismissed: true })
     }
-  })
-  ipcMain.handle('app-updates-restart', (event) => {
-    if (state.status !== 'restarting' || restartTimer) return
-    /** Capture geometry from the requesting window immediately before installer handoff. */
-    const window = BrowserWindow.fromWebContents(event.sender)!
-    restartTimer = setTimeout(async () => {
-      try {
-        await saveWindow(window)
-        installing = true
-        source.install()
-      } catch (error) { updateFailed(error as Error) }
-    }, 1000)
-  })
-  app.on('before-quit', (event) => {
-    if (isUpdateRestarting() && !installing) event.preventDefault()
   })
   /** Keep the schedule while disabled so re-enabling resumes at the next 15-minute tick. */
   const interval = setInterval(() => { void check(true) }, 15 * 60 * 1000)

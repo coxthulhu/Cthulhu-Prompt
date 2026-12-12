@@ -77,6 +77,7 @@
   import { getStandaloneNoteIds, type StandaloneNote } from '@shared/domain/note/Note'
   import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
   import { compactGuid } from '@shared/utilities/compactGuid'
+  import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
   import AppUpdatesPopup from '@renderer/features/updates/AppUpdatesPopup.svelte'
   import { createAppUpdates } from '@renderer/features/updates/appUpdates.svelte'
 
@@ -85,6 +86,8 @@
   }
 
   const runtimeConfig = getRuntimeConfig()
+  /** Only the main window owns application screens and library lifecycle actions. */
+  const isMainWindow = runtimeConfig.windowId === MAIN_WINDOW_ID
   const isDevMode = isDevOrPlaywrightEnvironment()
   const baseWindowTitle = 'Cthulhu Prompt'
   const executionFolderName = runtimeConfig.executionFolderName
@@ -132,7 +135,7 @@
   const getUserPersistence = () => userPersistenceCollection.get(USER_PERSISTENCE_ID)!
   const appSidebarDefaultWidthPx = getWindowUiState().appSidebarWidthPx
   /** Startup decision retained while library restoration updates preferences. */
-  const needsWelcome = !getUserPersistence().hasShownWelcome
+  const needsWelcome = isMainWindow && !getUserPersistence().hasShownWelcome
   /** Welcome visibility shared with Home after startup restoration completes. */
   let showWelcomeDialog = $state(false)
   /** Home's open-failure dialog visibility, raised here when a double-clicked library fails. */
@@ -171,6 +174,10 @@
   const toNewTab = (id: string): WorkTab => ({ id, title: 'New Tab', screen: 'new-tab' })
   /** Open work tabs in display order, restored from the library session. */
   let workTabs = $state<OpenWorkTab[]>([])
+  /** Open indicators include single-prompt tabs as well as collection views. */
+  const openCollectionIds = $derived(workTabs.flatMap((tab) => tab.mode.collectionId ?? []))
+  /** Other windows share collection identities independently of private tab autosaves. */
+  let otherOpenCollectionIds = $state.raw<string[]>([])
   /** Locations captured during a tab transition are submitted alongside the next membership snapshot. */
   const pendingClosed = new SvelteMap<string, ClosedCollection>()
   /** Deleted collections have no remaining reopening location. */
@@ -277,16 +284,10 @@
   const isStartupRestoring = $derived(startupRestorePhase !== 'ready')
   /** Native pickers and Welcome follow-up actions defer unsolicited update notifications. */
   let homeWorkflowBusy = $state(false)
-  /** Shell-owned updater survives screen changes and shares close-time save preparation. */
-  const updater = createAppUpdates(
-    () => !isStartupRestoring && !showWelcomeDialog && !homeWorkflowBusy && !isLibraryLoading,
-    async () => {
-      captureTabState()
-      saveTabSession()
-      captureRegisteredMonacoViewStates()
-      await flushAllAutosaves()
-    }
-  )
+  /** Only the main window subscribes to update notifications. */
+  const updater = isMainWindow ? createAppUpdates(
+    () => !isStartupRestoring && !showWelcomeDialog && !homeWorkflowBusy && !isLibraryLoading
+  ) : null
   /** Title bar toggle that anchors the updater popup and is never treated as an outside press. */
   let updatesButton = $state<HTMLButtonElement>()
   const windowTitle = $derived(
@@ -350,32 +351,36 @@
     captureTabState()
     saveTabSession()
     restoringSession = true
-    await closeLibraryMutation()
+    try {
+      await closeLibraryMutation()
+    } finally {
+      restoringSession = false
+    }
     workTabs = []
     pendingClosed.clear()
     removedClosed.clear()
     selectedWorkTabId = null
     activeScreen = 'home'
     promptNavigation.clear()
-    restoringSession = false
     // Side effect: let library editors unmount before releasing their Monaco models.
     await tick()
     flushMonacoDisposals()
     await clearLibraryMonacoModels()
   }
 
-  const resetLibraryState = async () => {
-    await runIpcBestEffort(closeSelectedLibrary)
-  }
-
-  const loadLibrarySelection = async (libraryPath: string): Promise<void> => {
+  /** Extra windows join the live library without changing the remembered path or open time. */
+  const loadLibrarySelection = async (path: string): Promise<void> => {
+    if (path === libraryPath) return
     if (getSelectedLibraryId()) await closeSelectedLibrary()
-    const libraryId = await loadLibraryByPath(libraryPath)
+    /** The loader returns the private session belonging to this renderer. */
+    const libraryId = await loadLibraryByPath(path)
     setSelectedLibraryId(libraryId)
     await restoreLibraryScreenFromPersistence()
-    await syncLastLibraryPath(libraryPath)
+    if (!isMainWindow) return
+    await syncLastLibraryPath(path)
     // Startup restores and manual selections both reach this point after the library opens.
     await runIpcBestEffort(() => recordLibraryOpen(libraryId))
+    await windowControls.restoreWindows()
   }
 
   /** Restores this library's tabs and selected screen for every library-opening route. */
@@ -406,6 +411,8 @@
       return
     }
 
+    if (!isMainWindow) return loadLibrarySelection(lastLibraryPath)
+
     const selectionResult = await selectLibrary(lastLibraryPath)
     if (selectionResult.success) return
 
@@ -427,16 +434,17 @@
     })
   }
 
-  const selectLibrary = async (libraryPath: string): Promise<LibrarySelectionResult> => {
+  const selectLibrary = async (path: string): Promise<LibrarySelectionResult> => {
     beginLibraryAction()
 
     try {
-      await loadLibrarySelection(libraryPath)
+      await loadLibrarySelection(path)
       return { success: true }
     } catch (error) {
       const message = extractErrorMessage(error)
       const libraryMissing = isLibraryMissingError(message)
-      await resetLibraryState()
+      // A failed outgoing save leaves that library and its windows intact.
+      if (getSelectedLibraryId() && libraryPath === path) await runIpcBestEffort(closeSelectedLibrary)
       return {
         success: false,
         message: libraryMissing
@@ -448,16 +456,16 @@
     }
   }
 
-  /** Loads the managed file returned by Create or Rename with its saved tabs and screen. */
-  const saveAndOpenLibrary = async (
-    save: () => Promise<{ path: string }>
+  /** Create opens the new file. Rename updates the live library in every window. */
+  const saveLibrary = async (
+    save: () => Promise<{ path: string } | void>
   ): Promise<LibrarySelectionResult> => {
     beginLibraryAction()
 
     try {
-      /** The main process returns the final filename after committing the change. */
-      const { path } = await save()
-      return await selectLibrary(path)
+      /** Only a new library requires a session switch. */
+      const created = await save()
+      return created ? await selectLibrary(created.path) : { success: true }
     } catch (error) {
       return { success: false, message: extractErrorMessage(error) ?? 'Failed to save library' }
     } finally {
@@ -469,8 +477,10 @@
     beginLibraryAction()
 
     try {
-      await runIpcBestEffort(closeSelectedLibrary)
-      await runIpcBestEffort(() => syncLastLibraryPath(null))
+      await runIpcBestEffort(async () => {
+        await closeSelectedLibrary()
+        await syncLastLibraryPath(null)
+      })
     } finally {
       endLibraryAction()
     }
@@ -486,7 +496,7 @@
     void (async () => {
       try {
         await restoreLibraryFromPersistence()
-        if (!getSelectedLibraryId()) {
+        if (isMainWindow && !getSelectedLibraryId()) {
           /** Fixed screens can also restore without an open library. */
           const savedScreen = getWindowUiState().selectedTabId
           activeScreen = savedScreen && savedScreen in screens && savedScreen !== 'work-tab' ? savedScreen as ScreenId : 'home'
@@ -498,6 +508,14 @@
         showWelcomeDialog = needsWelcome
       }
     })()
+  })
+
+  // Side effect: listen before reporting our tabs so the initial reply includes every peer.
+  $effect(() => windowControls.onOtherOpenCollections((ids) => { otherOpenCollectionIds = ids }))
+
+  // Side effect: publish navigation immediately, independent of the tab save debounce.
+  $effect(() => {
+    if (!isStartupRestoring && !restoringSession) windowControls.setOpenCollections(openCollectionIds)
   })
 
   // Side effect: persist each tab's location, search, and access order once restoration completes.
@@ -551,7 +569,7 @@
 
   // Side effect: fixed-screen selection and mockup selection also work without a library.
   $effect(() => {
-    if (startupRestorePhase !== 'ready') return
+    if (!isMainWindow || startupRestorePhase !== 'ready') return
     /** Without a library, the application falls back to Home instead of a work tab. */
     const screen = activeScreen === 'work-tab' ? 'home' : activeScreen
     /** Fixed screen choices stay with the window across library switches. */
@@ -561,11 +579,11 @@
 
   // Side effect: flush pending autosaves before allowing the main process to close the window.
   $effect(() => {
+    if (isStartupRestoring) return
     const unsubscribe = windowControls.onCloseRequested(() => {
       void (async () => {
         captureTabState()
         saveTabSession()
-        captureRegisteredMonacoViewStates()
         await flushAllAutosaves()
         await windowControls.confirmClose().catch((error) => console.error('Failed to save window state before closing.', error))
       })()
@@ -652,6 +670,11 @@
 
   /** Closes a work tab; closing the selected tab selects its right neighbour, else its left, else Home. */
   const closeWorkTab = (tabId: string): void => {
+    // The window close transaction saves the final location and removes the entire session.
+    if (!isMainWindow && workTabs.length === 1) {
+      void windowControls.close()
+      return
+    }
     /** Selection is read before removal, which would otherwise fall back to Home. */
     const closingTab = workTabs.find((tab) => tab.id === tabId)!
     rememberClosedCollection(closingTab)
@@ -704,12 +727,13 @@
 
 <div class="flex h-screen w-full flex-col">
   {#if isWindows}
-    <WindowsTitleBar {selectedTabId} workTabs={titleBarWorkTabs} canAddWorkTab={isLibraryReady} {isDevMode} {executionFolderName} onNavigate={activateFixedScreen}
+    <WindowsTitleBar {isMainWindow} {selectedTabId} workTabs={titleBarWorkTabs} canAddWorkTab={isLibraryReady}
+      canOpenWindow={isLibraryReady && !isLibraryLoading && !isStartupRestoring} {isDevMode} {executionFolderName} onNavigate={activateFixedScreen}
       hasSidebar={activeSidebarMode !== null} {isAppSidebarExpanded} onToggleSidebar={() => setSidebarExpanded(!sidebarExpanded)}
       onSelectWorkTab={selectWorkTab} onAddWorkTab={addWorkTab} onCloseWorkTab={closeWorkTab} onMoveWorkTab={moveWorkTab}
-      bind:updatesButton updatesOpen={updater.updates.open} updateAvailable={updater.updates.snapshot?.hasUpdate ?? false}
+      bind:updatesButton updatesOpen={updater?.updates.open ?? false} updateAvailable={updater?.updates.snapshot?.hasUpdate ?? false}
       onToggleUpdates={() => {
-        if (updater.updates.snapshot?.status === 'restarting') return
+        if (!updater || updater.updates.snapshot?.status === 'restarting') return
         if (updater.updates.open) updater.dismiss()
         updater.updates.open = !updater.updates.open
       }} />
@@ -747,7 +771,7 @@
         <div
           class="mainScreenSurface sidebarFrameBorder bg-background relative flex w-full min-h-0 flex-1 flex-col border-t"
         >
-          {#if activeScreen === 'home'}
+          {#if isMainWindow && activeScreen === 'home'}
             <HomeScreen
               onShowWelcome={() => { showWelcomeDialog = true }}
               bind:showLibraryOpenErrorDialog
@@ -761,8 +785,8 @@
               hasWorkTabs={workTabs.length > 0}
               onAddWorkTab={addWorkTab}
               onLibrarySelect={selectLibrary}
-              onLibraryCreate={(name, examples) => saveAndOpenLibrary(() => createLibrary(name, examples))}
-              onLibraryRename={(name) => saveAndOpenLibrary(() => renameLibrary(selectedLibrary!.id, name))}
+              onLibraryCreate={(name, examples) => saveLibrary(() => createLibrary(name, examples))}
+              onLibraryRename={(name) => saveLibrary(() => renameLibrary(selectedLibrary!.id, name))}
               onLibraryClear={() => void closeLibrary()}
               onWorkflowBusy={(busy) => { homeWorkflowBusy = busy }}
             />
@@ -779,7 +803,7 @@
               <NewTabScreen
                 viewState={tab.mode.record.newTab}
                 library={selectedLibrary}
-                openCollectionIds={workTabs.flatMap((tab) => tab.mode.collectionId ?? [])}
+                openCollectionIds={[...openCollectionIds, ...otherOpenCollectionIds]}
                 onOpenCollection={openCollectionInWorkTab}
                 onCreateProject={() => manageProjectsDialog?.openDialog({ createProject: true })}
                 onEditProject={(projectId) => manageProjectsDialog?.openDialog({ projectId })}
@@ -805,7 +829,7 @@
 
 <AppOverlays {isStartupRestoring} />
 
-{#if updater.updates.snapshot}
+{#if updater?.updates.snapshot}
   <AppUpdatesPopup bind:open={updater.updates.open} state={updater.updates.snapshot} trigger={updatesButton}
     onclose={updater.dismiss} ondownload={updater.download} oninstall={updater.install} />
 {/if}

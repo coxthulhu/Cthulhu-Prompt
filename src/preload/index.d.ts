@@ -4,6 +4,14 @@ import type { RendererErrorReport } from '@shared/ipc/RendererErrorReport'
 import type { AppUpdatesApi } from '@shared/runtime/AppUpdates'
 
 interface WindowControls {
+  /** Opens a fresh window for the attached library. */
+  newWindow: () => Promise<void>
+  /** Reopens the other windows belonging to the active library. */
+  restoreWindows: () => Promise<void>
+  /** Reports only collection IDs for New Tab indicators. */
+  setOpenCollections: (ids: string[]) => void
+  /** Subscribes to other windows' collection IDs. */
+  onOtherOpenCollections: (callback: (ids: string[]) => void) => () => void
   /** Subscribes to shared mutations committed elsewhere. */
   onCommittedSnapshots: (callback: (payload: import('@shared/ipc/AuthoritativeSnapshot').CommittedSnapshots) => void) => () => void
   minimize: () => Promise<void>

@@ -65,7 +65,7 @@
       libraryName: string,
       includeExamplePrompts: boolean
     ) => Promise<LibrarySelectionResult>
-    /** Renames the current library and restores its session at the new path. */
+    /** Renames the current library in place across all windows. */
     onLibraryRename: (name: string) => Promise<LibrarySelectionResult>
     onLibraryClear: () => void
     /** Defers update notifications during library selection and loading. */

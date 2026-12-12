@@ -1,8 +1,10 @@
 import { setupProjectMutationHandlers } from './Mutations/ProjectMutations'
 import { setupNoteMutationHandlers } from './Mutations/NoteMutations'
-import { app, BrowserWindow, dialog, ipcMain, screen, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle } from 'electron'
 import { logStartupFailure } from './logging'
 import { basename, join } from 'path'
+import { randomUUID } from 'node:crypto'
+import { compactGuid } from '@shared/utilities/compactGuid'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { setupLibraryDialogHandlers } from './libraryDialog'
@@ -21,9 +23,11 @@ import { setupSystemSettingsQueryHandlers } from './Queries/SystemSettingsQuery'
 import { setupUserPersistenceQueryHandlers } from './Queries/UserPersistenceQuery'
 import { setupUiStateQueryHandlers } from './Queries/UiStateQuery'
 import { initializeDatabase } from './Persistence/sqlite/SqliteDataAccess'
-import { registerWindowSession, windowIdFor } from './IpcFramework/WindowSessions'
-import { planSaveWindowState, MAIN_WINDOW_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
-import { windowStateData } from './Data/UiStateData'
+import { getMainWindow, registerWindowSession, windowIdFor, windowSessions } from './IpcFramework/WindowSessions'
+import { MAIN_WINDOW_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
+import { canOpenWindow, guardWindowClose, readWindowState, saveWindowsForUpdate, setupWindowLifecycle } from './WindowLifecycle'
+import { data } from './Data/Data'
+import { loadMissingWindowStates, windowStateData } from './Data/UiStateData'
 import {
   RUNTIME_ARG_PREFIX,
   type RuntimeConfig,
@@ -36,7 +40,7 @@ import { isDevEnvironment, isPlaywrightEnvironment } from './appEnvironment'
 import { systemSettingsData } from './Data/SystemSettingsData'
 import { attachRendererLogging } from './logging'
 import { configureRendererSecurity, getRendererDevelopmentUrl } from './rendererSecurity'
-import { isUpdateRestarting, isUpdateInstalling, setupAppUpdater } from './updates/AppUpdater'
+import { setupAppUpdater } from './updates/AppUpdater'
 import type { UpdateSource } from './updates/UpdateSource'
 
 const WINDOW_DEFAULT_WIDTH = 1440
@@ -58,15 +62,9 @@ function encodeRuntimeConfigArg(config: RuntimeConfig): string {
   return `${RUNTIME_ARG_PREFIX}${Buffer.from(payload, 'utf8').toString('base64')}`
 }
 
-let windowControlsInitialized = false
-const windowCloseGuards = new WeakMap<BrowserWindow, { allowClose: boolean }>()
-
+/** Route native commands to the requesting window and reserve layout changes for main. */
 function setupWindowControlHandlers(): void {
-  if (windowControlsInitialized) {
-    return
-  }
-
-  windowControlsInitialized = true
+  setupWindowLifecycle()
 
   const withWindow = (event: IpcMainInvokeEvent) => BrowserWindow.fromWebContents(event.sender)
 
@@ -88,17 +86,19 @@ function setupWindowControlHandlers(): void {
     withWindow(event)?.close()
   })
 
-  ipcMain.handle('window-confirm-close', async (event) => {
-    if (isUpdateRestarting()) return
-    const window = withWindow(event)
-    if (!window) return
-    await persistWindowState(window)
-    if (window.isDestroyed() || isUpdateRestarting()) return
-    const guard = windowCloseGuards.get(window)
-    if (guard) {
-      guard.allowClose = true
-    }
-    window.close()
+  ipcMain.handle('window-new', ({ sender }) => {
+    if (windowIdFor(sender) !== MAIN_WINDOW_ID || !canOpenWindow() || !data.library.committedStore.getAllEntries().length) return
+    createWindow(compactGuid(randomUUID()), readWindowState(getMainWindow()!))
+  })
+
+  ipcMain.handle('window-restore', async ({ sender }) => {
+    if (windowIdFor(sender) !== MAIN_WINDOW_ID || !canOpenWindow()) return
+    /** Reloads join existing windows without duplicating them. */
+    const library = data.library.committedStore.getAllEntries()[0]?.committed
+    if (!library) return
+    /** Window membership is stored per library and geometry is keyed by its window ID. */
+    const missing = await loadMissingWindowStates(library.id, windowSessions().map(({ id }) => id))
+    for (const id of missing) createWindow(id)
   })
 
   ipcMain.handle('window-is-maximized', (event) => {
@@ -138,119 +138,60 @@ function buildRuntimeConfig(windowId: string): RuntimeConfig {
   }
 }
 
-const hasPersistedWindowBounds = (
-  windowPersistence: WindowPersistence
-): windowPersistence is WindowPersistence & {
-  x: number
-  y: number
-  width: number
-  height: number
-} => {
-  return (
-    windowPersistence.x !== null &&
-    windowPersistence.y !== null &&
-    windowPersistence.width !== null &&
-    windowPersistence.height !== null
-  )
-}
-
-const arePersistedWindowBoundsValid = (windowPersistence: {
-  x: number
-  y: number
-  width: number
-  height: number
-}): boolean => {
-  if (windowPersistence.width < WINDOW_MIN_WIDTH || windowPersistence.height < WINDOW_MIN_HEIGHT) {
-    return false
+/** Keep normal bounds for Restore while placing the window on its last visible display. */
+const resolveWindowStartupState = (windowId: string, copy?: ReturnType<typeof readWindowState>) => {
+  /** A new window copies the live main window instead of a saved session. */
+  const saved: WindowPersistence | undefined = copy ?? windowStateData.committedStore.getEntry(windowId)?.committed
+  /** Fullscreen takes priority when both display modes were recorded. */
+  const mode = { isFullScreen: !!saved?.isFullScreen, isMaximized: !saved?.isFullScreen && !!saved?.isMaximized }
+  if (!saved || saved.x === null || saved.y === null || saved.width === null || saved.height === null ||
+    saved.width < WINDOW_MIN_WIDTH || saved.height < WINDOW_MIN_HEIGHT) {
+    return { width: WINDOW_DEFAULT_WIDTH, height: WINDOW_DEFAULT_HEIGHT, ...mode }
   }
 
-  const windowRight = windowPersistence.x + windowPersistence.width
-  const windowBottom = windowPersistence.y + windowPersistence.height
-
-  return screen.getAllDisplays().some((display) => {
-    const displayRight = display.bounds.x + display.bounds.width
-    const displayBottom = display.bounds.y + display.bounds.height
-
-    return (
-      windowPersistence.x >= display.bounds.x &&
-      windowPersistence.y >= display.bounds.y &&
-      windowRight <= displayRight &&
-      windowBottom <= displayBottom
-    )
-  })
-}
-
-const resolveWindowStartupState = (windowId: string): {
-  x: number | undefined
-  y: number | undefined
-  width: number
-  height: number
-  isMaximized: boolean
-  isFullScreen: boolean
-} => {
-  const persistedWindow = windowStateData.committedStore.getEntry(windowId)?.committed
-  const usePersistedBounds =
-    persistedWindow && hasPersistedWindowBounds(persistedWindow) && arePersistedWindowBoundsValid(persistedWindow)
-
-  const isFullScreen = persistedWindow?.isFullScreen === true
-  const isMaximized = !isFullScreen && persistedWindow?.isMaximized === true
-
-  if (!usePersistedBounds) {
-    return {
-      x: undefined,
-      y: undefined,
-      width: WINDOW_DEFAULT_WIDTH,
-      height: WINDOW_DEFAULT_HEIGHT,
-      isMaximized,
-      isFullScreen
-    }
+  /** Normal bounds can span displays or extend above the work area. */
+  const { x, y, width, height } = saved
+  /** Older layouts and disconnected monitors use the display with the greatest overlap. */
+  const matching = screen.getDisplayMatching({ x, y, width, height })
+  /** A saved display takes priority when Windows moved a maximized window. */
+  const displays = screen.getAllDisplays()
+  /** Use the work area so the taskbar cannot obscure the restored title bar. */
+  const target = displays.find(({ id }) => id === saved.displayId) ?? matching
+  /** Keep enough of a spanning title bar available to drag the window. */
+  const hasTitleBarWidth = (area: Rectangle): boolean =>
+    Math.min(x + width, area.x + area.width) - Math.max(x, area.x) >= 120
+  if (target.id === matching.id && (copy || displays.some(({ workArea }) =>
+    hasTitleBarWidth(workArea) && y >= workArea.y && y + 44 <= workArea.y + workArea.height))) {
+    return { x, y, width, height, ...mode }
   }
 
+  /** Preserve the horizontal position when only the title bar is above the screen. */
+  const area = target.workArea
+  if (target.id === matching.id && hasTitleBarWidth(area) && y < area.y && y + height > area.y) {
+    return { x, y: area.y, width, height, ...mode }
+  }
+  // Center misplaced windows on the chosen monitor before maximizing or entering fullscreen.
   return {
-    x: persistedWindow.x,
-    y: persistedWindow.y,
-    width: persistedWindow.width,
-    height: persistedWindow.height,
-    isMaximized,
-    isFullScreen
+    x: area.x + Math.max(0, Math.round((area.width - width) / 2)),
+    y: area.y + Math.max(0, Math.round((area.height - height) / 2)),
+    width, height, ...mode
   }
-}
-
-/** Commits the final normal bounds and native display mode before close or installer handoff. */
-const persistWindowState = async (window: BrowserWindow): Promise<void> => {
-  /** Normal bounds survive maximizing and entering fullscreen. */
-  const normalBounds = window.getNormalBounds()
-
-  /** Wait for the queued SQLite commit before releasing the native window. */
-  const result = await runMainDomainMutation(planSaveWindowState, {
-    id: windowIdFor(window.webContents),
-    x: Math.round(normalBounds.x),
-    y: Math.round(normalBounds.y),
-    width: Math.round(normalBounds.width),
-    height: Math.round(normalBounds.height),
-    isMaximized: window.isMaximized(),
-    isFullScreen: window.isFullScreen()
-  })
-  if (!result.success) throw new Error(result.conflict ? 'Window state changed during close' : result.error)
 }
 
 /** Starts the application renderer with its own persistent session identity. */
-export function createWindow(windowId: string): void {
+function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState>): void {
   /** The preload and main process use the same session ID. */
   const runtimeConfig = buildRuntimeConfig(windowId)
-  const windowStartupState = resolveWindowStartupState(windowId)
+  /** Resolve native position before applying maximized or fullscreen mode. */
+  const { isFullScreen, isMaximized, ...bounds } = resolveWindowStartupState(windowId, copy)
   /** Bundled resources are the renderer's only direct filesystem source. */
   const rendererDirectory = join(__dirname, '../renderer')
   /** Development permits only the configured loopback Vite server. */
   const developmentUrl = getRendererDevelopmentUrl()
 
   // Create the browser window.
-  const mainWindow = new BrowserWindow({
-    width: windowStartupState.width,
-    height: windowStartupState.height,
-    ...(windowStartupState.x !== undefined && windowStartupState.y !== undefined
-      ? { x: windowStartupState.x, y: windowStartupState.y }
-      : {}),
+  const window = new BrowserWindow({
+    ...bounds,
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     show: false,
@@ -267,62 +208,61 @@ export function createWindow(windowId: string): void {
     }
   })
 
-  registerWindowSession(mainWindow.webContents, runtimeConfig.windowId)
-  configureRendererSecurity(mainWindow, rendererDirectory, developmentUrl)
-  attachRendererLogging(mainWindow)
+  registerWindowSession(window, windowId)
+  guardWindowClose(window)
+  configureRendererSecurity(window, rendererDirectory, developmentUrl)
+  attachRendererLogging(window)
 
-  if (windowStartupState.isFullScreen) {
-    mainWindow.setFullScreen(true)
-  } else if (windowStartupState.isMaximized) {
-    mainWindow.maximize()
+  // Apply the normal bounds after Windows has picked the monitor's scale and before maximizing.
+  if ('x' in bounds) {
+    window.setBounds(bounds)
+    /** At fractional scaling both edges can round outwards and enlarge the window on every restore. */
+    const actual = window.getNormalBounds()
+    if (actual.width !== bounds.width || actual.height !== bounds.height) {
+      window.setBounds({
+        ...bounds,
+        width: bounds.width - (actual.width - bounds.width),
+        height: bounds.height - (actual.height - bounds.height)
+      })
+    }
+  }
+  if (isFullScreen) {
+    window.setFullScreen(true)
+  } else if (isMaximized) {
+    window.maximize()
   }
 
-  const closeGuard = { allowClose: false }
-  windowCloseGuards.set(mainWindow, closeGuard)
-
-  mainWindow.on('close', (event) => {
-    if (isUpdateInstalling()) return
-    if (isUpdateRestarting()) {
-      event.preventDefault()
-      return
+  window.once('ready-to-show', () => {
+    if (!copy && windowId !== MAIN_WINDOW_ID) {
+      window.showInactive()
+      getMainWindow()?.focus()
+    } else if (!copy && isDevEnvironment()) {
+      window.showInactive()
+    } else {
+      window.show()
     }
-    if (closeGuard.allowClose) {
-      closeGuard.allowClose = false
-      return
-    }
-
-    event.preventDefault()
-    mainWindow.webContents.send('window-close-requested')
   })
 
-  mainWindow.once('ready-to-show', () => {
-    if (isDevEnvironment()) {
-      mainWindow.showInactive()
-      return
-    }
-
-    mainWindow.show()
-  })
-
+  /** Keep this window's maximize icon synchronized with native changes. */
   const emitMaximizeState = () => {
-    mainWindow.webContents.send('window-maximize-changed', mainWindow.isMaximized())
+    window.webContents.send('window-maximize-changed', window.isMaximized())
   }
 
-  mainWindow.on('maximize', emitMaximizeState)
-  mainWindow.on('unmaximize', emitMaximizeState)
+  window.on('maximize', emitMaximizeState)
+  window.on('unmaximize', emitMaximizeState)
 
   // Development reloads use the same exact server allowed by the request policy.
   if (developmentUrl) {
-    mainWindow.loadURL(developmentUrl.href)
+    window.loadURL(developmentUrl.href)
   } else {
-    mainWindow.loadFile(join(rendererDirectory, 'index.html'))
+    window.loadFile(join(rendererDirectory, 'index.html'))
   }
 }
 
 /** Focuses the existing window on a second launch. */
 function setupSecondInstanceHandler(): void {
   app.on('second-instance', () => {
-    const mainWindow = BrowserWindow.getAllWindows()[0]
+    const mainWindow = getMainWindow()
     if (!mainWindow) return
 
     if (mainWindow.isMinimized()) {
@@ -396,7 +336,7 @@ export function startupNormally(updateSource?: UpdateSource): void {
     setupSecondInstanceHandler()
 
     await windowStateData.loadDataFromPersistence(MAIN_WINDOW_ID, {})
-    setupAppUpdater(persistWindowState, updateSource)
+    setupAppUpdater(saveWindowsForUpdate, updateSource)
     createWindow(MAIN_WINDOW_ID)
 
     app.on('activate', function () {

@@ -2,6 +2,8 @@ import { detachLibrary } from '../Persistence/sqlite/LibraryDatabase'
 import { renameLibrary } from '../Library/renameLibrary'
 import { ipcMain } from 'electron'
 import { clearOpenLibraryData } from '../Library/LibraryLoader'
+import { closeLibraryWindows } from '../WindowLifecycle'
+import { getMainWindow } from '../IpcFramework/WindowSessions'
 import type { IpcMutationActionResponse } from '@shared/ipc/IpcResult'
 import {
   parseMovePromptCollectionDomainCommand,
@@ -40,13 +42,17 @@ export const setupLibraryMutationHandlers = (): void => {
 
   ipcMain.handle(
     'close-library',
-    async (_, request: unknown): Promise<IpcMutationActionResponse> =>
-      await runMutationIpcRequest(request, parseCloseLibraryRequest, () => withMainDomainMutation(async () => {
-        // Release registered library stores after flushing, preserving application-wide state.
-        clearOpenLibraryData()
-        detachLibrary()
-        return { success: true }
-      }))
+    async (event, request: unknown): Promise<IpcMutationActionResponse> =>
+      await runMutationIpcRequest(request, parseCloseLibraryRequest, async () => {
+        if (event.sender !== getMainWindow()?.webContents) throw new Error('Only the main window can close the library')
+        await closeLibraryWindows()
+        return withMainDomainMutation(async () => {
+          // Release registered library stores after flushing, preserving application-wide state.
+          clearOpenLibraryData()
+          detachLibrary()
+          return { success: true as const }
+        })
+      })
   )
 
   handleMainDomainMutation({

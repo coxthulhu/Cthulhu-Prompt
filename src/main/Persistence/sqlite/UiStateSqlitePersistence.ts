@@ -21,8 +21,9 @@ export const windowStatePersistence: SqlitePersistenceLayer<WindowPersistence, S
     return bounds && { id, ...bounds }
   },
   command: (id, { after }) => {
+    if (!after) return LibraryStateDataAccess.delete(null, 'window', id)
     /** The key already stores the native window identity. */
-    const { id: _id, ...bounds } = after!.data
+    const { id: _id, ...bounds } = after.data
     LibraryStateDataAccess.write(null, 'window', id, bounds)
   }
 }
@@ -31,7 +32,11 @@ export const windowStatePersistence: SqlitePersistenceLayer<WindowPersistence, S
 export const windowUiStatePersistence: SqlitePersistenceLayer<WindowUiState, SqlitePersistenceFields> = {
   kind: 'sqlite',
   query: UserPersistenceDataAccess.readWindowUiState,
-  command: (_, { after }) => UserPersistenceDataAccess.writeWindowUiState(after!.data)
+  command: (id, { after }) => {
+    if (after) return UserPersistenceDataAccess.writeWindowUiState(after.data)
+    LibraryStateDataAccess.delete(null, 'window-user', id)
+    LibraryStateDataAccess.delete(null, 'window-machine', id)
+  }
 }
 
 /** Two library-scoped ID components decoded from a composite authoritative key. */

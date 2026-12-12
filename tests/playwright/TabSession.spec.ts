@@ -1,11 +1,12 @@
 import { COMMITTED_SNAPSHOTS_CHANNEL } from '@shared/ipc/AuthoritativeSnapshot'
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
-import type { ElectronApplication, Page } from 'playwright'
+import type { Page } from 'playwright'
+import { openWindow } from '../helpers/WindowHelpers'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
-import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
+import { getElementScrollTop, scrollVirtualWindowTo } from '../helpers/VirtualWindowHelpers'
 import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
 /** Integration coverage for the library-owned tab lifecycle. */
@@ -46,31 +47,44 @@ const expectOffset = async (page: Page, expected: number): Promise<void> => {
 /** Reloads after the session autosave is observable in SQLite. */
 const reload = async (page: Page): Promise<void> => {
   await page.reload()
-  await expect(page.getByTestId('nav-button-home')).toBeVisible()
+  await expect(page.getByTestId('new-tab-button')).toBeVisible()
   await expect(page.getByTestId('startup-loading-overlay')).toHaveCount(0)
 }
 
-/** A test-only second renderer uses a real preload and the same open library. */
-const peerId = '11111111111111111111111111111111'
-
-/** Join the open library through normal startup, without adding a user-facing window command. */
-const openPeer = async (app: ElectronApplication): Promise<Page> => {
-  /** Listen before Electron creates the new renderer. */
-  const opened = app.waitForEvent('window')
-  await app.evaluate(({ app }, id) => { app.emit('test-open-window', id) }, peerId)
-  /** New windows have their own initial New Tab. */
-  const peer = await opened
-  await expect(peer.getByTestId('new-tab-collection-tasks')).toBeVisible()
-  await expect(peer.getByTestId('startup-loading-overlay')).toHaveCount(0)
-  return peer
-}
-
 describe('Library tab sessions', () => {
+  test('tracks open collections across windows and remembers the latest view when a window closes', async ({ testSetup, electronApp }) => {
+    /** The first window already shows Tasks when the second joins. */
+    const { mainWindow } = await start(testSetup)
+    await openTasks(mainWindow)
+    /** Each window can open the same collection from an independent location. */
+    const peer = await openWindow(electronApp, mainWindow)
+    /** New Tab marks collections shown by any other tab. */
+    const indicator = (page: Page) => page.getByTestId('new-tab-collection-tasks').getByTitle('Open in another tab')
+    await expect(indicator(peer)).toBeVisible()
+    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await expect(indicator(peer)).toHaveCount(0)
+    await openTasks(peer)
+    await expect(indicator(mainWindow)).toBeVisible()
+    await scrollVirtualWindowTo(peer, HOST, 320)
+    await peer.getByTestId('new-tab-button').click()
+    await openTasks(peer)
+    await scrollVirtualWindowTo(peer, HOST, 740)
+    await tabs(peer).first().click()
+    await expectOffset(peer, 320)
+    /** Closing the native window should pick the first tab, which was accessed last. */
+    const closed = peer.waitForEvent('close')
+    await peer.getByRole('button', { name: 'Close window', exact: true }).click()
+    await closed
+    await expect(indicator(mainWindow)).toHaveCount(0)
+    await openTasks(mainWindow)
+    await expectOffset(mainWindow, 320)
+  })
+
   test('keeps a peer edit as one undo step between local edits and ignores a replay', async ({ testSetup, electronApp }) => {
     /** Both renderers share the prompt but have independent editor views. */
     const { mainWindow } = await start(testSetup)
     /** Peer sends an immediate update to make its ordering against the two-second autosave deterministic. */
-    const peer = await openPeer(electronApp)
+    const peer = await openWindow(electronApp, mainWindow)
     await openTasks(mainWindow)
     /** The pending draft should only be saved if the user undoes the replacement. */
     const editor = '[data-testid="prompt-editor-p0"]'
@@ -118,7 +132,7 @@ describe('Library tab sessions', () => {
     await openTasks(mainWindow)
     await testHelpers.scrollVirtualWindowTo(HOST, 370)
     /** The joining window must not clone the active tab. */
-    const peer = await openPeer(electronApp)
+    const peer = await openWindow(electronApp, mainWindow)
     await openTasks(peer)
     await expectOffset(peer, 0)
     await peer.getByTestId('sidebar-show-all-button').click()
@@ -149,7 +163,7 @@ describe('Library tab sessions', () => {
     /** Independent window membership must survive a reload and use different tab GUIDs. */
     const main = await readTabSession(electronApp, ID)
     /** Ordered peer rows are read from SQLite independently of its live renderer. */
-    const saved = await readTabSession(electronApp, ID, peerId)
+    const saved = await readTabSession(electronApp, ID, await peer.evaluate(() => window.runtimeConfig.windowId))
     expect(saved.user!.tabs.map((tab) => tab.id)).not.toContain(main.user!.tabs[0].id)
     await reload(peer)
     await expect(peer.getByTestId('app-sidebar')).toBeHidden()
@@ -161,7 +175,7 @@ describe('Library tab sessions', () => {
     /** Local project draft stays open while its collection count changes. */
     const { mainWindow } = await start(testSetup)
     /** Second renderer edits the same library. */
-    const peer = await openPeer(electronApp)
+    const peer = await openWindow(electronApp, mainWindow)
     /** The fixture has one project whose ID stays the same after renaming. */
     const editProject = mainWindow.getByTestId(/^new-tab-edit-project-/)
     await editProject.click()
@@ -189,7 +203,7 @@ describe('Library tab sessions', () => {
     /** Local draft has no saved category ID in common with the peer's draft. */
     const { mainWindow } = await start(testSetup)
     /** Both windows start with the same empty category list. */
-    const peer = await openPeer(electronApp)
+    const peer = await openWindow(electronApp, mainWindow)
     for (const page of [mainWindow, peer]) {
       await openTasks(page)
       await page.getByTestId('prompt-collection-manage-categories-button').click()

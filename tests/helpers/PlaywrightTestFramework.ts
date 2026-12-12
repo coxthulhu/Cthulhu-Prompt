@@ -64,21 +64,20 @@ export interface TestSetup {
   setupAndStart: (options?: TestSetupOptions) => Promise<StartedTest>
 }
 
-// Shared Electron arguments keep every Playwright suite on the same supported virtual display.
-// The test runner builds into out-test so a running `npm run dev`, which rebuilds into out/, cannot replace it.
-const DEFAULT_ELECTRON_LAUNCH_ARGS = [
+/** The isolated test build uses one virtual display unless a suite needs a different desktop. */
+export const headlessElectronArgs = (screens = '{1920x1080}') => [
   './out-test/main/index.js',
   '--no-sandbox',
   '--disable-dev-shm-usage',
   '--disable-extensions',
   '--disable-gpu',
   '--headless',
-  '--screen-info={1920x1080}'
+  `--screen-info=${screens}`
 ]
 
 const defaultOptions: Required<PlaywrightTestOptions> = {
   launchOptions: {},
-  electronArgs: DEFAULT_ELECTRON_LAUNCH_ARGS
+  electronArgs: headlessElectronArgs()
 }
 
 /** Creates isolated Electron fixtures with the shared startup and teardown sequence. */
@@ -88,6 +87,8 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
   const playwrightTest = baseTest.extend<PlaywrightTestFixtures>({
     electronApp: async ({}, use) => {
       let app: ElectronApplication | null = null
+      /** Retain the process handle before Playwright releases its connection on close. */
+      let electronProcess: ReturnType<ElectronApplication['process']>
       /** The runner supplies one identifier shared by all launches in this invocation. */
       const runId = process.env.PLAYWRIGHT_RUN_ID
       if (!runId) throw new Error('Run Playwright through npm run test:playwright')
@@ -112,6 +113,7 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
         }
 
         app = await electron.launch(electronLaunchConfig)
+        electronProcess = app.process()
         profilePath = await app.evaluate(({ app }) => app.getPath('userData'))
 
         // At this point, the app is launched but hung - no UI appears yet
@@ -127,6 +129,8 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
           }
         }
       }
+      // Surface fatal main-process errors even when they occur during window teardown.
+      if (electronProcess.exitCode) throw new Error(`Electron exited with code ${electronProcess.exitCode}`)
     },
 
     testSetup: async ({ electronApp }, use, testInfo) => {

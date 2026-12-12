@@ -10,6 +10,8 @@
   import { getNextTestScreenTooltip, INITIAL_TEST_SCREEN_TOOLTIP } from './testScreenTooltip'
 
   let {
+    isMainWindow,
+    canOpenWindow,
     selectedTabId,
     workTabs,
     canAddWorkTab,
@@ -28,6 +30,10 @@
     onToggleUpdates,
     updatesButton = $bindable()
   } = $props<{
+    /** The main window owns the fixed screens, New Window action and updater. */
+    isMainWindow: boolean
+    /** Wait until library selection and restoration are complete before joining a new window. */
+    canOpenWindow: boolean
     /** Highlighted screen button or work tab, or null while a project is shown. */
     selectedTabId: string | null
     /** Open work tabs in display order. */
@@ -74,7 +80,7 @@
   const titleBarScreenIds: ScreenId[] = ['home', 'settings', 'mockups', 'test-screen']
   /** Screen buttons available in this build. */
   const visibleScreenIds = $derived(
-    titleBarScreenIds.filter((screenId) => isDevMode || !screens[screenId].devOnly)
+    isMainWindow ? titleBarScreenIds.filter((screenId) => isDevMode || !screens[screenId].devOnly) : []
   )
   /** Icon shown for each screen a work tab can be on. */
   const workTabIcons: Record<WorkTabScreen, LucideIcon> = {
@@ -160,7 +166,7 @@
 
   /** Closes a work tab; mouse closes hold the strip's width so the next close button lands under the pointer. */
   const closeTab = (event: MouseEvent, tabId: string): void => {
-    if ((event as PointerEvent).pointerType === 'mouse') {
+    if ((event as PointerEvent).pointerType === 'mouse' && (isMainWindow || workTabs.length > 1)) {
       /** Width shared by every tab slot. */
       const tabWidth = (event.currentTarget as HTMLElement).closest('.titlebar__tab')!.getBoundingClientRect().width
       // Closing the rightmost tab keeps the strip's right edge, so the remaining tabs widen under the pointer.
@@ -265,7 +271,7 @@
   <!-- Rendered first because Electron applies drag regions in document order: the later no-drag buttons
        must override the drag region this label inherits, or the label would swallow their clicks. -->
   {#if isDevMode && executionFolderName}
-    <div class="titlebar__execution-folder text-sm leading-5" data-testid="execution-folder-name">
+    <div class="titlebar__execution-folder text-sm leading-5" style:right={`calc(var(--titlebar-button-width) * ${isMainWindow ? 4 : 3} + 8px)`} data-testid="execution-folder-name">
       {executionFolderName}
     </div>
   {/if}
@@ -310,6 +316,19 @@
     >
       <SidebarIcon size={20} strokeWidth={1.5} aria-hidden="true" />
     </button>
+    {#if isMainWindow}
+      <button
+        type="button"
+        class="titlebar__screen"
+        disabled={!canOpenWindow}
+        aria-label="New Window"
+        title="New Window"
+        data-testid="new-window-button"
+        onclick={() => void windowControls.newWindow()}
+      >
+        <Plus size={20} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    {/if}
   </nav>
   <div class="titlebar__separator" aria-hidden="true"></div>
   <div class="titlebar__tab-row">
@@ -408,19 +427,21 @@
     </button>
   </div>
   <div class="titlebar__controls">
-    <button
-      bind:this={updatesButton}
-      type="button"
-      class="titlebar__control titlebar__updates"
-      aria-label={updateAvailable ? 'App updates — update available' : 'App updates'}
-      aria-expanded={updatesOpen}
-      title="App updates"
-      data-testid="app-updates-button"
-      onclick={onToggleUpdates}
-    >
-      <Download size={20} strokeWidth={1.5} aria-hidden="true" />
-      {#if updateAvailable}<span class="titlebar__update-dot" data-testid="update-available-dot"></span>{/if}
-    </button>
+    {#if isMainWindow}
+      <button
+        bind:this={updatesButton}
+        type="button"
+        class="titlebar__control titlebar__updates"
+        aria-label={updateAvailable ? 'App updates — update available' : 'App updates'}
+        aria-expanded={updatesOpen}
+        title="App updates"
+        data-testid="app-updates-button"
+        onclick={onToggleUpdates}
+      >
+        <Download size={20} strokeWidth={1.5} aria-hidden="true" />
+        {#if updateAvailable}<span class="titlebar__update-dot" data-testid="update-available-dot"></span>{/if}
+      </button>
+    {/if}
     <button
       type="button"
       class="titlebar__control"
@@ -742,11 +763,10 @@
     content: '';
   }
 
-  /* Background label 8px left of the updates button and three window controls; the opaque tab strip and New Tab button hide it when they reach it. */
+  /* The tab strip covers the background label as it approaches the window controls. */
   .titlebar__execution-folder {
     position: absolute;
     top: 50%;
-    right: calc(var(--titlebar-button-width) * 4 + 8px);
     z-index: -1;
     transform: translateY(-50%);
     color: var(--ui-development-indicator-text);

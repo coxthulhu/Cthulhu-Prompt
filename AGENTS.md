@@ -6,7 +6,8 @@ This repository contains Cthulhu Prompt, an Electron application that stores and
 
 ## Major Application Components
 
-- **App Title Bar** — The custom Windows title bar holding the app icon, the Home, Settings, Mockups, and Test Screen buttons, the persisted work tabs and New Tab button, the App Updates button, and the window controls.
+- **App Title Bar** — Every window has the app icon, sidebar toggle, work tabs, New Tab button and window controls, while only the main window has Home, Settings, Mockups, Test Screen, New Window and App Updates.
+- **Library Windows** — Extra windows share one open library, restore their own positions and tabs when the library reopens, and are forgotten when closed individually.
 - **App Sidebar** — The collapsible, resizable library panel that renders the active Collection or Settings sidebar beneath a shared title header; Home, New Tab, Mockups, and Test Screen hide it.
 - **Prompt Tree** — The folder-tree type component inside the App Sidebar that allows creating, reordering, and navigating to prompts/workflows and italic standalone notes inside of a prompt/workflow collection.
 - **Home Screen** — Opens, creates, closes, and summarizes the current library.

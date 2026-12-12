@@ -41,11 +41,16 @@ const joinView = (user: ViewUserState, machine?: ViewMachineState): CollectionVi
 type SessionTransition<T> = PersistenceTransition<T, Record<string, never>>
 
 /** Saves the ordering and selected tab without duplicating any tab content. */
-export const writeWindowTabs = (windowId: string, { after }: SessionTransition<LibraryUiState>): void => {
-  /** Window membership survives even when the final tab is closed. */
-  const { libraryId, tabIds, selectedTabId } = after!.data
+export const writeWindowTabs = (windowId: string, { before, after }: SessionTransition<LibraryUiState>): void => {
+  if (!after) return LibraryStateDataAccess.delete(before!.data.libraryId, 'window-tabs', windowId)
+  /** Only the main window can keep an empty tab list. */
+  const { libraryId, tabIds, selectedTabId } = after.data
   LibraryStateDataAccess.write(libraryId, 'window-tabs', windowId, { tabIds, selectedTabId })
 }
+
+/** Each window's membership row identifies a window to restore for this library. */
+export const listLibraryWindowIds = (libraryId: string): string[] =>
+  LibraryStateDataAccess.listEntityIds(libraryId, 'window-tabs')
 
 /** Saves or removes one independent tab under its GUID. */
 export const writeLibraryTab = (id: string, { before, after }: SessionTransition<LibraryTab>): void => {

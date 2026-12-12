@@ -2,8 +2,8 @@ import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistenc
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { markWelcomeShown, readLibraryState, runSqlStatement, seedLibraryState, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
-import type { ElectronApplication } from 'playwright'
+import { markWelcomeShown, readLibraryState, readTabSession, runSqlStatement, seedLibraryState, seedUserPersistence, readSystemSettings } from '../helpers/UserPersistenceHelpers'
+import { nativeWindowState, openWindow } from '../helpers/WindowHelpers'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
@@ -11,13 +11,6 @@ import { setAutomaticUpdates, setUpdateChannel } from '../helpers/SettingsHelper
 
 /** Production updater UI and service run with controlled release/download/install boundaries. */
 const { test, describe, expect } = createPlaywrightTestSuite()
-
-/** Read the same native geometry Windows will restore after close or update. */
-const nativeWindowState = (electronApp: ElectronApplication) => electronApp.evaluate(({ BrowserWindow }) => {
-  /** The Electron window whose final position and display mode must reach SQLite. */
-  const window = BrowserWindow.getAllWindows()[0]
-  return { ...window.getNormalBounds(), isMaximized: window.isMaximized(), isFullScreen: window.isFullScreen() }
-})
 
 // Release window guards after assertions so a failed test cannot strand a controlled download.
 test.afterEach(async ({ electronApp }) => {
@@ -507,19 +500,23 @@ describe('App updates', () => {
     expect((await controlUpdater(electronApp, { type: 'stats' })).downloadedVersions).toEqual(['1.1.0', '1.2.0'])
   })
 
-  test('flushes edits and closes the window during a download, cancelling the transfer without installing', async ({ electronApp, testSetup }) => {
+  test('flushes peer edits and closes all windows during a download without installing', async ({ electronApp, testSetup }) => {
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     /** Pending editor writes exercise the ordinary close-time save guard during a download. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
-    await testHelpers.navigateToPromptCollections('Development')
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
+    /** Only the extra window has a pending edit when main requests shutdown. */
+    const peer = await openWindow(electronApp, mainWindow)
+    /** The saved membership must still exist under the same window ID after quitting. */
+    const peerId = await peer.evaluate(() => window.runtimeConfig.windowId)
+    await peer.getByTestId(/^new-tab-collection-/).filter({ hasText: 'Development Tools' }).click()
     /** Existing prompt keeps this test on the production autosave path. */
     const editor = '[data-testid="prompt-editor-dev-1"]'
-    await waitForMonacoEditor(mainWindow, editor)
+    await waitForMonacoEditor(peer, editor)
     await testSetup.pauseIpcChannel('update-prompt')
     try {
-      await focusMonacoEditor(mainWindow, editor)
-      await mainWindow.keyboard.insertText('[download-close-save]')
-      await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toContain('[download-close-save]')
+      await focusMonacoEditor(peer, editor)
+      await peer.keyboard.insertText('[download-close-save]')
+      await expect.poll(() => getMonacoEditorText(peer, editor)).toContain('[download-close-save]')
       await electronApp.evaluate(({ app }) => {
         /** Keeps the test transport alive after real window closing and production exit cancellation. */
         const preventTestExit = (event: { preventDefault: () => void }): void => event.preventDefault()
@@ -528,14 +525,19 @@ describe('App updates', () => {
       })
       await mainWindow.evaluate(() => window.windowControls.close())
       /** The pending edit holds the window open until this state can be committed. */
-      const expectedWindow = await nativeWindowState(electronApp)
+      const expectedWindow = await nativeWindowState(electronApp, mainWindow)
+      /** The peer must save its geometry before release too. */
+      const expectedPeer = await nativeWindowState(electronApp, peer)
       expect(mainWindow.isClosed()).toBe(false)
       expect((await controlUpdater(electronApp, { type: 'stats' })).cancellations).toBe(0)
       /** Observe the real window close after its pending save is released. */
-      const closed = mainWindow.waitForEvent('close')
+      const closed = Promise.all([mainWindow.waitForEvent('close'), peer.waitForEvent('close')])
       await testSetup.resumeIpcChannel('update-prompt')
       await closed
       expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(expectedWindow)
+      expect(await readLibraryState(electronApp, null, 'window', peerId)).toEqual(expectedPeer)
+      expect(await readLibraryState(electronApp, (await testSetup.prepareLibraryFixture()).id, 'window-tabs', peerId))
+        .toMatchObject({ tabIds: [expect.any(String)] })
       await expect.poll(async () => (await controlUpdater(electronApp, { type: 'stats' })).cancellations).toBe(1)
       expect((await controlUpdater(electronApp, { type: 'stats' })).installs).toBe(0)
       expect(await readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)).toContain('[download-close-save]')
@@ -547,6 +549,10 @@ describe('App updates', () => {
   test('flushes pending edits, shows 100 percent for a second, and blocks closing until installer handoff', async ({ electronApp, testSetup }) => {
     /** Start without an update so the fixture can open its library and editor normally. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
+    /** Extra windows save during installation without displaying another updater popup. */
+    const peer = await openWindow(electronApp, mainWindow)
+    /** Stable geometry owner for this extra window. */
+    const peerId = await peer.evaluate(() => window.runtimeConfig.windowId)
     await testHelpers.navigateToPromptCollections('Development')
     /** The existing sample editor has real pending autosaves to flush during restart. */
     const editor = '[data-testid="prompt-editor-dev-1"]'
@@ -563,14 +569,20 @@ describe('App updates', () => {
       await expect.poll(async () => (await controlUpdater(electronApp, { type: 'stats' })).downloads).toBe(1)
       await controlUpdater(electronApp, { type: 'complete-download' })
       await expect(popup).toContainText('Update ready')
+      await expect(peer.getByTestId('app-updates-popup')).toHaveCount(0)
+      await peer.getByTestId('new-tab-search-input').fill('before restart')
       await popup.getByTestId('update-action').click()
       await expect(popup).toContainText('Restarting to install')
       await expect(popup.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
       await electronApp.evaluate(({ BrowserWindow, app }) => {
-        BrowserWindow.getAllWindows()[0].close()
+        for (const window of BrowserWindow.getAllWindows()) window.close()
         app.quit()
       })
       await expect(popup).toBeVisible()
+      /** The peer must flush independently while the main renderer is still blocked. */
+      const library = await testSetup.prepareLibraryFixture()
+      await expect.poll(async () => (await readTabSession(electronApp, library.id, peerId)).user?.tabs[0].search)
+        .toBe('before restart')
       // Exceed the restart countdown: installation must still be waiting for the held save.
       await mainWindow.waitForTimeout(1100)
       expect((await controlUpdater(electronApp, { type: 'stats' })).installs).toBe(0)
@@ -578,11 +590,14 @@ describe('App updates', () => {
       /** Main-process clock measures the real restart delay, independently of renderer timing. */
       const releasedAt = await electronApp.evaluate(() => Date.now())
       /** The controlled installer leaves the app running, allowing a direct check of its handoff. */
-      const expectedWindow = await nativeWindowState(electronApp)
+      const expectedWindow = await nativeWindowState(electronApp, mainWindow)
+      /** No peer geometry can be discarded by a restart. */
+      const expectedPeer = await nativeWindowState(electronApp, peer)
       await testSetup.resumeIpcChannel('update-prompt')
       await expect.poll(() => readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)).toContain('[update-save]')
       await expect.poll(async () => (await controlUpdater(electronApp, { type: 'stats' })).installs).toBe(1)
       expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(expectedWindow)
+      expect(await readLibraryState(electronApp, null, 'window', peerId)).toEqual(expectedPeer)
       expect((await controlUpdater(electronApp, { type: 'stats' })).installedAt! - releasedAt).toBeGreaterThanOrEqual(1000)
     } finally {
       await testSetup.resumeIpcChannel('update-prompt')
@@ -595,9 +610,10 @@ describe('App updates', () => {
     /** Reject only the native save, leaving updates and renderer autosaves enabled. */
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_window_save BEFORE INSERT ON library_state
       WHEN NEW.state_type = 'window' BEGIN SELECT RAISE(ABORT, 'Window save failed'); END`)
-    // Exercise the confirmation the renderer sends after flushing all pending edits.
-    expect(await mainWindow.evaluate(() => window.windowControls.confirmClose().catch((error: Error) => error.message)))
-      .toContain('Window save failed')
+    /** The native close coordinator logs the rejected transaction after the renderer acknowledges its saves. */
+    const failed = electronApp.waitForEvent('console', (message) => message.text().includes('Window save failed'))
+    await mainWindow.evaluate(() => window.windowControls.close())
+    await failed
     expect(mainWindow.isClosed()).toBe(false)
     await controlUpdater(electronApp, { type: 'configure', config: { latestVersion: '1.1.0' } })
     await controlUpdater(electronApp, { type: 'interval' })

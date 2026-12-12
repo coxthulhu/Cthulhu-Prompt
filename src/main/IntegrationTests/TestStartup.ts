@@ -2,9 +2,10 @@ import { planSetSystemSettingsDomainMutation } from '@shared/domain/settings/Sys
 import { getRequiredSystemSettingsEntry } from '../Data/SystemSettingsData'
 import { runMainDomainMutation } from '../Mutations/DomainMutation'
 import { publishFixtureLibrary, type LibraryContents } from '../Persistence/sqlite/LibraryDatabase'
-import { app, ipcMain, BrowserWindow, screen } from 'electron'
+import { app, dialog, ipcMain, screen } from 'electron'
 import { Volume } from 'memfs'
-import { createWindow, startupNormally } from '../NormalStartup'
+import { startupNormally } from '../NormalStartup'
+import { getMainWindow } from '../IpcFramework/WindowSessions'
 import { getFs, setFs } from '../fs-provider'
 import { setDialogProvider, createTestDialogProvider } from '../dialog-provider'
 import { isPlaywrightEnvironment } from '../appEnvironment'
@@ -220,6 +221,13 @@ function parseWindowStatePayload(payload: unknown): WindowStatePayload | null {
 }
 
 export function setupTestStartupListener(): void {
+  // Keep native error boxes off the desktop while allowing tests to inspect startup failures.
+  dialog.showErrorBox = (title, message) => console.error(title, message)
+  // A fatal Electron test error must fail that process without opening a Windows dialog.
+  process.on('uncaughtException', (error) => {
+    console.error('Uncaught error in Electron test process', error)
+    app.exit(1)
+  })
   /** Every test app starts with its own empty filesystem before any setup or persistence runs. */
   const filesystem = new Volume()
   setFs(filesystem)
@@ -272,8 +280,6 @@ export function setupTestStartupListener(): void {
       })
     }
   })
-  // Only the Playwright harness can attach a second renderer to the live dataset.
-  ;(app as any).on('test-open-window', createWindow)
   // Exercise the production upgrade transaction against a seeded in-memory version-one profile.
   ;(app as any).on('test-upgrade-profile', () => initializeSchema(SqliteDataAccess.getDatabase()))
   // Commit through the ordinary main-originated path while a renderer has unsaved settings.
@@ -309,7 +315,7 @@ export function setupTestStartupListener(): void {
     }
 
     try {
-      const mainWindow = BrowserWindow.getAllWindows()[0]
+      const mainWindow = getMainWindow()
       if (!mainWindow) {
         emitWindowStateResult(typedPayload.requestId, {
           success: false,
