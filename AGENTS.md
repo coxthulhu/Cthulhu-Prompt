@@ -70,28 +70,30 @@ When adding a new major application component or screen, add it to this list wit
 
 ## Development Scripts
 
-Run these WSL wrappers directly from the repository root. They switch to the repository root and invoke the corresponding Windows command. For Codex tool calls, use `sandbox_permissions="require_escalated"` and a 300000 ms timeout. Invoke the wrapper as the first command; do not run it through `bash`, `sh`, `timeout`, or a compound shell command.
+Run the same commands from the repository root in Windows PowerShell, Command Prompt, or WSL. The scripts run Windows tools from the repository root. WSL needs both `node` and Windows `node.exe` on its PATH.
 
-- `./scripts/wsl-format.sh` — Run Prettier across the repository with `npm run format`.
-- `./scripts/wsl-linttypecheck.sh` — Run ESLint and TypeScript checks with `npm run lint` followed by `npm run typecheck`.
-- `./scripts/wsl-vitest.sh [arguments...]` — Run the Vitest suite with `npm run test:vitest`; any arguments are forwarded to Vitest.
-- `./scripts/wsl-playwright.sh [arguments...]` — Run Playwright with `npm run test:playwright`; any arguments are forwarded to Playwright. See the Playwright section below for examples and additional rules.
-- `./scripts/wsl-playwright-performance.sh [--no-profile] [--selector-stats] [--scenario name]...` — Run the rendering performance tests with `npm run test:playwright-performance`. Never run it without explicit permission from the user. See the performance section below.
-- `./scripts/wsl-vscode.sh [path [line [column]]]` — Open the repository, a file, or a specific file position in Windows VS Code. For Codex tool calls, use `sandbox_permissions="require_escalated"`. Relative paths resolve from the repository root. Use `./scripts/wsl-vscode.sh --diff left-path right-path` to open two files in the VS Code diff editor.
+For Codex tool calls, use `sandbox_permissions="require_escalated"` and a 300000 ms timeout, or 600000 ms for performance tests. Start the command with `node scripts/...` and run it on its own without a shell wrapper, `timeout`, or command chaining.
+
+- `node scripts/format.mjs` — Run Prettier across the repository with `npm run format` only when explicitly requested.
+- `node scripts/linttypecheck.mjs` — Run `npm run lint` followed by `npm run typecheck` if lint succeeds.
+- `node scripts/vitest.mjs [arguments...]` — Run `npm run test:vitest` and forward arguments to Vitest.
+- `node scripts/playwright.mjs [arguments...]` — Run `npm run test:playwright` and forward arguments to Playwright. See the examples and rules below.
+- `node scripts/playwright-performance.mjs [--no-profile] [--selector-stats] [--scenario name]...` — Run `npm run test:playwright-performance` only with explicit permission from the user. See the performance section below.
+- `node scripts/vscode.mjs [path [line [column]]]` — Open the repository, a file, or a specific file position in Windows VS Code. Relative paths resolve from the repository root. Use `node scripts/vscode.mjs --diff left-path right-path` to open two files in the VS Code diff editor.
 
 ### Running Playwright (Windows)
 
-For Codex `functions.exec_command` Playwright runs, use `./scripts/wsl-playwright.sh`. The wrapper changes to the repository root in WSL, then calls Windows `cmd.exe` so Playwright still runs in the required Windows environment. Keep the 300000 ms timeout.
+Use `node scripts/playwright.mjs` for regular Playwright runs. The Windows runner builds the test app in `out-test` and manages isolated Electron profiles. Keep the 300000 ms timeout.
 
 Never run multiple Playwright commands concurrently, including from subagents. Wait for the active run to finish before starting another because overlapping Electron workers can exhaust the Windows test environment and cause false startup or teardown timeouts.
 
 Avoid overriding the reporter unless you include the custom reporter, because the default config already uses the dot reporter plus the console/page error reporter. If you hit a Svelte hydration/runtime error, search for the exact message online. Typical variants:
 Console/page errors captured during Playwright runs are written to `temp/test-results/renderer-errors.txt` (plain text). If you override the reporter, include it explicitly (e.g., `--reporter=dot,./tests/helpers/RendererErrorReporter.ts`).
 
-- WSL wrapper, all tests: `./scripts/wsl-playwright.sh`
-- WSL wrapper, single file: `./scripts/wsl-playwright.sh tests/playwright/TestInfrastructure.spec.ts`
-- WSL wrapper, multiple files: `./scripts/wsl-playwright.sh tests/playwright/PromptCollectionsMeasuredHeights.spec.ts tests/playwright/UserPersistence.spec.ts`
-- WSL wrapper, single test with spaces: `./scripts/wsl-playwright.sh tests/playwright/PromptCollectionsPromptManagement.spec.ts --grep "preserves prompt order after navigating away"`
+- All tests — `node scripts/playwright.mjs`
+- Single file — `node scripts/playwright.mjs tests/playwright/TestInfrastructure.spec.ts`
+- Multiple files — `node scripts/playwright.mjs tests/playwright/PromptCollectionsMeasuredHeights.spec.ts tests/playwright/UserPersistence.spec.ts`
+- Single test with spaces — `node scripts/playwright.mjs tests/playwright/PromptCollectionsPromptManagement.spec.ts --grep "preserves prompt order after navigating away"`
 
 ### Running Performance Tests (Windows)
 
