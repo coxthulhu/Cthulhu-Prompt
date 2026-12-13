@@ -20,7 +20,6 @@
   import {
     getPromptStatusFolderDefinition,
     isPromptFull,
-    PROMPT_STATUS_FOLDER_REGISTRY,
     PromptStatus
   } from '@shared/domain/prompt/Prompt'
   import { isPromptWorkflowFull, PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
@@ -118,10 +117,12 @@
   const status = $derived(content?.status ?? (isWorkflowCollection ? PromptWorkflowStatus.Active : PromptStatus.Todo))
   /** Status group currently owning the content. */
   const statusFolder = $derived(getPromptStatusFolderDefinition(status))
-  /** Category owning the content in its status group, or null when uncategorized. */
+  /** Finalized entries appear directly under the collection, even when saved with a category. */
   const categoryId = $derived(
     // The collection and content are read so category moves recompute this location.
-    isOpenable && collection && content ? getPromptLocation(collection.id, content.id).categoryId : null
+    isOpenable && !statusFolder.isFinal && collection && content
+      ? getPromptLocation(collection.id, content.id).categoryId
+      : null
   )
   const categoryLabel = $derived(
     categoryId ? (categoryQuery.data.find((category) => category.id === categoryId)?.displayName ?? null) : null
@@ -224,14 +225,13 @@
     )
   })
 
-  // Side effect: return to the collection view once the content is deleted, finalized, or moved away.
+  // Follow the open entry in the sidebar until it disappears or moves into a different final group.
   $effect(() => {
-    if (isLoaded && (!isOpenable || statusFolder.ordering === 'finalizedAt')) sidebarModeData.closeOpenPrompt()
-  })
-
-  // Side effect: keep the sidebar's status group and highlighted row on the content as it moves.
-  $effect(() => {
-    if (!isOpenable || statusFolder.ordering !== 'category') return
+    if (!isLoaded) return
+    if (!isOpenable || (statusFolder.isFinal && statusFolder.id !== sidebarModeData.screenMode)) {
+      sidebarModeData.closeOpenPrompt()
+      return
+    }
     const groupId = statusFolder.id
     const contentOwnerId = categoryId ?? collectionId
     untrack(() => {
@@ -283,7 +283,7 @@
             onclick: () => navigateToCollectionRow(collectionId, 'collection-header')
           },
           statusGroup: {
-            label: PROMPT_STATUS_FOLDER_REGISTRY[statusFolder.id].label,
+            label: statusFolder.label,
             onclick: () => navigateToCollectionRow(collectionId, 'collection-header')
           },
           category: categoryId && categoryLabel
@@ -349,6 +349,9 @@
                 promptId,
                 isWorkflowCollection ? PromptWorkflowStatus.Archived : PromptStatus.Archived
               )}
+            onRestore={contentKind !== 'prompt' && status === PromptWorkflowStatus.Archived
+              ? () => setMarkdownContentStatus(collectionId, promptId, PromptWorkflowStatus.Active)
+              : undefined}
             onWorkflowSelect={isWorkflowCollection || note
               ? undefined
               : () => copyController?.openWorkflowSelection(promptId, 'set-workflow')}

@@ -249,6 +249,37 @@ describe('Single prompt editor', () => {
     await expect(mainWindow.locator(promptEditorSelector('p3'))).toHaveCount(0)
   })
 
+  test('opens completed and archived prompts fullscreen and follows a restored prompt back to its category', async ({ testSetup }) => {
+    /** This collection includes completed prompts from the Primary category. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories-ui' } })
+    /** Use the second row so the default highlight on the first row cannot satisfy the assertion. */
+    const promptId = 'categories-ui-category-completed-1'
+    /** Scope actions and breadcrumbs to the fullscreen editor. */
+    const screen = mainWindow.locator(SCREEN)
+    await testHelpers.navigateToPromptCollections('Hierarchy')
+    await mainWindow.getByTestId('prompt-collection-completed-filter').click()
+    await openPrompt(mainWindow, promptId)
+    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Completed')
+    await expect(screen.getByTestId('prompt-collection-header-category')).toHaveCount(0)
+    await expect(mainWindow.locator(promptTreePromptSelector(promptId, 'completed'))).toHaveAttribute('aria-current', 'true')
+
+    // Moving to another final group closes the editor and leaves the original group selected.
+    await screen.getByTestId('prompt-archive-button').click()
+    await expect(screen).toHaveCount(0)
+    await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toHaveAttribute('aria-pressed', 'true')
+    await mainWindow.getByTestId('prompt-collection-archived-filter').click()
+    await openPrompt(mainWindow, promptId)
+    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Archived')
+    await expect(screen.getByTestId('prompt-collection-header-category')).toHaveCount(0)
+    await expect(mainWindow.locator(promptTreePromptSelector(promptId, 'archived'))).toHaveAttribute('aria-current', 'true')
+
+    await screen.getByTestId('prompt-status-pill').click()
+    await mainWindow.getByTestId('prompt-status-option-todo').click()
+    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Active')
+    await expect(screen.getByTestId('prompt-collection-header-category')).toHaveText('Primary')
+    await expect(mainWindow.locator(promptTreePromptSelector(promptId))).toHaveAttribute('aria-current', 'true')
+  })
+
   test('restores the open prompt after a renderer reload', async ({ electronApp, testSetup }) => {
     const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p1')
