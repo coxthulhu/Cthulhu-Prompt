@@ -521,6 +521,8 @@
         pasteAs: { enabled: false },
         minimap: { enabled: false },
         scrollBeyondLastLine,
+        // The full-screen body and attached note can use the blank space below the last line for this margin.
+        ...(scrollBeyondLastLine && { cursorSurroundingLines: 5 }),
         wordWrap: 'on',
         wordWrapColumn: 80,
         fontSize: sizingConfig.fontSize,

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { getMonacoEditorText, isMonacoEditorFocused, waitForMonacoEditor } from '../helpers/MonacoHelpers'
+import { getMonacoCursorPosition, getMonacoEditorText, isMonacoEditorFocused, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
 import {
   PROMPT_COLLECTION_HOST_SELECTOR,
@@ -351,6 +351,55 @@ describe('Single prompt editor', () => {
       await mainWindow.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       expect(await readBody()).toEqual(anchored)
     }
+  })
+
+  test('keeps five lines around the caret when navigating and typing in the body and attached note', async ({ testSetup }) => {
+    /** Enough short lines to scroll either editor without wrapping. */
+    const text = 'Line\n'.repeat(99) + 'Last line'
+    /** Full-screen editor shared by the two checks. */
+    const { mainWindow } = await startLibrary(testSetup, text)
+    await openPrompt(mainWindow, 'p1')
+
+    /** Checks each editor while it has enough room for both five-line margins. */
+    const checkMargins = async (selector: string) => {
+      /** Section containing just the editor under test. */
+      const section = mainWindow.locator(selector)
+      await section.evaluate((node) => {
+        /** Disable sticky headings, which can independently reserve five lines in Monaco. */
+        const editor = window.__cthulhuMonacoEditors!.find((entry) => node.contains(entry.container))!.editor
+        editor.updateOptions({ stickyScroll: { enabled: false } })
+        editor.focus()
+      })
+
+      /** Compare the gap beyond the caret line to five rendered line heights. */
+      const expectMargin = (edge: 'top' | 'bottom') => expect.poll(() => section.evaluate((node, edge) => {
+        /** Monaco reports the cursor relative to its own viewport. */
+        const editor = window.__cthulhuMonacoEditors!.find((entry) => node.contains(entry.container))!.editor
+        /** Rendered caret line, excluding any surrounding editor padding. */
+        const { top, height } = editor.getScrolledVisiblePosition(editor.getPosition()!)!
+        /** Available space between the caret line and the requested edge. */
+        const gap = edge === 'top' ? top : editor.getLayoutInfo().height - top - height
+        return Math.abs(gap - 5 * height)
+      }, edge)).toBeLessThanOrEqual(1)
+
+      await mainWindow.keyboard.press('Control+Home')
+      await mainWindow.keyboard.press('Control+End')
+      await expectMargin('bottom')
+      // Adding a line must scroll into the blank space below the document again.
+      await mainWindow.keyboard.press('Enter')
+      expect(await getMonacoCursorPosition(mainWindow, selector)).toEqual({ lineNumber: 101, column: 1 })
+      await expectMargin('bottom')
+      await scrollToBottomAndReadLastLineOffset(mainWindow, selector)
+      await mainWindow.keyboard.press('ArrowUp')
+      await expectMargin('top')
+    }
+
+    await checkMargins(BODY)
+    await mainWindow.locator(SCREEN).getByTestId('attached-note-button').click()
+    await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
+    await mainWindow.keyboard.insertText(text)
+    await dragSplitHandle(mainWindow, 'top')
+    await checkMargins(NOTE)
   })
 
   // Like VS Code, full-screen editors scroll through dead space until their last line reaches the top,
