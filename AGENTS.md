@@ -4,26 +4,19 @@
 
 This repository contains Cthulhu Prompt, an Electron application that stores and helps the user to handle their AI prompts. These prompts are typically used for coding, and can be created, formatted, and organized. Ultimately, these prompts are copied out of the Cthulhu Prompt into an AI coding application like Claude Code, Codex CLI, or other online or on-device AI interfaces.
 
-## Major Application Components
+## Major UI Components
 
-- **App Title Bar** — Every window has the app icon, sidebar toggle, work tabs, New Tab button and window controls, while only the main window has Home, Settings, Mockups, Test Screen, New Window and App Updates.
-- **Library Windows** — Extra windows share one open library, restore their own positions and tabs when the library reopens, and are forgotten when closed individually.
-- **App Sidebar** — The collapsible, resizable library panel that renders the active Collection or Settings sidebar beneath a shared title header; Home, New Tab, Mockups, and Test Screen hide it.
-- **Prompt Tree** — The folder-tree type component inside the App Sidebar that allows creating, reordering, and navigating to prompts/workflows and italic standalone notes inside of a prompt/workflow collection.
-- **Home Screen** — Opens, creates, closes, and summarizes the current library.
-- **New Tab Screen** — Lists library projects and collections, offers project and collection management, and opens a clicked collection in that tab, including collections already open elsewhere; each tab retains its search and scroll position.
-- **Library Tab Session** — Restores each window's tabs per library, keeps each tab's navigation and editor state independent, and opens collections at the most recent local collection view or the shared last-closed location.
-- **Prompt Collections Screen** — Manages and edits prompt collections, categories, prompts, and workflows.
-- **Single Prompt Screen** — Shows one prompt, workflow, or standalone note full screen beside the collection sidebar, with a resizable attached note and a path and Find scoped to that entry.
-- **System Settings Screen** — Configures prompt editor appearance and layout settings and displays application information.
-- **Tab Collection Sidebar** — The App Sidebar collection mode beside a work tab's collection or single-prompt screen, holding the collection's title, a Show All button that returns the tab to its New Tab screen, and the prompt tree with its button bar.
-- **Settings Sidebar** — The App Sidebar mode on the System Settings Screen that shows a settings tree that scrolls to each settings section and row.
-- **App Updates Popup** — Shows stable releases, checks for updates, and downloads and restarts installed Windows copies to update.
-- **Manage Projects Dialog** — Edits, creates, and deletes library projects as one batched save, opened from the New Tab screen's project controls.
-- **Mockups Screen** — Provides a development-only interface for previewing UI mockups.
-- **Test Screen** — Provides a development-only interactive gallery for shared UI components.
+List only top-level screens and shared parts of the app shell. Describe each in one short sentence. Omit dialogs, popups, subcomponents, and implementation details.
 
-When adding a new major application component or screen, add it to this list with a one-sentence description.
+- **App Title Bar** — Provides navigation, work tabs, and window controls.
+- **App Sidebar** — Shows the collection’s Prompt Tree or settings navigation.
+- **Home Screen** — Manages libraries and summarizes the open library.
+- **New Tab Screen** — Lists collections by project and opens them in the current tab.
+- **Prompt Collection Screen** — Organizes and edits entries in a collection.
+- **Single Prompt Screen** — Edits one prompt, workflow, or standalone note.
+- **System Settings Screen** — Configures editor appearance and layout.
+- **Mockups Screen** — Previews UI mockups during development.
+- **Test Screen** — Demonstrates shared UI components during development.
 
 ## Response Guidelines
 
