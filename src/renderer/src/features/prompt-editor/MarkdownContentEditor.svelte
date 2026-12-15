@@ -280,7 +280,6 @@
   const noteEditorSizingConfig = $derived(
     getNoteSizingWithPrompt(sharedSizingConfig, systemSettings.attachedNoteReservedLines, monacoHeightPx)
   )
-  let rowElement = $state<HTMLDivElement | null>(null)
   let overflowHost = $state<HTMLDivElement | null>(null)
   let overflowPaddingHost = $state<HTMLDivElement | null>(null)
   let titleInputRef = $state<HTMLInputElement | null>(null)
@@ -671,24 +670,7 @@
     }
 
     promptNavigation.promptFocusRequests.consume(request, () => {
-      if (scrollToWithinWindowBand && rowElement) {
-        const viewport = rowElement.closest(
-          '[data-testid="prompt-collection-virtual-window"]'
-        ) as HTMLElement | null
-        if (viewport) {
-          const rowRect = rowElement.getBoundingClientRect()
-          const viewportRect = viewport.getBoundingClientRect()
-          const distanceFromViewport = (edgePx: number) => {
-            if (edgePx < viewportRect.top) return viewportRect.top - edgePx
-            if (edgePx > viewportRect.bottom) return edgePx - viewportRect.bottom
-            return 0
-          }
-          const topDistance = distanceFromViewport(rowRect.top)
-          const bottomDistance = distanceFromViewport(rowRect.bottom)
-          const offsetPx = topDistance >= bottomDistance ? 0 : rowRect.height
-          scrollToWithinWindowBand(rowId, offsetPx, 'minimal')
-        }
-      }
+      scrollToWithinWindowBand?.(rowId, 'clipped-edge', 'minimal')
 
       if (!isNote) {
         /** Typing continues after the initial text, including when Enter moves focus from the title. */
@@ -715,6 +697,8 @@
     const focusedEditor = noteEditorInstance?.hasTextFocus() ? noteEditorInstance : editorInstance
     onInteraction?.()
     void (moveUp ? onMoveUp() : onMoveDown())
+    // Reveal the optimistic row before rendering so a jump past a tall neighbor keeps it mounted.
+    scrollToWithinWindowBand?.(rowId, 'clipped-edge', 'minimal')
     // Side effect: restore focus after Svelte moves the keyed row's DOM nodes.
     await tick()
     if (wasTitleFocused) titleInputRef?.focus({ preventScroll: true })
@@ -940,7 +924,6 @@
 
 {#if layout === 'card'}
   <EditorCardSurface
-    bind:rowElement
     showSidebar
     style={`height:${virtualRowHeightPx}px; min-height:${virtualRowHeightPx}px; max-height:${virtualRowHeightPx}px;`}
     data-testid={`prompt-editor-${promptId}`}
@@ -959,7 +942,6 @@
   </EditorCardSurface>
 {:else}
   <div
-    bind:this={rowElement}
     class="markdown-content-editor-screen"
     data-testid={`prompt-editor-${promptId}`}
     data-layout="screen"

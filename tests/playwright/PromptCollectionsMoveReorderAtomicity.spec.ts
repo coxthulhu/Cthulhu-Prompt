@@ -47,6 +47,8 @@ const MOVED_ROW_POSITION_TOLERANCE_PX = 1
 
 type FrameSnapshot = {
   movedRowTop: number | null
+  /** Distinguishes the reorder from the viewport adjustment that must accompany it. */
+  scrollTop: number
   editorIdsByTop: string[]
 }
 
@@ -90,6 +92,7 @@ const startFrameRecorder = async (page: any, movedPromptId: string) => {
       const movedRow = editors.find((editor) => editor.id === promptId)
       win.__moveFrames.push({
         movedRowTop: movedRow ? movedRow.top : null,
+        scrollTop: window.svelteVirtualWindowTestControls!.getScrollTop!('prompt-collection-virtual-window'),
         editorIdsByTop: editors.map((editor) => editor.id)
       })
       requestAnimationFrame(record)
@@ -131,6 +134,8 @@ const runMove = async (
   const initialTop = await page.locator(promptEditorSelector(targetId)).evaluate(
     (element: HTMLElement) => element.getBoundingClientRect().top
   )
+  /** The recorder can capture frames while Playwright presses the modifier keys. */
+  const initialScroll = await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)
   await startFrameRecorder(page, targetId)
   await page.keyboard.press(`Control+Shift+${direction === 'up' ? 'ArrowUp' : 'ArrowDown'}`)
   await waitForMove()
@@ -142,14 +147,23 @@ const runMove = async (
 
   expect(frames.length, `${label}: recorder captured no frames`).toBeGreaterThan(0)
 
+  /** The last frame includes the persisted reorder and the settled minimal scroll. */
+  const finalFrame = frames.at(-1)!
+  /** Once either position changes, every painted frame must show the complete move. */
+  let moved = false
   for (const [frameIndex, frame] of frames.entries()) {
     const describeFrame = `${label}: frame ${frameIndex} [${frame.editorIdsByTop.join(', ')}]`
     expect(frame.movedRowTop, `${describeFrame} unmounted the moved row`).not.toBeNull()
-    expect(
-      Math.abs(frame.movedRowTop! - initialTop),
-      `${describeFrame} shifted the moved row from ${initialTop} to ${frame.movedRowTop}`
-    ).toBeLessThanOrEqual(MOVED_ROW_POSITION_TOLERANCE_PX)
+    expect(frame.scrollTop, `${describeFrame} lost the virtual viewport`).not.toBeNull()
+    moved ||= Math.abs(frame.movedRowTop! - initialTop) > MOVED_ROW_POSITION_TOLERANCE_PX ||
+      Math.abs(frame.scrollTop - initialScroll) > MOVED_ROW_POSITION_TOLERANCE_PX
+    if (!moved) continue
+    expect(Math.abs(frame.movedRowTop! - finalFrame.movedRowTop!), describeFrame)
+      .toBeLessThanOrEqual(MOVED_ROW_POSITION_TOLERANCE_PX)
+    expect(Math.abs(frame.scrollTop - finalFrame.scrollTop), describeFrame)
+      .toBeLessThanOrEqual(MOVED_ROW_POSITION_TOLERANCE_PX)
   }
+  expect(moved, label).toBe(true)
 }
 
 const expectCollectionOrder = async (
@@ -178,7 +192,7 @@ const expectCategoryOrders = async (
 }
 
 describe('Prompt move reorder atomicity', () => {
-  test('keeps the moved prompt mounted and stationary on every frame of a move', async ({
+  test('keeps the prompt mounted and applies the reorder and scroll in one frame', async ({
     testSetup,
     electronApp
   }) => {
@@ -282,7 +296,7 @@ describe('Prompt move reorder atomicity', () => {
     )
   })
 
-  test('keeps prompts stationary within and across category boundaries', async ({
+  test('applies the reorder and scroll together within and across categories', async ({
     testSetup,
     electronApp
   }) => {

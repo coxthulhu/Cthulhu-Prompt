@@ -185,31 +185,10 @@ export const createVirtualWindowScrollState = <TRow extends { kind: string }>(
     scrollAnchorMode = next
   }
 
-  const compensateForRowMove = (
-    sourceRowId: string,
-    sourceTrailingRowId: string,
-    destinationDividerRowId: string
-  ): void => {
-    cancelPendingScroll()
-    const rows = getRowStates()
-    const sourceRow = rows.find((row) => row.id === sourceRowId)
-    const sourceTrailingRow = rows.find((row) => row.id === sourceTrailingRowId)
-    const destinationDividerRow = rows.find((row) => row.id === destinationDividerRowId)
-    if (!sourceRow || !sourceTrailingRow || !destinationDividerRow) return
-
-    let destinationTop = destinationDividerRow.offset + destinationDividerRow.height
-    if (sourceRow.offset < destinationDividerRow.offset) {
-      destinationTop -= sourceRow.height + sourceTrailingRow.height
-    }
-    applyProgrammaticScrollTop(
-      resolvedScrollTopPx + destinationTop - sourceRow.offset
-    )
-  }
-
-  /** Applies the existing band rule to an available numeric measurement. */
+  /** Applies the band rule using the current virtual layout, even before a reordered row paints. */
   const scrollToOffsetWithinWindowBand = (
     rowId: string,
-    offsetPx: number,
+    offsetPx: number | 'clipped-edge',
     scrollType: ScrollToWithinWindowBandType,
     scrollPaddingPx = windowBandPaddingPx
   ) => {
@@ -220,6 +199,13 @@ export const createVirtualWindowScrollState = <TRow extends { kind: string }>(
     const row = rowStates.find((candidate) => candidate.id === rowId)
     if (!row) return
 
+    if (offsetPx === 'clipped-edge') {
+      /** Prefer the top when both edges are visible or equally clipped. */
+      const topOverflow = Math.max(0, scrollTopPx - row.offset)
+      /** The lower edge only needs a reveal when more of the row is clipped there. */
+      const bottomOverflow = row.offset + row.height - (scrollTopPx + viewportHeight)
+      offsetPx = bottomOverflow > topOverflow ? row.height : 0
+    }
     const targetOffsetPx = row.offset + offsetPx
     // Collapse a symmetric band that cannot fit in the viewport to its center point.
     const bandPaddingPx = Math.min(
@@ -273,13 +259,13 @@ export const createVirtualWindowScrollState = <TRow extends { kind: string }>(
     )
   }
 
-  /** Keeps numeric reveals immediate and prepares callback targets without a preliminary scroll. */
+  /** Only callback targets need to wait for hydration. */
   const scrollToWithinWindowBand: ScrollToWithinWindowBand = (
     rowId, offset, scrollType, scrollPaddingPx = windowBandPaddingPx
   ) => {
     cancelPendingScroll()
     trackedRow = null
-    if (typeof offset === 'number') {
+    if (typeof offset !== 'function') {
       scrollToOffsetWithinWindowBand(rowId, offset, scrollType, scrollPaddingPx)
       return () => {}
     }
@@ -384,7 +370,6 @@ export const createVirtualWindowScrollState = <TRow extends { kind: string }>(
     getResizeAnchor: (): VirtualWindowResizeAnchor | null => resizeAnchor,
     /** Pending target receives hydration priority ahead of ordinary overscan rows. */
     getPendingMeasurementRowId: () => pendingMeasurement?.rowId ?? null,
-    scrollToAndTrackRow,
-    compensateForRowMove
+    scrollToAndTrackRow
   }
 }

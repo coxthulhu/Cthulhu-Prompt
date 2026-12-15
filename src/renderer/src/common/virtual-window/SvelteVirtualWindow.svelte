@@ -121,8 +121,7 @@
     captureResizeAnchor,
     getResizeAnchor,
     getPendingMeasurementRowId,
-    scrollToAndTrackRow,
-    compensateForRowMove
+    scrollToAndTrackRow
   } = createVirtualWindowScrollState<TRow>({
     getRowStates,
     getTotalHeightPx,
@@ -194,8 +193,7 @@
     },
     getScrollTop: () => getScrollTopPx(),
     scrollToWithinWindowBand,
-    scrollToAndTrackRow,
-    compensateForRowMove
+    scrollToAndTrackRow
   }
 
   scrollApi = scrollApiInternal

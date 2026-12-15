@@ -181,12 +181,6 @@ const expectPromptContent = async (
   expect(text).toContain(expected.text)
 }
 
-const getElementTop = async (page: any, selector: string): Promise<number> => {
-  return await page.locator(selector).evaluate((element: HTMLElement) => {
-    return element.getBoundingClientRect().top
-  })
-}
-
 type ElementRectSnapshot = {
   top: number
   bottom: number
@@ -264,7 +258,7 @@ const buildMoveScrollLibrary = () => {
         { ...tallPrompt, id: BOUNDARY_1_ID, title: 'Boundary One' },
         { ...shortPrompt, id: BOUNDARY_2_ID, title: 'Boundary Two' },
         { ...tallPrompt, id: MOVE_ANCHOR_1_ID, title: 'Move Anchor One' },
-        { ...tallPrompt, id: MOVE_ANCHOR_2_ID, title: 'Move Anchor Two' },
+        { ...shortPrompt, id: MOVE_ANCHOR_2_ID, title: 'Move Anchor Two' },
         { ...tallPrompt, id: MOVE_ANCHOR_3_ID, title: 'Move Anchor Three' }
       ]
     }
@@ -932,17 +926,22 @@ describe('Prompt collection prompt management', () => {
     const newPromptId = idsAfterAdd.find((id) => !initialIds.includes(id))!
     expect(newPromptId).toBeTruthy()
 
-    // Step 1-2: move the second prompt to the top.
+    /** All three short cards fit inside the band with room to scroll in either direction. */
+    const inBandScroll = 40
+    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, inBandScroll)
+    // Move the second prompt to the top.
     await movePromptUp(mainWindow, 'dev-2')
     await expect
       .poll(async () => await getPromptEditorIds(mainWindow), { timeout: 5000 })
       .toEqual(['dev-2', 'dev-1', newPromptId])
+    expect(await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(inBandScroll)
 
-    // Step 3-4: move the current second prompt to the third slot.
+    // Move the current second prompt to the third slot.
     await movePromptDown(mainWindow, 'dev-1')
     await expect
       .poll(async () => await getPromptEditorIds(mainWindow), { timeout: 5000 })
       .toEqual(['dev-2', newPromptId, 'dev-1'])
+    expect(await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(inBandScroll)
 
     // Boundary shortcuts must preserve order and focus.
     await movePromptUp(mainWindow, 'dev-2')
@@ -953,7 +952,7 @@ describe('Prompt collection prompt management', () => {
     expect(await getPromptEditorIds(mainWindow)).toEqual(['dev-2', newPromptId, 'dev-1'])
   })
 
-  // The pixel-exact anchor polls below fail with an opaque offset when a card
+  // The pixel-exact band checks below fail with an opaque offset when a card
   // clips content inside its own overflow:hidden box (the browser then scrolls
   // the card internally on click). Diagnose that directly after each move.
   const expectNoCardInternalScroll = async (mainWindow: any, promptId: string): Promise<void> => {
@@ -968,7 +967,7 @@ describe('Prompt collection prompt management', () => {
     ).toBe(0)
   }
 
-  test('keeps the focused title stationary when keyboard shortcuts reorder prompts', async ({
+  test('minimally scrolls short and tall prompts past tall neighbors in either direction', async ({
     testSetup
   }) => {
     testSetup.setLibraryFixtures(buildMoveScrollLibrary())
@@ -982,57 +981,40 @@ describe('Prompt collection prompt management', () => {
     await movePromptUp(mainWindow, BOUNDARY_2_ID)
     await expectNoCardInternalScroll(mainWindow, BOUNDARY_2_ID)
 
-    await expect
-      .poll(async () => await getPromptTreePromptRowIds(mainWindow))
-      .toEqual([BOUNDARY_2_ID, BOUNDARY_1_ID, MOVE_ANCHOR_1_ID, MOVE_ANCHOR_2_ID, MOVE_ANCHOR_3_ID])
+    /** Each pair of moves restores the order following the initial boundary move. */
+    const order = [BOUNDARY_2_ID, BOUNDARY_1_ID, MOVE_ANCHOR_1_ID, MOVE_ANCHOR_2_ID, MOVE_ANCHOR_3_ID]
+    await expect.poll(() => getPromptTreePromptRowIds(mainWindow)).toEqual(order)
+    /** The virtual viewport excludes the fixed collection header. */
+    const host = await getElementRect(mainWindow, PROMPT_COLLECTION_HOST_SELECTOR)
 
-    /** Focused title used as the visible reorder anchor. */
-    const moveAnchorUpSelector = promptTitleSelector(MOVE_ANCHOR_2_ID)
-    await scrollUntilMounted(mainWindow, testHelpers, moveAnchorUpSelector)
-    await testHelpers.scrollVirtualElementIntoView(
-      PROMPT_COLLECTION_HOST_SELECTOR,
-      moveAnchorUpSelector,
-      120
-    )
-    await mainWindow.locator(moveAnchorUpSelector).focus()
-    const moveUpTopBefore = await getElementTop(mainWindow, moveAnchorUpSelector)
-    await mainWindow.keyboard.press('Control+Shift+ArrowUp')
-    await expect(mainWindow.locator(moveAnchorUpSelector)).toBeFocused()
-    await expectNoCardInternalScroll(mainWindow, MOVE_ANCHOR_2_ID)
+    // A tall card cannot fit both edges inside the band. Each direction must reveal the clipped edge.
+    for (const promptId of [MOVE_ANCHOR_1_ID, MOVE_ANCHOR_2_ID]) {
+      /** The card crosses the tall neighbor immediately above it. */
+      const card = promptEditorSelector(promptId)
+      /** Both moves must retain the same focused field without refocusing between shortcuts. */
+      const title = mainWindow.locator(promptTitleSelector(promptId))
+      await scrollUntilMounted(mainWindow, testHelpers, card)
+      await testHelpers.scrollVirtualElementIntoView(PROMPT_COLLECTION_HOST_SELECTOR, promptTitleSelector(promptId), 120)
+      await waitForMonacoEditor(mainWindow, card)
+      await title.focus()
 
-    await expect
-      .poll(async () =>
-        Math.abs(
-          (await getElementTop(mainWindow, promptTitleSelector(MOVE_ANCHOR_2_ID))) - moveUpTopBefore
-        )
-      )
-      .toBeLessThanOrEqual(CONTROL_POSITION_TOLERANCE_PX)
-    await expect
-      .poll(async () => await getPromptTreePromptRowIds(mainWindow))
-      .toEqual([BOUNDARY_2_ID, BOUNDARY_1_ID, MOVE_ANCHOR_2_ID, MOVE_ANCHOR_1_ID, MOVE_ANCHOR_3_ID])
+      /** Expected order with this card inserted one position earlier. */
+      const movedOrder = order.filter((id) => id !== promptId)
+      movedOrder.splice(order.indexOf(promptId) - 1, 0, promptId)
+      await mainWindow.keyboard.press('Control+Shift+ArrowUp')
+      await expect.poll(() => getPromptTreePromptRowIds(mainWindow)).toEqual(movedOrder)
+      await expect(title).toBeFocused()
+      await expectNoCardInternalScroll(mainWindow, promptId)
+      expect(Math.abs((await getElementRect(mainWindow, card)).top - host.top - 100))
+        .toBeLessThanOrEqual(MINIMAL_SCROLL_POSITION_TOLERANCE_PX)
 
-    /** Same title anchors the reverse move. */
-    const moveAnchorDownSelector = promptTitleSelector(MOVE_ANCHOR_2_ID)
-    await testHelpers.scrollVirtualElementIntoView(
-      PROMPT_COLLECTION_HOST_SELECTOR,
-      moveAnchorDownSelector,
-      120
-    )
-
-    await mainWindow.locator(moveAnchorDownSelector).focus()
-    const moveDownTopBefore = await getElementTop(mainWindow, moveAnchorDownSelector)
-    await mainWindow.keyboard.press('Control+Shift+ArrowDown')
-    await expect(mainWindow.locator(moveAnchorDownSelector)).toBeFocused()
-    await expectNoCardInternalScroll(mainWindow, MOVE_ANCHOR_2_ID)
-
-    await expect
-      .poll(async () =>
-        Math.abs((await getElementTop(mainWindow, moveAnchorDownSelector)) - moveDownTopBefore)
-      )
-      .toBeLessThanOrEqual(CONTROL_POSITION_TOLERANCE_PX)
-    await expect
-      .poll(async () => await getPromptTreePromptRowIds(mainWindow))
-      .toEqual([BOUNDARY_2_ID, BOUNDARY_1_ID, MOVE_ANCHOR_1_ID, MOVE_ANCHOR_2_ID, MOVE_ANCHOR_3_ID])
+      await mainWindow.keyboard.press('Control+Shift+ArrowDown')
+      await expect.poll(() => getPromptTreePromptRowIds(mainWindow)).toEqual(order)
+      await expect(title).toBeFocused()
+      await expectNoCardInternalScroll(mainWindow, promptId)
+      expect(Math.abs(host.bottom - (await getElementRect(mainWindow, card)).bottom - 100))
+        .toBeLessThanOrEqual(MINIMAL_SCROLL_POSITION_TOLERANCE_PX)
+    }
   })
 
   test('preserves prompt order after navigating away', async ({ testSetup }) => {

@@ -83,7 +83,6 @@ import type { PromptCollectionFindItem, PromptCollectionFindMatch } from './find
 import {
   PROMPT_COLLECTION_HEADER_ROW_ID,
   promptEditorRowId,
-  promptCollectionDividerRowId,
   categoryEditorRowId
 } from './promptCollectionRowIds'
 import {
@@ -762,7 +761,7 @@ export const createPromptCollectionScreenController = ({
     scrollPaddingPx
   ) => {
     // Caret visibility adjustments must retain the editor selected by the user's input.
-    if (typeof offset === 'number' && promptNavigation.selectionSource !== 'editor-interaction') {
+    if (typeof offset !== 'function' && promptNavigation.selectionSource !== 'editor-interaction') {
       clearManualSelectionSource()
     }
     return scrollApi?.scrollToWithinWindowBand(rowId, offset, scrollType, scrollPaddingPx)
@@ -1143,7 +1142,7 @@ export const createPromptCollectionScreenController = ({
       const dropTarget = logicalPromptDropTargets[targetIndex]
       /** Destination category entry IDs used by no-op detection. */
       const destinationEntryIds = getCategoryEntryIds(dropTarget.categoryId ?? null)
-      /** Exact predecessor selected by the adjacent move button. */
+      /** Exact predecessor selected by the move shortcut. */
       const previousEntryId = resolvePromptDropPreviousEntryId(
         target.categoryId ?? 'uncategorized',
         getCategoryEntryIds(target.categoryId),
@@ -1169,22 +1168,9 @@ export const createPromptCollectionScreenController = ({
     target: PromptCollectionPromptTarget,
     direction: 'up' | 'down'
   ): Promise<boolean> => {
-    /** Complete destination selected by the move button. */
+    /** Complete destination selected by the move shortcut. */
     const location = resolveAdjacentPromptMove(target, direction)
     if (!location) return false
-    scrollApi?.compensateForRowMove(
-      promptEditorRowId(target.promptId),
-      promptCollectionDividerRowId(
-        screenCollectionId,
-        target.contentOwnerId,
-        target.promptId
-      ),
-      promptCollectionDividerRowId(
-        screenCollectionId,
-        location.categoryId ?? screenCollectionId,
-        location.previousEntryId
-      )
-    )
     /** Navigation changes only after the shared location mutation succeeds. */
     const didMove = await runIpcBestEffort(async () => {
       await setPromptLocation(screenCollectionId, target.promptId, location)

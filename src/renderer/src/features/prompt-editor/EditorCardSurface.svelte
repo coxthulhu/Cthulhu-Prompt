@@ -7,14 +7,12 @@
     children: Snippet
     sidebar?: Snippet
     showSidebar?: boolean
-    rowElement?: HTMLDivElement | null
   }
 
   let {
     children,
     sidebar,
     showSidebar = true,
-    rowElement = $bindable(null),
     class: className,
     ...restProps
   }: Props = $props()
@@ -23,7 +21,6 @@
 </script>
 
 <div
-  bind:this={rowElement}
   class={mergeClasses('editor-card-surface', className)}
   data-layout={layout}
   {...restProps}

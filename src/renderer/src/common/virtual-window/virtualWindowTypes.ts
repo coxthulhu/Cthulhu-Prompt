@@ -27,8 +27,8 @@ export type VirtualWindowRowSnippet<TRow> = Snippet<[VirtualWindowRowComponentPr
 // Defines how a requested row position is placed within the virtual viewport.
 export type ScrollToWithinWindowBandType = 'center' | 'minimal'
 
-/** Exact row-relative offset, measured after the target row hydrates when supplied as a callback. */
-export type VirtualWindowScrollOffset = number | (() => number | null)
+/** Row-relative pixels, the more clipped edge, or an exact measurement after hydration. */
+export type VirtualWindowScrollOffset = number | 'clipped-edge' | (() => number | null)
 
 /** Reveals an offset within the padded band and returns cancellation for this request only. */
 export type ScrollToWithinWindowBand = (
@@ -54,11 +54,6 @@ export type VirtualWindowScrollApi = {
   getScrollTop: () => number
   scrollToWithinWindowBand: ScrollToWithinWindowBand
   scrollToAndTrackRow: ScrollToAndTrackRow
-  compensateForRowMove: (
-    sourceRowId: string,
-    sourceTrailingRowId: string,
-    destinationDividerRowId: string
-  ) => void
 }
 
 export type VirtualWindowViewportMetrics = {

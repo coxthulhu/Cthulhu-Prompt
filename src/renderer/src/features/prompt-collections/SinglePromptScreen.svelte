@@ -206,7 +206,7 @@
     /** Pending retry frame while the target section hydrates. */
     let frameId = 0
     const attempt = (): void => {
-      if (typeof offset === 'number' || offset() !== null) return
+      if (typeof offset !== 'function' || offset() !== null) return
       frameId = window.requestAnimationFrame(attempt)
     }
     attempt()
