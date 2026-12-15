@@ -13,7 +13,7 @@ const INITIAL_PROMPT_TEXT = '[data-testid="manage-category-initial-prompt-text-i
 
 describe('Keyboard routing', () => {
   // Both native fields and Monaco must yield the same dialog-level dismissal behavior.
-  test('dismisses category management before Find from both text fields', async ({ testSetup }) => {
+  test('dismisses category management before Find and consumes Escape while saving', async ({ testSetup }) => {
     /** Sample collection provides stable searchable content and the actual management entry point. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
@@ -61,6 +61,29 @@ describe('Keyboard routing', () => {
         await expect(findInput).toBeFocused()
       })
     }
+
+    await test.step('Keep the dialog and Find open while saving categories', async () => {
+      await findInput.fill('code')
+      await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
+      /** Saving modal owns Escape even though its cancellation action cannot run. */
+      const dialog = mainWindow.locator(CATEGORY_DIALOG)
+      await dialog.getByTestId('manage-categories-new-button').click()
+      await dialog.getByTestId('manage-category-name-input').fill('Keyboard Routing')
+      await testHelpers.pauseIpcChannel('save-categories')
+      try {
+        await dialog.getByTestId('manage-categories-save-button').click()
+        await expect(dialog.getByTestId('manage-categories-close-button')).toBeDisabled()
+        await mainWindow.keyboard.press('Escape')
+        await expect(dialog).toBeVisible()
+        await expect(findInput).toBeVisible()
+        await expect(findInput).toHaveValue('code')
+      } finally {
+        await testHelpers.resumeIpcChannel('save-categories')
+      }
+      await expect(dialog).toHaveCount(0)
+      await mainWindow.keyboard.press('Escape')
+      await expect(findInput).toHaveCount(0)
+    })
   })
 
   test('routes shortcuts through dialogs and dropdowns and releases Find on navigation', async ({ testSetup }) => {
@@ -120,37 +143,6 @@ describe('Keyboard routing', () => {
     await testHelpers.navigateToPromptCollections('Development')
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeFocused()
-    await mainWindow.keyboard.press('Escape')
-    await expect(findInput).toHaveCount(0)
-  })
-
-  test('consumes Escape while dialog cancellation is disabled during saving', async ({ testSetup }) => {
-    /** Paused category persistence keeps the real dialog in its non-dismissible saving state. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-    await testHelpers.navigateToPromptCollections('Development')
-    /** Background Find must remain open while the dialog consumes Escape without closing. */
-    const findInput = mainWindow.getByTestId('prompt-find-input')
-    await mainWindow.keyboard.press('Control+F')
-    await findInput.fill('code')
-    await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
-    /** Saving modal owns Escape even though its cancellation action cannot run. */
-    const dialog = mainWindow.locator(CATEGORY_DIALOG)
-    await dialog.getByTestId('manage-categories-new-button').click()
-    await dialog.getByTestId('manage-category-name-input').fill('Keyboard Routing')
-    await testHelpers.pauseIpcChannel('save-categories')
-    try {
-      await dialog.getByTestId('manage-categories-save-button').click()
-      await expect(dialog.getByTestId('manage-categories-close-button')).toBeDisabled()
-      await mainWindow.keyboard.press('Escape')
-      await expect(dialog).toBeVisible()
-      await expect(findInput).toBeVisible()
-      await expect(findInput).toHaveValue('code')
-    } finally {
-      await testHelpers.resumeIpcChannel('save-categories')
-    }
-    await expect(dialog).toHaveCount(0)
     await mainWindow.keyboard.press('Escape')
     await expect(findInput).toHaveCount(0)
   })

@@ -294,38 +294,38 @@ describe('Prompt categories', () => {
   }
 
   // Preserve the actual button node when the first Uncategorized entry takes over the category boundary.
-  for (const contentKind of ['prompt', 'workflow'] as const) {
-    test(`retains the top ${contentKind} divider when adding before a category`, async ({ testSetup }) => {
-      /** Categorized content remains populated while Uncategorized starts empty. */
-      const filesystem = createCategorizedLibrary()
-      if (contentKind === 'prompt') {
-        for (const path of Object.keys(filesystem)) {
-          if (path.endsWith('/uncategorized-prompt.prompt.json') || path.endsWith('/unknown-category-prompt.prompt.json')) {
-            delete filesystem[path]
-          }
-        }
-        /** Only the Uncategorized group loses its source content. */
-        const path = LIBRARY_PATH + '/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json'
-        const order = JSON.parse(filesystem[path]!)
-        order.categories.find((group: { categoryId: string | null }) => group.categoryId === null).entries = []
-        filesystem[path] = JSON.stringify(order)
+  test('retains the top divider when adding before a task or workflow category', async ({ testSetup }) => {
+    /** Categorized content remains populated while Uncategorized starts empty. */
+    const filesystem = createCategorizedLibrary()
+    for (const path of Object.keys(filesystem)) {
+      if (path.endsWith('/uncategorized-prompt.prompt.json') || path.endsWith('/unknown-category-prompt.prompt.json')) {
+        delete filesystem[path]
       }
-      /** Window and navigation helpers for the category-boundary transition. */
-      const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
-      if (contentKind === 'workflow') await testHelpers.navigateToPromptCollections('Workflows')
-      else await testHelpers.navigateToPromptCollections('Prompts')
-      /** Top button initially doubles as the first category drop boundary. */
-      const button = mainWindow.getByTestId('prompt-divider-add-initial').first()
-      await button.hover()
-      await expect(button.locator('..')).toHaveCSS('opacity', '1')
-      /** Browser handle detects replacement even if the new node looks identical. */
-      const originalButton = await button.elementHandle()
-      await button.click()
-      await expect(mainWindow.locator('[data-testid="prompt-title"]')).toHaveCount(2)
-      expect(await originalButton.evaluate((element: HTMLElement) => element.isConnected)).toBe(true)
-      await expect(button.locator('..')).toHaveCSS('opacity', '1')
-    })
-  }
+    }
+    /** Only the Uncategorized group loses its source content. */
+    const path = LIBRARY_PATH + '/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json'
+    const order = JSON.parse(filesystem[path]!)
+    order.categories.find((group: { categoryId: string | null }) => group.categoryId === null).entries = []
+    filesystem[path] = JSON.stringify(order)
+    /** Window and navigation helpers for the category-boundary transition. */
+    const { mainWindow, testHelpers } = await startCategoryLibrary(testSetup, filesystem)
+
+    for (const collection of ['Prompts', 'Workflows']) {
+      await test.step(`Add before the first category in ${collection}`, async () => {
+        await testHelpers.navigateToPromptCollections(collection)
+        /** Top button initially doubles as the first category drop boundary. */
+        const button = mainWindow.getByTestId('prompt-divider-add-initial').first()
+        await button.hover()
+        await expect(button.locator('..')).toHaveCSS('opacity', '1')
+        /** Browser handle detects replacement even if the new node looks identical. */
+        const originalButton = await button.elementHandle()
+        await button.click()
+        await expect(mainWindow.locator('[data-testid="prompt-title"]')).toHaveCount(2)
+        expect(await originalButton.evaluate((element: HTMLElement) => element.isConnected)).toBe(true)
+        await expect(button.locator('..')).toHaveCSS('opacity', '1')
+      })
+    }
+  })
 
   test('keeps category assignments and order through renaming and completion', async ({
     electronApp,

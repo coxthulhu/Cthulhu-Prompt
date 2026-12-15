@@ -470,7 +470,7 @@ const buildStatusDragCategoryLibrary = () => {
 }
 
 describe('Prompt collection prompt management', () => {
-  test('names a new untitled prompt with the first available fallback title', async ({
+  test('assigns the first available fallback on creation and reuses it when a title is cleared', async ({
     testSetup
   }) => {
     testSetup.setLibraryFixtures(buildFallbackTitleLibrary())
@@ -494,6 +494,17 @@ describe('Prompt collection prompt management', () => {
       'New Task 1...'
     )
     await expectEditedIndicator(mainWindow, newPromptId!)
+
+    await test.step('Free the fallback and reuse it when clearing another title', async () => {
+      await setPromptTitle(mainWindow, newPromptId!, 'Named task')
+      await scrollPromptEditorIntoView(mainWindow, testHelpers, 'clear-title-target')
+
+      await setPromptTitle(mainWindow, 'clear-title-target', '')
+      await expect(mainWindow.locator(promptTitleSelector('clear-title-target'))).toHaveAttribute(
+        'placeholder',
+        'New Task 1...'
+      )
+    })
   })
 
   test('does not let completed prompts reserve active fallback titles', async ({
@@ -535,22 +546,6 @@ describe('Prompt collection prompt management', () => {
         nextAfterVisibleGap: false
       })
     await expect(titleInput).toHaveAttribute('placeholder', 'New Task 3...')
-  })
-
-  test('regenerates the fallback title when an active title is cleared', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(buildFallbackTitleLibrary())
-    testSetup.selectLibraryFixture(FALLBACK_TITLE_LIBRARY_PATH)
-
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await testHelpers.setupLibraryViaUI()
-    await testHelpers.navigateToPromptCollections(FALLBACK_TITLE_COLLECTION_NAME)
-    await scrollPromptEditorIntoView(mainWindow, testHelpers, 'clear-title-target')
-
-    await setPromptTitle(mainWindow, 'clear-title-target', '')
-    await expect(mainWindow.locator(promptTitleSelector('clear-title-target'))).toHaveAttribute(
-      'placeholder',
-      'New Task 1...'
-    )
   })
 
   test('moves focus between the title and Monaco and updates the prompt tree while typing', async ({
@@ -711,7 +706,7 @@ describe('Prompt collection prompt management', () => {
     })
   }
 
-  test('adds a prompt from a divider with minimal scroll and focuses it', async ({ testSetup }) => {
+  test('adds tasks from the divider button with minimal scroll and from both separators', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
@@ -756,32 +751,25 @@ describe('Prompt collection prompt management', () => {
       hostRect.bottom + MINIMAL_SCROLL_POSITION_TOLERANCE_PX
     )
     expect(editorCenter).toBeGreaterThan(hostCenter + MINIMAL_SCROLL_POSITION_TOLERANCE_PX)
-  })
 
-  test('adds prompts from either centered divider separator', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await waitForMonacoEditor(mainWindow, promptEditorSelector('dev-1'))
-    let expectedPromptCount = (await getPromptTreePromptRowIds(mainWindow)).length
-
+    let expectedPromptCount = promptTreeIdsAfterAdd.length
     for (const [promptId, side] of [
       ['dev-1', 'left'],
       ['dev-2', 'right']
     ] as const) {
-      const separatorSelector = dividerSeparatorSelector(promptId, side)
-      await testHelpers.scrollVirtualElementIntoView(
-        PROMPT_COLLECTION_HOST_SELECTOR,
-        separatorSelector,
-        120
-      )
-      await mainWindow.locator(separatorSelector).click()
-      expectedPromptCount += 1
-      await expect
-        .poll(async () => (await getPromptTreePromptRowIds(mainWindow)).length)
-        .toBe(expectedPromptCount)
+      await test.step(`Add a task from the ${side} separator`, async () => {
+        const separatorSelector = dividerSeparatorSelector(promptId, side)
+        await testHelpers.scrollVirtualElementIntoView(
+          PROMPT_COLLECTION_HOST_SELECTOR,
+          separatorSelector,
+          120
+        )
+        await mainWindow.locator(separatorSelector).click()
+        expectedPromptCount += 1
+        await expect
+          .poll(async () => (await getPromptTreePromptRowIds(mainWindow)).length)
+          .toBe(expectedPromptCount)
+      })
     }
   })
 

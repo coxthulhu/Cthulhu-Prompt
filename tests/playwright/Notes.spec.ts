@@ -356,34 +356,30 @@ describe('Notes persistence and commands', () => {
     })
   }
 
-  test('visibility rejects malformed and stale requests', async ({ testSetup, electronApp }) => {
-    /** Real IPC validates commands independently of the renderer wrapper. */
-    const { mainWindow } = await startNotes(testSetup, 'prompt')
-    /** Attachment used for valid state and revision-conflict assertions. */
-    const noteId = await mainWindow.evaluate(() => window.playwrightTestControls!.notes.createAttachedNote('prompt', 'prompt-owner'))
-    await setVisible(mainWindow, noteId, false)
-    /** Invalid wire shapes must fail before any preference is changed. */
-    for (const command of [
-      { libraryId: LIBRARY_ID, noteId },
-      { libraryId: LIBRARY_ID, noteId, visible: 'false' },
-      { libraryId: LIBRARY_ID, noteId, visible: true, noteText: 'Invalid' }
-    ]) expect(await invoke(mainWindow, 'set-attached-note-visible', command)).toMatchObject({ success: false, error: 'Invalid request payload' })
-    /** Valid shapes still require an attached note in the requested library. */
-    for (const command of [
-      { libraryId: 'wrong-library', noteId, visible: true },
-      { libraryId: LIBRARY_ID, noteId: 'blocker', visible: false },
-      { libraryId: LIBRARY_ID, noteId: 'missing', visible: false }
-    ]) expect(await invoke(mainWindow, 'set-attached-note-visible', command)).toMatchObject({ success: false, conflict: true })
-    expect(await invoke(mainWindow, 'set-attached-note-visible', { libraryId: LIBRARY_ID, noteId, visible: true }, [
-      { entityType: 'attachedNoteUiState', id: `${LIBRARY_ID}:${noteId}`, expected: 'revision', revision: 0 }
-    ])).toMatchObject({ success: false, conflict: true })
-    expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', noteId)).toEqual({ visible: false })
-  })
-
-  test('library open rolls back stale attachment preference deletes together and retries only in that library', async ({ testSetup, electronApp }) => {
+  test('rejects invalid visibility requests and atomically cleans up stale preferences on library open', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await startNotes(testSetup, 'prompt')
     const noteId = await mainWindow.evaluate(() => window.playwrightTestControls!.notes.createAttachedNote('prompt', 'prompt-owner'))
     await setVisible(mainWindow, noteId, false)
+
+    await test.step('Reject malformed and stale visibility requests without changing the hidden note', async () => {
+      /** Invalid wire shapes must fail before any preference is changed. */
+      for (const command of [
+        { libraryId: LIBRARY_ID, noteId },
+        { libraryId: LIBRARY_ID, noteId, visible: 'false' },
+        { libraryId: LIBRARY_ID, noteId, visible: true, noteText: 'Invalid' }
+      ]) expect(await invoke(mainWindow, 'set-attached-note-visible', command)).toMatchObject({ success: false, error: 'Invalid request payload' })
+      /** Valid shapes still require an attached note in the requested library. */
+      for (const command of [
+        { libraryId: 'wrong-library', noteId, visible: true },
+        { libraryId: LIBRARY_ID, noteId: 'blocker', visible: false },
+        { libraryId: LIBRARY_ID, noteId: 'missing', visible: false }
+      ]) expect(await invoke(mainWindow, 'set-attached-note-visible', command)).toMatchObject({ success: false, conflict: true })
+      expect(await invoke(mainWindow, 'set-attached-note-visible', { libraryId: LIBRARY_ID, noteId, visible: true }, [
+        { entityType: 'attachedNoteUiState', id: `${LIBRARY_ID}:${noteId}`, expected: 'revision', revision: 0 }
+      ])).toMatchObject({ success: false, conflict: true })
+      expect(await readLibraryState(electronApp, LIBRARY_ID, 'attached-note', noteId)).toEqual({ visible: false })
+    })
+
     await testHelpers.clearLibraryViaUI()
     await seedLibraryState(electronApp, LIBRARY_ID, 'attached-note', 'missing', { visible: false })
     await seedLibraryState(electronApp, LIBRARY_ID, 'attached-note', 'blocker', { visible: false })

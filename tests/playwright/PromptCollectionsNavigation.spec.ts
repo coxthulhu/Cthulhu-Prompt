@@ -220,7 +220,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
   })
 
-  test('renders category entries and keeps root prompts visible when the category collapses', async ({
+  test('keeps root prompts visible when toggling all categories or one category', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
@@ -252,11 +252,32 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       mainWindow.locator(`[data-testid="category-editor-${categoryId}"]`)
     ).toContainText('Category')
 
-    await categoryToggle.click()
-    await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(categoryPrompt).toHaveCount(0)
-    await expect(rootPrompt).toBeVisible()
-    await expect(mainWindow.getByTestId('prompt-editor-base-before')).toBeAttached()
+    await test.step('Collapse and expand all categories from the sidebar', async () => {
+      const toggleAll = mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON)
+      const expectCollapseAction = async () => {
+        await expect(toggleAll).toHaveAttribute('aria-label', 'Collapse All Categories')
+        await expect(toggleAll.locator('.lucide-chevrons-down-up')).toHaveCount(1)
+      }
+      await expect(toggleAll).toBeEnabled()
+      await expectCollapseAction()
+      await toggleAll.click()
+      await expect(toggleAll).toHaveAttribute('aria-label', 'Expand All Categories')
+      await expect(toggleAll.locator('.lucide-chevrons-up-down')).toHaveCount(1)
+      await expect(categoryPrompt).toHaveCount(0)
+      await expect(rootPrompt).toBeVisible()
+
+      await toggleAll.click()
+      await expectCollapseAction()
+      await expect(categoryPrompt).toBeVisible()
+    })
+
+    await test.step('Collapse one category without hiding the root editor', async () => {
+      await categoryToggle.click()
+      await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(categoryPrompt).toHaveCount(0)
+      await expect(rootPrompt).toBeVisible()
+      await expect(mainWindow.getByTestId('prompt-editor-base-before')).toBeAttached()
+    })
   })
 
   test('tracks and navigates the category breadcrumb from the padded viewport edge', async ({
@@ -441,61 +462,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await test.step('Return to Examples', openExamples)
   })
 
-  test('collapses and expands all categories from the sidebar action', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'categories' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Main')
-
-    await expect(mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON)).toBeEnabled()
-    await expect(mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON)).toHaveAttribute(
-      'aria-label',
-      'Collapse All Categories'
-    )
-    await expect(
-      mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON).locator('.lucide-chevrons-down-up')
-    ).toHaveCount(1)
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-category-toggle-button-Category"]')
-    ).toHaveAttribute('aria-expanded', 'true')
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    ).toBeVisible()
-    await expect(mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')).toBeVisible()
-
-    await mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON).click()
-
-    await expect(mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON)).toHaveAttribute(
-      'aria-label',
-      'Expand All Categories'
-    )
-    await expect(
-      mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON).locator('.lucide-chevrons-up-down')
-    ).toHaveCount(1)
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    ).toHaveCount(0)
-    await expect(mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')).toBeVisible()
-
-    await mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON).click()
-
-    await expect(mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON)).toHaveAttribute(
-      'aria-label',
-      'Collapse All Categories'
-    )
-    await expect(
-      mainWindow.locator(TOGGLE_ALL_CATEGORIES_BUTTON).locator('.lucide-chevrons-down-up')
-    ).toHaveCount(1)
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    ).toBeVisible()
-  })
-
-  test('opens prompt collection deletion from the sidebar actions', async ({ testSetup }) => {
+  test('opens collection deletion from the sidebar and confirms only from the Delete button', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
@@ -539,6 +506,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     const typedField = deleteDialog.getByRole('textbox', { name: 'Type confirm to delete this collection.' })
     /** Destructive action remains unavailable until the confirmation word is typed. */
     const confirmDelete = deleteDialog.getByRole('button', { name: 'Delete collection' })
+    await expect(typedField).toBeFocused()
     await expect(typedField).toHaveValue('')
     await expect(confirmDelete).toBeDisabled()
     await typedField.fill('confir')
@@ -558,6 +526,28 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(typedField).toHaveValue('')
     await expect(confirmDelete).toBeDisabled()
     await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(deleteDialog).toBeHidden()
+
+    await test.step('Confirm with Enter only after tabbing to Delete', async () => {
+      await mainWindow.locator(SELECTED_PROMPT_COLLECTION_ACTIONS_BUTTON).click()
+      await mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM).click()
+      await expect(typedField).toBeFocused()
+
+      // Typing the word enables Delete, but Enter in the field still leaves the dialog open.
+      await mainWindow.keyboard.type('confirm')
+      await expect(confirmDelete).toBeEnabled()
+      await mainWindow.keyboard.press('Enter')
+      await expect(deleteDialog).toBeVisible()
+      await expect(typedField).toBeFocused()
+
+      // Tabbing past Cancel reaches Delete, where Enter confirms the deletion.
+      await mainWindow.keyboard.press('Tab')
+      await mainWindow.keyboard.press('Tab')
+      await expect(confirmDelete).toBeFocused()
+      await mainWindow.keyboard.press('Enter')
+      await expect(deleteDialog).toHaveCount(0)
+      await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
+    })
   })
 
   test('creates and navigates to a new collection', async ({ electronApp, testSetup }) => {
@@ -787,7 +777,10 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(activeFilter).toHaveCSS('background-color', await resolvePaletteColor(activeFilter, '--ui-accent-action-hover-fill'))
     await expect(activeFilter).toHaveCSS('border-top-color', await resolvePaletteColor(activeFilter, '--ui-accent-muted-hover-border'))
     await expect(activeFilter).toHaveCSS('color', await resolvePaletteColor(activeFilter, '--ui-normal-text'))
-    await rootHeader.locator('[data-testid="prompt-collection-title-edit"]').click()
+    const promptRow = mainWindow.locator(DEVELOPMENT_PROMPT_ROW)
+    const rename = rootHeader.getByTestId('prompt-collection-title-edit')
+    await expect(promptRow).toBeVisible()
+    await rename.click()
 
     const renameDialog = mainWindow.getByRole('dialog', { name: 'Rename Collection' })
     const nameInput = mainWindow.locator('[data-testid="rename-prompt-collection-name-input"]')
@@ -815,13 +808,24 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       )
       .toBe(true)
 
-    await nameInput.fill('Development')
-    await expect(renameButton).toBeEnabled()
-    await renameButton.click()
-    await expect(renameDialog).toHaveCount(0)
-    await expect(rootTitle).toHaveText('Development')
+    await test.step('Keep prompts visible when cancelling a rename', async () => {
+      await expect(promptRow).toBeVisible()
+      await mainWindow.keyboard.press('Escape')
+      await expect(renameDialog).toHaveCount(0)
+      await expect(promptRow).toBeVisible()
+    })
 
-    await rootHeader.locator('[data-testid="prompt-collection-title-edit"]').click()
+    await test.step('Replace the selected name and confirm with Enter', async () => {
+      await rename.click()
+      await expect(nameInput).toBeFocused()
+      await mainWindow.keyboard.type('Development')
+      await expect(renameButton).toBeEnabled()
+      await mainWindow.keyboard.press('Enter')
+      await expect(renameDialog).toHaveCount(0)
+      await expect(rootTitle).toHaveText('Development')
+    })
+
+    await rename.click()
     await expect(renameButton).toBeDisabled()
     await nameInput.fill(' Development ')
     await expect(renameButton).toBeDisabled()
@@ -839,7 +843,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
       .poll(async () => (await readRecord(electronApp, 'promptCollection', developmentCollectionId))?.displayName)
       .toBe('Devel opment')
 
-    await rootHeader.locator('[data-testid="prompt-collection-title-edit"]').click()
+    await rename.click()
     await expect(nameInput).toHaveValue('Devel opment')
     await expect(renameButton).toBeDisabled()
 

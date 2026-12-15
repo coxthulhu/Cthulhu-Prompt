@@ -11,9 +11,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 
 const HOST_SELECTOR = PROMPT_COLLECTION_HOST_SELECTOR
 const PROMPT_TREE_SELECTOR = '[data-testid="prompt-tree-active-virtual-window"]'
-const FIRST_PROMPT_SELECTOR = '[data-testid="prompt-editor-measurement-1"]'
 const LAST_SHORT_PROMPT_SELECTOR = '[data-testid="prompt-editor-short-60"]'
-const MEASUREMENT_COLLECTION_NAME = 'Long Wrapped Singles'
 const SHORT_COLLECTION_NAME = 'Short'
 const LONG_COLLECTION_NAME = 'Long'
 const TINY_SCROLL_TARGET_PX = 10
@@ -30,41 +28,6 @@ const getActivePromptTreeEntryTestId = async (mainWindow: Page): Promise<string 
 }
 
 describe('Prompt collections measured heights', () => {
-  test('persists measured padding after navigation', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'long-wrapped-lines' }
-    })
-
-    expect(librarySetupResult?.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections(MEASUREMENT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(FIRST_PROMPT_SELECTOR, { state: 'attached', timeout: 6000 })
-
-    const initialScrollHeight = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
-
-    const scrollHeight = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
-    await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, scrollHeight)
-    await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, 0)
-
-    let scrollHeightAfterScroll = initialScrollHeight
-    await expect
-      .poll(async () => {
-        scrollHeightAfterScroll = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
-        return scrollHeightAfterScroll
-      })
-      .toBeGreaterThanOrEqual(initialScrollHeight)
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.navigateToPromptCollections(MEASUREMENT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(FIRST_PROMPT_SELECTOR, { state: 'attached', timeout: 6000 })
-
-    const scrollHeightAfterNavigation =
-      await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
-    expect(scrollHeightAfterNavigation).toBe(scrollHeightAfterScroll)
-  })
-
   test('keeps measured height cached after editing and navigation', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'virtual' }

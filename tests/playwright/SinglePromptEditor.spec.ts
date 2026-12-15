@@ -272,29 +272,26 @@ describe('Single prompt editor', () => {
     await expect(mainWindow.locator(promptTreePromptSelector(promptId))).toHaveAttribute('aria-current', 'true')
   })
 
-  test('restores the open prompt after a renderer reload', async ({ electronApp, testSetup }) => {
+  test('restores an open prompt, scopes Find to it and ignores collection move shortcuts', async ({ electronApp, testSetup }) => {
     const { mainWindow } = await startLibrary(testSetup)
-    await openPrompt(mainWindow, 'p1')
-    await expect.poll(async () => {
-      const state = await readTabSession(electronApp, LIBRARY_ID)
-      return state.user?.tabs.find((tab) => tab.id === state.user?.selectedTabId)?.openPromptId
-    }).toBe('p1')
+    const savedPromptId = async () => {
+      const { user } = await readTabSession(electronApp, LIBRARY_ID)
+      return user?.tabs.find((tab) => tab.id === user.selectedTabId)?.openPromptId
+    }
 
-    await mainWindow.reload()
-    await expect(mainWindow.locator(SCREEN)).toBeVisible()
-    await waitForMonacoEditor(mainWindow, BODY)
-    await expect(mainWindow.getByTestId('prompt-collection-header-prompt')).toHaveText('Prompt 1')
-    await expect(mainWindow.locator(promptTreePromptSelector('p1'))).toHaveAttribute('aria-current', 'true')
+    await test.step('Restore the open prompt after reload and clear it on return', async () => {
+      await openPrompt(mainWindow, 'p1')
+      await expect.poll(savedPromptId).toBe('p1')
+      await mainWindow.reload()
+      await expect(mainWindow.locator(SCREEN)).toBeVisible()
+      await waitForMonacoEditor(mainWindow, BODY)
+      await expect(mainWindow.getByTestId('prompt-collection-header-prompt')).toHaveText('Prompt 1')
+      await expect(mainWindow.locator(promptTreePromptSelector('p1'))).toHaveAttribute('aria-current', 'true')
 
-    await mainWindow.getByTestId('single-prompt-return-button').click()
-    await expect.poll(async () => {
-      const state = await readTabSession(electronApp, LIBRARY_ID)
-      return state.user?.tabs.find((tab) => tab.id === state.user?.selectedTabId)?.openPromptId
-    }).toBeNull()
-  })
+      await mainWindow.getByTestId('single-prompt-return-button').click()
+      await expect.poll(savedPromptId).toBeNull()
+    })
 
-  test('limits find to the open prompt and ignores collection move shortcuts', async ({ testSetup }) => {
-    const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p1')
 
     await test.step('Find only matches in the open prompt', async () => {

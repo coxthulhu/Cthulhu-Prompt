@@ -222,12 +222,13 @@ const prepareUncappedSidebarBaseline = async (
 }
 
 describe('Prompt Collection Hydration', () => {
-  test('restores prompt editor Monaco view state after dehydration and rehydration', async ({
+  test('restores Monaco view state after rehydration and measured height after navigation', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'long-wrapped-lines' }
     })
+    expect(librarySetupResult?.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections(LONG_SINGLE_LINE_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
@@ -235,6 +236,7 @@ describe('Prompt Collection Hydration', () => {
       state: 'attached',
       timeout: 6000
     })
+    const initialScrollHeight = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
     await waitForMonacoEditor(mainWindow, MEASUREMENT_PROMPT_SELECTOR)
 
     await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, 180)
@@ -266,6 +268,20 @@ describe('Prompt Collection Hydration', () => {
     await expect
       .poll(async () => await readMonacoViewStateSnapshot(mainWindow, MEASUREMENT_PROMPT_SELECTOR))
       .toEqual(beforeSnapshot)
+
+    await test.step('Retain the measured height after navigating through Home', async () => {
+      await expect.poll(() => testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR))
+        .toBeGreaterThanOrEqual(initialScrollHeight)
+      const measuredHeight = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
+      await testHelpers.navigateToHomeScreen()
+      await testHelpers.navigateToPromptCollections(LONG_SINGLE_LINE_COLLECTION_NAME)
+      await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
+      await mainWindow.waitForSelector(MEASUREMENT_PROMPT_SELECTOR, {
+        state: 'attached',
+        timeout: 6000
+      })
+      expect(await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)).toBe(measuredHeight)
+    })
   })
 
   test('placeholder preserves hydrated height after dehydration and rehydration', async ({

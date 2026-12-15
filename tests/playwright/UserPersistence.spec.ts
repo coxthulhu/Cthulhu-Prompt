@@ -328,20 +328,33 @@ describe('User Persistence', () => {
     })
   }
 
-  test('restores the library and sidebar width on startup and saves resizing to the minimum', async ({
+  test('restores the collection and sidebar width on startup and saves resizing to the minimum', async ({
     electronApp,
     testSetup
   }) => {
     const persistedLibraryPath = '/libraries/persisted-widths'
+    const libraryId = createDeterministicId(persistedLibraryPath)
+    const persistedPromptCollectionId = createDeterministicId(`${persistedLibraryPath}:Development`)
 
     testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
     await seedUserPersistence(electronApp, {
       lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path,
       appSidebarWidthPx: 260
     })
+    await seedTabSession(electronApp, libraryId, {
+      collections: { [persistedPromptCollectionId]: {} },
+      tabCollectionId: persistedPromptCollectionId
+    })
 
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
+    })
+
+    await test.step('Restore the collection with its default selection', async () => {
+      await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toBeVisible()
+      await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
+        'Development Tools'
+      )
     })
 
     await test.step('Verify the remembered library on Home', async () => {
@@ -440,32 +453,6 @@ describe('User Persistence', () => {
         return state.isFullScreen
       })
       .toBe(true)
-  })
-
-  test('reopens the persisted prompt-collection screen on startup', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const persistedLibraryPath = '/libraries/persisted-screen'
-    const libraryId = createDeterministicId(persistedLibraryPath)
-    const persistedPromptCollectionId = createDeterministicId(`${persistedLibraryPath}:Development`)
-    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'sample'))
-    await seedUserPersistence(electronApp, {
-      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
-    })
-    await seedTabSession(electronApp, libraryId, {
-      collections: { [persistedPromptCollectionId]: {} },
-      tabCollectionId: persistedPromptCollectionId
-    })
-
-    const { mainWindow } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    await expect(mainWindow.locator('[data-testid="prompt-collection-screen"]')).toBeVisible()
-    await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
-      'Development Tools'
-    )
   })
 
   test('flushes the selected category owner before closing', async ({

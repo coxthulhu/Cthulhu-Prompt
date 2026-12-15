@@ -316,7 +316,7 @@ const buildCategoryScrollLibrary = (): Record<string, string | null> => {
 
 describe('Prompt collection prompt drag-drop', () => {
 
-  test('silently ignores dropping a prompt onto itself in the prompt tree', async ({
+  test('blocks drops onto the same prompt, adjacent rows and dividers without changing order', async ({
     testSetup,
     electronApp
   }) => {
@@ -328,149 +328,126 @@ describe('Prompt collection prompt drag-drop', () => {
     await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
     await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
 
-    await beginPromptHandleDrag(mainWindow, DEV_1_ID)
-    await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_1_ID))
-    /** Gray edge indicator claimed by the blocked self target. */
-    const blockedIndicator = mainWindow.locator(promptTreePromptDropIndicatorSelector(DEV_1_ID))
-    await expect(blockedIndicator).toHaveCount(1)
-    await expect(blockedIndicator).toHaveAttribute('data-blocked', 'true')
-    /** Computed blocked stroke and its palette-token reference color. */
-    const blockedIndicatorColors = await blockedIndicator.evaluate((indicator) => {
-      /** Rendered arrow/line stroke controlled by the blocked target. */
-      const stroke = indicator.querySelector('.dragDropIndicatorStroke')
-      if (!stroke) throw new Error('Missing blocked prompt-tree indicator stroke')
-      /** Temporary element resolving the expected palette token through Chromium. */
-      const probe = document.createElement('div')
-      probe.style.color = 'var(--ui-muted-icon-glyph)'
-      document.body.appendChild(probe)
-      /** Resolved blocked-stroke palette color. */
-      const expectedColor = getComputedStyle(probe).color
-      /** One-pixel canvas used to read the resolved color's alpha channel. */
-      const canvas = document.createElement('canvas')
-      canvas.width = 1
-      canvas.height = 1
-      /** Raster context used to convert the CSS color into channel data. */
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error('Missing canvas context for blocked indicator color')
-      context.fillStyle = expectedColor
-      context.fillRect(0, 0, 1, 1)
-      /** Alpha byte proving the blocked indicator token is fully opaque. */
-      const expectedAlpha = context.getImageData(0, 0, 1, 1).data[3]
-      probe.remove()
-      return { expectedAlpha, expectedColor, strokeColor: getComputedStyle(stroke).stroke }
-    })
-    expect(blockedIndicatorColors.expectedAlpha).toBe(255)
-    expect(blockedIndicatorColors.strokeColor).toBe(blockedIndicatorColors.expectedColor)
-    await finishActiveDrag(mainWindow)
-
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
-  })
-
-  test('silently ignores dropping a prompt onto adjacent prompt rows without moving it', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
-
-    await beginPromptHandleDrag(mainWindow, DEV_2_ID)
-    await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_1_ID), 'bottom')
-    await expect(
-      mainWindow.locator(promptTreePromptDropIndicatorSelector(DEV_1_ID))
-    ).toHaveAttribute('data-blocked', 'true')
-    await finishActiveDrag(mainWindow)
-
-    await beginPromptHandleDrag(mainWindow, DEV_1_ID)
-    await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_2_ID), 'top')
-    await expect(
-      mainWindow.locator(
-        `${promptTreePromptDropIndicatorSelector(DEV_1_ID)}[data-edge="bottom"]`
-      )
-    ).toHaveAttribute('data-blocked', 'true')
-    await finishActiveDrag(mainWindow)
-
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
-  })
-
-  test('silently ignores dropping a prompt onto no-op add prompt rows', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
-
-    await beginPromptHandleDrag(mainWindow, DEV_1_ID)
-    await moveActiveDragToTarget(mainWindow, promptDividerSelector(null))
-    /** Initial divider claimed by the blocked no-op placement. */
-    const initialDividerRow = getPromptDividerRow(mainWindow, null)
-    await expect(initialDividerRow).toHaveAttribute('data-drop-over', 'true')
-    await expect(initialDividerRow).toHaveAttribute('data-drop-blocked', 'true')
-    await expect(initialDividerRow.locator('.cthulhuUiSeparator')).toHaveCount(1)
-    await expect(initialDividerRow.locator('.moveHereIndicatorLabel')).toHaveCount(0)
-    await finishActiveDrag(mainWindow)
-
-    await beginPromptHandleDrag(mainWindow, DEV_2_ID)
-    await moveActiveDragToTarget(mainWindow, promptDividerSelector(DEV_1_ID))
-    /** Adjacent divider claimed by the second blocked no-op placement. */
-    const afterFirstPromptDividerRow = getPromptDividerRow(mainWindow, DEV_1_ID)
-    await expect(afterFirstPromptDividerRow).toHaveAttribute('data-drop-over', 'true')
-    await expect(afterFirstPromptDividerRow).toHaveAttribute('data-drop-blocked', 'true')
-    /** Computed blocked separator color and its palette-token reference. */
-    const blockedDividerColors = await afterFirstPromptDividerRow.evaluate((dividerRow) => {
-      /** Single solid separator in the blocked divider indicator. */
-      const separator = dividerRow.querySelector<HTMLElement>('.cthulhuUiSeparator')
-      if (!separator) throw new Error('Missing blocked divider separator')
-      /** Temporary element resolving the blocked separator token. */
-      const borderProbe = document.createElement('div')
-      borderProbe.style.backgroundColor = 'var(--ui-muted-icon-glyph)'
-      document.body.appendChild(borderProbe)
-      /** Resolved actual and expected colors returned to the test process. */
-      const colors = {
-        expectedSeparator: getComputedStyle(borderProbe).backgroundColor,
-        separator: getComputedStyle(separator).backgroundColor
-      }
-      borderProbe.remove()
-      return colors
-    })
-    await expect(afterFirstPromptDividerRow.locator('.cthulhuUiSeparator')).toHaveCount(1)
-    await expect(afterFirstPromptDividerRow.locator('.moveHereIndicatorLabel')).toHaveCount(0)
-    /** Blocked divider row geometry used to verify the separator spans the target. */
-    const blockedDividerRowBox = await afterFirstPromptDividerRow.boundingBox()
-    /** Single blocked separator geometry compared against the full row. */
-    const blockedSeparatorBox = await afterFirstPromptDividerRow
-      .locator('.cthulhuUiSeparator')
-      .boundingBox()
-    if (!blockedDividerRowBox || !blockedSeparatorBox) {
-      throw new Error('Missing blocked divider width geometry')
+    const finishBlockedDrop = async () => {
+      await finishActiveDrag(mainWindow)
+      await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
+      await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
     }
-    expect(Math.abs(blockedSeparatorBox.x - blockedDividerRowBox.x)).toBeLessThanOrEqual(2)
-    expect(
-      Math.abs(
-        blockedSeparatorBox.x +
-          blockedSeparatorBox.width -
-          (blockedDividerRowBox.x + blockedDividerRowBox.width)
-      )
-    ).toBeLessThanOrEqual(2)
-    expect(blockedDividerColors.separator).toBe(blockedDividerColors.expectedSeparator)
-    await finishActiveDrag(mainWindow)
 
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
+    await test.step('Drop a prompt onto itself', async () => {
+      await beginPromptHandleDrag(mainWindow, DEV_1_ID)
+      await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_1_ID))
+      /** Gray edge indicator claimed by the blocked self target. */
+      const blockedIndicator = mainWindow.locator(promptTreePromptDropIndicatorSelector(DEV_1_ID))
+      await expect(blockedIndicator).toHaveCount(1)
+      await expect(blockedIndicator).toHaveAttribute('data-blocked', 'true')
+      /** Computed blocked stroke and its palette-token reference color. */
+      const blockedIndicatorColors = await blockedIndicator.evaluate((indicator) => {
+        /** Rendered arrow/line stroke controlled by the blocked target. */
+        const stroke = indicator.querySelector('.dragDropIndicatorStroke')
+        if (!stroke) throw new Error('Missing blocked prompt-tree indicator stroke')
+        /** Temporary element resolving the expected palette token through Chromium. */
+        const probe = document.createElement('div')
+        probe.style.color = 'var(--ui-muted-icon-glyph)'
+        document.body.appendChild(probe)
+        /** Resolved blocked-stroke palette color. */
+        const expectedColor = getComputedStyle(probe).color
+        /** One-pixel canvas used to read the resolved color's alpha channel. */
+        const canvas = document.createElement('canvas')
+        canvas.width = 1
+        canvas.height = 1
+        /** Raster context used to convert the CSS color into channel data. */
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('Missing canvas context for blocked indicator color')
+        context.fillStyle = expectedColor
+        context.fillRect(0, 0, 1, 1)
+        /** Alpha byte proving the blocked indicator token is fully opaque. */
+        const expectedAlpha = context.getImageData(0, 0, 1, 1).data[3]
+        probe.remove()
+        return { expectedAlpha, expectedColor, strokeColor: getComputedStyle(stroke).stroke }
+      })
+      expect(blockedIndicatorColors.expectedAlpha).toBe(255)
+      expect(blockedIndicatorColors.strokeColor).toBe(blockedIndicatorColors.expectedColor)
+      await finishBlockedDrop()
+    })
+
+    await test.step('Drop on the adjacent edges of both prompt rows', async () => {
+      await beginPromptHandleDrag(mainWindow, DEV_2_ID)
+      await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_1_ID), 'bottom')
+      await expect(
+        mainWindow.locator(promptTreePromptDropIndicatorSelector(DEV_1_ID))
+      ).toHaveAttribute('data-blocked', 'true')
+      await finishBlockedDrop()
+
+      await beginPromptHandleDrag(mainWindow, DEV_1_ID)
+      await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_2_ID), 'top')
+      await expect(
+        mainWindow.locator(
+          `${promptTreePromptDropIndicatorSelector(DEV_1_ID)}[data-edge="bottom"]`
+        )
+      ).toHaveAttribute('data-blocked', 'true')
+      await finishBlockedDrop()
+    })
+
+    await test.step('Drop on the dividers that already precede each prompt', async () => {
+      await beginPromptHandleDrag(mainWindow, DEV_1_ID)
+      await moveActiveDragToTarget(mainWindow, promptDividerSelector(null))
+      /** Initial divider claimed by the blocked no-op placement. */
+      const initialDividerRow = getPromptDividerRow(mainWindow, null)
+      await expect(initialDividerRow).toHaveAttribute('data-drop-over', 'true')
+      await expect(initialDividerRow).toHaveAttribute('data-drop-blocked', 'true')
+      await expect(initialDividerRow.locator('.cthulhuUiSeparator')).toHaveCount(1)
+      await expect(initialDividerRow.locator('.moveHereIndicatorLabel')).toHaveCount(0)
+      await finishBlockedDrop()
+
+      await beginPromptHandleDrag(mainWindow, DEV_2_ID)
+      await moveActiveDragToTarget(mainWindow, promptDividerSelector(DEV_1_ID))
+      /** Adjacent divider claimed by the second blocked no-op placement. */
+      const afterFirstPromptDividerRow = getPromptDividerRow(mainWindow, DEV_1_ID)
+      await expect(afterFirstPromptDividerRow).toHaveAttribute('data-drop-over', 'true')
+      await expect(afterFirstPromptDividerRow).toHaveAttribute('data-drop-blocked', 'true')
+      /** Computed blocked separator color and its palette-token reference. */
+      const blockedDividerColors = await afterFirstPromptDividerRow.evaluate((dividerRow) => {
+        /** Single solid separator in the blocked divider indicator. */
+        const separator = dividerRow.querySelector<HTMLElement>('.cthulhuUiSeparator')
+        if (!separator) throw new Error('Missing blocked divider separator')
+        /** Temporary element resolving the blocked separator token. */
+        const borderProbe = document.createElement('div')
+        borderProbe.style.backgroundColor = 'var(--ui-muted-icon-glyph)'
+        document.body.appendChild(borderProbe)
+        /** Resolved actual and expected colors returned to the test process. */
+        const colors = {
+          expectedSeparator: getComputedStyle(borderProbe).backgroundColor,
+          separator: getComputedStyle(separator).backgroundColor
+        }
+        borderProbe.remove()
+        return colors
+      })
+      await expect(afterFirstPromptDividerRow.locator('.cthulhuUiSeparator')).toHaveCount(1)
+      await expect(afterFirstPromptDividerRow.locator('.moveHereIndicatorLabel')).toHaveCount(0)
+      /** Blocked divider row geometry used to verify the separator spans the target. */
+      const blockedDividerRowBox = await afterFirstPromptDividerRow.boundingBox()
+      /** Single blocked separator geometry compared against the full row. */
+      const blockedSeparatorBox = await afterFirstPromptDividerRow
+        .locator('.cthulhuUiSeparator')
+        .boundingBox()
+      if (!blockedDividerRowBox || !blockedSeparatorBox) {
+        throw new Error('Missing blocked divider width geometry')
+      }
+      expect(Math.abs(blockedSeparatorBox.x - blockedDividerRowBox.x)).toBeLessThanOrEqual(2)
+      expect(
+        Math.abs(
+          blockedSeparatorBox.x +
+            blockedSeparatorBox.width -
+            (blockedDividerRowBox.x + blockedDividerRowBox.width)
+        )
+      ).toBeLessThanOrEqual(2)
+      expect(blockedDividerColors.separator).toBe(blockedDividerColors.expectedSeparator)
+      await finishBlockedDrop()
+    })
   })
 
-  test('moves a prompt after and before another row using its editor handle', async ({
+  test('reorders and restores prompts using both the editor handle and the tree row', async ({
     testSetup,
     electronApp
   }) => {
@@ -511,19 +488,6 @@ describe('Prompt collection prompt drag-drop', () => {
       await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
       await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
     })
-  })
-
-  test('moves a tree row after another prompt and back to the initial divider', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
 
     await test.step('Drop after the second prompt in the tree', async () => {
       await dragPromptTreeRowToTarget(

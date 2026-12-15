@@ -48,8 +48,7 @@ async function refocusFirstEditor(page: Page): Promise<void> {
 }
 
 describe('Monaco inactive highlights', () => {
-  // Whitespace stays hidden while gutter emphasis follows editor focus.
-  test('keeps whitespace markers disabled and emphasizes line numbers only while focused', async ({
+  test('updates word highlights, selection and line numbers as focus moves between editors and titles', async ({
     testSetup
   }) => {
     /** Sample library supplies two editors for a real focus transfer. */
@@ -57,117 +56,98 @@ describe('Monaco inactive highlights', () => {
       library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections('Development')
-    await focusMonacoEditor(mainWindow, FIRST_EDITOR)
-    await mainWindow.keyboard.press('Control+A')
-    await mainWindow.keyboard.insertText(MULTILINE_TEXT)
-    await mainWindow.keyboard.press('Control+A')
 
-    /** Monaco renders selected spaces as SVG circles in its whitespace overlay. */
-    const spaces = mainWindow.locator(`${FIRST_EDITOR} .view-overlays svg circle`)
-    /** The selected document ends on line two, whose gutter number remains active. */
-    const activeLineNumber = mainWindow.locator(`${FIRST_EDITOR} .active-line-number`)
-    /** An ordinary gutter number supplies the current theme's unfocused foreground. */
-    const normalLineNumber = mainWindow.locator(
-      `${FIRST_EDITOR} .line-numbers:not(.active-line-number)`
-    )
-    await expect(normalLineNumber).toHaveText('1')
-    await expect(activeLineNumber).toHaveText('2')
-    /** Theme color comparison avoids hardcoding the Monaco palette in this test. */
-    const normalColor = await normalLineNumber.evaluate((element) => getComputedStyle(element).color)
-    await expect(spaces).toHaveCount(0)
-    await expect(activeLineNumber).not.toHaveCSS('color', normalColor)
+    await test.step('Show word occurrences only while focused', async () => {
+      await focusMonacoEditor(mainWindow, FIRST_EDITOR)
+      await mainWindow.keyboard.press('Control+Home')
+      await mainWindow.keyboard.press('ArrowRight')
 
-    await focusMonacoEditor(mainWindow, SECOND_EDITOR)
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
-    await expect(spaces).toHaveCount(0)
-    await expect(activeLineNumber).toHaveCSS('color', normalColor)
-    expect(await getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
+      /** Native word decorations must first render visibly before testing blur behavior. */
+      const occurrences = mainWindow.locator(`${FIRST_EDITOR} ${WORD_HIGHLIGHTS}`)
+      await expect(occurrences.first()).toBeVisible()
+      await expect(occurrences.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
-    await refocusFirstEditor(mainWindow)
-    await expect(spaces).toHaveCount(0)
-    await expect(activeLineNumber).not.toHaveCSS('color', normalColor)
-    await mainWindow.locator(`${FIRST_EDITOR} ${PROMPT_TITLE_SELECTOR}`).click()
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
-    await expect(spaces).toHaveCount(0)
-    await expect(activeLineNumber).toHaveCSS('color', normalColor)
-    expect(await getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
-  })
+      await focusMonacoEditor(mainWindow, SECOND_EDITOR)
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
+      await expectTransparentHighlights(occurrences)
 
-  // Preserve selections while hiding both their fill and matching occurrences on blur.
-  test('hides selections and matching text when another editor or title receives focus', async ({
-    testSetup
-  }) => {
-    /** Sample library provides two simultaneously visible prompt editors. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+      await refocusFirstEditor(mainWindow)
+      await expect(occurrences.first()).toBeVisible()
+      await expect(occurrences.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await mainWindow.locator(`${FIRST_EDITOR} ${PROMPT_TITLE_SELECTOR}`).click()
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
+      await expectTransparentHighlights(occurrences)
     })
-    await testHelpers.navigateToPromptCollections('Development')
+
     await focusMonacoEditor(mainWindow, FIRST_EDITOR)
     await mainWindow.keyboard.press('Control+A')
     await mainWindow.keyboard.insertText(MULTILINE_TEXT)
-    await mainWindow.keyboard.press('Control+Home')
-    await mainWindow.keyboard.press('Shift+End')
-
-    /** The selected first line and matching second line exercise distinct Monaco layers. */
     const selection = mainWindow.locator(`${FIRST_EDITOR} .selected-text`)
-    /** Matching text is separate from the actual selection and can linger after blur. */
-    const matchingText = mainWindow.locator(`${FIRST_EDITOR} .selectionHighlight`)
-    await expect(selection).toHaveCount(1)
-    await expect(matchingText).toHaveCount(1)
-    await expect(selection).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    await expect(matchingText).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
-    await focusMonacoEditor(mainWindow, SECOND_EDITOR)
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
-    await expectTransparentHighlights(selection)
-    await expectTransparentHighlights(matchingText)
-    expect(await getSelectedText(mainWindow)).toBe('repeated phrase')
+    await test.step('Preserve the selected phrase and hide both highlights on blur', async () => {
+      await mainWindow.keyboard.press('Control+Home')
+      await mainWindow.keyboard.press('Shift+End')
+      /** Matching text is separate from the actual selection and can linger after blur. */
+      const matchingText = mainWindow.locator(`${FIRST_EDITOR} .selectionHighlight`)
+      await expect(selection).toHaveCount(1)
+      await expect(matchingText).toHaveCount(1)
+      await expect(selection).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(matchingText).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
-    await refocusFirstEditor(mainWindow)
-    await expect(selection).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    await expect(matchingText).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    expect(await getSelectedText(mainWindow)).toBe('repeated phrase')
+      await focusMonacoEditor(mainWindow, SECOND_EDITOR)
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
+      await expectTransparentHighlights(selection)
+      await expectTransparentHighlights(matchingText)
+      expect(await getSelectedText(mainWindow)).toBe('repeated phrase')
 
-    await mainWindow.locator(`${FIRST_EDITOR} ${PROMPT_TITLE_SELECTOR}`).click()
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
-    await expectTransparentHighlights(selection)
-    await expectTransparentHighlights(matchingText)
-    expect(await getSelectedText(mainWindow)).toBe('repeated phrase')
+      await refocusFirstEditor(mainWindow)
+      await expect(selection).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(matchingText).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      expect(await getSelectedText(mainWindow)).toBe('repeated phrase')
 
-    await refocusFirstEditor(mainWindow)
-    await mainWindow.keyboard.press('Control+A')
-    await expect.poll(() => getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
-    await expect(selection.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    await focusMonacoEditor(mainWindow, SECOND_EDITOR)
-    await expectTransparentHighlights(selection)
-    expect(await getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
-  })
-
-  // Word-occurrence highlighting also runs asynchronously without an explicit selection.
-  test('hides word occurrences on blur and restores them on focus', async ({ testSetup }) => {
-    /** Sample prompt begins with a word that Monaco highlights on cursor movement. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+      await mainWindow.locator(`${FIRST_EDITOR} ${PROMPT_TITLE_SELECTOR}`).click()
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
+      await expectTransparentHighlights(selection)
+      await expectTransparentHighlights(matchingText)
+      expect(await getSelectedText(mainWindow)).toBe('repeated phrase')
     })
-    await testHelpers.navigateToPromptCollections('Development')
-    await focusMonacoEditor(mainWindow, FIRST_EDITOR)
-    await mainWindow.keyboard.press('Control+Home')
-    await mainWindow.keyboard.press('ArrowRight')
 
-    /** Native word decorations must first render visibly before testing blur behavior. */
-    const occurrences = mainWindow.locator(`${FIRST_EDITOR} ${WORD_HIGHLIGHTS}`)
-    await expect(occurrences.first()).toBeVisible()
-    await expect(occurrences.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await test.step('Hide whitespace and emphasize only the focused line with all text selected', async () => {
+      await refocusFirstEditor(mainWindow)
+      await mainWindow.keyboard.press('Control+A')
+      await expect.poll(() => getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
+      await expect(selection.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
-    await focusMonacoEditor(mainWindow, SECOND_EDITOR)
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
-    await expectTransparentHighlights(occurrences)
+      /** Monaco renders selected spaces as SVG circles in its whitespace overlay. */
+      const spaces = mainWindow.locator(`${FIRST_EDITOR} .view-overlays svg circle`)
+      /** The selected document ends on line two, whose gutter number remains active. */
+      const activeLineNumber = mainWindow.locator(`${FIRST_EDITOR} .active-line-number`)
+      /** An ordinary gutter number supplies the current theme's unfocused foreground. */
+      const normalLineNumber = mainWindow.locator(
+        `${FIRST_EDITOR} .line-numbers:not(.active-line-number)`
+      )
+      await expect(normalLineNumber).toHaveText('1')
+      await expect(activeLineNumber).toHaveText('2')
+      /** Theme color comparison avoids hardcoding the Monaco palette in this test. */
+      const normalColor = await normalLineNumber.evaluate((element) => getComputedStyle(element).color)
+      await expect(spaces).toHaveCount(0)
+      await expect(activeLineNumber).not.toHaveCSS('color', normalColor)
 
-    await refocusFirstEditor(mainWindow)
-    await expect(occurrences.first()).toBeVisible()
-    await expect(occurrences.first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    await mainWindow.locator(`${FIRST_EDITOR} ${PROMPT_TITLE_SELECTOR}`).click()
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
-    await expectTransparentHighlights(occurrences)
+      await focusMonacoEditor(mainWindow, SECOND_EDITOR)
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
+      await expectTransparentHighlights(selection)
+      await expect(spaces).toHaveCount(0)
+      await expect(activeLineNumber).toHaveCSS('color', normalColor)
+      expect(await getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
+
+      await refocusFirstEditor(mainWindow)
+      await expect(spaces).toHaveCount(0)
+      await expect(activeLineNumber).not.toHaveCSS('color', normalColor)
+      await mainWindow.locator(`${FIRST_EDITOR} ${PROMPT_TITLE_SELECTOR}`).click()
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, FIRST_EDITOR)).toBe(false)
+      await expect(spaces).toHaveCount(0)
+      await expect(activeLineNumber).toHaveCSS('color', normalColor)
+      expect(await getSelectedText(mainWindow)).toBe(MULTILINE_TEXT)
+    })
   })
 })

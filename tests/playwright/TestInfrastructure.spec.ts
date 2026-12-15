@@ -52,7 +52,7 @@ describe('Test Infrastructure', () => {
 
   describe('Controlled Startup Framework', () => {
     // Starting without a library or explicit filesystem setup must never select the host disk.
-    test('uses an empty in-memory filesystem and persists startup settings in SQLite', async ({
+    test('uses an empty in-memory filesystem and initializes the SQLite schema and default settings', async ({
       testSetup,
       electronApp
     }) => {
@@ -72,6 +72,31 @@ describe('Test Infrastructure', () => {
         entityType: 'systemSettings', id: SYSTEM_SETTINGS_ID, revision: 1, data: DEFAULT_SYSTEM_SETTINGS
       }])
       expect(await checkFileExists(electronApp, executablePath)).toBe(false)
+
+      await test.step('Check the schema version and library state columns', async () => {
+        /** Only schema metadata and the unified state table remain. */
+        const tables = await runSqlQuery(electronApp, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        expect(tables.success).toBe(true)
+        expect(tables.rows).toEqual([{ name: 'library_state' }, { name: 'schema_version' }])
+
+        const versionResult = await runSqlQuery(
+          electronApp,
+          'SELECT version FROM schema_version LIMIT 1'
+        )
+
+        expect(versionResult.success).toBe(true)
+        expect(versionResult.rows?.[0]).toMatchObject({ version: 2 })
+
+        /** Nullable key columns support application-wide and library-wide state. */
+        const columns = await runSqlQuery(electronApp, 'PRAGMA table_info(library_state)')
+        expect(columns.rows).toEqual(expect.arrayContaining([
+          expect.objectContaining({ name: 'library_id', type: 'TEXT', notnull: 0 }),
+          expect.objectContaining({ name: 'entity_id', type: 'TEXT', notnull: 0 }),
+          expect.objectContaining({ name: 'state_type', type: 'TEXT', notnull: 1 }),
+          expect.objectContaining({ name: 'storage_scope', type: 'TEXT', notnull: 1 }),
+          expect.objectContaining({ name: 'data_json', type: 'TEXT', notnull: 1 })
+        ]))
+      })
     })
 
     /** Verifies both migrated startup queries expose the shared authoritative snapshot contract. */
@@ -141,43 +166,6 @@ describe('Test Infrastructure', () => {
         window.electron.ipcRenderer.invoke('select-library-folder')
       )
       expect(selection).toEqual({ dialogCancelled: false, filePaths: ['/test/dir'] })
-    })
-
-    test('should expose schema_version table through test SQL event', async ({
-      testSetup,
-      electronApp
-    }) => {
-      await testSetup.setupAndStart()
-
-      const queryResult = await runSqlQuery(
-        electronApp,
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'"
-      )
-
-      expect(queryResult.success).toBe(true)
-      expect(queryResult.rows).toHaveLength(1)
-      expect(queryResult.rows?.[0]).toMatchObject({ name: 'schema_version' })
-
-      const versionResult = await runSqlQuery(
-        electronApp,
-        'SELECT version FROM schema_version LIMIT 1'
-      )
-
-      expect(versionResult.success).toBe(true)
-      expect(versionResult.rows?.[0]).toMatchObject({ version: 2 })
-
-      /** Only schema metadata and the unified state table remain. */
-      const tables = await runSqlQuery(electronApp, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-      expect(tables.rows).toEqual([{ name: 'library_state' }, { name: 'schema_version' }])
-      /** Nullable key columns support application-wide and library-wide state. */
-      const columns = await runSqlQuery(electronApp, 'PRAGMA table_info(library_state)')
-      expect(columns.rows).toEqual(expect.arrayContaining([
-        expect.objectContaining({ name: 'library_id', type: 'TEXT', notnull: 0 }),
-        expect.objectContaining({ name: 'entity_id', type: 'TEXT', notnull: 0 }),
-        expect.objectContaining({ name: 'state_type', type: 'TEXT', notnull: 1 }),
-        expect.objectContaining({ name: 'storage_scope', type: 'TEXT', notnull: 1 }),
-        expect.objectContaining({ name: 'data_json', type: 'TEXT', notnull: 1 })
-      ]))
     })
   })
 })

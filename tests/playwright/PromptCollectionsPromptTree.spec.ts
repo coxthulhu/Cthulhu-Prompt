@@ -698,47 +698,6 @@ describe('Prompt collection prompt tree', () => {
     })
   })
 
-  // Verifies the collection ghost action creates, selects, and focuses uncategorized content.
-  test('creates and focuses a prompt from an empty Active status action', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(buildCompletedTreeLibrary())
-    testSetup.selectLibraryFixture(COMPLETED_TREE_LIBRARY_PATH)
-
-    /** Window and navigation helpers for a collection whose prompts are all Completed. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-    await testHelpers.setupLibraryViaUI()
-    await testHelpers.navigateToPromptCollections(COMPLETED_TREE_COLLECTION_NAME)
-    await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
-
-    /** Active ghost action that creates the first uncategorized prompt. */
-    const action = mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')
-    await expect(action).toHaveText('No active tasks. Click to add.')
-    await expect(action).toHaveCSS('font-size', '14px')
-    /** Unindented shared row geometry used by a status-level action. */
-    const actionRow = action.locator('..').locator('..')
-    await expect(actionRow).toHaveClass(/sidebarPromptTreeInlineActionRow/)
-    await expect(actionRow).toHaveCSS('height', '24px')
-    await expect(actionRow.locator('.sidebarPromptTreeGutter')).toHaveCount(0)
-    await action.click()
-
-    await expect(mainWindow.locator('[data-testid="prompt-collection-active-filter"]')).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    /** Newly created editor proves the status action follows normal collection creation. */
-    const editor = mainWindow.locator(PROMPT_EDITOR_PREFIX_SELECTOR).filter({
-      has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Task"]`)
-    })
-    await expect(editor).toHaveCount(1)
-    /** Generated identity connects the focused editor with its new Active tree row. */
-    const promptId = (await editor.getAttribute('data-testid'))!.replace('prompt-editor-', '')
-    await expect
-      .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(promptId)))
-      .toBe(true)
-    await expect(mainWindow.getByTestId(`prompt-tree-active-prompt-${promptId}`)).toBeVisible()
-  })
-
   test('reduces prompt navigation top offset to 20px after a tall editor hydrates', async ({
     testSetup
   }) => {
@@ -939,7 +898,7 @@ describe('Prompt collection prompt tree', () => {
     expect(highlightedPromptIds.size).toBeGreaterThan(1)
   })
 
-  test('centers a completed prompt on the midline when clicking its prompt tree row', async ({ testSetup }) => {
+  test('centers a completed prompt and focuses the first task created from the empty Active section', async ({ testSetup }) => {
     testSetup.setLibraryFixtures(buildCompletedTreeLibrary())
     testSetup.selectLibraryFixture(COMPLETED_TREE_LIBRARY_PATH)
 
@@ -949,9 +908,8 @@ describe('Prompt collection prompt tree', () => {
     await testHelpers.setupLibraryViaUI()
     await testHelpers.navigateToPromptCollections(COMPLETED_TREE_COLLECTION_NAME)
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
-    await expect(mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')).toHaveText(
-      'No active tasks. Click to add.'
-    )
+    const action = mainWindow.locator('[data-testid="prompt-tree-active-empty-status"]')
+    await expect(action).toHaveText('No active tasks. Click to add.')
     await expect(mainWindow.locator(PROMPT_TREE_HOST_SELECTOR)).toHaveCount(0)
     await mainWindow.locator('[data-testid="prompt-collection-active-filter"]').click()
     await expect(mainWindow.locator('[data-testid="prompt-collection-active-filter"]')).toHaveAttribute(
@@ -960,25 +918,53 @@ describe('Prompt collection prompt tree', () => {
     )
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
 
-    const targetTreeRow = `[data-testid="prompt-tree-completed-prompt-${COMPLETED_TREE_TARGET_PROMPT_ID}"]`
-    const targetEditor = promptEditorSelector(COMPLETED_TREE_TARGET_PROMPT_ID)
-    await scrollPromptTreeRowIntoView(
-      mainWindow,
-      testHelpers,
-      targetTreeRow,
-      COMPLETED_PROMPT_TREE_HOST_SELECTOR
-    )
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 0)
-    await expect(mainWindow.locator(targetEditor)).toHaveCount(0)
+    await test.step('Center a distant completed prompt from its tree row', async () => {
+      const targetTreeRow = `[data-testid="prompt-tree-completed-prompt-${COMPLETED_TREE_TARGET_PROMPT_ID}"]`
+      const targetEditor = promptEditorSelector(COMPLETED_TREE_TARGET_PROMPT_ID)
+      await scrollPromptTreeRowIntoView(
+        mainWindow,
+        testHelpers,
+        targetTreeRow,
+        COMPLETED_PROMPT_TREE_HOST_SELECTOR
+      )
+      await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 0)
+      await expect(mainWindow.locator(targetEditor)).toHaveCount(0)
 
-    await mainWindow.locator(targetTreeRow).click()
+      await mainWindow.locator(targetTreeRow).click()
 
-    await expect(mainWindow.locator(targetTreeRow)).toHaveAttribute('data-row-state', 'active')
-    await expectRowToReachPromptCollectionPlacement(
-      mainWindow,
-      testHelpers,
-      targetEditor
-    )
+      await expect(mainWindow.locator(targetTreeRow)).toHaveAttribute('data-row-state', 'active')
+      await expectRowToReachPromptCollectionPlacement(
+        mainWindow,
+        testHelpers,
+        targetEditor
+      )
+    })
+
+    await test.step('Create the first active task from the empty status action', async () => {
+      await expect(action).toHaveCSS('font-size', '14px')
+      /** Unindented shared row geometry used by a status-level action. */
+      const actionRow = action.locator('..').locator('..')
+      await expect(actionRow).toHaveClass(/sidebarPromptTreeInlineActionRow/)
+      await expect(actionRow).toHaveCSS('height', '24px')
+      await expect(actionRow.locator('.sidebarPromptTreeGutter')).toHaveCount(0)
+      await action.click()
+
+      await expect(mainWindow.locator('[data-testid="prompt-collection-active-filter"]')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      /** Newly created editor proves the status action follows normal collection creation. */
+      const editor = mainWindow.locator(PROMPT_EDITOR_PREFIX_SELECTOR).filter({
+        has: mainWindow.locator(`${PROMPT_TITLE_SELECTOR}[placeholder^="New Task"]`)
+      })
+      await expect(editor).toHaveCount(1)
+      /** Generated identity connects the focused editor with its new Active tree row. */
+      const promptId = (await editor.getAttribute('data-testid'))!.replace('prompt-editor-', '')
+      await expect
+        .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(promptId)))
+        .toBe(true)
+      await expect(mainWindow.getByTestId(`prompt-tree-active-prompt-${promptId}`)).toBeVisible()
+    })
   })
 
   test('saves the collapsed category content and reopens it when its tree prompt is selected', async ({
@@ -1051,7 +1037,7 @@ describe('Prompt collection prompt tree', () => {
     })
   })
 
-  test('omits the root row and reduces direct entry indentation', async ({ testSetup }) => {
+  test('aligns root and category rows and reserves action space only on hover', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'categories' }
     })
@@ -1099,52 +1085,42 @@ describe('Prompt collection prompt tree', () => {
     expect(Math.abs(categoryRowTreatment!.categoryIconWidthPx - 16)).toBeLessThanOrEqual(1)
     expect(categoryRowTreatment!.labelFontSize).toBe('14px')
     expect(categoryRowTreatment!.labelFontWeight).toBe('400')
-  })
 
-  test('uses the category action space only while category actions are visible', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'categories' }
+    await test.step('Reclaim the category label width when actions disappear', async () => {
+      const categoryLabel = category.locator('.sidebarPromptTreeCategoryLabel')
+      const categoryActions = mainWindow.locator(
+        '[data-testid="prompt-tree-active-category-add-to-top-button-Category"]'
+      )
+      const readRoundedLabelWidth = async (): Promise<number> =>
+        categoryLabel.evaluate((label) => Math.round(label.getBoundingClientRect().width))
+
+      await mainWindow.mouse.move(0, 0)
+      await expect(categoryActions).toBeHidden()
+      const restingLabelWidth = await readRoundedLabelWidth()
+
+      await category.hover()
+      await expect(categoryActions).toBeVisible()
+      const hoveredLabelWidth = await readRoundedLabelWidth()
+      const categoryToggleBox = await category.boundingBox()
+      const categoryActionsBox = await categoryActions.boundingBox()
+
+      expect(Math.abs(restingLabelWidth - hoveredLabelWidth - 44)).toBeLessThanOrEqual(1)
+      expect(categoryToggleBox).not.toBeNull()
+      expect(categoryActionsBox).not.toBeNull()
+      const categoryActionsRightInset =
+        categoryToggleBox!.x +
+        categoryToggleBox!.width -
+        categoryActionsBox!.x -
+        categoryActionsBox!.width
+      expect(Math.abs(categoryActionsRightInset - 14)).toBeLessThanOrEqual(1)
+
+      await mainWindow.mouse.move(0, 0)
+      await expect(categoryActions).toBeHidden()
+      await expect.poll(readRoundedLabelWidth).toBe(restingLabelWidth)
     })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Main')
-    const categoryToggle = mainWindow.locator(CATEGORY_TOGGLE)
-    const categoryLabel = categoryToggle.locator('.sidebarPromptTreeCategoryLabel')
-    const categoryActions = mainWindow.locator(
-      '[data-testid="prompt-tree-active-category-add-to-top-button-Category"]'
-    )
-    const readRoundedLabelWidth = async (): Promise<number> =>
-      categoryLabel.evaluate((label) => Math.round(label.getBoundingClientRect().width))
-
-    await mainWindow.mouse.move(0, 0)
-    await expect(categoryActions).toBeHidden()
-    const restingLabelWidth = await readRoundedLabelWidth()
-
-    await categoryToggle.hover()
-    await expect(categoryActions).toBeVisible()
-    const hoveredLabelWidth = await readRoundedLabelWidth()
-    const categoryToggleBox = await categoryToggle.boundingBox()
-    const categoryActionsBox = await categoryActions.boundingBox()
-
-    expect(Math.abs(restingLabelWidth - hoveredLabelWidth - 44)).toBeLessThanOrEqual(1)
-    expect(categoryToggleBox).not.toBeNull()
-    expect(categoryActionsBox).not.toBeNull()
-    const categoryActionsRightInset =
-      categoryToggleBox!.x +
-      categoryToggleBox!.width -
-      categoryActionsBox!.x -
-      categoryActionsBox!.width
-    expect(Math.abs(categoryActionsRightInset - 14)).toBeLessThanOrEqual(1)
-
-    await mainWindow.mouse.move(0, 0)
-    await expect(categoryActions).toBeHidden()
-    await expect.poll(readRoundedLabelWidth).toBe(restingLabelWidth)
   })
 
-  test('selects prompt rows and toggles category rows from the left gutter', async ({
+  test('handles gutter clicks and prevents text selection when dragging between rows', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
@@ -1159,59 +1135,41 @@ describe('Prompt collection prompt tree', () => {
     await expect(promptRow).toBeVisible()
     await expect(categoryToggle).toHaveAttribute('aria-expanded', 'true')
 
-    const promptBox = await promptRow.boundingBox()
-    if (!promptBox) {
-      throw new Error('Missing prompt tree gutter click geometry')
-    }
-    await mainWindow.mouse.click(promptBox.x + 8, promptBox.y + promptBox.height / 2)
-    await expect(promptRow).toHaveAttribute('data-row-state', 'active')
+    const categoryPrompt = mainWindow.getByTestId('prompt-tree-active-prompt-category-prompt')
+    await test.step('Select a prompt and collapse a category from the left gutter', async () => {
+      const promptBox = await promptRow.boundingBox()
+      if (!promptBox) throw new Error('Missing prompt tree gutter click geometry')
+      await mainWindow.mouse.click(promptBox.x + 8, promptBox.y + promptBox.height / 2)
+      await expect(promptRow).toHaveAttribute('data-row-state', 'active')
 
-    const categoryBox = await categoryToggle.boundingBox()
-    if (!categoryBox) {
-      throw new Error('Missing prompt tree category edge click geometry')
-    }
-    await mainWindow.mouse.click(categoryBox.x + 2, categoryBox.y + categoryBox.height / 2)
-    await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    ).toHaveCount(0)
-    await expect(promptRow).toBeVisible()
-  })
-
-  test('does not select prompt tree text when dragging from between rows', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'categories' }
+      const categoryBox = await categoryToggle.boundingBox()
+      if (!categoryBox) throw new Error('Missing prompt tree category edge click geometry')
+      await mainWindow.mouse.click(categoryBox.x + 2, categoryBox.y + categoryBox.height / 2)
+      await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(categoryPrompt).toHaveCount(0)
+      await expect(promptRow).toBeVisible()
     })
 
-    expect(librarySetupResult!.libraryReady).toBe(true)
+    await test.step('Drag between rows without selecting text', async () => {
+      await categoryToggle.click()
+      await expect(categoryPrompt).toBeVisible()
+      const promptBox = await promptRow.boundingBox()
+      const categoryBox = await categoryToggle.boundingBox()
+      if (!promptBox || !categoryBox) throw new Error('Missing prompt tree row-gap drag geometry')
+      const gapY = (promptBox.y + promptBox.height + categoryBox.y) / 2
+      await mainWindow.mouse.move(promptBox.x + promptBox.width / 2, gapY)
+      await mainWindow.mouse.down()
+      await mainWindow.mouse.move(
+        categoryBox.x + categoryBox.width - 24,
+        categoryBox.y + categoryBox.height / 2,
+        { steps: 4 }
+      )
+      await mainWindow.mouse.up()
 
-    await testHelpers.navigateToPromptCollections('Main')
-    const firstPrompt = mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')
-    const category = mainWindow.locator(CATEGORY_TOGGLE)
-    await expect(firstPrompt).toBeVisible()
-    await expect(category).toBeVisible()
-
-    const firstPromptBox = await firstPrompt.boundingBox()
-    const categoryBox = await category.boundingBox()
-    if (!firstPromptBox || !categoryBox) {
-      throw new Error('Missing prompt tree row-gap drag geometry')
-    }
-
-    const gapY = (firstPromptBox.y + firstPromptBox.height + categoryBox.y) / 2
-    await mainWindow.mouse.move(firstPromptBox.x + firstPromptBox.width / 2, gapY)
-    await mainWindow.mouse.down()
-    await mainWindow.mouse.move(
-      categoryBox.x + categoryBox.width - 24,
-      categoryBox.y + categoryBox.height / 2,
-      { steps: 4 }
-    )
-    await mainWindow.mouse.up()
-
-    await expect
-      .poll(() => mainWindow.evaluate(() => window.getSelection()?.toString() ?? ''))
-      .toBe('')
+      await expect
+        .poll(() => mainWindow.evaluate(() => window.getSelection()?.toString() ?? ''))
+        .toBe('')
+    })
   })
 
   test('keeps placeholder fallback numbering for unopened collections with blank titles', async ({

@@ -420,64 +420,60 @@ const buildConfiguredWordLibrary = (libraryPath: string): Record<string, string 
 describe('Prompt collection find dialog', () => {
   // Empty searches seed from the second occurrence and navigate exactly once in either direction.
   for (const seed of ['selection', 'cursor word'] as const) {
-    // Each shortcut exercises both a closed widget and an already-open empty widget.
-    for (const shortcut of ['F3', 'Shift+F3'] as const) {
-      /** Native selection boundaries determine the expected neighboring occurrence. */
-      test(`seeds empty find from ${seed} with ${shortcut}`, async ({ testSetup }) => {
-        /** Isolated library contains three matches separated by a nonmatching line. */
-        const libraryPath = `/libraries/find-seed-${seed.replace(' ', '-')}-${shortcut}`
-        testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
-        testSetup.selectLibraryFixture(libraryPath)
-        /** Real editor events exercise selection tracking and focus restoration. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-        await testHelpers.setupLibraryViaUI()
-        await testHelpers.navigateToPromptCollections('Anchor')
-        /** Body containing the initial selection and both navigation destinations. */
-        const editorSelector = promptEditorSelector('typing-anchor-1')
-        /** Shared input is cleared between the closed and open widget scenarios. */
-        const findInput = mainWindow.locator(FIND_INPUT)
+    test(`seeds empty find from ${seed} with F3 and Shift+F3`, async ({ testSetup }) => {
+      const libraryPath = `/libraries/find-seed-${seed.replace(' ', '-')}`
+      testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+      testSetup.selectLibraryFixture(libraryPath)
+      /** Real editor events exercise selection tracking and focus restoration. */
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+      await testHelpers.setupLibraryViaUI()
+      await testHelpers.navigateToPromptCollections('Anchor')
+      /** Body containing the initial selection and both navigation destinations. */
+      const editorSelector = promptEditorSelector('typing-anchor-1')
+      /** Shared input is cleared between the closed and open widget scenarios. */
+      const findInput = mainWindow.locator(FIND_INPUT)
 
-        // Reuse the open widget on the second pass to exercise empty-query reseeding.
+      for (const shortcut of ['F3', 'Shift+F3']) {
         for (const isInitiallyOpen of [false, true]) {
-          if (isInitiallyOpen) await findInput.fill('')
-          else await expect(findInput).toHaveCount(0)
-          await focusMonacoEditor(mainWindow, editorSelector)
-          await mainWindow.keyboard.press('Control+Home')
-          await mainWindow.keyboard.press('ArrowDown')
-          await mainWindow.keyboard.press('ArrowDown')
-          await mainWindow.keyboard.press('Home')
-          if (seed === 'selection') {
-            await mainWindow.keyboard.press('Shift+ArrowRight')
-            await mainWindow.keyboard.press('Shift+ArrowRight')
-            await mainWindow.keyboard.press('Shift+ArrowRight')
-            await mainWindow.keyboard.press('Shift+ArrowRight')
-            await mainWindow.keyboard.press('Shift+ArrowRight')
-          } else {
-            await mainWindow.keyboard.press('ArrowRight')
-            await mainWindow.keyboard.press('ArrowRight')
-          }
-          await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-            selectedText: seed === 'selection' ? TYPING_ANCHOR_QUERY : '',
-            startLineNumber: 3,
-            startColumn: seed === 'selection' ? 1 : 3
-          })
+          await test.step(`${shortcut} with Find ${isInitiallyOpen ? 'open and empty' : 'closed'}`, async () => {
+            if (isInitiallyOpen) await findInput.fill('')
+            else await expect(findInput).toHaveCount(0)
+            await focusMonacoEditor(mainWindow, editorSelector)
+            await mainWindow.keyboard.press('Control+Home')
+            await mainWindow.keyboard.press('ArrowDown')
+            await mainWindow.keyboard.press('ArrowDown')
+            await mainWindow.keyboard.press('Home')
+            const distance = seed === 'selection' ? TYPING_ANCHOR_QUERY.length : 2
+            for (let i = 0; i < distance; i++) {
+              await mainWindow.keyboard.press(seed === 'selection' ? 'Shift+ArrowRight' : 'ArrowRight')
+            }
+            await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
+              selectedText: seed === 'selection' ? TYPING_ANCHOR_QUERY : '',
+              startLineNumber: 3,
+              startColumn: seed === 'selection' ? 1 : 3
+            })
 
-          await mainWindow.keyboard.press(shortcut)
+            await mainWindow.keyboard.press(shortcut)
 
-          await expect(findInput).toHaveValue(TYPING_ANCHOR_QUERY)
-          await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe(
-            shortcut === 'F3' ? '3 of 3' : '1 of 3'
-          )
-          await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-            selectedText: TYPING_ANCHOR_QUERY,
-            startLineNumber: shortcut === 'F3' ? 4 : 1,
-            startColumn: 1
+            await expect(findInput).toHaveValue(TYPING_ANCHOR_QUERY)
+            await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe(
+              shortcut === 'F3' ? '3 of 3' : '1 of 3'
+            )
+            await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
+              selectedText: TYPING_ANCHOR_QUERY,
+              startLineNumber: shortcut === 'F3' ? 4 : 1,
+              startColumn: 1
+            })
+            await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
+            await expect(mainWindow.locator(`${editorSelector} .find-widget.visible`)).toHaveCount(0)
           })
-          await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
-          await expect(mainWindow.locator(`${editorSelector} .find-widget.visible`)).toHaveCount(0)
         }
-      })
-    }
+        // A closed widget retains the query, which would bypass seeding for the other shortcut.
+        await findInput.fill('')
+        await findInput.press('Escape')
+        await expect(findInput).toHaveCount(0)
+      }
+    })
   }
 
   // Keyboard navigation must retain widget focus and reopen only the previously entered query.
@@ -789,59 +785,63 @@ describe('Prompt collection find dialog', () => {
       .toBe(SCOPE_CHANGE_QUERY)
   })
 
-  for (const escapeKey of ['Escape', 'Shift+Escape']) {
-    test(`dismisses Monaco suggestions before closing find with ${escapeKey}`, async ({ testSetup }) => {
-      const libraryPath = '/libraries/find-suggestion-escape'
-      testSetup.setLibraryFixtures(buildFindParityLibrary(
-        libraryPath, 'body', `${SCOPE_CHANGE_QUERY}\n\n${SCOPE_CHANGE_QUERY}`
-      ))
-      testSetup.selectLibraryFixture(libraryPath)
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-      await testHelpers.setupLibraryViaUI()
-      await testHelpers.navigateToPromptCollections('Find Parity')
-      const editorSelector = promptEditorSelector('find-parity-prompt')
-      await focusMonacoEditor(mainWindow, editorSelector)
-      await mainWindow.evaluate((selector) => {
-        const entry = window.__cthulhuMonacoEditors!.find((item) => item.container.closest(selector))!
-        // Document words provide deterministic suggestions without enabling automatic popups.
-        entry.editor.updateOptions({ wordBasedSuggestions: 'currentDocument', quickSuggestions: false })
-      }, editorSelector)
-      await mainWindow.keyboard.press('Control+Home')
-      await mainWindow.keyboard.press('Control+F')
-      const findInput = mainWindow.locator(FIND_INPUT)
-      await expect(findInput).toHaveValue(SCOPE_CHANGE_QUERY)
-      await focusMonacoEditor(mainWindow, editorSelector)
-      await mainWindow.keyboard.press('Control+Home')
-      await mainWindow.keyboard.press('ArrowDown')
-      await mainWindow.keyboard.press('Control+Space')
-      const suggestions = mainWindow.locator('.suggest-widget.visible')
-      await expect(suggestions).toBeVisible()
-      const selection = await getMonacoSelectionState(mainWindow, editorSelector)
-      await mainWindow.keyboard.press(escapeKey)
-      await expect(suggestions).toBeHidden()
-      await expect(findInput).toBeVisible()
-      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(selection)
-      await mainWindow.keyboard.press(escapeKey)
-      await expect(findInput).toHaveCount(0)
-      await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
-      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(selection)
+  test('dismisses Monaco suggestions before Find with Escape and Shift+Escape', async ({ testSetup }) => {
+    const libraryPath = '/libraries/find-suggestion-escape'
+    testSetup.setLibraryFixtures(buildFindParityLibrary(
+      libraryPath, 'body', `${SCOPE_CHANGE_QUERY}\n\n${SCOPE_CHANGE_QUERY}`
+    ))
+    testSetup.selectLibraryFixture(libraryPath)
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.setupLibraryViaUI()
+    await testHelpers.navigateToPromptCollections('Find Parity')
+    const editorSelector = promptEditorSelector('find-parity-prompt')
+    await waitForMonacoEditor(mainWindow, editorSelector)
+    await mainWindow.evaluate((selector) => {
+      const entry = window.__cthulhuMonacoEditors!.find((item) => item.container.closest(selector))!
+      // Document words provide deterministic suggestions without enabling automatic popups.
+      entry.editor.updateOptions({ wordBasedSuggestions: 'currentDocument', quickSuggestions: false })
+    }, editorSelector)
 
-      // Closing Find precedes selection cancellation; the next Escape restores native behavior.
-      await mainWindow.keyboard.press('Control+Home')
-      await mainWindow.keyboard.press('Control+Shift+ArrowRight')
-      await mainWindow.keyboard.press('Control+F')
-      await expect(findInput).toHaveValue(SCOPE_CHANGE_QUERY)
-      await mainWindow.evaluate((selector) => {
-        const entry = window.__cthulhuMonacoEditors!.find((item) => item.container.closest(selector))!
-        entry.editor.focus()
-      }, editorSelector)
-      await mainWindow.keyboard.press(escapeKey)
-      await expect(findInput).toHaveCount(0)
-      await expect.poll(() => getMonacoSelectedText(mainWindow, editorSelector)).toBe(SCOPE_CHANGE_QUERY)
-      await mainWindow.keyboard.press(escapeKey)
-      await expect.poll(() => getMonacoSelectedText(mainWindow, editorSelector)).toBe('')
-    })
-  }
+    for (const escapeKey of ['Escape', 'Shift+Escape']) {
+      await test.step(`Dismiss suggestions, Find and selection with ${escapeKey}`, async () => {
+        await focusMonacoEditor(mainWindow, editorSelector)
+        await mainWindow.keyboard.press('Control+Home')
+        await mainWindow.keyboard.press('Control+F')
+        const findInput = mainWindow.locator(FIND_INPUT)
+        await expect(findInput).toHaveValue(SCOPE_CHANGE_QUERY)
+        await focusMonacoEditor(mainWindow, editorSelector)
+        await mainWindow.keyboard.press('Control+Home')
+        await mainWindow.keyboard.press('ArrowDown')
+        await mainWindow.keyboard.press('Control+Space')
+        const suggestions = mainWindow.locator('.suggest-widget.visible')
+        await expect(suggestions).toBeVisible()
+        const selection = await getMonacoSelectionState(mainWindow, editorSelector)
+        await mainWindow.keyboard.press(escapeKey)
+        await expect(suggestions).toBeHidden()
+        await expect(findInput).toBeVisible()
+        await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(selection)
+        await mainWindow.keyboard.press(escapeKey)
+        await expect(findInput).toHaveCount(0)
+        await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
+        await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(selection)
+
+        // Closing Find precedes selection cancellation; the next Escape restores native behavior.
+        await mainWindow.keyboard.press('Control+Home')
+        await mainWindow.keyboard.press('Control+Shift+ArrowRight')
+        await mainWindow.keyboard.press('Control+F')
+        await expect(findInput).toHaveValue(SCOPE_CHANGE_QUERY)
+        await mainWindow.evaluate((selector) => {
+          const entry = window.__cthulhuMonacoEditors!.find((item) => item.container.closest(selector))!
+          entry.editor.focus()
+        }, editorSelector)
+        await mainWindow.keyboard.press(escapeKey)
+        await expect(findInput).toHaveCount(0)
+        await expect.poll(() => getMonacoSelectedText(mainWindow, editorSelector)).toBe(SCOPE_CHANGE_QUERY)
+        await mainWindow.keyboard.press(escapeKey)
+        await expect.poll(() => getMonacoSelectedText(mainWindow, editorSelector)).toBe('')
+      })
+    }
+  })
 
   // Exercise both selection producers through actual keyboard selection and search input.
   for (const section of ['body', 'title'] as const) {
@@ -1038,56 +1038,6 @@ describe('Prompt collection find dialog', () => {
       })
     }
   }
-
-  // Guard the visible match colors as the active result moves between occurrences.
-  test('uses an amber fill without a border for the current match while navigating', async ({
-    testSetup
-  }) => {
-    /** Isolated prompt with three matches for forward and backward navigation. */
-    const libraryPath = '/libraries/find-match-colors'
-    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
-    testSetup.selectLibraryFixture(libraryPath)
-    /** Window and helpers for opening the search fixture. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-    await testHelpers.setupLibraryViaUI()
-    await testHelpers.navigateToPromptCollections('Anchor')
-    /** Editor containing the current and remaining matches. */
-    const editorSelector = promptEditorSelector('typing-anchor-1')
-    await focusMonacoEditor(mainWindow, editorSelector)
-    await mainWindow.keyboard.press('Control+Home')
-    await mainWindow.keyboard.press('Control+F')
-    /** Find input seeded from the word at the cursor. */
-    const findInput = mainWindow.locator(FIND_INPUT)
-    await expect(findInput).toHaveValue(TYPING_ANCHOR_QUERY)
-    await findInput.press('Enter')
-
-    /** Check rendered colors and selection together so navigation cannot leave stale styling. */
-    const expectMatchAppearance = async (lineNumber: number) => {
-      await expect(findInput).toBeFocused()
-      await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(false)
-      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-        selectedText: TYPING_ANCHOR_QUERY,
-        startLineNumber: lineNumber
-      })
-      /** Monaco's theme supplies the amber fill and leaves the current match borderless. */
-      const currentMatch = mainWindow.locator(`${editorSelector} .currentFindMatch`)
-      await expect(currentMatch).toHaveCount(1)
-      await expect(currentMatch).toHaveCSS('background-color', 'rgba(240, 177, 53, 0.3)')
-      await expect(currentMatch).toHaveCSS('border-top-style', 'none')
-      /** Other occurrences retain the Dark 2026 blue highlight. */
-      const otherMatches = mainWindow.locator(`${editorSelector} .findMatch`)
-      await expect(otherMatches).toHaveCount(2)
-      await expect(otherMatches.first()).toHaveCSS('background-color', 'rgba(39, 103, 130, 0.5)')
-    }
-
-    await expectMatchAppearance(1)
-    await findInput.press('Enter')
-    await expectMatchAppearance(3)
-    await findInput.press('Shift+Enter')
-    await expectMatchAppearance(1)
-  })
 
   // Keep title decorations, editor decorations, and focus synchronized across find navigation.
   test('highlights title occurrences while find retains focus and clears stale matches', async ({ testSetup }) => {
@@ -1726,7 +1676,7 @@ describe('Prompt collection find dialog', () => {
   })
 
   // Navigation must follow a manually moved cursor even after find has selected a result.
-  test('navigates from a manually moved cursor while find stays open', async ({ testSetup }) => {
+  test('highlights the current match and navigates from a manually moved cursor while find stays open', async ({ testSetup }) => {
     /** Isolated collection with three body matches on separate lines. */
     const libraryPath = '/libraries/find-manual-navigation-anchor'
     testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
@@ -1746,109 +1696,124 @@ describe('Prompt collection find dialog', () => {
     /** Find input used to establish an actively selected search result. */
     const findInput = mainWindow.locator(FIND_INPUT)
     await expect(findInput).toHaveValue(TYPING_ANCHOR_QUERY)
-    await findInput.press('Enter')
-    await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-      selectedText: TYPING_ANCHOR_QUERY,
-      startLineNumber: 1
-    })
-    await findInput.press('Enter')
-    await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-      selectedText: TYPING_ANCHOR_QUERY,
-      startLineNumber: 3
-    })
 
-    await focusMonacoEditor(mainWindow, editorSelector)
-    await mainWindow.keyboard.press('Control+Home')
-    await mainWindow.locator('[data-testid="prompt-find-next"]').click()
-    await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-      selectedText: TYPING_ANCHOR_QUERY,
-      startLineNumber: 1
-    })
-    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 3')
-
-    await focusMonacoEditor(mainWindow, editorSelector)
-    await mainWindow.keyboard.press('Control+End')
-    await mainWindow.keyboard.press('Home')
-    await mainWindow.locator('[data-testid="prompt-find-prev"]').click()
-    await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
-      selectedText: TYPING_ANCHOR_QUERY,
-      startLineNumber: 3
-    })
-    await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
-  })
-
-  // Reinvoking find must preserve both cursor positions and selection direction.
-  for (const selectionCase of ['same-word', 'different-word', 'backward-selection'] as const) {
-    test(`preserves ${selectionCase} on Ctrl+F while find stays open`, async ({ testSetup }) => {
-      /** Separate persisted library for each selection scenario. */
-      const libraryPath = `/libraries/find-open-${selectionCase}`
-      testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
-      testSetup.selectLibraryFixture(libraryPath)
-      /** Application window and navigation helpers for this scenario. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        library: { scenario: 'none' }
+    /** Check rendered colors and selection together so navigation cannot leave stale styling. */
+    const expectMatchAppearance = async (lineNumber: number) => {
+      await expect(findInput).toBeFocused()
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(false)
+      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
+        selectedText: TYPING_ANCHOR_QUERY,
+        startLineNumber: lineNumber
       })
-      await testHelpers.setupLibraryViaUI()
-      await testHelpers.navigateToPromptCollections('Anchor')
-      /** Editor whose cursor or selection supplies the next query. */
-      const editorSelector = promptEditorSelector('typing-anchor-1')
-      await waitForMonacoEditor(mainWindow, editorSelector)
+      /** Monaco's theme supplies the amber fill and leaves the current match borderless. */
+      const currentMatch = mainWindow.locator(`${editorSelector} .currentFindMatch`)
+      await expect(currentMatch).toHaveCount(1)
+      await expect(currentMatch).toHaveCSS('background-color', 'rgba(240, 177, 53, 0.3)')
+      await expect(currentMatch).toHaveCSS('border-top-style', 'none')
+      /** Other occurrences retain the Dark 2026 blue highlight. */
+      const otherMatches = mainWindow.locator(`${editorSelector} .findMatch`)
+      await expect(otherMatches).toHaveCount(2)
+      await expect(otherMatches.first()).toHaveCSS('background-color', 'rgba(39, 103, 130, 0.5)')
+    }
+
+    await test.step('Move the borderless amber highlight forward and backward', async () => {
+      await findInput.press('Enter')
+      await expectMatchAppearance(1)
+      await findInput.press('Enter')
+      await expectMatchAppearance(3)
+      await findInput.press('Shift+Enter')
+      await expectMatchAppearance(1)
+      await findInput.press('Enter')
+      await expectMatchAppearance(3)
+    })
+
+    await test.step('Navigate in both directions from the manually moved cursor', async () => {
       await focusMonacoEditor(mainWindow, editorSelector)
       await mainWindow.keyboard.press('Control+Home')
-      await mainWindow.keyboard.press('Control+F')
-      /** Existing find input, kept open throughout the cursor change. */
-      const findInput = mainWindow.locator(FIND_INPUT)
-      await expect(findInput).toHaveValue(TYPING_ANCHOR_QUERY)
-      await findInput.press('Enter')
+      await mainWindow.locator('[data-testid="prompt-find-next"]').click()
       await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
         selectedText: TYPING_ANCHOR_QUERY,
         startLineNumber: 1
       })
-      await findInput.press('Enter')
-      await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
+      await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('1 of 3')
 
       await focusMonacoEditor(mainWindow, editorSelector)
-      await mainWindow.keyboard.press('Control+Home')
-      if (selectionCase === 'backward-selection') {
-        await mainWindow.keyboard.press('End')
-        await mainWindow.keyboard.press('Control+Shift+ArrowLeft')
-      } else {
-        if (selectionCase === 'different-word') await mainWindow.keyboard.press('ArrowDown')
-        await mainWindow.keyboard.press('ArrowRight')
-      }
-      /** Exact editor selection, including direction, before refocusing find. */
-      const selectionBeforeFind = await getMonacoSelectionState(mainWindow, editorSelector)
-      expect(selectionBeforeFind).toMatchObject(
-        selectionCase === 'backward-selection'
-          ? { selectedText: 'marker', selectionStartColumn: 19, positionColumn: 13 }
-          : { selectedText: '', startColumn: 2 }
-      )
-      await mainWindow.keyboard.press('Control+F')
-      await expect(findInput).toBeFocused()
-      await expect(findInput).toHaveValue(
-        selectionCase === 'backward-selection'
-          ? 'marker'
-          : selectionCase === 'different-word'
-            ? 'zzzz'
-            : TYPING_ANCHOR_QUERY
-      )
-      await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe(
-        selectionCase === 'backward-selection'
-          ? '1 of 4'
-          : selectionCase === 'different-word'
-            ? '1 of 1'
-            : '1 of 3'
-      )
-      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(
-        selectionBeforeFind
-      )
-      await mainWindow.keyboard.press('Escape')
-      await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
-      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(
-        selectionBeforeFind
-      )
+      await mainWindow.keyboard.press('Control+End')
+      await mainWindow.keyboard.press('Home')
+      await mainWindow.locator('[data-testid="prompt-find-prev"]').click()
+      await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
+        selectedText: TYPING_ANCHOR_QUERY,
+        startLineNumber: 3
+      })
+      await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
     })
-  }
+  })
+
+  // Reinvoking find must preserve both cursor positions and selection direction.
+  test('preserves cursor positions and backward selections on repeated Ctrl+F', async ({ testSetup }) => {
+    const libraryPath = '/libraries/find-open-selection'
+    testSetup.setLibraryFixtures(buildTypingAnchorLibrary(libraryPath))
+    testSetup.selectLibraryFixture(libraryPath)
+    /** Application window and navigation helpers for this scenario. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      library: { scenario: 'none' }
+    })
+    await testHelpers.setupLibraryViaUI()
+    await testHelpers.navigateToPromptCollections('Anchor')
+    /** Editor whose cursor or selection supplies the next query. */
+    const editorSelector = promptEditorSelector('typing-anchor-1')
+    await waitForMonacoEditor(mainWindow, editorSelector)
+    const findInput = mainWindow.locator(FIND_INPUT)
+
+    for (const { name, keys, query, matches, selection } of [
+      {
+        name: 'the cursor on the same word', keys: ['ArrowRight'], query: TYPING_ANCHOR_QUERY,
+        matches: '1 of 3', selection: { selectedText: '', startColumn: 2 }
+      },
+      {
+        name: 'the cursor on a different word', keys: ['ArrowDown', 'ArrowRight'], query: 'zzzz',
+        matches: '1 of 1', selection: { selectedText: '', startColumn: 2 }
+      },
+      {
+        name: 'a backward selection', keys: ['End', 'Control+Shift+ArrowLeft'], query: 'marker',
+        matches: '1 of 4', selection: { selectedText: 'marker', selectionStartColumn: 19, positionColumn: 13 }
+      }
+    ]) {
+      await test.step(`Repeat Ctrl+F with ${name}`, async () => {
+        await expect(findInput).toHaveCount(0)
+        await focusMonacoEditor(mainWindow, editorSelector)
+        await mainWindow.keyboard.press('Control+Home')
+        await mainWindow.keyboard.press('Control+F')
+        await expect(findInput).toHaveValue(TYPING_ANCHOR_QUERY)
+        await findInput.press('Enter')
+        await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toMatchObject({
+          selectedText: TYPING_ANCHOR_QUERY,
+          startLineNumber: 1
+        })
+        await findInput.press('Enter')
+        await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe('2 of 3')
+
+        await focusMonacoEditor(mainWindow, editorSelector)
+        await mainWindow.keyboard.press('Control+Home')
+        for (const key of keys) await mainWindow.keyboard.press(key)
+        /** Exact editor selection, including direction, before refocusing find. */
+        const selectionBeforeFind = await getMonacoSelectionState(mainWindow, editorSelector)
+        expect(selectionBeforeFind).toMatchObject(selection)
+        await mainWindow.keyboard.press('Control+F')
+        await expect(findInput).toBeFocused()
+        await expect(findInput).toHaveValue(query)
+        await expect.poll(() => getFindMatchesLabelText(mainWindow)).toBe(matches)
+        await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(
+          selectionBeforeFind
+        )
+        await mainWindow.keyboard.press('Escape')
+        await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
+        await expect.poll(() => getMonacoSelectionState(mainWindow, editorSelector)).toEqual(
+          selectionBeforeFind
+        )
+      })
+    }
+  })
 
   test('preserves a backward selected Monaco match when opening and closing find', async ({
     testSetup

@@ -136,33 +136,6 @@ describe('Attached note editors', () => {
       expect(await getEditorScrollTop(mainWindow, NOTE)).toBe(noteTop)
     })
 
-    test(`${kind} creates an expanded note without a collapsed frame or a second height change`, async ({ testSetup }) => {
-      const { mainWindow } = await startNotes(testSetup, kind)
-      // Observe painted frames from the Add click through Monaco taking focus.
-      const frames = await mainWindow.locator(OWNER).evaluate((owner) => new Promise<Array<{ expanded: string | null; height: number }>>((resolve, reject) => {
-        const samples: Array<{ expanded: string | null; height: number }> = []
-        let focusedFrames = 0
-        const deadline = performance.now() + 10_000
-        const sample = () => {
-          const header = owner.querySelector('[data-testid="attached-note-header"]')
-          if (header) samples.push({ expanded: header.getAttribute('aria-expanded'), height: owner.getBoundingClientRect().height })
-          const note = owner.querySelector('[data-testid="attached-note-editor"]')
-          const editor = window.__cthulhuMonacoEditors?.find((entry) => note?.contains(entry.container))?.editor
-          focusedFrames = editor?.hasTextFocus() ? focusedFrames + 1 : 0
-          if (focusedFrames >= 3) resolve(samples)
-          else if (performance.now() > deadline) reject(new Error('New note did not receive focus'))
-          else requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-        owner.querySelector<HTMLButtonElement>('[data-testid="attached-note-button"]')!.click()
-      }))
-      expect(frames.length).toBeGreaterThan(0)
-      expect(frames.every((frame) => frame.expanded === 'true')).toBe(true)
-      const heights = frames.map((frame) => frame.height)
-      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
-      await expectCardFits(mainWindow)
-    })
-
     test(`${kind} focuses the correct editor from its padded background without changing selection`, async ({ testSetup }) => {
       const { mainWindow } = await startNotes(testSetup, kind)
       const owner = mainWindow.locator(OWNER)
@@ -395,7 +368,7 @@ describe('Attached note editors', () => {
       expect(testSetup.getRendererErrors().filter((error) => error.message.includes('Cannot set null/undefined state'))).toEqual([])
     })
 
-    test(`${kind} lets a note grow into lines the prompt leaves unused and returns them as the prompt grows`, async ({ testSetup }) => {
+    test(`${kind} opens a note fully expanded and shares unused lines as the prompt grows`, async ({ testSetup }) => {
       /** One-line prompt text still displays its two-line minimum. */
       const { mainWindow, testHelpers, openCollection } = await startNotes(testSetup, kind)
       /** Polls both real viewports against expected line counts. */
@@ -403,8 +376,34 @@ describe('Attached note editors', () => {
         const { body, note } = await readLineBudget(mainWindow)
         return Math.max(Math.abs(body.height - bodyLines * body.lineHeight), Math.abs(note.height - noteLines * note.lineHeight))
       }).toBeLessThanOrEqual(1)
-      await mainWindow.locator(OWNER).getByTestId('attached-note-button').click()
-      await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
+
+      await test.step('Open the note without a collapsed frame or a second height change', async () => {
+        // Observe painted frames from the Add click through Monaco taking focus.
+        const frames = await mainWindow.locator(OWNER).evaluate((owner) => new Promise<Array<{ expanded: string | null; height: number }>>((resolve, reject) => {
+          const samples: Array<{ expanded: string | null; height: number }> = []
+          let focusedFrames = 0
+          const deadline = performance.now() + 10_000
+          const sample = () => {
+            const header = owner.querySelector('[data-testid="attached-note-header"]')
+            if (header) samples.push({ expanded: header.getAttribute('aria-expanded'), height: owner.getBoundingClientRect().height })
+            const note = owner.querySelector('[data-testid="attached-note-editor"]')
+            const editor = window.__cthulhuMonacoEditors?.find((entry) => note?.contains(entry.container))?.editor
+            focusedFrames = editor?.hasTextFocus() ? focusedFrames + 1 : 0
+            if (focusedFrames >= 3) resolve(samples)
+            else if (performance.now() > deadline) reject(new Error('New note did not receive focus'))
+            else requestAnimationFrame(sample)
+          }
+          requestAnimationFrame(sample)
+          owner.querySelector<HTMLButtonElement>('[data-testid="attached-note-button"]')!.click()
+        }))
+        expect(frames.length).toBeGreaterThan(0)
+        expect(frames.every((frame) => frame.expanded === 'true')).toBe(true)
+        const heights = frames.map((frame) => frame.height)
+        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
+        await expectCardFits(mainWindow)
+        await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
+      })
+
       await mainWindow.keyboard.insertText(Array(40).fill('Note line').join('\n'))
       // The note fills all thirty-three lines beyond the prompt's two-line minimum.
       await expectLines(2, 33)
