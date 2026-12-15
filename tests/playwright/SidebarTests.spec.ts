@@ -58,7 +58,7 @@ test.describe('Sidebar Tests', () => {
     })
     testSetup.selectLibraryFixture(path)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-    await testHelpers.setupLibraryViaUI()
+    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     /** Shared header title identifying the displayed sidebar mode. */
     const sidebarTitle = mainWindow.getByTestId('sidebar-title')
     /** Collection screen title identifying the displayed collection. */
@@ -67,7 +67,14 @@ test.describe('Sidebar Tests', () => {
     await testHelpers.navigateToPromptCollections('Beta')
     await mainWindow.getByTestId('toggle-archived-prompts-button').click()
     await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toHaveAttribute('aria-pressed', 'true')
-    await testHelpers.navigateToPromptCollections('Delta')
+    await test.step('Open the workflow tile from the task collection', async () => {
+      await mainWindow.getByTestId('sidebar-show-all-button').click()
+      const task = mainWindow.getByTestId('new-tab-collection-prompt-Beta')
+      const workflow = mainWindow.getByTestId('new-tab-collection-workflow-Delta')
+      await expect(task.locator('svg').first()).toContainClass('lucide-file-text')
+      await expect(workflow.locator('svg').first()).toContainClass('lucide-layers')
+      await workflow.click()
+    })
     await expect(sidebarTitle).toHaveText('Delta')
     await expect(collectionTitle).toHaveText('Delta')
     await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toHaveAttribute('aria-pressed', 'true')
@@ -84,56 +91,54 @@ test.describe('Sidebar Tests', () => {
     await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  // The title bar icon is plain decoration; the Test Screen button carries the rotating tooltip.
-  test('shows the title bar app icon and rotates the Test Screen tooltip on hover', async ({ testSetup }) => {
+  test('shows the title bar and supports Home and Settings without a library', async ({ electronApp, testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-    /** App icon at the start of the title bar. */
-    const appIcon = mainWindow.locator('.titlebar__app-icon')
-    /** Test Screen button whose tooltip changes on every hover. */
-    const testScreenButton = mainWindow.getByTestId('nav-button-test-screen')
 
-    await expect(appIcon).toHaveAttribute('alt', 'Cthulhu Prompt icon')
-    await expect(appIcon).not.toHaveAttribute('title')
-    await expect(appIcon).toHaveCSS('width', '20px')
-    await expect(appIcon).toHaveCSS('height', '20px')
-    await expect(mainWindow.getByTestId('activity-bar-mascot')).toHaveCount(0)
-    await expect(mainWindow.locator('.titlebar')).toHaveCSS('height', '44px')
-    // Screen and update buttons moved out of the activity bar into the title bar.
-    for (const testId of ['nav-button-home', 'nav-button-settings', 'nav-button-mockups', 'nav-button-test-screen', 'app-updates-button']) {
-      await expect(mainWindow.locator(`.titlebar [data-testid="${testId}"]`)).toBeVisible()
-      await expect(mainWindow.getByTestId('app-activity-bar').getByTestId(testId)).toHaveCount(0)
-    }
+    await test.step('Check the app icon, navigation buttons and rotating Test Screen tooltip', async () => {
+      /** App icon at the start of the title bar. */
+      const appIcon = mainWindow.locator('.titlebar__app-icon')
+      /** Test Screen button whose tooltip changes on every hover. */
+      const testScreenButton = mainWindow.getByTestId('nav-button-test-screen')
 
-    /** Tooltip shown before the hover replaces it. */
-    const tooltip = await testScreenButton.getAttribute('title')
-    await testScreenButton.hover()
-    await expect(testScreenButton).not.toHaveAttribute('title', tooltip!)
-    await expect(testScreenButton).toHaveAttribute('aria-label', 'Test Screen')
-    await testHelpers.assertHomeActive()
-  })
+      await expect(appIcon).toHaveAttribute('alt', 'Cthulhu Prompt icon')
+      await expect(appIcon).not.toHaveAttribute('title')
+      await expect(appIcon).toHaveCSS('width', '20px')
+      await expect(appIcon).toHaveCSS('height', '20px')
+      await expect(mainWindow.getByTestId('activity-bar-mascot')).toHaveCount(0)
+      await expect(mainWindow.locator('.titlebar')).toHaveCSS('height', '44px')
+      // Screen and update buttons moved out of the activity bar into the title bar.
+      for (const testId of ['nav-button-home', 'nav-button-settings', 'nav-button-mockups', 'nav-button-test-screen', 'app-updates-button']) {
+        await expect(mainWindow.locator(`.titlebar [data-testid="${testId}"]`)).toBeVisible()
+        await expect(mainWindow.getByTestId('app-activity-bar').getByTestId(testId)).toHaveCount(0)
+      }
 
-  test('keeps Home active on repeated clicks and allows Settings without a library', async ({ electronApp, testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
+      /** Tooltip shown before the hover replaces it. */
+      const tooltip = await testScreenButton.getAttribute('title')
+      await testScreenButton.hover()
+      await expect(testScreenButton).not.toHaveAttribute('title', tooltip!)
+      await expect(testScreenButton).toHaveAttribute('aria-label', 'Test Screen')
     })
-    const expectedVersion = await electronApp.evaluate(({ app }) => app.getVersion())
 
-    await testHelpers.assertHomeActive()
-    expect(await testHelpers.isLibraryReady()).toBe(false)
+    await test.step('Keep Home active on repeated clicks and open Settings', async () => {
+      const expectedVersion = await electronApp.evaluate(({ app }) => app.getVersion())
 
-    const settingsButton = mainWindow.locator('[data-testid="nav-button-settings"]')
-    await expect(settingsButton).toBeVisible()
-    await expect(settingsButton).toBeEnabled()
+      await testHelpers.assertHomeActive()
+      expect(await testHelpers.isLibraryReady()).toBe(false)
 
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertHomeActive()
-    await testHelpers.navigateToSettingsScreen()
-    expect(await testHelpers.getActiveScreen()).toBe('settings')
+      const settingsButton = mainWindow.locator('[data-testid="nav-button-settings"]')
+      await expect(settingsButton).toBeVisible()
+      await expect(settingsButton).toBeEnabled()
 
-    expect(await testHelpers.isNavButtonActive('System Settings')).toBe(true)
-    await expect(mainWindow.locator('[data-testid="about-version-display-value"]')).toHaveText(
-      `v${expectedVersion}`
-    )
+      await testHelpers.navigateToHomeScreen()
+      await testHelpers.assertHomeActive()
+      await testHelpers.navigateToSettingsScreen()
+      expect(await testHelpers.getActiveScreen()).toBe('settings')
+
+      expect(await testHelpers.isNavButtonActive('System Settings')).toBe(true)
+      await expect(mainWindow.locator('[data-testid="about-version-display-value"]')).toHaveText(
+        `v${expectedVersion}`
+      )
+    })
   })
 
   // Repeated activity clicks never hide the sidebar, while switching activities still forces it open.

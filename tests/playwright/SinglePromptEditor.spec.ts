@@ -207,14 +207,6 @@ describe('Single prompt editor', () => {
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Content Again')
   })
 
-  test('limits find to the open prompt', async ({ testSetup }) => {
-    const { mainWindow } = await startLibrary(testSetup)
-    await openPrompt(mainWindow, 'p0')
-    await mainWindow.getByTestId('prompt-collection-find-button').click()
-    await mainWindow.getByTestId('prompt-find-input').fill(FIND_QUERY)
-    await expect(mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')).toHaveText('? of 1')
-  })
-
   test('follows Active and Backlog moves without changing accordion sections and closes when finalized or deleted', async ({ testSetup }) => {
     const { mainWindow } = await startLibrary(testSetup)
     const backlogHeader = mainWindow.getByTestId('sidebar-prompt-status-accordion-header-backlog')
@@ -301,17 +293,28 @@ describe('Single prompt editor', () => {
     }).toBeNull()
   })
 
-  test('ignores move shortcuts', async ({ testSetup }) => {
+  test('limits find to the open prompt and ignores collection move shortcuts', async ({ testSetup }) => {
     const { mainWindow } = await startLibrary(testSetup)
     await openPrompt(mainWindow, 'p1')
-    await mainWindow.locator(SCREEN).getByTestId('prompt-title').focus()
-    await mainWindow.keyboard.press('Control+Shift+ArrowDown')
-    // An optimistic move would reorder the collection before these frames finish.
-    await mainWindow.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    // The button bar's close button replaces Open while the prompt is shown full screen.
-    await mainWindow.locator(SCREEN).getByTestId('prompt-close-button').click()
-    await expect(mainWindow.locator(SCREEN)).toHaveCount(0)
-    await expect.poll(async () => (await getPromptEditorIds(mainWindow)).slice(0, 3)).toEqual(['p0', 'p1', 'p2'])
+
+    await test.step('Find only matches in the open prompt', async () => {
+      await mainWindow.getByTestId('prompt-collection-find-button').click()
+      await mainWindow.getByTestId('prompt-find-input').fill(FIND_QUERY)
+      await expect(mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')).toHaveText('? of 1')
+      await mainWindow.keyboard.press('Escape')
+      await expect(mainWindow.getByTestId('prompt-find-widget')).toHaveCount(0)
+    })
+
+    await test.step('Ignore the move shortcut while the prompt title has focus', async () => {
+      await mainWindow.locator(SCREEN).getByTestId('prompt-title').focus()
+      await mainWindow.keyboard.press('Control+Shift+ArrowDown')
+      // An optimistic move would reorder the collection before these frames finish.
+      await mainWindow.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      // The button bar's close button replaces Open while the prompt is shown full screen.
+      await mainWindow.locator(SCREEN).getByTestId('prompt-close-button').click()
+      await expect(mainWindow.locator(SCREEN)).toHaveCount(0)
+      await expect.poll(async () => (await getPromptEditorIds(mainWindow)).slice(0, 3)).toEqual(['p0', 'p1', 'p2'])
+    })
   })
 
   test('scrolls and resizes the body and attached note and shares note visibility', async ({ testSetup }) => {

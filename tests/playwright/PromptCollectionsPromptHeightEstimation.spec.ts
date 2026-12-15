@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { estimatePromptEditorHeight } from '@renderer/features/prompt-editor/promptEditorSizing'
 import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
-import { createPlaywrightTestSuite, type StartedTest, type TestSetup } from '../helpers/PlaywrightTestFramework'
+import { createPlaywrightTestSuite, type StartedTest } from '../helpers/PlaywrightTestFramework'
 import {
   MONACO_PLACEHOLDER_SELECTOR,
   PROMPT_COLLECTION_HOST_SELECTOR,
@@ -21,25 +21,6 @@ type PromptData = (typeof heightTestPrompts)[keyof typeof heightTestPrompts]
 type PromptCollectionsMeasurement = {
   placeholderHeight: number
   hydratedHeight: number
-}
-
-type ExpectPromptCollectionsOptions = {
-  strictPlaceholder?: boolean
-}
-
-function expectPromptCollectionsHeights(
-  measurements: PromptCollectionsMeasurement,
-  options: ExpectPromptCollectionsOptions = {}
-): void {
-  const { placeholderHeight, hydratedHeight } = measurements
-  const { strictPlaceholder = true } = options
-
-  if (strictPlaceholder) {
-    expect(placeholderHeight).toBe(hydratedHeight)
-  } else {
-    expect(placeholderHeight).toBeGreaterThan(0)
-    expect(hydratedHeight).toBeGreaterThan(0)
-  }
 }
 
 // The card pins its height to the virtual row height, so comparing rects can
@@ -160,35 +141,19 @@ async function measurePromptCollections(
   }
 }
 
-async function startPromptCollectionsScenario(
-  testSetup: TestSetup,
-  setupPrompt: PromptData
-): Promise<StartedTest> {
-  const context = await testSetup.setupAndStart({
-    library: { scenario: 'height' }
-  })
-
-  expect(context.librarySetupResult?.libraryReady).toBe(true)
-  // Mount the virtual window controls before pausing hydration for each unopened collection.
-  await context.testHelpers.navigateToPromptCollections(setupPrompt.title)
-  await context.mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-  return context
-}
-
 describe('Prompt collections prompt height estimation', () => {
-  test('placeholder height matches hydrated height for single line prompt', async ({
-    testSetup
-  }) => {
-    const context = await startPromptCollectionsScenario(testSetup, heightTestPrompts.tenLine)
+  test('measures placeholder and hydrated heights for single-line, multiline and wrapped prompts', async ({ testSetup }) => {
+    const context = await testSetup.setupAndStart({
+      library: { scenario: 'height' }
+    })
 
-    const measurements = await measurePromptCollections(context, heightTestPrompts.singleLine)
+    expect(context.librarySetupResult?.libraryReady).toBe(true)
+    // Mount the virtual window controls before pausing hydration for each unopened collection.
+    await context.testHelpers.navigateToPromptCollections(heightTestPrompts.threeLine.title)
+    await context.mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
 
-    expectPromptCollectionsHeights(measurements)
-  })
-
-  test('measures placeholder and hydrated heights for multiline and wrapped prompts', async ({ testSetup }) => {
-    const context = await startPromptCollectionsScenario(testSetup, heightTestPrompts.singleLine)
     for (const prompt of [
+      heightTestPrompts.singleLine,
       heightTestPrompts.tenLine,
       heightTestPrompts.twentyLine,
       heightTestPrompts.fortyLine,
@@ -197,8 +162,12 @@ describe('Prompt collections prompt height estimation', () => {
       heightTestPrompts.longWrappedSingleLineOverflow
     ]) {
       await test.step(prompt.title, async () => {
-        const measurements = await measurePromptCollections(context, prompt)
-        expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
+        const { placeholderHeight, hydratedHeight } = await measurePromptCollections(context, prompt)
+        expect(placeholderHeight).toBeGreaterThan(0)
+        expect(hydratedHeight).toBeGreaterThan(0)
+        if (prompt === heightTestPrompts.singleLine) {
+          expect(placeholderHeight).toBe(hydratedHeight)
+        }
       })
     }
   })

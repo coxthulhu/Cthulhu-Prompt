@@ -328,27 +328,7 @@ describe('User Persistence', () => {
     })
   }
 
-  test('reopens the persisted library on startup', async ({ electronApp, testSetup }) => {
-    const persistedLibraryPath = '/libraries/persisted-library'
-
-    testSetup.setLibraryFixtures(setupLibraryScenario(persistedLibraryPath, 'minimal'))
-    await seedUserPersistence(electronApp, {
-      lastLibraryPath: (await testSetup.prepareLibraryFixture(persistedLibraryPath)).path
-    })
-
-    // Startup should restore the library directly from user persistence.
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertLibraryReadyPath(persistedLibraryPath)
-    await expect(
-      mainWindow.getByTestId('home-primary-card').locator('.cthulhuUiRow .cthulhuUiTitle')
-    ).toHaveText('persisted-library')
-  })
-
-  test('restores the saved sidebar width and autosaves resizing to the minimum', async ({
+  test('restores the library and sidebar width on startup and saves resizing to the minimum', async ({
     electronApp,
     testSetup
   }) => {
@@ -364,8 +344,13 @@ describe('User Persistence', () => {
       library: { scenario: 'none' }
     })
 
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertLibraryReadyPath(persistedLibraryPath)
+    await test.step('Verify the remembered library on Home', async () => {
+      await testHelpers.navigateToHomeScreen()
+      await testHelpers.assertLibraryReadyPath(persistedLibraryPath)
+      await expect(
+        mainWindow.getByTestId('home-primary-card').locator('.cthulhuUiRow .cthulhuUiTitle')
+      ).toHaveText('persisted-widths')
+    })
 
     await testHelpers.navigateToPromptCollections('Development')
 

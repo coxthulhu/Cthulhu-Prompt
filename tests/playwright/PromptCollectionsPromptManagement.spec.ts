@@ -553,12 +553,13 @@ describe('Prompt collection prompt management', () => {
     )
   })
 
-  test('moves focus between the prompt title and Monaco with keyboard shortcuts', async ({
+  test('moves focus between the title and Monaco and updates the prompt tree while typing', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
+    expect(librarySetupResult!.libraryReady).toBe(true)
 
     await testHelpers.navigateToPromptCollections('Development')
     const editorSelector = promptEditorSelector('dev-1')
@@ -599,6 +600,22 @@ describe('Prompt collection prompt management', () => {
       .toBe(true)
     await mainWindow.keyboard.press('ArrowUp')
     await expect(titleInput).toBeFocused()
+
+    await test.step('Mirror the title in the prompt tree as it is typed', async () => {
+      const promptTreeRow = mainWindow.getByTestId('prompt-tree-active-prompt-dev-1')
+      await expect(promptTreeRow).toBeVisible()
+
+      await titleInput.click()
+      await mainWindow.keyboard.press('Control+A')
+      await mainWindow.keyboard.press('Backspace')
+
+      await mainWindow.keyboard.type('Live', { delay: 20 })
+      await expect(promptTreeRow).toContainText('Live')
+
+      const nextTitle = 'Live prompt title sync'
+      await mainWindow.keyboard.type(' prompt title sync', { delay: 20 })
+      await expect(promptTreeRow).toContainText(nextTitle)
+    })
   })
 
   test('opens category creation from the sidebar', async ({ testSetup }) => {

@@ -27,8 +27,6 @@ const DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM =
   '[data-testid="delete-selected-prompt-collection-menu-item"]'
 const MANAGE_CATEGORIES_SELECTED_PROMPT_COLLECTION_MENU_ITEM =
   '[data-testid="manage-categories-selected-prompt-collection-menu-item"]'
-const SHORT_PROMPT_50 = '[data-testid="prompt-tree-active-prompt-short-50"]'
-const SHORT_EDITOR_50 = '[data-testid="prompt-editor-short-50"]'
 const PROMPT_TREE_HOST = '[data-testid="prompt-tree-active-virtual-window"]'
 const SIDEBAR_COLLECTION_OVERVIEW_BUTTON = '[data-testid="sidebar-collection-overview-button"]'
 const PROMPT_COLLECTION_HOST = '[data-testid="prompt-collection-virtual-window"]'
@@ -874,29 +872,6 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect
       .poll(async () => (await readRecord(electronApp, 'prompt', 'dev-1'))?.promptText)
       .toContain(editMarker)
-  })
-
-  test('jumps to a prompt when clicking a prompt tree prompt row', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Short')
-    await testHelpers.scrollVirtualWindowTo(PROMPT_TREE_HOST, 1700)
-    await mainWindow.waitForSelector(SHORT_PROMPT_50, { state: 'attached' })
-    await mainWindow.evaluate((selector) => {
-      const button = document.querySelector<HTMLButtonElement>(selector)
-      if (!button) {
-        throw new Error(`Missing prompt tree row: ${selector}`)
-      }
-      button.click()
-    }, SHORT_PROMPT_50)
-
-    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
-    await mainWindow.waitForSelector(SHORT_EDITOR_50, { state: 'attached' })
-    await expect(mainWindow.locator(SHORT_PROMPT_50)).toHaveAttribute('data-row-state', 'active')
   })
 
   test('preserves scroll position when opening Delete Collection and highlights the first prompt at the top', async ({

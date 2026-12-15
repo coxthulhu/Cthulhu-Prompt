@@ -11,13 +11,9 @@ import {
 import {
   PROMPT_COLLECTION_HOST_SELECTOR,
   PROMPT_TITLE_SELECTOR,
-  promptEditorSelector,
-  showAllCollectionsSelector
+  promptEditorSelector
 } from '../helpers/PromptCollectionSelectors'
-import {
-  createLibraryWithCollections,
-  createLibraryWithWorkflowCollections
-} from '../fixtures/LibraryFixtures'
+import { createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { dragSidebarHandleBy } from '../helpers/PromptCollectionHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
 
@@ -456,9 +452,7 @@ describe('Workflow collection UI', () => {
     await expect.poll(() => isMonacoEditorFocused(mainWindow, editorSelector)).toBe(true)
   })
 
-  test('replaces the Monaco selection and does not add another configured token', async ({
-    testSetup
-  }) => {
+  test('inserts Prompt Text for a single selection and ignores multiple cursors and configured tokens', async ({ testSetup }) => {
     testSetup.setLibraryFixtures(createWorkflowUiLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -474,70 +468,53 @@ describe('Workflow collection UI', () => {
     const promptTextButton = toolbar.locator(
       '[data-testid="prompt-workflow-parameter-prompt-text"]'
     )
-    await setEditorSelections(mainWindow, WORKFLOW_EDITOR, [
-      {
-        startLineNumber: 2,
-        startColumn: 10,
-        endLineNumber: 2,
-        endColumn: 14
-      }
-    ])
 
-    await promptTextButton.click()
-
-    await expect
-      .poll(() => getMonacoEditorText(mainWindow, WORKFLOW_EDITOR))
-      .toContain('Workflow [[PROMPT_TEXT]] 2')
-    await focusMonacoEditor(mainWindow, WORKFLOW_EDITOR)
-    await mainWindow.keyboard.type(' [[PROMPT_TEXT]]')
-    await expect(toolbar).toContainText('1 of 1 configured')
-
-    await expect
-      .poll(async () => {
-        const text = await getMonacoEditorText(mainWindow, WORKFLOW_EDITOR)
-        return text.match(/\[\[PROMPT_TEXT\]\]/g)?.length ?? 0
-      })
-      .toBe(2)
-    const textWithTwoTokens = await getMonacoEditorText(mainWindow, WORKFLOW_EDITOR)
-    await promptTextButton.click()
-    await expect
-      .poll(() => getMonacoEditorText(mainWindow, WORKFLOW_EDITOR))
-      .toBe(textWithTwoTokens)
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, WORKFLOW_EDITOR)).toBe(true)
-  })
-
-  test('does not insert Prompt Text when Monaco has multiple cursors', async ({ testSetup }) => {
-    testSetup.setLibraryFixtures(createWorkflowUiLibrary())
-    testSetup.selectLibraryFixture(LIBRARY_PATH)
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
+    await test.step('Leave the text unchanged with multiple cursors', async () => {
+      await setEditorSelections(mainWindow, WORKFLOW_EDITOR, [
+        { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 },
+        { startLineNumber: 2, startColumn: 1, endLineNumber: 2, endColumn: 1 }
+      ])
+      const initialText = await getMonacoEditorText(mainWindow, WORKFLOW_EDITOR)
+      await promptTextButton.click()
+      await expect
+        .poll(() => getMonacoEditorText(mainWindow, WORKFLOW_EDITOR))
+        .toBe(initialText)
+      await expect(toolbar).toContainText('0 of 1 configured')
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, WORKFLOW_EDITOR)).toBe(true)
     })
-    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Workflows')
-    await waitForMonacoEditor(mainWindow, WORKFLOW_EDITOR)
 
-    await setEditorSelections(mainWindow, WORKFLOW_EDITOR, [
-      { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 },
-      { startLineNumber: 2, startColumn: 1, endLineNumber: 2, endColumn: 1 }
-    ])
-    const initialText = await getMonacoEditorText(mainWindow, WORKFLOW_EDITOR)
-    await mainWindow
-      .locator(
-        `${WORKFLOW_EDITOR} [data-testid="prompt-workflow-parameter-prompt-text"]`
-      )
-      .click()
+    await test.step('Replace a single selection and prevent another insertion once configured', async () => {
+      await setEditorSelections(mainWindow, WORKFLOW_EDITOR, [
+        {
+          startLineNumber: 2,
+          startColumn: 10,
+          endLineNumber: 2,
+          endColumn: 14
+        }
+      ])
 
-    await expect
-      .poll(() => getMonacoEditorText(mainWindow, WORKFLOW_EDITOR))
-      .toBe(initialText)
-    await expect
-      .poll(() =>
-        mainWindow
-          .locator(`${WORKFLOW_EDITOR} [data-testid="prompt-workflow-parameters-toolbar"]`)
-          .textContent()
-      )
-      .toContain('0 of 1 configured')
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, WORKFLOW_EDITOR)).toBe(true)
+      await promptTextButton.click()
+
+      await expect
+        .poll(() => getMonacoEditorText(mainWindow, WORKFLOW_EDITOR))
+        .toContain('Workflow [[PROMPT_TEXT]] 2')
+      await focusMonacoEditor(mainWindow, WORKFLOW_EDITOR)
+      await mainWindow.keyboard.type(' [[PROMPT_TEXT]]')
+      await expect(toolbar).toContainText('1 of 1 configured')
+
+      await expect
+        .poll(async () => {
+          const text = await getMonacoEditorText(mainWindow, WORKFLOW_EDITOR)
+          return text.match(/\[\[PROMPT_TEXT\]\]/g)?.length ?? 0
+        })
+        .toBe(2)
+      const textWithTwoTokens = await getMonacoEditorText(mainWindow, WORKFLOW_EDITOR)
+      await promptTextButton.click()
+      await expect
+        .poll(() => getMonacoEditorText(mainWindow, WORKFLOW_EDITOR))
+        .toBe(textWithTwoTokens)
+      await expect.poll(() => isMonacoEditorFocused(mainWindow, WORKFLOW_EDITOR)).toBe(true)
+    })
   })
 
   test('creates, edits, copies, and deletes a workflow', async ({ electronApp, testSetup }) => {
@@ -728,46 +705,5 @@ describe('Workflow collection UI', () => {
     await expect
       .poll(async () => Math.abs((await getEditorScrollTop(mainWindow, WORKFLOW_EDITOR))! - 240))
       .toBeLessThanOrEqual(2)
-  })
-
-  test('lists both collection kinds with their kind icons in the project selector and quick picks', async ({
-    testSetup
-  }) => {
-    const libraryPath = '/libraries/workflow-cross-kind-drag'
-    const promptCollectionId = 'cross-kind-prompts'
-    const workflowCollectionId = 'cross-kind-workflows'
-    const filesystem = {
-      ...createLibraryWithCollections(libraryPath, [
-        {
-          folderName: 'Prompts',
-          displayName: 'Prompts',
-          promptCollectionId,
-          prompts: [{ id: 'cross-kind-prompt', title: 'Prompt', promptText: 'Prompt text.' }]
-        }
-      ]),
-      ...createLibraryWithWorkflowCollections(libraryPath, [
-        {
-          folderName: 'Workflows',
-          displayName: 'Workflows',
-          collectionId: workflowCollectionId,
-          workflows: [
-            { id: 'cross-kind-workflow', title: 'Workflow', workflowText: 'Workflow text.' }
-          ]
-        }
-      ])
-    }
-    testSetup.setLibraryFixtures(filesystem)
-    testSetup.selectLibraryFixture(libraryPath)
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-    expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Prompts')
-    await mainWindow.locator(showAllCollectionsSelector).click()
-    await expect(mainWindow.getByTestId(`new-tab-collection-${promptCollectionId}`).locator('svg').first()).toHaveClass(/lucide-file-text/)
-    await expect(mainWindow.getByTestId(`new-tab-collection-${workflowCollectionId}`).locator('svg').first()).toHaveClass(/lucide-layers/)
-    await mainWindow.getByTestId(`new-tab-collection-${workflowCollectionId}`).click()
-    await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Workflows')
   })
 })

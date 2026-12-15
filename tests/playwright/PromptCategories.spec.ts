@@ -327,28 +327,7 @@ describe('Prompt categories', () => {
     })
   }
 
-  test('omits categories from editor metadata and keeps an uncategorized prompt uncategorized after renaming', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers } = await startCategoryLibrary(
-      testSetup,
-      createCategorizedLibrary()
-    )
-
-    await testHelpers.navigateToPromptCollections('Prompts')
-    await expect(mainWindow.locator('.prompt-editor-metadata-category')).toHaveCount(0)
-    await mainWindow
-      .locator(`${promptEditorSelector('unknown-category-prompt')} [data-testid="prompt-title"]`)
-      .fill('Unknown Category Renamed')
-    await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt').then((item) => item?.title === 'Unknown Category Renamed')).toBe(true)
-    await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt')).not.toHaveProperty('category')
-
-    await testHelpers.navigateToPromptCollections('Workflows')
-    await expect(mainWindow.locator('.prompt-editor-metadata-category')).toHaveCount(0)
-  })
-
-  test('removes and restores categorized prompt ordering across completion', async ({
+  test('keeps category assignments and order through renaming and completion', async ({
     electronApp,
     testSetup
   }) => {
@@ -362,6 +341,15 @@ describe('Prompt categories', () => {
       `${LIBRARY_PATH}/DefaultProject/Prompts/Prompts/Active/_CategoryOrder.json`
 
     await testHelpers.navigateToPromptCollections('Prompts')
+    await test.step('Keep a renamed prompt uncategorized and omit category metadata', async () => {
+      await expect(mainWindow.locator('.prompt-editor-metadata-category')).toHaveCount(0)
+      await mainWindow
+        .locator(`${promptEditorSelector('unknown-category-prompt')} [data-testid="prompt-title"]`)
+        .fill('Unknown Category Renamed')
+      await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt').then((item) => item?.title === 'Unknown Category Renamed')).toBe(true)
+      await expect.poll(() => readRecord(electronApp, 'prompt', 'unknown-category-prompt')).not.toHaveProperty('category')
+    })
+
     await mainWindow
       .locator(
         `${promptEditorSelector('categorized-prompt')} [data-testid="prompt-complete-button"]`
@@ -411,6 +399,11 @@ describe('Prompt categories', () => {
           entries: [{ kind: 'prompt', id: 'categorized-prompt' }]
         }
       ]
+    })
+
+    await test.step('Omit category metadata from workflow editors', async () => {
+      await testHelpers.navigateToPromptCollections('Workflows')
+      await expect(mainWindow.locator('.prompt-editor-metadata-category')).toHaveCount(0)
     })
   })
 

@@ -39,7 +39,6 @@ const DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM =
 const SAMPLE_COLLECTION_NAME = 'Development'
 const SAMPLE_PROMPT_ID = 'dev-1'
 const samplePromptTreeRowSelector = `[data-testid="prompt-tree-active-prompt-${SAMPLE_PROMPT_ID}"]`
-const samplePromptTitleSelector = `${promptEditorSelector(SAMPLE_PROMPT_ID)} ${PROMPT_TITLE_SELECTOR}`
 const UNOPENED_UNTITLED_LIBRARY_PATH = '/libraries/tree-untitled-summaries'
 const LOADED_COLLECTION_NAME = 'Loaded'
 const UNOPENED_COLLECTION_PROMPT_1_SELECTOR = '[data-testid="prompt-tree-active-prompt-unopened-1"]'
@@ -629,13 +628,14 @@ describe('Prompt collection prompt tree', () => {
   })
 
   // Covers empty-state visibility, keyboard creation, and status-specific emptiness.
-  test('creates a prompt from an expanded empty category and restores its action after completion', async ({
+  test('creates and completes a prompt in an empty category and limits category actions to Active', async ({
     testSetup
   }) => {
     /** Existing fixture includes both a populated category and an empty category. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'categories-ui' }
     })
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Hierarchy')
     /** Empty category header and its indented creation action. */
     const toggle = mainWindow.getByTestId('prompt-tree-active-category-toggle-button-Empty')
@@ -673,6 +673,29 @@ describe('Prompt collection prompt tree', () => {
     await mainWindow.getByTestId('prompt-status-option-completed').click()
     await expect(mainWindow.getByTestId(`prompt-tree-active-prompt-${promptId}`)).toHaveCount(0)
     await expect(action).toBeVisible()
+
+    await test.step('Show category add-to-top only in the Active tree', async () => {
+      await mainWindow.locator('[data-testid="toggle-completed-prompts-button"]').click()
+
+      /** Active and Completed accordion collections used to scope status-tree actions. */
+      const activeTree = mainWindow.locator(
+        '[data-testid="sidebar-prompt-status-accordion-content-active"]'
+      )
+      const completedTree = mainWindow.locator(
+        '[data-testid="sidebar-prompt-status-accordion-content-completed"]'
+      )
+      /** Primary category add action rendered only by the Active status tree. */
+      const categoryAddSelector =
+        '[data-testid="prompt-tree-active-category-add-to-top-button-Primary"]'
+
+      await expect(activeTree.locator(categoryAddSelector)).toHaveCount(1)
+      await expect(
+        completedTree.locator('[data-testid="prompt-tree-completed-prompt-categories-ui-root-completed"]')
+      ).toBeVisible()
+      await expect(
+        completedTree.locator('[data-testid^="prompt-tree-completed-category-add-to-top-button-"]')
+      ).toHaveCount(0)
+    })
   })
 
   // Verifies the collection ghost action creates, selects, and focuses uncategorized content.
@@ -714,34 +737,6 @@ describe('Prompt collection prompt tree', () => {
       .poll(() => isMonacoEditorFocused(mainWindow, promptEditorSelector(promptId)))
       .toBe(true)
     await expect(mainWindow.getByTestId(`prompt-tree-active-prompt-${promptId}`)).toBeVisible()
-  })
-
-  test('shows category add-to-top only in the Active tree', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'categories-ui' }
-    })
-    expect(librarySetupResult!.libraryReady).toBe(true)
-    await testHelpers.navigateToPromptCollections('Hierarchy')
-    await mainWindow.locator('[data-testid="toggle-completed-prompts-button"]').click()
-
-    /** Active and Completed accordion collections used to scope status-tree actions. */
-    const activeTree = mainWindow.locator(
-      '[data-testid="sidebar-prompt-status-accordion-content-active"]'
-    )
-    const completedTree = mainWindow.locator(
-      '[data-testid="sidebar-prompt-status-accordion-content-completed"]'
-    )
-    /** Primary category add action rendered only by the Active status tree. */
-    const categoryAddSelector =
-      '[data-testid="prompt-tree-active-category-add-to-top-button-Primary"]'
-
-    await expect(activeTree.locator(categoryAddSelector)).toHaveCount(1)
-    await expect(
-      completedTree.locator('[data-testid="prompt-tree-completed-prompt-categories-ui-root-completed"]')
-    ).toBeVisible()
-    await expect(
-      completedTree.locator('[data-testid^="prompt-tree-completed-category-add-to-top-button-"]')
-    ).toHaveCount(0)
   })
 
   test('reduces prompt navigation top offset to 20px after a tall editor hydrates', async ({
@@ -1025,36 +1020,7 @@ describe('Prompt collection prompt tree', () => {
     await expect(mainWindow.locator(promptEditorSelector('category-prompt'))).toBeVisible()
   })
 
-  test('updates prompt tree title while typing in title input', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections(SAMPLE_COLLECTION_NAME)
-    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
-
-    const titleInput = mainWindow.locator(samplePromptTitleSelector)
-    const promptTreeRow = mainWindow.locator(samplePromptTreeRowSelector)
-
-    await titleInput.waitFor({ state: 'visible' })
-    await expect(promptTreeRow).toBeVisible()
-
-    await titleInput.click()
-    await mainWindow.keyboard.press('Control+A')
-    await mainWindow.keyboard.press('Backspace')
-
-    await mainWindow.keyboard.type('Live', { delay: 20 })
-    await expect(promptTreeRow).toContainText('Live')
-
-    const nextTitle = 'Live prompt title sync'
-    await mainWindow.keyboard.type(' prompt title sync', { delay: 20 })
-    await expect(promptTreeRow).toContainText(nextTitle)
-  })
-
-  test('shows every prompt in the selected collection', async ({
+  test('shows distant prompt rows and jumps to the clicked prompt in a virtualized collection', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
@@ -1073,6 +1039,16 @@ describe('Prompt collection prompt tree', () => {
       '[data-testid="prompt-tree-active-prompt-short-60"]'
     )
     await expect(mainWindow.locator('[data-testid="prompt-tree-active-prompt-short-60"]')).toBeVisible()
+
+    await test.step('Jump to the editor and mark its row active', async () => {
+      const rowSelector = '[data-testid="prompt-tree-active-prompt-short-50"]'
+      await scrollPromptTreeRowIntoView(mainWindow, testHelpers, rowSelector)
+      const row = mainWindow.locator(rowSelector)
+      await row.click()
+      await expect(mainWindow.locator(PROMPT_COLLECTION_HOST_SELECTOR)).toBeAttached()
+      await expect(mainWindow.locator(promptEditorSelector('short-50'))).toBeAttached()
+      await expect(row).toHaveAttribute('data-row-state', 'active')
+    })
   })
 
   test('omits the root row and reduces direct entry indentation', async ({ testSetup }) => {

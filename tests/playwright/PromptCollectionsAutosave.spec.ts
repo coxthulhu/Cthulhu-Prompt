@@ -138,28 +138,4 @@ describe('Prompt Collections Autosave (Svelte)', () => {
       })
       .toContain(marker)
   })
-
-  test('flushes pending prompt autosave before closing the library', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await waitForMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
-
-    const marker = '[autosave-close-immediate]'
-    await focusMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
-    await mainWindow.keyboard.insertText(marker)
-    await expect.poll(() => getMonacoEditorText(mainWindow, DEVELOPMENT_EDITOR)).toContain(marker)
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.clearLibraryViaUI()
-    await testHelpers.setupLibraryViaUI()
-
-    const persistedPrompt = await readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)
-    expect(persistedPrompt).toContain(marker)
-  })
 })

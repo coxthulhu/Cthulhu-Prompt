@@ -51,8 +51,9 @@ describe('Prompt collection storage', () => {
     electronApp,
     testSetup
   }) => {
-    // The project shows the collection selector for the sample library.
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
+    const initialOrder = (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!.entries
+    expect(initialOrder).toHaveLength(3)
 
     await openCollectionCreation(mainWindow)
     await expect(mainWindow.locator('[role="dialog"][aria-label="Create Collection"]')).toBeVisible()
@@ -70,11 +71,17 @@ describe('Prompt collection storage', () => {
     await expect(mainWindow.locator('[data-testid="prompt-collection-manage-categories-button"]')).toBeVisible()
     await expect(mainWindow.locator('[data-testid^="prompt-divider-add-category-"]')).toHaveCount(0)
 
-    // Task collections persist in their independent user-specific SQLite order.
     const alphaId = (await findCollection(electronApp, ALPHA_NAME))!.id
-    const libraryOrder = (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!
-    expect(libraryOrder.entries).toContainEqual({ kind: 'collection', id: alphaId })
-    await expect(readPromptCollectionEntryIds(electronApp, ALPHA_NAME)).resolves.toEqual([])
+    await test.step('Verify the new task collection leads the saved order and the New Tab tiles', async () => {
+      const expectedOrder = [{ kind: 'collection', id: alphaId }, ...initialOrder]
+      await expect.poll(() => readLibraryCollectionOrder(electronApp, LIBRARY_PATH))
+        .toEqual({ entries: expectedOrder })
+      await expect(readPromptCollectionEntryIds(electronApp, ALPHA_NAME)).resolves.toEqual([])
+      await showCollectionBrowser(mainWindow)
+      const tiles = mainWindow.getByTestId(/^new-tab-collection-/)
+      await expect.poll(() => tiles.evaluateAll((items) => items.map((item) => item.getAttribute('data-testid'))))
+        .toEqual(expectedOrder.map(({ id }) => `new-tab-collection-${id}`))
+    })
 
     await test.step('Create a workflow collection at the top of the same project', async () => {
       await openCollectionCreation(mainWindow, 'workflow')

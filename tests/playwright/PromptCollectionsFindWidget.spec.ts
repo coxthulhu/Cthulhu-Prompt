@@ -1265,15 +1265,31 @@ describe('Prompt collection find dialog', () => {
     const findInput = mainWindow.locator(FIND_INPUT)
     const findButton = mainWindow.locator(FIND_BUTTON)
 
-    await test.step('Close keyboard searches with Escape and the close button', async () => {
+    await test.step('Disable navigation for an empty search and close with Escape', async () => {
       await mainWindow.keyboard.press('Control+F')
       await expect(findInput).toBeVisible()
+      await expect(mainWindow.getByTestId('prompt-find-prev')).toHaveAttribute('aria-disabled', 'true')
+      await expect(mainWindow.getByTestId('prompt-find-next')).toHaveAttribute('aria-disabled', 'true')
       await mainWindow.keyboard.press('Escape')
+      await expect(findInput).toHaveCount(0)
+    })
+
+    await test.step('Reopen Find with the previous query fully selected', async () => {
+      const longQuery = 'nonmatching-0123456789-abcdefghijklmnopqrstuvwxyz-unique-query'
+      await mainWindow.keyboard.press('Control+F')
+      await expect(findInput).toBeVisible()
+      await findInput.fill(longQuery)
+      await mainWindow.locator(FIND_CLOSE).click()
       await expect(findInput).toHaveCount(0)
 
       await mainWindow.keyboard.press('Control+F')
       await expect(findInput).toBeVisible()
-      await mainWindow.locator(FIND_CLOSE).click()
+      await expect(findInput).toHaveValue(longQuery)
+      await expect(findInput).toBeFocused()
+      await expect
+        .poll(() => findInput.evaluate((input: HTMLTextAreaElement) => [input.selectionStart, input.selectionEnd]))
+        .toEqual([0, longQuery.length])
+      await mainWindow.keyboard.press('Escape')
       await expect(findInput).toHaveCount(0)
     })
 
@@ -1474,53 +1490,6 @@ describe('Prompt collection find dialog', () => {
     await expect
       .poll(async () => isMonacoEditorFocused(mainWindow, newEditorSelector), { timeout: 5000 })
       .toBe(true)
-  })
-
-  test('reopens with previous query and selection', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    const longQuery = 'nonmatching-0123456789-abcdefghijklmnopqrstuvwxyz-unique-query'
-    const getSelectionInfo = async (page: any) => {
-      return await page.locator(FIND_INPUT).evaluate((el: HTMLTextAreaElement) => {
-        return {
-          start: el.selectionStart,
-          end: el.selectionEnd,
-          value: el.value
-        }
-      })
-    }
-
-    // Open a prompt collection so the find dialog is available.
-    await testHelpers.navigateToPromptCollections('Development')
-    await mainWindow.waitForSelector(promptEditorSelector('dev-1'), { state: 'attached' })
-
-    const findInput = mainWindow.locator(FIND_INPUT)
-    const findPrev = mainWindow.locator('[data-testid="prompt-find-prev"]')
-    const findNext = mainWindow.locator('[data-testid="prompt-find-next"]')
-    const findClose = mainWindow.locator(FIND_CLOSE)
-
-    // Step 1-3: open find, confirm dialog and disabled buttons.
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await expect(findPrev).toHaveAttribute('aria-disabled', 'true')
-    await expect(findNext).toHaveAttribute('aria-disabled', 'true')
-
-    // Step 4-5: type a long query, then close.
-    await findInput.fill(longQuery)
-    await findClose.click()
-    await expect(findInput).toHaveCount(0)
-
-    // Step 6: reopen, confirm focus + preserved text + full selection.
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await expect(findInput).toHaveValue(longQuery)
-    await expect(findInput).toBeFocused()
-
-    await expect
-      .poll(async () => getSelectionInfo(mainWindow), { timeout: 2000 })
-      .toEqual({ start: 0, end: longQuery.length, value: longQuery })
   })
 
   test('seeds Ctrl+F from selected Monaco text, the cursor word, and a title selection', async ({ testSetup }) => {
@@ -2373,7 +2342,7 @@ describe('Prompt collection find dialog', () => {
       .toMatchObject({ selectedText: TYPING_ANCHOR_QUERY, startLineNumber: 4, startColumn: 1 })
   })
 
-  test('focuses the current match after closing the find widget', async ({ testSetup }) => {
+  test('focuses the last navigated match when closing Find with or without results', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
@@ -2452,23 +2421,45 @@ describe('Prompt collection find dialog', () => {
 
     const bodyQuery = 'best practices'
 
-    await openFind()
-    await selectMatch(bodyQuery)
-    await mainWindow.keyboard.press('Escape')
-    await expect(findInput).toHaveCount(0)
+    await test.step('Return to the last body match after a search with no results', async () => {
+      await openFind()
+      await selectMatch(bodyQuery)
+      await expect
+        .poll(async () => getMonacoSelectionInfo(devOneSelector), { timeout: 2000 })
+        .toEqual({ text: bodyQuery, hasDomFocus: false })
 
-    await expect
-      .poll(async () => getMonacoSelectionInfo(devOneSelector), { timeout: 2000 })
-      .toEqual({ text: bodyQuery, hasDomFocus: true })
+      await findInput.fill('nonmatching-query-0001')
+      await expect
+        .poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 })
+        .toBe('No results')
 
-    await openFind()
-    await selectMatch(bodyQuery)
-    await findClose.click()
-    await expect(findInput).toHaveCount(0)
+      await mainWindow.keyboard.press('Escape')
+      await expect(findInput).toHaveCount(0)
 
-    await expect
-      .poll(async () => getMonacoSelectionInfo(devOneSelector), { timeout: 2000 })
-      .toEqual({ text: bodyQuery, hasDomFocus: true })
+      await expect
+        .poll(async () => getMonacoSelectionInfo(devOneSelector), { timeout: 2000 })
+        .toEqual({ text: bodyQuery, hasDomFocus: true })
+    })
+
+    await test.step('Focus the selected body match on Escape and on the close button', async () => {
+      await openFind()
+      await selectMatch(bodyQuery)
+      await mainWindow.keyboard.press('Escape')
+      await expect(findInput).toHaveCount(0)
+
+      await expect
+        .poll(async () => getMonacoSelectionInfo(devOneSelector), { timeout: 2000 })
+        .toEqual({ text: bodyQuery, hasDomFocus: true })
+
+      await openFind()
+      await selectMatch(bodyQuery)
+      await findClose.click()
+      await expect(findInput).toHaveCount(0)
+
+      await expect
+        .poll(async () => getMonacoSelectionInfo(devOneSelector), { timeout: 2000 })
+        .toEqual({ text: bodyQuery, hasDomFocus: true })
+    })
 
     const titleQuery = 'Analysis'
 
@@ -2545,83 +2536,6 @@ describe('Prompt collection find dialog', () => {
     await expect
       .poll(() => getMonacoSelectionState(mainWindow, editorSelector))
       .toEqual(cursorBeforeFind)
-  })
-
-  test('restores focus to the last navigated match when closing with no results', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    const editorSelector = promptEditorSelector('dev-1')
-    await mainWindow.waitForSelector(editorSelector, { state: 'attached' })
-
-    const findInput = mainWindow.locator(FIND_INPUT)
-    const bodyQuery = 'best practices'
-
-    const getMonacoSelectionInfo = async () => {
-      return await mainWindow.evaluate((selector) => {
-        const monacoNode = document.querySelector(`${selector} .monaco-editor`)
-        if (!monacoNode) return null
-
-        const active = document.activeElement
-        const hasDomFocus = !!active && monacoNode.contains(active)
-
-        const registry = (
-          window as unknown as {
-            __cthulhuMonacoEditors?: Array<{
-              container: HTMLElement | null
-              editor: {
-                getSelection: () => any
-                getModel: () => {
-                  getValueInRange: (range: any) => string
-                } | null
-              }
-            }>
-          }
-        ).__cthulhuMonacoEditors
-
-        if (!registry?.length) return null
-
-        const entry = registry.find((item) => {
-          if (!item?.container) return false
-          return item.container === monacoNode || item.container.contains(monacoNode)
-        })
-        if (!entry) return null
-
-        const model = entry.editor.getModel()
-        const selection = entry.editor.getSelection()
-        if (!model || !selection) return null
-
-        return {
-          text: model.getValueInRange(selection),
-          hasDomFocus
-        }
-      }, editorSelector)
-    }
-
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await findInput.fill(bodyQuery)
-    await findInput.press('Enter')
-
-    await expect
-      .poll(async () => getMonacoSelectionInfo(), { timeout: 2000 })
-      .toEqual({ text: bodyQuery, hasDomFocus: false })
-
-    await findInput.fill('nonmatching-query-0001')
-    await expect
-      .poll(() => getFindMatchesLabelText(mainWindow), { timeout: 5000 })
-      .toBe('No results')
-
-    await mainWindow.keyboard.press('Escape')
-    await expect(findInput).toHaveCount(0)
-
-    await expect
-      .poll(async () => getMonacoSelectionInfo(), { timeout: 2000 })
-      .toEqual({ text: bodyQuery, hasDomFocus: true })
   })
 
   CENTER_TRACKING_CASES.forEach((trackingCase) => {

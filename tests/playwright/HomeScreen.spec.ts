@@ -55,46 +55,15 @@ describe('Home Screen', () => {
     await expect(mainWindow.getByTestId('open-library-empty')).toContainText('Create a library to see it here.')
   })
 
-  test('places the library rename pencil after the library title', async ({ testSetup }) => {
+  test('fits the library card at narrow and wide sizes and places the rename pencil after the title', async ({
+    electronApp,
+    testSetup
+  }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'minimal' }
     })
 
     await testHelpers.navigateToHomeScreen()
-    const card = mainWindow.getByTestId('home-primary-card')
-    /** Library name title in the card's summary row. */
-    const title = card.locator('.cthulhuUiRow .cthulhuUiTitle')
-    const pencil = mainWindow.getByTestId('library-title-edit')
-    await expect(title).toHaveText('minimal')
-    await expect(pencil).toBeEnabled()
-    await expect(pencil).toHaveAttribute('aria-label', 'Rename library')
-    // The action row no longer carries a separate Rename button.
-    await expect(card.getByRole('button', { name: 'Rename', exact: true })).toHaveCount(0)
-
-    const [titleBox, pencilBox, lineBox] = await Promise.all([
-      title.boundingBox(),
-      pencil.boundingBox(),
-      card.locator('.cthulhuUiRowLabelLine').boundingBox()
-    ])
-    // The pencil follows the title at the same gap as the collection title's pencil, inside the title line.
-    expect(Math.abs(pencilBox!.x - (titleBox!.x + titleBox!.width) - 11)).toBeLessThanOrEqual(1)
-    expect(pencilBox!.y).toBeGreaterThanOrEqual(lineBox!.y - 1)
-    expect(pencilBox!.y + pencilBox!.height).toBeLessThanOrEqual(lineBox!.y + lineBox!.height + 1)
-    expect(Math.abs(lineBox!.height - titleBox!.height)).toBeLessThanOrEqual(1)
-
-    await pencil.click()
-    await expect(mainWindow.getByTestId('rename-library-name-input')).toHaveValue('minimal')
-  })
-
-  test('keeps the library card and actions within the screen at narrow and wide sizes', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const { mainWindow } = await testSetup.setupAndStart({
-      library: { scenario: 'minimal' }
-    })
-
-    await mainWindow.getByTestId('nav-button-home').click()
     for (const width of [800, 1400]) {
       await electronApp.evaluate(({ BrowserWindow }, windowWidth) => {
         const window = BrowserWindow.getAllWindows()[0]
@@ -123,6 +92,32 @@ describe('Home Screen', () => {
       expect(Math.abs(openBox!.y - closeBox!.y)).toBeLessThanOrEqual(1)
       expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(cardBox!.y + cardBox!.height)
     }
+
+    await test.step('Open Rename from the pencil next to the library title', async () => {
+      const card = mainWindow.getByTestId('home-primary-card')
+      /** Library name title in the card's summary row. */
+      const title = card.locator('.cthulhuUiRow .cthulhuUiTitle')
+      const pencil = mainWindow.getByTestId('library-title-edit')
+      await expect(title).toHaveText('minimal')
+      await expect(pencil).toBeEnabled()
+      await expect(pencil).toHaveAttribute('aria-label', 'Rename library')
+      // The action row no longer carries a separate Rename button.
+      await expect(card.getByRole('button', { name: 'Rename', exact: true })).toHaveCount(0)
+
+      const [titleBox, pencilBox, lineBox] = await Promise.all([
+        title.boundingBox(),
+        pencil.boundingBox(),
+        card.locator('.cthulhuUiRowLabelLine').boundingBox()
+      ])
+      // The pencil follows the title at the same gap as the collection title's pencil, inside the title line.
+      expect(Math.abs(pencilBox!.x - (titleBox!.x + titleBox!.width) - 11)).toBeLessThanOrEqual(1)
+      expect(pencilBox!.y).toBeGreaterThanOrEqual(lineBox!.y - 1)
+      expect(pencilBox!.y + pencilBox!.height).toBeLessThanOrEqual(lineBox!.y + lineBox!.height + 1)
+      expect(Math.abs(lineBox!.height - titleBox!.height)).toBeLessThanOrEqual(1)
+
+      await pencil.click()
+      await expect(mainWindow.getByTestId('rename-library-name-input')).toHaveValue('minimal')
+    })
   })
 
   test('prompts for a New Tab only while the open library has no tabs', async ({ testSetup }) => {
@@ -333,43 +328,6 @@ describe('Home Screen', () => {
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
     })
 
-    test('validates library names and keeps the draft after an outside click', async ({ testSetup }) => {
-      const { mainWindow } = await testSetup.setupAndStart({
-        library: { scenario: 'none' }
-      })
-
-      await mainWindow.click('[data-testid="create-library-button"]')
-
-      const createDialog = mainWindow.locator('[role="dialog"][aria-label="Create Library"]')
-      await expect(createDialog).toBeVisible()
-      await expect(createDialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
-      await expect(createDialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-        'Choose a name for your new library.'
-      )
-      await expect(createDialog.locator('.cthulhuUiPopupSurface')).toHaveCSS('padding-top', '18px')
-      await expect(createDialog.locator('.cthulhuUiDialogHeader')).toHaveCSS(
-        'padding-bottom',
-        '16px'
-      )
-      await expect(createDialog.locator('.cthulhuUiDialogHeader .cthulhuUiTitle')).toHaveCSS(
-        'line-height',
-        '28px'
-      )
-      const nameInput = createDialog.getByTestId('create-library-name-input')
-      const submit = createDialog.getByTestId('create-library-submit-button')
-      await nameInput.fill('Bad/Name')
-      await expect(createDialog.getByTestId('create-library-name-error')).toContainText(
-        'Library name contains illegal characters'
-      )
-      await expect(submit).toBeDisabled()
-
-      await nameInput.fill('Example Library')
-      await expect(submit).toBeEnabled()
-      await mainWindow.mouse.click(10, 10)
-      await expect(createDialog).toBeVisible()
-      await expect(nameInput).toHaveValue('Example Library')
-    })
-
     test('adds examples to all three starter collections when setting up a new library', async ({
       testSetup
     }) => {
@@ -507,17 +465,43 @@ describe('Home Screen', () => {
       await expect(mainWindow.getByTestId('prompt-title')).toHaveValue('Update the Changelog')
     })
 
-    test('creates a blank My Tasks collection when examples are disabled', async ({ testSetup }) => {
+    test('validates the library name and creates a blank My Tasks collection without examples', async ({ testSetup }) => {
       const { mainWindow, testHelpers } = await testSetup.setupAndStart({
         library: { scenario: 'empty', path: '/empty-without-examples', autoSetup: false }
       })
 
       await mainWindow.click('[data-testid="create-library-button"]')
 
-      await expect(
-        mainWindow.locator('[role="dialog"][aria-label="Create Library"]')
-      ).toBeVisible()
-      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Blank Library')
+      const createDialog = mainWindow.locator('[role="dialog"][aria-label="Create Library"]')
+      const submit = createDialog.getByTestId('create-library-submit-button')
+      await test.step('Reject illegal characters and keep the draft after an outside click', async () => {
+        await expect(createDialog).toBeVisible()
+        await expect(createDialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
+        await expect(createDialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
+          'Choose a name for your new library.'
+        )
+        await expect(createDialog.locator('.cthulhuUiPopupSurface')).toHaveCSS('padding-top', '18px')
+        await expect(createDialog.locator('.cthulhuUiDialogHeader')).toHaveCSS(
+          'padding-bottom',
+          '16px'
+        )
+        await expect(createDialog.locator('.cthulhuUiDialogHeader .cthulhuUiTitle')).toHaveCSS(
+          'line-height',
+          '28px'
+        )
+        const nameInput = createDialog.getByTestId('create-library-name-input')
+        await nameInput.fill('Bad/Name')
+        await expect(createDialog.getByTestId('create-library-name-error')).toContainText(
+          'Library name contains illegal characters'
+        )
+        await expect(submit).toBeDisabled()
+
+        await nameInput.fill('Blank Library')
+        await expect(submit).toBeEnabled()
+        await mainWindow.mouse.click(10, 10)
+        await expect(createDialog).toBeVisible()
+        await expect(nameInput).toHaveValue('Blank Library')
+      })
 
       const includeExamplesToggle = mainWindow.locator(
         '[data-testid="create-library-examples-toggle"]'
@@ -526,7 +510,7 @@ describe('Home Screen', () => {
       await includeExamplesToggle.click()
       await expect(includeExamplesToggle).toHaveAttribute('aria-pressed', 'false')
 
-      await mainWindow.click('[data-testid="create-library-submit-button"]')
+      await submit.click()
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['My Tasks', 'My Routines', 'My Workflows'])
       await expect(mainWindow.getByTestId('work-tab').getByRole('tab').nth(0)).toHaveAttribute('aria-selected', 'true')
       await mainWindow.waitForSelector('[data-testid="prompt-collection-screen"]', {

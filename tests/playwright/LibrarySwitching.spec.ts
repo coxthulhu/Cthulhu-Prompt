@@ -1,4 +1,5 @@
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
+import { readRecord } from '../helpers/LibraryDatabaseHelpers'
 import {
   createLibraryWithCollections,
   createLibraryWithWorkflowCollections
@@ -27,7 +28,7 @@ const createSwitchingLibrary = (path: string, label: string): Record<string, str
 describe('Library switching', () => {
   // Exercise both content types because their authoritative and client-state collections differ.
   for (const kind of ['prompt', 'workflow'] as const) {
-    test(`flushes ${kind} edits across repeated close and reopen`, async ({ testSetup }) => {
+    test(`flushes ${kind} edits across repeated close and reopen`, async ({ testSetup, electronApp }) => {
       /** Library reopened without restarting Electron. */
       const path = `/libraries/reopen-${kind}`
       testSetup.setLibraryFixtures(createSwitchingLibrary(path, 'A'))
@@ -41,6 +42,7 @@ describe('Library switching', () => {
       await testHelpers.setupLibraryViaUI()
 
       for (const cycle of [1, 2]) {
+        const expectedText = `A ${kind} body saved-1${cycle === 2 ? ' saved-2' : ''}`
         await testHelpers.navigateToPromptCollections(collection)
         await focusMonacoEditor(mainWindow, editor)
         await mainWindow.keyboard.press('Control+End')
@@ -52,6 +54,7 @@ describe('Library switching', () => {
         try {
           await mainWindow.keyboard.insertText(` saved-${cycle}`)
           savedCursor = await getMonacoCursorPosition(mainWindow, editor)
+          await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe(expectedText)
           await testHelpers.navigateToHomeScreen()
           await mainWindow.locator('[data-testid="close-library-button"]').click()
           await expect(mainWindow.locator('[data-testid="open-library-button"]')).toBeDisabled()
@@ -62,11 +65,13 @@ describe('Library switching', () => {
         await expect(mainWindow.locator('[data-testid="library-ready-path"]')).toHaveCount(0)
         testSetup.selectLibraryFixture(path)
         await testHelpers.setupLibraryViaUI()
+        const savedText = kind === 'prompt'
+          ? (await readRecord(electronApp, 'prompt', 'shared-prompt'))?.promptText
+          : (await readRecord(electronApp, 'promptWorkflow', 'shared-workflow'))?.workflowText
+        expect(savedText).toBe(expectedText)
         await testHelpers.navigateToPromptCollections(collection)
         await waitForMonacoEditor(mainWindow, editor)
-        await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe(
-          `A ${kind} body saved-1${cycle === 2 ? ' saved-2' : ''}`
-        )
+        await expect.poll(() => getMonacoEditorText(mainWindow, editor)).toBe(expectedText)
         await expect.poll(() => getMonacoCursorPosition(mainWindow, editor)).toEqual(savedCursor)
         await expect(mainWindow.locator('[role="dialog"]')).toHaveCount(0)
       }

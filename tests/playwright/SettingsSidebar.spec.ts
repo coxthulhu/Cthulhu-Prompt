@@ -39,7 +39,10 @@ const waitForScrollHandling = async (mainWindow: Page): Promise<void> => {
 }
 
 describe('Settings Sidebar', () => {
-  test('lists every settings section and row with all sections expanded', async ({ testSetup }) => {
+  test('lists all settings, toggles every section and returns to the top from the button bar', async ({
+    electronApp,
+    testSetup
+  }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'minimal' }
     })
@@ -64,32 +67,24 @@ describe('Settings Sidebar', () => {
     expect(Math.abs(separatorBox.y - sidebarBox.y - 36)).toBeLessThanOrEqual(1)
 
     const tree = mainWindow.getByTestId('settings-tree')
-    await expect(tree.locator('[aria-expanded]')).toHaveText(['Editor & Layout', 'About'])
-    await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
-    await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveText([
-      'Font Size',
-      'New Prompt Focus',
-      'Minimum Line Count',
-      'Maximum Line Count',
-      'Attached Note Reserved Lines',
-      'Show Line Numbers',
-      'Report an Issue',
-      'Automatic Updates',
-      'Update Channel',
-      'Current Version'
-    ])
-    await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
-    await expect(tree.locator('[data-row-state="active"]')).toHaveCount(0)
-  })
-
-  test('collapses and expands every section and returns to the top from the button bar', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'minimal' }
+    await test.step('List all sections and rows expanded with no selection', async () => {
+      await expect(tree.locator('[aria-expanded]')).toHaveText(['Editor & Layout', 'About'])
+      await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
+      await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveText([
+        'Font Size',
+        'New Prompt Focus',
+        'Minimum Line Count',
+        'Maximum Line Count',
+        'Attached Note Reserved Lines',
+        'Show Line Numbers',
+        'Report an Issue',
+        'Automatic Updates',
+        'Update Channel',
+        'Current Version'
+      ])
+      await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
+      await expect(tree.locator('[data-row-state="active"]')).toHaveCount(0)
     })
-    await testHelpers.navigateToSettingsScreen()
 
     // The bar holds Go to Top and then the section expansion toggle, the collection sidebar's first two buttons.
     const goToTopButton = mainWindow.getByTestId('settings-sidebar-go-to-top-button')
@@ -102,7 +97,6 @@ describe('Settings Sidebar', () => {
     ).toEqual(['settings-sidebar-go-to-top-button', 'settings-sidebar-toggle-all-sections-button'])
     await expect(goToTopButton.locator('svg')).toContainClass('lucide-arrow-up-to-line')
     // A full-width separator closes the bar, as the first accordion header's top border does in the collection sidebar.
-    const sidebarBox = (await mainWindow.getByTestId('app-sidebar').boundingBox())!
     const buttonBarBox = (await mainWindow.getByTestId('sidebar-button-bar').boundingBox())!
     const barSeparatorBox = (await mainWindow.getByTestId('settings-sidebar-button-bar-separator').boundingBox())!
     expect(barSeparatorBox.x).toBe(sidebarBox.x)
@@ -111,7 +105,6 @@ describe('Settings Sidebar', () => {
     expect(Math.abs(barSeparatorBox.y - (buttonBarBox.y + buttonBarBox.height))).toBeLessThanOrEqual(1)
 
     // With any section expanded the toggle collapses them all, then expands them all.
-    const tree = mainWindow.getByTestId('settings-tree')
     const aboutToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
     await aboutToggle.click()
     await expect(toggleAllButton).toHaveAttribute('aria-label', 'Collapse All Sections')
@@ -142,7 +135,7 @@ describe('Settings Sidebar', () => {
     await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
   })
 
-  test('centers a clicked setting and keeps it highlighted until the user scrolls', async ({
+  test('centers individual settings and opens sections at the section top offset', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -150,44 +143,41 @@ describe('Settings Sidebar', () => {
     })
     await testHelpers.navigateToSettingsScreen()
 
-    const row = mainWindow.getByTestId('settings-tree-row-automatic-updates')
-    await row.click()
-    await expect(row).toHaveAttribute('aria-current', 'true')
-    await expect
-      .poll(async () =>
-        Math.abs((await getSettingsTargetPosition(mainWindow, 'about-automatic-updates-row')).centerOffsetPx)
-      )
-      .toBeLessThanOrEqual(2)
+    await test.step('Center the setting and keep it highlighted until the user scrolls', async () => {
+      const row = mainWindow.getByTestId('settings-tree-row-automatic-updates')
+      await row.click()
+      await expect(row).toHaveAttribute('aria-current', 'true')
+      await expect
+        .poll(async () =>
+          Math.abs((await getSettingsTargetPosition(mainWindow, 'about-automatic-updates-row')).centerOffsetPx)
+        )
+        .toBeLessThanOrEqual(2)
 
-    // Programmatic scrolling must not clear the highlight; a user scroll must.
-    await waitForScrollHandling(mainWindow)
-    await expect(row).toHaveAttribute('aria-current', 'true')
-    await mainWindow.locator(SETTINGS_SCREEN_SELECTOR).hover()
-    await mainWindow.mouse.wheel(0, 100)
-    await expect(row).not.toHaveAttribute('aria-current', 'true')
-  })
-
-  test('opens a section from its context menu at the section top offset', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'minimal' }
+      // Programmatic scrolling must not clear the highlight; a user scroll must.
+      await waitForScrollHandling(mainWindow)
+      await expect(row).toHaveAttribute('aria-current', 'true')
+      await mainWindow.locator(SETTINGS_SCREEN_SELECTOR).hover()
+      await mainWindow.mouse.wheel(0, 100)
+      await expect(row).not.toHaveAttribute('aria-current', 'true')
     })
-    await testHelpers.navigateToSettingsScreen()
 
-    const sectionToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
-    await sectionToggle.click({ button: 'right' })
-    await expect(mainWindow.getByTestId('prompt-tree-settings-category-settings-menu-item-About')).toHaveCount(0)
-    const openItem = mainWindow.getByTestId('prompt-tree-settings-category-open-menu-item-About')
-    await expect(openItem).toHaveText('Open Section')
-    await openItem.click()
+    await test.step('Open About from its context menu at the section offset', async () => {
+      const sectionToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
+      await sectionToggle.click({ button: 'right' })
+      await expect(mainWindow.getByTestId('prompt-tree-settings-category-settings-menu-item-About')).toHaveCount(0)
+      const openItem = mainWindow.getByTestId('prompt-tree-settings-category-open-menu-item-About')
+      await expect(openItem).toHaveText('Open Section')
+      await openItem.click()
 
-    await expect
-      .poll(async () =>
-        Math.abs((await getSettingsTargetPosition(mainWindow, 'settings-section-about')).topOffsetPx - 80)
-      )
-      .toBeLessThanOrEqual(2)
-    await waitForScrollHandling(mainWindow)
-    await expect(sectionToggle.locator('xpath=..')).toHaveAttribute('data-row-state', 'active')
-    await expect(sectionToggle).toHaveAttribute('aria-expanded', 'true')
+      await expect
+        .poll(async () =>
+          Math.abs((await getSettingsTargetPosition(mainWindow, 'settings-section-about')).topOffsetPx - 80)
+        )
+        .toBeLessThanOrEqual(2)
+      await waitForScrollHandling(mainWindow)
+      await expect(sectionToggle.locator('xpath=..')).toHaveAttribute('data-row-state', 'active')
+      await expect(sectionToggle).toHaveAttribute('aria-expanded', 'true')
+    })
   })
 
   test('persists collapsed sections and scroll position across screen switches and restarts', async ({

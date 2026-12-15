@@ -152,30 +152,25 @@ describe('Dropdown tracking', () => {
     }
   })
 
-  test('category context menu closes when its own row is left-clicked', async ({ testSetup }) => {
-    /** Categories start expanded, so the left click below collapses this one. */
+  test('category context menu tracks the row and closes when the row is left-clicked', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories' } })
     await testHelpers.navigateToPromptCollections('Main')
     /** The toggle button covers the whole category row that anchors the context menu. */
     const toggle = mainWindow.locator(promptTreeCategorySelector('Category'))
-    /** Context menu is the sole open menu in this isolated window. */
+    const trigger = toggle.locator('xpath=ancestor::div[contains(@class,"sidebarPromptTreeRow")][1]')
     const menu = mainWindow.getByRole('menu')
-    await toggle.click({ button: 'right', position: { x: 60, y: 10 } })
-    await expect(menu).toBeVisible()
-    // Left-click the same row away from the menu, which opens right of the cursor.
-    await toggle.click({ position: { x: 30, y: 10 } })
-    await expect(menu).toHaveCount(0)
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  })
 
-  test('category context menu retains its cursor gap while the category row moves', async ({ testSetup }) => {
-    /** Category rows open the shared dropdown through an explicit right-click. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories' } })
-    await testHelpers.navigateToPromptCollections('Main')
-    /** The entire category row owns the context-menu anchor. */
-    const trigger = mainWindow.locator(promptTreeCategorySelector('Category')).locator('xpath=ancestor::div[contains(@class,"sidebarPromptTreeRow")][1]')
-    /** Context menu is the sole open menu in this isolated window. */
-    const menu = mainWindow.getByRole('menu')
+    await test.step('Dismiss the menu and collapse the category with the same click', async () => {
+      await toggle.click({ button: 'right', position: { x: 60, y: 10 } })
+      await expect(menu).toBeVisible()
+      // Left-click the same row away from the menu, which opens right of the cursor.
+      await toggle.click({ position: { x: 30, y: 10 } })
+      await expect(menu).toHaveCount(0)
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     /** An ordinary point within the category row avoids its action buttons. */
     const before = await box(trigger)
     await mainWindow.mouse.click(before.x + 50, before.y + 12, { button: 'right' })

@@ -293,7 +293,7 @@ describe('Standalone notes', () => {
   })
 
   // The single-prompt screen must switch to the separated note and keep the queued focus request across the swap.
-  test('opens a note separated in the single-prompt screen with focus', async ({ testSetup, electronApp }) => {
+  test('focuses a separated note and hides Separate Note after its owner is completed', async ({ testSetup, electronApp }) => {
     const { mainWindow } = await startNotes(testSetup, 'prompt')
     await mainWindow.locator(OWNER).getByTestId('prompt-open-button').click()
     await waitForMonacoEditor(mainWindow, `${SCREEN} ${OWNER}`)
@@ -314,6 +314,15 @@ describe('Standalone notes', () => {
     await mainWindow.getByTestId('single-prompt-return-button').click()
     await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(['owner', noteId, 'neighbor'])
     await expect.poll(() => readEntries(electronApp, 'prompt')).toEqual(['prompt:owner', `note:${noteId}`, 'prompt:neighbor'])
+
+    await test.step('Prevent separation of a new attachment once the owner is completed', async () => {
+      await addAttachedNote(mainWindow, OWNER, 'Owner note')
+      await mainWindow.locator(OWNER).getByTestId('prompt-complete-button').click()
+      await mainWindow.getByTestId('toggle-completed-prompts-button').click()
+      await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(['owner'])
+      await expect(mainWindow.locator(OWNER).getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'true')
+      await expect(mainWindow.locator(OWNER).getByTestId('attached-note-separate-button')).toHaveCount(0)
+    })
   })
 
   for (const screen of ['collection', 'single-prompt'] as const) {
@@ -356,17 +365,6 @@ describe('Standalone notes', () => {
       await expect.poll(async () => Math.abs((await readViewState(mainWindow, noteSelector)).scrollTop - before.scrollTop)).toBeLessThanOrEqual(1)
     })
   }
-
-  // Finalized owners keep read-only attachment behavior, so separation must not be offered.
-  test('hides Separate Note on completed owners', async ({ testSetup }) => {
-    const { mainWindow } = await startNotes(testSetup, 'prompt')
-    await addAttachedNote(mainWindow, OWNER, 'Owner note')
-    await mainWindow.locator(OWNER).getByTestId('prompt-complete-button').click()
-    await mainWindow.getByTestId('toggle-completed-prompts-button').click()
-    await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(['owner'])
-    await expect(mainWindow.locator(OWNER).getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'true')
-    await expect(mainWindow.locator(OWNER).getByTestId('attached-note-separate-button')).toHaveCount(0)
-  })
 
   // Title, body, and keyboard moves use the paced note update and note location mutations.
   test('saves title and body edits and moves the note with keyboard shortcuts', async ({ testSetup, electronApp }) => {

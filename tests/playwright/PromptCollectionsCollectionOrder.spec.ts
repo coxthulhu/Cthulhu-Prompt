@@ -16,7 +16,6 @@ import {
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 const COLLECTION_ORDER_LIBRARY_PATH = '/libraries/collection-order'
-const CREATE_COLLECTION_LIBRARY_PATH = '/libraries/collection-order-create'
 const COMBINED_REPAIR_LIBRARY_PATH = '/libraries/collection-order-combined-repair'
 const PROMPT_COLLECTION_SELECTOR_MENU = '[data-testid="new-tab-screen"]'
 const PROMPT_COLLECTION_DROPDOWN_ITEM_PREFIX = 'new-tab-collection-'
@@ -256,46 +255,4 @@ describe('Prompt Collection Order', () => {
       .poll(async () => await readLibraryPromptCollectionIds(electronApp, COMBINED_REPAIR_LIBRARY_PATH))
       .toEqual(['workflow-beta', 'prompt-alpha', 'workflow-alpha', routineId, 'prompt-zulu'])
   })
-
-  test('adds new collections to the top of the persisted collection order', async ({
-    electronApp,
-    testSetup
-  }) => {
-    testSetup.setLibraryFixtures(
-      createLibraryWithCollections(CREATE_COLLECTION_LIBRARY_PATH, [
-        { folderName: 'Alpha', displayName: 'Alpha', promptCollectionId: 'collection-alpha' },
-        { folderName: 'Beta', displayName: 'Beta', promptCollectionId: 'collection-beta' }
-      ])
-    )
-    testSetup.selectLibraryFixture(CREATE_COLLECTION_LIBRARY_PATH)
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    const librarySetupResult = await testHelpers.setupLibraryViaUI()
-    expect(librarySetupResult!.libraryReady).toBe(true)
-    /** The fixture places the project's routine collection last. */
-    const routineId = (await findCollection(electronApp, 'MyRoutines', 'routine'))!.id
-
-    await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow)
-    await mainWindow.locator('[data-testid="create-prompt-collection-name-input"]').fill('New Collection')
-    await mainWindow.locator('[data-testid="create-prompt-collection-button"]').click()
-
-    await expect
-      .poll(async () => await readPromptCollectionDropdownItemTestIds(mainWindow))
-      .toEqual([
-        expect.stringMatching(/^new-tab-collection-(?!collection-alpha|collection-beta)/),
-        'new-tab-collection-collection-alpha',
-        'new-tab-collection-collection-beta',
-        `new-tab-collection-${routineId}`
-      ])
-    await expect
-      .poll(
-        async () => await readLibraryPromptCollectionIds(electronApp, CREATE_COLLECTION_LIBRARY_PATH)
-      )
-      .toEqual([expect.not.stringMatching(/^collection-(alpha|beta)$/), 'collection-alpha', 'collection-beta', routineId])
-  })
-
-
 })
