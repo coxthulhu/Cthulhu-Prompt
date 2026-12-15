@@ -214,7 +214,7 @@ const readProjectOrder = async (electronApp: ElectronApplication): Promise<strin
   (await readLibraryState<{ ids: string[] }>(electronApp, libraryId, 'project-order', null))?.ids
 
 describe('New Tab Screen', () => {
-  test('lists projects in library order with their collections in Show All order', async ({ electronApp, testSetup }) => {
+  test('lists projects and collections in order and filters them by name', async ({ electronApp, testSetup }) => {
     const mainWindow = await openNewTab(electronApp, testSetup)
 
     // The library name heads the screen, above the search bar, New Project button, and reorder hint.
@@ -236,40 +236,37 @@ describe('New Tab Screen', () => {
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveAttribute('aria-selected', 'true')
 
+    await test.step('Filter by project and collection names, then clear the search', async () => {
+      const search = mainWindow.getByTestId('new-tab-search-input')
+      const noResults = mainWindow.getByTestId('new-tab-no-results')
 
-  })
+      // A matching project name keeps every collection in that project and hides the other project.
+      await search.fill('hArBoR')
+      await expectSectionNames(mainWindow, ['Harbor API'])
+      await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.endpointTests, tileText.releaseNotes, tileText.routines])
 
-  test('filters projects and collections by case-insensitive name matches', async ({ electronApp, testSetup }) => {
-    const mainWindow = await openNewTab(electronApp, testSetup)
-    const search = mainWindow.getByTestId('new-tab-search-input')
-    const noResults = mainWindow.getByTestId('new-tab-no-results')
+      // Otherwise only matching collections show, in their projects' order, and projects without matches hide.
+      await search.fill('RE')
+      await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
+      await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.releaseNotes])
+      await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.codeReview, tileText.featureWork])
+      // Surrounding spaces are ignored.
+      await search.fill(' triage ')
+      await expectSectionNames(mainWindow, ['Default Project'])
+      await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.bugTriage])
+      await expect(noResults).toHaveCount(0)
 
-    // A matching project name keeps every collection in that project and hides the other project.
-    await search.fill('hArBoR')
-    await expectSectionNames(mainWindow, ['Harbor API'])
-    await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.endpointTests, tileText.releaseNotes, tileText.routines])
+      // Nothing matching shows the empty-search message instead of any project.
+      await search.fill('zzz')
+      await expectSectionNames(mainWindow, [])
+      await expect(noResults).toHaveText('No projects or collections match your search.')
 
-    // Otherwise only matching collections show, in their projects' order, and projects without matches hide.
-    await search.fill('RE')
-    await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
-    await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.releaseNotes])
-    await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.codeReview, tileText.featureWork])
-    // Surrounding spaces are ignored.
-    await search.fill(' triage ')
-    await expectSectionNames(mainWindow, ['Default Project'])
-    await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.bugTriage])
-    await expect(noResults).toHaveCount(0)
-
-    // Nothing matching shows the empty-search message instead of any project.
-    await search.fill('zzz')
-    await expectSectionNames(mainWindow, [])
-    await expect(noResults).toHaveText('No projects or collections match your search.')
-
-    // Clearing the search shows everything again.
-    await search.fill('')
-    await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
-    await expect(getTiles(mainWindow, defaultProjectId)).toHaveCount(4)
-    await expect(noResults).toHaveCount(0)
+      // Clearing the search shows everything again.
+      await search.fill('')
+      await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
+      await expect(getTiles(mainWindow, defaultProjectId)).toHaveCount(4)
+      await expect(noResults).toHaveCount(0)
+    })
   })
 
   test('counts the collections and projects a search hides after the visible ones', async ({ electronApp, testSetup }) => {

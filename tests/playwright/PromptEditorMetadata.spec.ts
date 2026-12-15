@@ -20,7 +20,7 @@ const developmentPromptModifiedTimeSelector = `${DEVELOPMENT_PROMPT_EDITOR} ${PR
 const OLD_PROMPT_MODIFIED_AT = '2023-01-01T00:00:00.000Z'
 
 describe('Prompt editor metadata', () => {
-  test('keeps the Workflow item at its intrinsic width when the window narrows', async ({
+  test('updates token metadata and keeps the Workflow item at its intrinsic width on resize', async ({
     electronApp,
     testSetup
   }) => {
@@ -29,52 +29,48 @@ describe('Prompt editor metadata', () => {
     })
 
     await testHelpers.navigateToPromptCollections('Empty')
-
-    const workflowItem = mainWindow.locator(
-      `${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-workflow`
-    )
-    await expect(workflowItem).toHaveText('Not selected')
-    const initialWindowWidth = await mainWindow.evaluate(() => window.innerWidth)
-    const initialWidth = await workflowItem.evaluate(
-      (element) => element.getBoundingClientRect().width
-    )
-
-    await electronApp.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows()[0]
-      if (!window) throw new Error('Missing main window')
-      window.setSize(800, window.getBounds().height)
-    })
-
-    await expect
-      .poll(async () => await mainWindow.evaluate(() => window.innerWidth))
-      .toBeLessThan(initialWindowWidth)
-
-    const narrowedWidth = await workflowItem.evaluate(
-      (element) => element.getBoundingClientRect().width
-    )
-    expect(Math.abs(narrowedWidth - initialWidth)).toBeLessThanOrEqual(1)
-  })
-
-  test('shows the modified time and tooltip and updates the token count after typing', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Empty')
     await waitForMonacoEditor(mainWindow, EMPTY_PROMPT_EDITOR)
 
-    const modifiedTime = mainWindow.locator(promptModifiedTimeSelector)
-    await expect(modifiedTime).toHaveText('Updated today')
-    await expect(modifiedTime).toHaveAttribute('title', /.+/)
-    await expect(
-      mainWindow.locator(`${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-row`)
-    ).toHaveText(/Not selected.*Updated today.*0 tokens/)
-    await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('0 tokens')
+    await test.step('Check the timestamp and token count before and after typing', async () => {
+      const modifiedTime = mainWindow.locator(promptModifiedTimeSelector)
+      await expect(modifiedTime).toHaveText('Updated today')
+      await expect(modifiedTime).toHaveAttribute('title', /.+/)
+      await expect(
+        mainWindow.locator(`${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-row`)
+      ).toHaveText(/Not selected.*Updated today.*0 tokens/)
+      await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('0 tokens')
 
-    await focusMonacoEditor(mainWindow, EMPTY_PROMPT_EDITOR)
-    await mainWindow.keyboard.type('A', { delay: 20 })
+      await focusMonacoEditor(mainWindow, EMPTY_PROMPT_EDITOR)
+      await mainWindow.keyboard.type('A', { delay: 20 })
 
-    await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('1 token')
+      await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('1 token')
+    })
+
+    await test.step('Narrow the window and check the Workflow item width', async () => {
+      const workflowItem = mainWindow.locator(
+        `${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-workflow`
+      )
+      await expect(workflowItem).toHaveText('Not selected')
+      const initialWindowWidth = await mainWindow.evaluate(() => window.innerWidth)
+      const initialWidth = await workflowItem.evaluate(
+        (element) => element.getBoundingClientRect().width
+      )
+
+      await electronApp.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        if (!window) throw new Error('Missing main window')
+        window.setSize(800, window.getBounds().height)
+      })
+
+      await expect
+        .poll(async () => await mainWindow.evaluate(() => window.innerWidth))
+        .toBeLessThan(initialWindowWidth)
+
+      const narrowedWidth = await workflowItem.evaluate(
+        (element) => element.getBoundingClientRect().width
+      )
+      expect(Math.abs(narrowedWidth - initialWidth)).toBeLessThanOrEqual(1)
+    })
   })
 
   test('refreshes the modified time immediately after title and body edits', async ({

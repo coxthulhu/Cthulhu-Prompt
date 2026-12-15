@@ -78,8 +78,8 @@ const readEntries = async (app: ElectronApplication, kind: 'prompt' | 'workflow'
 
 describe('Standalone notes', () => {
   for (const kind of ['prompt', 'workflow'] as const) {
-    // Covers the Separate Note visibility rule, the note card variant, focus, the tree row, counts, and persistence.
-    test(`${kind} separates an attached note into a focused note card after its owner`, async ({ testSetup, electronApp }) => {
+    const action = kind === 'prompt' ? 'completes and deletes' : 'archives and restores'
+    test(`${kind} separates an attached note into a focused card, then ${action} it`, async ({ testSetup, electronApp }) => {
       const { mainWindow } = await startNotes(testSetup, kind)
       /** Owner controls used to collapse and separate the attachment. */
       const owner = mainWindow.locator(OWNER)
@@ -130,6 +130,45 @@ describe('Standalone notes', () => {
       })
       await expect.poll(() => readEntries(electronApp, kind)).toEqual([`${kind}:owner`, `note:${noteId}`, `${kind}:neighbor`])
       await expect.poll(async () => (await readRecord(electronApp, kind === 'prompt' ? 'prompt' : 'promptWorkflow', 'owner'))?.attachedNoteId).toBeUndefined()
+
+      if (kind === 'prompt') {
+        await test.step('Complete and delete the separated note', async () => {
+          await card.getByTestId('prompt-complete-button').click()
+          await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(['owner', 'neighbor'])
+          await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Completed' })
+          await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 2')
+
+          await mainWindow.getByTestId('toggle-completed-prompts-button').click()
+          await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toContainText('Completed 1')
+          await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual([noteId])
+          /** Completed note card shows only its finalized time after the Note label. */
+          await expect(card.getByTestId('prompt-finalized-time')).toContainText('Completed')
+          await expect(card.getByTestId('prompt-modified-time')).toHaveCount(0)
+          await expect(mainWindow.locator(promptTreePromptSelector(noteId, 'completed')).locator('.prompt-tree-prompt-label')).toHaveCSS('font-style', 'italic')
+
+          await card.getByTestId('prompt-delete-more-options-button').click()
+          await mainWindow.getByTestId('prompt-delete-menu-item').click()
+          /** Nonblank notes confirm deletion with the note label. */
+          const dialog = mainWindow.locator('[role="dialog"][aria-label="Delete Note"]')
+          await expect(dialog).toBeVisible()
+          await dialog.getByTestId('prompt-confirm-delete-button').click()
+          await expect(card).toHaveCount(0)
+          await expect.poll(async () => (await readRecord(electronApp, 'note', noteId)) ?? null).toBeNull()
+        })
+      } else {
+        await test.step('Archive and restore the separated note', async () => {
+          await card.getByTestId('prompt-archive-button').click()
+          await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Archived' })
+          await mainWindow.getByTestId('toggle-archived-prompts-button').click()
+          await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 2')
+          await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toContainText('Archived 1')
+          await expect(card.getByTestId('prompt-finalized-time')).toContainText('Archived')
+          await card.getByTestId('workflow-restore-button').click()
+          await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Active' })
+          // Restoring returns the note to the top of its category.
+          await expect.poll(() => readEntries(electronApp, 'workflow')).toEqual([`note:${noteId}`, 'workflow:owner', 'workflow:neighbor'])
+        })
+      }
     })
   }
 
@@ -327,52 +366,6 @@ describe('Standalone notes', () => {
     await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(['owner'])
     await expect(mainWindow.locator(OWNER).getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'true')
     await expect(mainWindow.locator(OWNER).getByTestId('attached-note-separate-button')).toHaveCount(0)
-  })
-
-  // Status changes and deletion run through the shared editor actions dispatched to note mutations.
-  test('completes and deletes a standalone note', async ({ testSetup, electronApp }) => {
-    const { mainWindow } = await startNotes(testSetup, 'prompt')
-    const noteId = await separateNote(mainWindow)
-    await mainWindow.locator(promptEditorSelector(noteId)).getByTestId('prompt-complete-button').click()
-    await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual(['owner', 'neighbor'])
-    await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Completed' })
-    await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 2')
-
-    await mainWindow.getByTestId('toggle-completed-prompts-button').click()
-    await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toContainText('Completed 1')
-    await expect.poll(() => getPromptEditorIds(mainWindow)).toEqual([noteId])
-    /** Completed note card shows only its finalized time after the Note label. */
-    const card = mainWindow.locator(promptEditorSelector(noteId))
-    await expect(card.getByTestId('prompt-finalized-time')).toContainText('Completed')
-    await expect(card.getByTestId('prompt-modified-time')).toHaveCount(0)
-    await expect(mainWindow.locator(promptTreePromptSelector(noteId, 'completed')).locator('.prompt-tree-prompt-label')).toHaveCSS('font-style', 'italic')
-
-    await card.getByTestId('prompt-delete-more-options-button').click()
-    await mainWindow.getByTestId('prompt-delete-menu-item').click()
-    /** Nonblank notes confirm deletion with the note label. */
-    const dialog = mainWindow.locator('[role="dialog"][aria-label="Delete Note"]')
-    await expect(dialog).toBeVisible()
-    await dialog.getByTestId('prompt-confirm-delete-button').click()
-    await expect(card).toHaveCount(0)
-    await expect.poll(async () => (await readRecord(electronApp, 'note', noteId)) ?? null).toBeNull()
-  })
-
-  // Workflow collections archive and restore notes like workflows.
-  test('archives and restores a standalone note in a workflow collection', async ({ testSetup, electronApp }) => {
-    const { mainWindow } = await startNotes(testSetup, 'workflow')
-    const noteId = await separateNote(mainWindow)
-    /** Note card that stays addressable across both status changes. */
-    const card = mainWindow.locator(promptEditorSelector(noteId))
-    await card.getByTestId('prompt-archive-button').click()
-    await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Archived' })
-    await mainWindow.getByTestId('toggle-archived-prompts-button').click()
-    await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 2')
-    await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toContainText('Archived 1')
-    await expect(card.getByTestId('prompt-finalized-time')).toContainText('Archived')
-    await card.getByTestId('workflow-restore-button').click()
-    await expect.poll(() => readRecord(electronApp, 'note', noteId)).toMatchObject({ status: 'Active' })
-    // Restoring returns the note to the top of its category.
-    await expect.poll(() => readEntries(electronApp, 'workflow')).toEqual([`note:${noteId}`, 'workflow:owner', 'workflow:neighbor'])
   })
 
   // Title, body, and keyboard moves use the paced note update and note location mutations.

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { estimatePromptEditorHeight } from '@renderer/features/prompt-editor/promptEditorSizing'
 import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
-import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
+import { createPlaywrightTestSuite, type StartedTest, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import {
   MONACO_PLACEHOLDER_SELECTOR,
   PROMPT_COLLECTION_HOST_SELECTOR,
@@ -21,15 +21,6 @@ type PromptData = (typeof heightTestPrompts)[keyof typeof heightTestPrompts]
 type PromptCollectionsMeasurement = {
   placeholderHeight: number
   hydratedHeight: number
-}
-
-type PromptCollectionsTestContext = {
-  mainWindow: Page
-  testHelpers: {
-    navigateToPromptCollections: (collectionDisplayName: string) => Promise<void>
-    scrollVirtualWindowTo: (selector: string, scrollTopPx: number) => Promise<void>
-  }
-  librarySetupResult: { libraryReady: boolean }
 }
 
 type ExpectPromptCollectionsOptions = {
@@ -77,7 +68,7 @@ async function expectCardContentFillsRow(mainWindow: Page, rowSelector: string):
 
 async function scrollPromptCollectionsListToIndex(
   mainWindow: Page,
-  testHelpers: PromptCollectionsTestContext['testHelpers'],
+  testHelpers: StartedTest['testHelpers'],
   index: number,
   rowHeight: number
 ): Promise<void> {
@@ -99,7 +90,7 @@ async function resumeMonacoHydration(mainWindow: Page): Promise<void> {
 }
 
 async function measurePromptCollections(
-  context: PromptCollectionsTestContext,
+  context: StartedTest,
   prompt: PromptData
 ): Promise<PromptCollectionsMeasurement> {
   const { mainWindow, testHelpers } = context
@@ -111,21 +102,11 @@ async function measurePromptCollections(
     minLines: DEFAULT_SYSTEM_SETTINGS.promptEditorMinLines,
     maxLines: DEFAULT_SYSTEM_SETTINGS.promptEditorMaxLines
   })
-  const setupPrompt =
-    collectionDisplayName === heightTestPrompts.singleLine.title
-      ? heightTestPrompts.tenLine
-      : heightTestPrompts.singleLine
 
   try {
-    await testHelpers.navigateToPromptCollections(setupPrompt.title)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-
     await pauseMonacoHydration(mainWindow)
-
-    if (setupPrompt.title !== collectionDisplayName) {
-      await testHelpers.navigateToPromptCollections(collectionDisplayName)
-      await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    }
+    await testHelpers.navigateToPromptCollections(collectionDisplayName)
+    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
 
     await scrollPromptCollectionsListToIndex(mainWindow, testHelpers, 0, estimatedRowHeight)
 
@@ -179,12 +160,18 @@ async function measurePromptCollections(
   }
 }
 
-async function startPromptCollectionsScenario(testSetup: any): Promise<PromptCollectionsTestContext> {
+async function startPromptCollectionsScenario(
+  testSetup: TestSetup,
+  setupPrompt: PromptData
+): Promise<StartedTest> {
   const context = await testSetup.setupAndStart({
     library: { scenario: 'height' }
   })
 
-  expect(context.librarySetupResult!.libraryReady).toBe(true)
+  expect(context.librarySetupResult?.libraryReady).toBe(true)
+  // Mount the virtual window controls before pausing hydration for each unopened collection.
+  await context.testHelpers.navigateToPromptCollections(setupPrompt.title)
+  await context.mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
   return context
 }
 
@@ -192,62 +179,27 @@ describe('Prompt collections prompt height estimation', () => {
   test('placeholder height matches hydrated height for single line prompt', async ({
     testSetup
   }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
+    const context = await startPromptCollectionsScenario(testSetup, heightTestPrompts.tenLine)
 
     const measurements = await measurePromptCollections(context, heightTestPrompts.singleLine)
 
     expectPromptCollectionsHeights(measurements)
   })
 
-  test('uses estimated height for ten line prompt', async ({ testSetup }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
-    const measurements = await measurePromptCollections(context, heightTestPrompts.tenLine)
-
-    expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
-  })
-
-  test('uses estimated height for twenty line prompt', async ({ testSetup }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
-    const measurements = await measurePromptCollections(context, heightTestPrompts.twentyLine)
-
-    expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
-  })
-
-  test('uses estimated height for hundred line prompt', async ({ testSetup }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
-    const measurements = await measurePromptCollections(context, heightTestPrompts.hundredLine)
-
-    expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
-  })
-
-  test('clamps height at the maximum for forty line prompt', async ({ testSetup }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
-    const measurements = await measurePromptCollections(context, heightTestPrompts.fortyLine)
-
-    expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
-  })
-
-  test('long wrapped single line prompt stays within estimated height while overflowing content', async ({
-    testSetup
-  }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
-    const measurements = await measurePromptCollections(
-      context,
-      heightTestPrompts.longWrappedSingleLine
-    )
-
-    expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
-  })
-
-  test('extreme wrapped single line prompt is clamped to estimated height', async ({
-    testSetup
-  }) => {
-    const context = await startPromptCollectionsScenario(testSetup)
-    const measurements = await measurePromptCollections(
-      context,
+  test('measures placeholder and hydrated heights for multiline and wrapped prompts', async ({ testSetup }) => {
+    const context = await startPromptCollectionsScenario(testSetup, heightTestPrompts.singleLine)
+    for (const prompt of [
+      heightTestPrompts.tenLine,
+      heightTestPrompts.twentyLine,
+      heightTestPrompts.fortyLine,
+      heightTestPrompts.hundredLine,
+      heightTestPrompts.longWrappedSingleLine,
       heightTestPrompts.longWrappedSingleLineOverflow
-    )
-
-    expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
+    ]) {
+      await test.step(prompt.title, async () => {
+        const measurements = await measurePromptCollections(context, prompt)
+        expectPromptCollectionsHeights(measurements, { strictPlaceholder: false })
+      })
+    }
   })
 })

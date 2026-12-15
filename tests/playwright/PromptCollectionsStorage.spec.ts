@@ -1,7 +1,6 @@
 import { findCollection, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
 import { readLibraryCollectionOrder } from '../helpers/UserPersistenceHelpers'
-import type { Page } from 'playwright'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import {
   selectedCollectionTitleSelector,
@@ -27,18 +26,8 @@ const TOGGLE_COMPLETED_BUTTON = '[data-testid="toggle-completed-prompts-button"]
 const ALPHA_NAME = 'Alpha'
 /** Workflow collection created through the project's workflow create action. */
 const WORKFLOW_ALPHA_NAME = 'Workflow Alpha'
-const BETA_NAME = 'Beta'
 const FIRST_PROMPT_TITLE = 'Alpha First'
 const SECOND_PROMPT_TITLE = 'Alpha Second'
-
-// Creates a prompt collection through the production creation dialog, which opens it.
-const createCollection = async (page: Page, folderName: string): Promise<void> => {
-  await showCollectionBrowser(page)
-  await openCollectionCreation(page)
-  await page.locator(COLLECTION_NAME_INPUT).fill(folderName)
-  await page.locator(COLLECTION_CREATE_BUTTON).click()
-  await expect(page.locator(selectedCollectionTitleSelector)).toContainText(folderName)
-}
 
 // Waits for the active order to reach a size and returns its prompt IDs.
 const waitForActivePromptIds = async (
@@ -58,14 +47,13 @@ const waitForActivePromptIds = async (
 }
 
 describe('Prompt collection storage', () => {
-  test('creates a collection in the library database and enables category controls', async ({
+  test('creates task and workflow collections and persists prompt order and completion', async ({
     electronApp,
     testSetup
   }) => {
     // The project shows the collection selector for the sample library.
-    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
 
-    await showCollectionBrowser(mainWindow)
     await openCollectionCreation(mainWindow)
     await expect(mainWindow.locator('[role="dialog"][aria-label="Create Collection"]')).toBeVisible()
     await expect(mainWindow.getByLabel('Collection Name')).toBeVisible()
@@ -87,34 +75,22 @@ describe('Prompt collection storage', () => {
     const libraryOrder = (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!
     expect(libraryOrder.entries).toContainEqual({ kind: 'collection', id: alphaId })
     await expect(readPromptCollectionEntryIds(electronApp, ALPHA_NAME)).resolves.toEqual([])
-    await showCollectionBrowser(mainWindow)
-    await openCollectionCreation(mainWindow, 'workflow')
-    await mainWindow.locator(COLLECTION_NAME_INPUT).fill(WORKFLOW_ALPHA_NAME)
-    await mainWindow.locator(COLLECTION_CREATE_BUTTON).click()
-    await expect.poll(() => findCollection(electronApp, 'WorkflowAlpha', 'workflow')).toMatchObject({ id: expect.any(String) })
-    /** The committed collection's stable ID must lead the combined project order. */
-    const workflowAlphaId = (await findCollection(electronApp, 'WorkflowAlpha', 'workflow'))!.id
-    await expect.poll(async () => (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!.entries[0])
-      .toEqual({ kind: 'collection', id: workflowAlphaId })
-  })
 
-  test('orders and moves active prompts and switches completed storage', async ({
-    electronApp,
-    testSetup
-  }) => {
-    // Two prompt collections provide a cross-collection move destination.
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+    await test.step('Create a workflow collection at the top of the same project', async () => {
+      await openCollectionCreation(mainWindow, 'workflow')
+      await mainWindow.locator(COLLECTION_NAME_INPUT).fill(WORKFLOW_ALPHA_NAME)
+      await mainWindow.locator(COLLECTION_CREATE_BUTTON).click()
+      await expect.poll(() => findCollection(electronApp, 'WorkflowAlpha', 'workflow')).toMatchObject({ id: expect.any(String) })
+      /** The committed collection's stable ID must lead the combined project order. */
+      const workflowAlphaId = (await findCollection(electronApp, 'WorkflowAlpha', 'workflow'))!.id
+      await expect.poll(async () => (await readLibraryCollectionOrder(electronApp, LIBRARY_PATH))!.entries[0])
+        .toEqual({ kind: 'collection', id: workflowAlphaId })
     })
-    await createCollection(mainWindow, ALPHA_NAME)
-    await createCollection(mainWindow, BETA_NAME)
 
-    // Collection IDs identify legal and illegal selector drop targets.
-    const alphaId = (await findCollection(electronApp, ALPHA_NAME))!.id
     await showCollectionBrowser(mainWindow)
     await mainWindow.locator(collectionTileSelector(alphaId)).click()
 
-    // Two active prompts make both move buttons meaningful.
+    // Use two active prompts to verify both keyboard move directions.
     await mainWindow.locator(ADD_PROMPT_BUTTON).click()
     const firstPromptId = (await waitForActivePromptIds(electronApp, ALPHA_NAME, 1))[0]
     await mainWindow
@@ -154,12 +130,7 @@ describe('Prompt collection storage', () => {
     await mainWindow
       .locator(`${promptEditorSelector(firstPromptId)} [data-testid="prompt-complete-button"]`)
       .click()
-    await expect.poll(() => readRecord(electronApp, 'prompt', firstPromptId).then((item) => item?.status === 'Todo')).toBe(false)
-    await expect.poll(() => readRecord(electronApp, 'prompt', firstPromptId).then((item) => item?.status === 'Completed')).toBe(true)
     await expect.poll(() => readRecord(electronApp, 'prompt', firstPromptId)).toMatchObject({ status: 'Completed' })
-    await expect(
-      readPromptCollectionEntryIds(electronApp, ALPHA_NAME)
-    ).resolves.toEqual([secondPromptId])
     await expect(readPromptCollectionEntryIds(electronApp, ALPHA_NAME)).resolves.toEqual([secondPromptId])
 
     // Completed mode shows only the cross-status drag handle without ordering arrows.
@@ -177,8 +148,6 @@ describe('Prompt collection storage', () => {
     await mainWindow
       .locator(`${promptEditorSelector(firstPromptId)} [data-testid="prompt-uncomplete-button"]`)
       .click()
-    await expect.poll(() => readRecord(electronApp, 'prompt', firstPromptId).then((item) => item?.status === 'Completed')).toBe(false)
-    await expect.poll(() => readRecord(electronApp, 'prompt', firstPromptId).then((item) => item?.status === 'Todo')).toBe(true)
     await expect.poll(() => readRecord(electronApp, 'prompt', firstPromptId)).toMatchObject({ status: 'Todo' })
     await expect
       .poll(() => readPromptCollectionEntryIds(electronApp, ALPHA_NAME))

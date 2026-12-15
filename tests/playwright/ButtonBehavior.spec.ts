@@ -115,24 +115,22 @@ describe('Shared button behavior', () => {
     await mainWindow.getByTestId('test-screen-toggle-button-disabled').click()
     for (const button of await buttons.all()) await expect(button).toBeDisabled()
     await expect(link).not.toHaveAttribute('href')
-  })
 
-  test('disables only the split button options trigger when requested', async ({ testSetup }) => {
-    /** Gallery sample keeps its main action enabled while its options trigger is disabled. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-    await testHelpers.clickNavButton('Test Screen')
-    /** Main action of the options-disabled split button. */
-    const mainButton = mainWindow.getByTestId('test-screen-split-options-disabled')
-    /** Chevron trigger that must stay inert. */
-    const chevronButton = mainWindow.getByTestId('test-screen-split-options-disabled-chevron')
-    await expect(mainButton).toBeEnabled()
-    await expect(chevronButton).toBeDisabled()
-    await expect(chevronButton).toHaveCSS('opacity', '0.5')
+    await test.step('Disable only the split button options trigger', async () => {
+      /** Main action of the options-disabled split button. */
+      const mainButton = mainWindow.getByTestId('test-screen-split-options-disabled')
+      /** Chevron trigger that must stay inert. */
+      const chevronButton = mainWindow.getByTestId('test-screen-split-options-disabled-chevron')
+      await expect(mainButton).toBeEnabled()
+      await expect(chevronButton).toBeDisabled()
+      await expect(chevronButton).toHaveCSS('opacity', '0.5')
 
-    await chevronButton.evaluate((element) => (element as HTMLButtonElement).click())
-    await expect(mainWindow.getByRole('menu')).toHaveCount(0)
-    await mainButton.click()
-    await expect(mainWindow.getByTestId('test-screen-button-activations')).toHaveText('1')
+      await chevronButton.evaluate((element) => (element as HTMLButtonElement).click())
+      await expect(mainWindow.getByRole('menu')).toHaveCount(0)
+      await expect(mainWindow.getByTestId('test-screen-button-activations')).toHaveText('5')
+      await mainButton.click()
+      await expect(mainWindow.getByTestId('test-screen-button-activations')).toHaveText('6')
+    })
   })
 
   test('preserves pressed and hover icons without changing toolbar geometry', async ({ testSetup }) => {

@@ -367,27 +367,6 @@ describe('Prompt collection prompt drag-drop', () => {
     await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
   })
 
-  test('does not select a prompt tree row after dragging and releasing it on itself', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
-    await mainWindow.locator(promptTreePromptSelector(DEV_2_ID)).click()
-    await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
-
-    await beginPromptTreeRowDrag(mainWindow, DEV_1_ID)
-    await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_1_ID))
-    await finishActiveDrag(mainWindow)
-
-    await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
-    await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
-  })
-
   test('silently ignores dropping a prompt onto adjacent prompt rows without moving it', async ({
     testSetup,
     electronApp
@@ -491,7 +470,7 @@ describe('Prompt collection prompt drag-drop', () => {
     await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
   })
 
-  test('moves a prompt after a different prompt when dropped onto that prompt row', async ({
+  test('moves a prompt after and before another row using its editor handle', async ({
     testSetup,
     electronApp
   }) => {
@@ -507,26 +486,34 @@ describe('Prompt collection prompt drag-drop', () => {
       'false'
     )
 
-    await dragPromptHandleToTarget(
-      mainWindow,
-      DEV_1_ID,
-      promptTreePromptSelector(DEV_2_ID),
-      'bottom'
-    )
+    await test.step('Drop on the bottom half of the second row', async () => {
+      await dragPromptHandleToTarget(
+        mainWindow,
+        DEV_1_ID,
+        promptTreePromptSelector(DEV_2_ID),
+        'bottom'
+      )
 
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
-    await expect(getPromptTreeStatusIndicator(mainWindow, DEV_1_ID)).toHaveAttribute(
-      'data-edited',
-      'true'
-    )
-    await expect(mainWindow.locator(promptEditorStatusIndicatorSelector(DEV_1_ID))).toHaveAttribute(
-      'data-edited',
-      'true'
-    )
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
+      await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
+      await expect(getPromptTreeStatusIndicator(mainWindow, DEV_1_ID)).toHaveAttribute(
+        'data-edited',
+        'true'
+      )
+      await expect(mainWindow.locator(promptEditorStatusIndicatorSelector(DEV_1_ID))).toHaveAttribute(
+        'data-edited',
+        'true'
+      )
+      await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
+    })
+
+    await test.step('Drop on the top half to restore the original order', async () => {
+      await dragPromptHandleToTarget(mainWindow, DEV_1_ID, promptTreePromptSelector(DEV_2_ID), 'top')
+      await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
+      await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
+    })
   })
 
-  test('moves a prompt from the prompt tree after a different prompt in the same collection', async ({
+  test('moves a tree row after another prompt and back to the initial divider', async ({
     testSetup,
     electronApp
   }) => {
@@ -538,33 +525,23 @@ describe('Prompt collection prompt drag-drop', () => {
     await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
     await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
 
-    await dragPromptTreeRowToTarget(
-      mainWindow,
-      DEV_1_ID,
-      promptTreePromptSelector(DEV_2_ID),
-      'bottom'
-    )
+    await test.step('Drop after the second prompt in the tree', async () => {
+      await dragPromptTreeRowToTarget(
+        mainWindow,
+        DEV_1_ID,
+        promptTreePromptSelector(DEV_2_ID),
+        'bottom'
+      )
 
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
-  })
-
-  test('moves a prompt from the prompt tree to the initial add prompt row', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+      await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
+      await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
     })
 
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
-
-    await dragPromptTreeRowToTarget(mainWindow, DEV_2_ID, promptDividerSelector(null))
-
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
+    await test.step('Drop on the initial divider to restore the original order', async () => {
+      await dragPromptTreeRowToTarget(mainWindow, DEV_1_ID, promptDividerSelector(null))
+      await expectCurrentCollectionPromptEditors(mainWindow, [DEV_1_ID, DEV_2_ID])
+      await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_1_ID, DEV_2_ID])
+    })
   })
 
   test('highlights a valid prompt divider and saves the new order on drop', async ({
@@ -716,24 +693,6 @@ describe('Prompt collection prompt drag-drop', () => {
     })
   }
 
-  test('moves a prompt before a different prompt when dropped on the top half of that prompt row', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
-
-    await dragPromptHandleToTarget(mainWindow, DEV_2_ID, promptTreePromptSelector(DEV_1_ID), 'top')
-
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
-  })
-
   test('keeps dragging after wheel scrolling unloads the source prompt-tree row', async ({
     testSetup
   }) => {
@@ -761,7 +720,7 @@ describe('Prompt collection prompt drag-drop', () => {
     await expect(mainWindow.locator('body')).not.toHaveCSS('cursor', 'grabbing')
   })
 
-  test('dims the editor during both drags and preserves tree selection during a handle drag', async ({
+  test('dims dragged editors, preserves tree selection, and starts drags from the gutter', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -770,42 +729,43 @@ describe('Prompt collection prompt drag-drop', () => {
 
     await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
     await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
+    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
     await mainWindow.locator(promptTreePromptSelector(DEV_2_ID)).click()
     await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
     await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
 
-    await beginPromptHandleDrag(mainWindow, DEV_1_ID)
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
-    await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, true)
-    await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
-    await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
+    await test.step('Drag the editor handle without changing the tree selection', async () => {
+      await beginPromptHandleDrag(mainWindow, DEV_1_ID)
+      await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
+      await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, true)
+      await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
+      await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
 
-    await finishActiveDrag(mainWindow)
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
-    await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, false)
-    await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
-    await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
-
-    await beginPromptTreeRowDrag(mainWindow, DEV_1_ID)
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
-    await finishActiveDrag(mainWindow)
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
-  })
-
-  test('starts prompt-tree dragging from the prompt row gutter', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+      await finishActiveDrag(mainWindow)
+      await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
+      await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, false)
+      await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
+      await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
     })
 
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
+    await test.step('Release a tree row over itself without selecting it', async () => {
+      await beginPromptTreeRowDrag(mainWindow, DEV_1_ID)
+      await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
+      await moveActiveDragToTarget(mainWindow, promptTreePromptSelector(DEV_1_ID))
+      await finishActiveDrag(mainWindow)
+      await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
+      await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
+      await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
+    })
 
-    await beginPromptTreeRowGutterDrag(mainWindow, DEV_1_ID)
-    await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, true)
-    await expect(mainWindow.locator(dragGhostSelector)).toBeVisible()
+    await test.step('Start dragging from the row gutter', async () => {
+      await beginPromptTreeRowGutterDrag(mainWindow, DEV_1_ID)
+      await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, true)
+      await expect(mainWindow.locator(dragGhostSelector)).toBeVisible()
 
-    await finishActiveDrag(mainWindow)
-    await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, false)
+      await finishActiveDrag(mainWindow)
+      await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, false)
+    })
   })
 
   test('shows the same prompt row ghost from both prompt drag handles', async ({ testSetup }) => {

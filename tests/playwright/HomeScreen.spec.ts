@@ -48,6 +48,11 @@ describe('Home Screen', () => {
       'href',
       'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
     )
+
+    // A returning profile with an empty catalog stays empty on a real application launch.
+    await mainWindow.getByTestId('open-library-button').click()
+    await expect(mainWindow.getByTestId('open-library-empty')).toContainText('No libraries yet')
+    await expect(mainWindow.getByTestId('open-library-empty')).toContainText('Create a library to see it here.')
   })
 
   test('places the library rename pencil after the library title', async ({ testSetup }) => {
@@ -296,7 +301,15 @@ describe('Home Screen', () => {
       await expect(tabs).toHaveText(['My Tasks', 'My Routines', 'My Workflows'])
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
-      await testHelpers.navigateToHomeScreen()
+
+      await test.step('Navigate to Settings and Home after library setup', async () => {
+        await testHelpers.navigateToSettingsScreen()
+        expect(await testHelpers.getActiveScreen()).toBe('settings')
+        expect(await testHelpers.isNavButtonActive('System Settings')).toBe(true)
+        await testHelpers.navigateToHomeScreen()
+        await testHelpers.assertHomeActive()
+      })
+
       /** Created library root shown by the ready-state home screen. */
       const libraryPath = await testHelpers.getDisplayedLibraryPath()
       expect(libraryPath).not.toBeNull()

@@ -13,54 +13,57 @@ const INITIAL_PROMPT_TEXT = '[data-testid="manage-category-initial-prompt-text-i
 
 describe('Keyboard routing', () => {
   // Both native fields and Monaco must yield the same dialog-level dismissal behavior.
-  for (const focusTarget of ['name', 'initial prompt text'] as const) {
-    test(`dismisses category management before Find with ${focusTarget} focused`, async ({ testSetup }) => {
-      /** Sample collection provides stable searchable content and the actual management entry point. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        library: { scenario: 'sample' }
-      })
-      await testHelpers.navigateToPromptCollections('Development')
-      await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toBeVisible()
-      /** Find input whose query must survive closing the overlaid dialog. */
-      const findInput = mainWindow.getByTestId('prompt-find-input')
-      /** Result counter proves the active search survives without restarting or advancing. */
-      const matches = mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')
-      await mainWindow.keyboard.press('Control+F')
-      await findInput.fill('code')
-      await findInput.press('Enter')
-      await expect(matches).toHaveText(/\d+ of [1-9]\d*/)
-      /** Search position before an unrelated dialog takes keyboard ownership. */
-      const originalMatches = await matches.innerText()
-
-      await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
-      /** Foreground modal must receive Escape even when Find has an active result. */
-      const dialog = mainWindow.locator(CATEGORY_DIALOG)
-      await dialog.getByTestId('manage-categories-new-button').click()
-      if (focusTarget === 'initial prompt text') await focusMonacoEditor(mainWindow, INITIAL_PROMPT_TEXT)
-      else await expect(dialog.getByTestId('manage-category-name-input')).toBeFocused()
-      await expect(dialog.locator(':focus')).toHaveCount(1)
-      await mainWindow.keyboard.press('Control+F')
-      await expect(dialog.locator(':focus')).toHaveCount(1)
-      if (focusTarget === 'name') {
-        await expect(dialog.getByTestId('manage-category-name-input')).toBeFocused()
-      }
-      await expect(findInput).toHaveValue('code')
-
-      await mainWindow.keyboard.press('Escape')
-      await expect(dialog).toHaveCount(0)
-      await expect(findInput).toBeVisible()
-      await expect(findInput).toHaveValue('code')
-      await expect(matches).toHaveText(originalMatches)
-      await mainWindow.keyboard.press('Escape')
-      await expect(findInput).toHaveCount(0)
-
-      // Closing and reopening must release the modal registration completely.
-      await mainWindow.keyboard.press('Control+F')
-      await expect(findInput).toBeFocused()
+  test('dismisses category management before Find from both text fields', async ({ testSetup }) => {
+    /** Sample collection provides stable searchable content and the actual management entry point. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
     })
-  }
+    await testHelpers.navigateToPromptCollections('Development')
+    await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toBeVisible()
+    /** Find input whose query must survive closing the overlaid dialog. */
+    const findInput = mainWindow.getByTestId('prompt-find-input')
+    /** Result counter proves the active search survives without restarting or advancing. */
+    const matches = mainWindow.locator('[data-testid="prompt-find-widget"] .prompt-find-widget__matches')
+    await mainWindow.keyboard.press('Control+F')
 
-  test('blocks opening Find behind a dialog or dropdown and preserves local typing', async ({ testSetup }) => {
+    for (const focusTarget of ['name', 'initial prompt text'] as const) {
+      await test.step(`Dismiss with ${focusTarget} focused`, async () => {
+        await findInput.fill('code')
+        await findInput.press('Enter')
+        await expect(matches).toHaveText(/\d+ of [1-9]\d*/)
+        /** Search position before an unrelated dialog takes keyboard ownership. */
+        const originalMatches = await matches.innerText()
+
+        await mainWindow.getByTestId('prompt-collection-manage-categories-button').click()
+        /** Foreground modal must receive Escape even when Find has an active result. */
+        const dialog = mainWindow.locator(CATEGORY_DIALOG)
+        await dialog.getByTestId('manage-categories-new-button').click()
+        if (focusTarget === 'initial prompt text') await focusMonacoEditor(mainWindow, INITIAL_PROMPT_TEXT)
+        else await expect(dialog.getByTestId('manage-category-name-input')).toBeFocused()
+        await expect(dialog.locator(':focus')).toHaveCount(1)
+        await mainWindow.keyboard.press('Control+F')
+        await expect(dialog.locator(':focus')).toHaveCount(1)
+        if (focusTarget === 'name') {
+          await expect(dialog.getByTestId('manage-category-name-input')).toBeFocused()
+        }
+        await expect(findInput).toHaveValue('code')
+
+        await mainWindow.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+        await expect(findInput).toBeVisible()
+        await expect(findInput).toHaveValue('code')
+        await expect(matches).toHaveText(originalMatches)
+        await mainWindow.keyboard.press('Escape')
+        await expect(findInput).toHaveCount(0)
+
+        // Closing and reopening must release the modal registration completely.
+        await mainWindow.keyboard.press('Control+F')
+        await expect(findInput).toBeFocused()
+      })
+    }
+  })
+
+  test('routes shortcuts through dialogs and dropdowns and releases Find on navigation', async ({ testSetup }) => {
     /** Shared sample library keeps Find available while overlays are exercised. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
@@ -95,31 +98,21 @@ describe('Keyboard routing', () => {
     await expect(menu).toHaveCount(0)
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeFocused()
-  })
 
-  test('dismisses a dropdown before Find and releases shortcuts when leaving the screen', async ({ testSetup }) => {
-    /** Sample collection allows the screen registration to be mounted and unmounted through navigation. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+    await test.step('Dismiss the dropdown before the open Find widget', async () => {
+      await findInput.fill('code')
+      await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()
+      await expect(menu).toBeVisible()
+      await mainWindow.keyboard.press('Control+F')
+      await expect(findInput).not.toBeFocused()
+      await expect(menu).toBeVisible()
+      await mainWindow.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      await expect(findInput).toBeVisible()
+      await expect(findInput).toHaveValue('code')
+      await mainWindow.keyboard.press('Escape')
+      await expect(findInput).toHaveCount(0)
     })
-    await testHelpers.navigateToPromptCollections('Development')
-    /** Search remains open behind the root selector until the following Escape. */
-    const findInput = mainWindow.getByTestId('prompt-find-input')
-    await mainWindow.keyboard.press('Control+F')
-    await findInput.fill('code')
-    await mainWindow.getByTestId('selected-prompt-collection-actions-button').click()
-    /** Popup must keep ownership of both Escape and the blocked Find shortcut. */
-    const menu = mainWindow.getByRole('menu')
-    await expect(menu).toBeVisible()
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).not.toBeFocused()
-    await expect(menu).toBeVisible()
-    await mainWindow.keyboard.press('Escape')
-    await expect(menu).toHaveCount(0)
-    await expect(findInput).toBeVisible()
-    await expect(findInput).toHaveValue('code')
-    await mainWindow.keyboard.press('Escape')
-    await expect(findInput).toHaveCount(0)
 
     await testHelpers.navigateToHomeScreen()
     await mainWindow.keyboard.press('Control+F')

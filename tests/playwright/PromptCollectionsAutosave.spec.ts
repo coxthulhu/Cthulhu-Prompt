@@ -41,7 +41,7 @@ describe('Prompt Collections Autosave (Svelte)', () => {
     await mainWindow.clock.resume()
   })
 
-  test('keeps the Monaco editor focused after autosave completes', async ({ testSetup, electronApp }) => {
+  test('keeps Monaco focused after autosave and restores saved edits across collections', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
@@ -75,6 +75,26 @@ describe('Prompt Collections Autosave (Svelte)', () => {
     const cursorAfterSecondType = await getMonacoCursorPosition(mainWindow, DEVELOPMENT_EDITOR)
     expect(cursorAfterSecondType?.lineNumber).toBe(cursorBeforeAutosave?.lineNumber)
     expect(cursorAfterSecondType?.column ?? 0).toBe((cursorBeforeAutosave?.column ?? 0) + 1)
+
+    await test.step('Switch collections after the second edit is saved', async () => {
+      const savedText = marker + '!'
+      await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'dev-1'))?.promptText).toContain(savedText)
+      await waitForRendererPersistence(mainWindow)
+
+      await testHelpers.navigateToPromptCollections('Examples')
+      await expect
+        .poll(async () => (await testHelpers.verifyPromptVisible('Simple Greeting')).found)
+        .toBe(true)
+
+      await testHelpers.navigateToPromptCollections('Development')
+      await waitForMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
+
+      await expect
+        .poll(async () => getMonacoEditorText(mainWindow, DEVELOPMENT_EDITOR), {
+          timeout: 5000
+        })
+        .toContain(savedText)
+    })
   })
 
   test('retains typed content when switching collections immediately after typing', async ({
@@ -111,39 +131,6 @@ describe('Prompt Collections Autosave (Svelte)', () => {
         { timeout: 5000 }
       )
       .toContain(marker)
-
-    await expect
-      .poll(async () => getMonacoEditorText(mainWindow, DEVELOPMENT_EDITOR), {
-        timeout: 5000
-      })
-      .toContain(marker)
-  })
-
-  test('retains typed content when switching collections after autosave completes', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await waitForMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
-
-    const marker = '[autosave-switch-after-save]'
-    await focusMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
-    await mainWindow.keyboard.type(marker, { delay: 50 })
-
-    await expect.poll(() => readRecord(electronApp, 'prompt', 'dev-1').then((prompt) => prompt?.promptText)).toContain(marker)
-    await waitForRendererPersistence(mainWindow)
-
-    await testHelpers.navigateToPromptCollections('Examples')
-    await expect
-      .poll(async () => (await testHelpers.verifyPromptVisible('Simple Greeting')).found)
-      .toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await waitForMonacoEditor(mainWindow, DEVELOPMENT_EDITOR)
 
     await expect
       .poll(async () => getMonacoEditorText(mainWindow, DEVELOPMENT_EDITOR), {

@@ -348,7 +348,7 @@ describe('User Persistence', () => {
     ).toHaveText('persisted-library')
   })
 
-  test('applies persisted sidebar widths from user persistence', async ({
+  test('restores the saved sidebar width and autosaves resizing to the minimum', async ({
     electronApp,
     testSetup
   }) => {
@@ -372,6 +372,9 @@ describe('User Persistence', () => {
     await expect
       .poll(async () => getSidebarWidthByHandle(mainWindow, 'app-sidebar-resize-handle'))
       .toBe(260)
+
+    await dragSidebarHandleBy(mainWindow, 'app-sidebar-resize-handle', -40)
+    await expect.poll(async () => (await readUserPersistence(electronApp)).appSidebarWidthPx).toBe(240)
   })
 
   test('restores persisted window bounds on startup', async ({ electronApp, testSetup }) => {
@@ -454,26 +457,6 @@ describe('User Persistence', () => {
       .toBe(true)
   })
 
-  test('autosaves sidebar width changes to user persistence', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-
-    await dragSidebarHandleBy(mainWindow, 'app-sidebar-resize-handle', -40)
-
-    await expect
-      .poll(async () => {
-        const persisted = await readUserPersistence(electronApp)
-        return `${persisted.appSidebarWidthPx}`
-      })
-      .toBe('240')
-  })
-
   test('reopens the persisted prompt-collection screen on startup', async ({
     electronApp,
     testSetup
@@ -498,33 +481,6 @@ describe('User Persistence', () => {
     await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
       'Development Tools'
     )
-  })
-
-  test('autosaves active prompt tree entry id in library persistence', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const libraryPath = '/libraries/sample'
-    const libraryId = createDeterministicId(libraryPath)
-    const developmentPromptCollectionId = createDeterministicId(`${libraryPath}:Development`)
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    const bugAnalysisButton = mainWindow.locator('[data-testid="prompt-tree-active-prompt-dev-2"]')
-    await bugAnalysisButton.click()
-    await expect(bugAnalysisButton).toHaveAttribute('data-row-state', 'active')
-    await testHelpers.navigateToHomeScreen()
-
-    await expect
-      .poll(
-        async () => {
-          return (await readCollectionView(electronApp, libraryId, developmentPromptCollectionId))?.selectedEntryId ?? null
-        },
-        { timeout: 15000 }
-      )
-      .toBe('dev-2')
   })
 
   test('flushes the selected category owner before closing', async ({
@@ -581,7 +537,7 @@ describe('User Persistence', () => {
     }
   })
 
-  test('autosaves prompt tree entries for multiple collections', async ({ electronApp, testSetup }) => {
+  test('autosaves prompt tree selections on Home navigation and across collections', async ({ electronApp, testSetup }) => {
     const libraryPath = '/libraries/sample'
     const libraryId = createDeterministicId(libraryPath)
     const examplesPromptCollectionId = createDeterministicId(`${libraryPath}:Examples`)
@@ -595,6 +551,20 @@ describe('User Persistence', () => {
     await bugAnalysisButton.click()
     await expect(bugAnalysisButton).toHaveAttribute('data-row-state', 'active')
 
+    await test.step('Save the selected Development prompt when leaving for Home', async () => {
+      await testHelpers.navigateToHomeScreen()
+      await expect.poll(async () =>
+        (await readCollectionView(electronApp, libraryId, developmentPromptCollectionId))?.selectedEntryId,
+        { timeout: 15000 }
+      ).toBe('dev-2')
+    })
+
+    await mainWindow.getByTestId('work-tab').getByRole('tab').first().click()
+    await expect(bugAnalysisButton).toHaveAttribute('data-row-state', 'active')
+    // Change the selection so the earlier Home save cannot satisfy the collection-switch check.
+    const codeReviewButton = mainWindow.getByTestId('prompt-tree-active-prompt-dev-1')
+    await codeReviewButton.click()
+    await expect(codeReviewButton).toHaveAttribute('data-row-state', 'active')
     await testHelpers.navigateToPromptCollections('Examples')
     const simpleGreetingButton = mainWindow.locator('[data-testid="prompt-tree-active-prompt-simple-1"]')
     await simpleGreetingButton.click()
@@ -610,7 +580,7 @@ describe('User Persistence', () => {
         },
         { timeout: 15000 }
       )
-      .toBe('simple-1:dev-2')
+      .toBe('simple-1:dev-1')
   })
 
   test('restores persisted prompt tree entry on startup', async ({ electronApp, testSetup }) => {

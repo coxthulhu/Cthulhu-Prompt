@@ -32,10 +32,6 @@ const TARGET_PROMPT_ID = `measurement-${TARGET_INDEX}`
 const TARGET_PROMPT_TITLE = `Measurement Prompt ${TARGET_INDEX}`
 const TARGET_PROMPT_TREE_ROW_SELECTOR = `[data-testid="prompt-tree-active-prompt-${TARGET_PROMPT_ID}"]`
 const SHORT_COLLECTION_NAME = 'Short'
-/** Category selector used to prove the Short collection is not duplicated in the tree. */
-const SHORT_ROOT_DUPLICATE_CATEGORY_TOGGLE =
-  '[data-testid="prompt-tree-active-category-toggle-button-Short"]'
-const SHORT_SCROLL_TARGET_PX = 2000
 const SELECTED_PROMPT_COLLECTION_ACTIONS_BUTTON =
   '[data-testid="selected-prompt-collection-actions-button"]'
 const DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM =
@@ -988,37 +984,6 @@ describe('Prompt collection prompt tree', () => {
       testHelpers,
       targetEditor
     )
-  })
-
-  test('opens selected collection deletion from a scrolled prompt tree', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
-
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, SHORT_SCROLL_TARGET_PX)
-    await expect
-      .poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR))
-      .toBeGreaterThan(0)
-
-    await mainWindow.locator(SELECTED_PROMPT_COLLECTION_ACTIONS_BUTTON).click()
-    await expect(mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM)).toBeVisible()
-    await mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM).click()
-    const deleteDialog = mainWindow.locator(
-      '[role="dialog"][aria-label="Delete Collection"]'
-    )
-    await expect(deleteDialog).toBeVisible()
-
-    await expect
-      .poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR))
-      .toBeGreaterThan(0)
-    await expect(mainWindow.locator(SHORT_ROOT_DUPLICATE_CATEGORY_TOGGLE)).toHaveCount(0)
-    await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
   })
 
   test('saves the collapsed category content and reopens it when its tree prompt is selected', async ({

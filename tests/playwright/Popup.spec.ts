@@ -151,26 +151,4 @@ describe('Popup', () => {
     await expect(popup).toHaveCount(0)
     await expect(mainWindow.getByTestId('test-screen-open-popup')).toBeFocused()
   })
-
-  test('uses the same background focus blocking and centered placement for Dialog', async ({ testSetup }) => {
-    /** Production Welcome dialog verifies the Dialog wrapper, independently of the gallery. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
-    await mainWindow.getByTestId('show-welcome-button').click()
-    /** Existing centered dialog must inherit Popup's native interaction blocking. */
-    const dialog = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
-    await expect(dialog).toBeVisible()
-    await expect.poll(() => dialog.locator('.cthulhuUiPopupSurface').evaluate((element) => {
-      /** Centered card bounds preserve the original dialog layout within one CSS pixel. */
-      const bounds = element.getBoundingClientRect()
-      return Math.abs(bounds.left + bounds.width / 2 - window.innerWidth / 2) <= 1 &&
-        Math.abs(bounds.top + bounds.height / 2 - window.innerHeight / 2) <= 1
-    })).toBe(true)
-    await mainWindow.getByTestId('nav-button-settings').focus()
-    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
-    await mainWindow.keyboard.press('Escape')
-    await expect(dialog).toHaveCount(0)
-    await expect(mainWindow.getByTestId('show-welcome-button')).toBeFocused()
-    await testHelpers.navigateToSettingsScreen()
-    await expect(mainWindow.getByTestId('settings-screen')).toBeVisible()
-  })
 })

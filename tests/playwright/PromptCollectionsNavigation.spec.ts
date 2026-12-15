@@ -899,7 +899,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(mainWindow.locator(SHORT_PROMPT_50)).toHaveAttribute('data-row-state', 'active')
   })
 
-  test('highlights the first prompt at the top and opens the collection delete action', async ({
+  test('preserves scroll position when opening Delete Collection and highlights the first prompt at the top', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
@@ -911,31 +911,44 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await testHelpers.navigateToPromptCollections('Short')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
 
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 1200)
-    await expect(
-      mainWindow.locator('[data-testid^="prompt-tree-active-prompt-short-"][aria-current="true"]')
-    ).toBeVisible()
+    const deleteDialog = mainWindow.getByRole('dialog', { name: 'Delete Collection' })
+    const openDeleteDialog = async () => {
+      await mainWindow.locator(SELECTED_PROMPT_COLLECTION_ACTIONS_BUTTON).click()
+      await expect(mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM)).toBeVisible()
+      await mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM).click()
+      await expect(deleteDialog).toBeVisible()
+    }
 
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 0)
-    await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
-    await expect(mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON)).not.toHaveAttribute(
-      'data-active',
-      'true'
-    )
-    await expect(mainWindow.getByTestId('prompt-tree-active-prompt-short-1')).toHaveAttribute('aria-current', 'true')
-    await mainWindow.locator(SELECTED_PROMPT_COLLECTION_ACTIONS_BUTTON).click()
-    await expect(mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM)).toBeVisible()
-    await mainWindow.locator(DELETE_SELECTED_PROMPT_COLLECTION_MENU_ITEM).click()
-    const deleteDialog = mainWindow.locator(
-      '[role="dialog"][aria-label="Delete Collection"]'
-    )
-    await expect(deleteDialog).toBeVisible()
-    await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
-    await expect(mainWindow.locator('[data-testid="prompt-collection-header"]')).toBeVisible()
-    await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
+    await test.step('Open and cancel deletion while scrolled', async () => {
+      await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 2000)
+      await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBeGreaterThan(0)
+      await expect(
+        mainWindow.locator('[data-testid^="prompt-tree-active-prompt-short-"][aria-current="true"]')
+      ).toBeVisible()
+      const scrollTop = await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)
+      await openDeleteDialog()
+      await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(scrollTop)
+      await expect(mainWindow.getByTestId('prompt-tree-active-category-toggle-button-Short')).toHaveCount(0)
+      await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(deleteDialog).toBeHidden()
+    })
+
+    await test.step('Return to the first prompt and reopen deletion', async () => {
+      await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 0)
+      await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
+      await expect(mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON)).not.toHaveAttribute(
+        'data-active',
+        'true'
+      )
+      await expect(mainWindow.getByTestId('prompt-tree-active-prompt-short-1')).toHaveAttribute('aria-current', 'true')
+      await openDeleteDialog()
+      await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
+      await expect(mainWindow.locator('[data-testid="prompt-collection-header"]')).toBeVisible()
+      await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
+    })
   })
 
-  test('maps prompt header navigation to the collection root target', async ({ testSetup }) => {
+  test('returns to the collection root from the section, breadcrumb, and sidebar', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'virtual' }
     })
@@ -944,22 +957,32 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
     await testHelpers.navigateToPromptCollections('Short')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 1200)
-    await expect(mainWindow.locator('[data-testid="prompt-collection-header-section"]')).toHaveText(
-      'Active'
-    )
 
-    await mainWindow.locator('[data-testid="prompt-collection-header-section"]').click()
-    await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
-    await expect(mainWindow.locator('[data-testid="prompt-collection-header-category"]')).toHaveCount(0)
-    await expect(mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON)).not.toHaveAttribute(
-      'data-active',
-      'true'
-    )
-    await expect(mainWindow.locator('[data-testid="prompt-tree-active-prompt-short-1"]')).toHaveAttribute(
-      'data-row-state',
-      'active'
-    )
+    const overview = mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON)
+    const section = mainWindow.getByTestId('prompt-collection-header-section')
+    const breadcrumb = mainWindow.getByTestId('prompt-collection-header-collection')
+    for (const [label, target] of [
+      ['section header', section],
+      ['collection breadcrumb', breadcrumb],
+      ['sidebar overview', overview]
+    ] as const) {
+      await test.step(`Scroll to the top using the ${label}`, async () => {
+        await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 1200)
+        await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(1200)
+        await expect(section).toHaveText('Active')
+        await testHelpers.scrollVirtualWindowTo(PROMPT_TREE_HOST, 0)
+        await expect(overview).not.toHaveAttribute('data-active', 'true')
+
+        await target.click()
+        await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
+        await expect(mainWindow.getByTestId('prompt-collection-header')).toBeVisible()
+        await expect(mainWindow.getByTestId('prompt-collection-header-category')).toHaveCount(0)
+        await expect(overview).not.toHaveAttribute('data-active', 'true')
+        const firstPrompt = mainWindow.getByTestId('prompt-tree-active-prompt-short-1')
+        await expect(firstPrompt).toHaveAttribute('data-row-state', 'active')
+        await expect(firstPrompt).toHaveAttribute('aria-current', 'true')
+      })
+    }
   })
 
   test('recycles virtualized Monaco editors without stale tokenization errors', async ({
@@ -1062,50 +1085,5 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     expect(allowsUnsafeEval).toBe(false)
     expect(securityWarnings).toEqual([])
     expect(testSetup.getRendererErrors()).toEqual([])
-  })
-
-  test('collection breadcrumb scrolls to top', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Short')
-    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 1200)
-    await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(1200)
-
-    await mainWindow.locator('[data-testid="prompt-collection-header-collection"]').click()
-
-    await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
-    await expect(mainWindow.locator('[data-testid="prompt-collection-header"]')).toBeVisible()
-  })
-
-  test('sidebar collection root button scrolls to top', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Short')
-    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST, { state: 'attached' })
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, 1200)
-    await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(1200)
-    await testHelpers.scrollVirtualWindowTo(PROMPT_TREE_HOST, 0)
-    await expect(mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON)).not.toHaveAttribute(
-      'data-active',
-      'true'
-    )
-
-    await mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON).click()
-
-    await expect.poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST)).toBe(0)
-    await expect(mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON)).not.toHaveAttribute(
-      'data-active',
-      'true'
-    )
-    await expect(mainWindow.getByTestId('prompt-tree-active-prompt-short-1')).toHaveAttribute('aria-current', 'true')
   })
 })

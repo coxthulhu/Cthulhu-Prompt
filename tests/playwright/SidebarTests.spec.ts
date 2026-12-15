@@ -10,59 +10,6 @@ const { test, expect } = createPlaywrightTestSuite()
 
 // Sidebar navigation and state coverage.
 test.describe('Sidebar Tests', () => {
-  // Each finalized group must reopen expanded after its saved state was collapsed.
-  for (const groupId of ['completed', 'archived']) {
-    test(`shows ${groupId} expanded at its previous resized height`, async ({ testSetup }) => {
-      /** Library with a selectable prompt collection and the real sidebar accordion. */
-      const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-        library: { scenario: 'sample' }
-      })
-      await testHelpers.navigateToPromptCollections('Development')
-
-      /** Toolbar control that removes and remounts this section. */
-      const toggle = mainWindow.getByTestId(`toggle-${groupId}-prompts-button`)
-      /** Section whose expanded height must survive hiding and showing. */
-      const section = mainWindow.getByTestId(`sidebar-prompt-status-accordion-section-${groupId}`)
-      /** Header used to persist a collapsed state before hiding the section. */
-      const header = mainWindow.getByTestId(`sidebar-prompt-status-accordion-header-${groupId}`)
-      await expect(section).toHaveCount(0)
-      await toggle.click()
-      await expect(header).toHaveAttribute('aria-expanded', 'true')
-
-      /** Initial height distinguishes restoration from resetting the section's sizing. */
-      const initialHeightPx = (await section.boundingBox())!.height
-      /** Active's top sash resizes the finalized section immediately above it. */
-      const sashBox = (await mainWindow
-        .getByTestId('sidebar-prompt-status-accordion-sash-active')
-        .boundingBox())!
-      await mainWindow.mouse.move(sashBox.x + sashBox.width / 2, sashBox.y + sashBox.height / 2)
-      await mainWindow.mouse.down()
-      await mainWindow.mouse.move(sashBox.x + sashBox.width / 2, sashBox.y + sashBox.height / 2 + 40)
-      await mainWindow.mouse.up()
-      await expect.poll(async () => Math.abs((await section.boundingBox())!.height - initialHeightPx - 40))
-        .toBeLessThanOrEqual(2)
-      /** User-resized height restored when the surrounding layout is unchanged. */
-      const resizedHeightPx = (await section.boundingBox())!.height
-
-      await header.click()
-      await expect(header).toHaveAttribute('aria-expanded', 'false')
-      await toggle.click()
-      await expect(section).toHaveCount(0)
-      await toggle.click()
-      await expect(header).toHaveAttribute('aria-expanded', 'true')
-      await expect.poll(async () => Math.abs((await section.boundingBox())!.height - resizedHeightPx))
-        .toBeLessThanOrEqual(2)
-
-      // Hiding an already expanded section must preserve the same sizing too.
-      await toggle.click()
-      await expect(section).toHaveCount(0)
-      await toggle.click()
-      await expect(header).toHaveAttribute('aria-expanded', 'true')
-      await expect.poll(async () => Math.abs((await section.boundingBox())!.height - resizedHeightPx))
-        .toBeLessThanOrEqual(2)
-    })
-  }
-
   // Screens without a sidebar stay collapsed even when their activity is activated again.
   test('keeps screens without a sidebar collapsed across activity switches and repeated clicks', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -187,22 +134,6 @@ test.describe('Sidebar Tests', () => {
     await expect(mainWindow.locator('[data-testid="about-version-display-value"]')).toHaveText(
       `v${expectedVersion}`
     )
-  })
-
-  test('allows navigating to Settings after library setup', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'empty' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Tasks')
-
-    await testHelpers.navigateToSettingsScreen()
-    expect(await testHelpers.getActiveScreen()).toBe('settings')
-    expect(await testHelpers.isNavButtonActive('System Settings')).toBe(true)
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertHomeActive()
   })
 
   // Repeated activity clicks never hide the sidebar, while switching activities still forces it open.

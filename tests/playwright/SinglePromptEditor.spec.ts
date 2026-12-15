@@ -314,12 +314,18 @@ describe('Single prompt editor', () => {
     await expect.poll(async () => (await getPromptEditorIds(mainWindow)).slice(0, 3)).toEqual(['p0', 'p1', 'p2'])
   })
 
-  test('resizes the attached note with one-line minimums and shares its visibility', async ({ testSetup }) => {
-    const { mainWindow } = await startLibrary(testSetup)
+  test('scrolls and resizes the body and attached note and shares note visibility', async ({ testSetup }) => {
+    const { mainWindow } = await startLibrary(testSetup, 'Line 1\nLine 2\nLine 3\nLine 4\nLine 5')
     await openPrompt(mainWindow, 'p1')
     await mainWindow.locator(SCREEN).getByTestId('attached-note-button').click()
     await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
-    await mainWindow.keyboard.insertText('Note text')
+    await mainWindow.keyboard.insertText('Note 1\nNote 2\nNote 3')
+
+    await test.step('Scroll the last line to the top even when the text fits', async () => {
+      for (const selector of [BODY, NOTE]) {
+        expect(await scrollToBottomAndReadLastLineOffset(mainWindow, selector)).toBeLessThanOrEqual(1)
+      }
+    })
 
     // The note sits at the bottom of the screen in both directions of the split.
     const expectNoteFillsScreen = () => expect.poll(async () => {
@@ -431,19 +437,5 @@ describe('Single prompt editor', () => {
     await mainWindow.keyboard.insertText(text)
     await dragSplitHandle(mainWindow, 'top')
     await checkMargins(NOTE)
-  })
-
-  // Like VS Code, full-screen editors scroll through dead space until their last line reaches the top,
-  // so even text that fits its editor can scroll.
-  test('scrolls the body and attached note until their last lines reach the top', async ({ testSetup }) => {
-    const { mainWindow } = await startLibrary(testSetup, 'Line 1\nLine 2\nLine 3\nLine 4\nLine 5')
-    await openPrompt(mainWindow, 'p1')
-    await mainWindow.locator(SCREEN).getByTestId('attached-note-button').click()
-    await expect.poll(() => isMonacoEditorFocused(mainWindow, NOTE)).toBe(true)
-    await mainWindow.keyboard.insertText('Note 1\nNote 2\nNote 3')
-
-    for (const selector of [BODY, NOTE]) {
-      expect(await scrollToBottomAndReadLastLineOffset(mainWindow, selector)).toBeLessThanOrEqual(1)
-    }
   })
 })

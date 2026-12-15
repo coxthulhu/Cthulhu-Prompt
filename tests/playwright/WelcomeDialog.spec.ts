@@ -166,21 +166,28 @@ describe('Welcome Dialog', () => {
     await expect(welcome).toHaveCount(0)
   })
 
-  test('reopens from Home, ignores outside clicks, and closes with Escape', async ({ testSetup }) => {
-    /** Returning user can reopen the introduction without a library. */
-    const { mainWindow } = await testSetup.setupAndStart()
-    await mainWindow.locator('[data-testid="show-welcome-button"]').click()
-    /** Dialog whose default dismissal behavior should match other application dialogs. */
-    const welcome = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
-    await expect(welcome).toBeVisible()
+  test('centers Welcome on Home, blocks outside clicks and focus, and closes with Escape', async ({ testSetup }) => {
+    /** Production Welcome dialog verifies the Dialog wrapper, independently of the gallery. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart()
+    await mainWindow.getByTestId('show-welcome-button').click()
+    /** Existing centered dialog must inherit Popup's native interaction blocking. */
+    const dialog = mainWindow.getByRole('dialog', { name: 'Welcome to Cthulhu Prompt', exact: true })
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => dialog.locator('.cthulhuUiPopupSurface').evaluate((element) => {
+      /** Centered card bounds preserve the original dialog layout within one CSS pixel. */
+      const bounds = element.getBoundingClientRect()
+      return Math.abs(bounds.left + bounds.width / 2 - window.innerWidth / 2) <= 1 &&
+        Math.abs(bounds.top + bounds.height / 2 - window.innerHeight / 2) <= 1
+    })).toBe(true)
+    await mainWindow.getByTestId('nav-button-settings').focus()
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
     await mainWindow.mouse.click(5, 5)
-    await expect(welcome).toBeVisible()
+    await expect(dialog).toBeVisible()
     await mainWindow.keyboard.press('Escape')
-    await expect(welcome).toHaveCount(0)
-    // A returning profile with an empty catalog stays empty on a real application launch.
-    await mainWindow.getByTestId('open-library-button').click()
-    await expect(mainWindow.getByTestId('open-library-empty')).toContainText('No libraries yet')
-    await expect(mainWindow.getByTestId('open-library-empty')).toContainText('Create a library to see it here.')
+    await expect(dialog).toHaveCount(0)
+    await expect(mainWindow.getByTestId('show-welcome-button')).toBeFocused()
+    await testHelpers.navigateToSettingsScreen()
+    await expect(mainWindow.getByTestId('settings-screen')).toBeVisible()
   })
 
   test('opens My Tasks from Home and reopens its collection when the tab was closed', async ({ testSetup }) => {

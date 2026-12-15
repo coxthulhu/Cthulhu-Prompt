@@ -1523,7 +1523,7 @@ describe('Prompt collection find dialog', () => {
       .toEqual({ start: 0, end: longQuery.length, value: longQuery })
   })
 
-  test('seeds find input from selected Monaco text on Ctrl+F', async ({ testSetup }) => {
+  test('seeds Ctrl+F from selected Monaco text, the cursor word, and a title selection', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
@@ -1532,21 +1532,59 @@ describe('Prompt collection find dialog', () => {
     const editorSelector = promptEditorSelector('dev-1')
     await mainWindow.waitForSelector(editorSelector, { state: 'attached' })
 
-    await focusMonacoEditor(mainWindow, editorSelector)
-    await mainWindow.keyboard.press('Home')
-    await mainWindow.keyboard.down('Shift')
-    await mainWindow.keyboard.press('ArrowRight')
-    await mainWindow.keyboard.press('ArrowRight')
-    await mainWindow.keyboard.press('ArrowRight')
-    await mainWindow.keyboard.up('Shift')
-
-    const selectedText = await getMonacoSelectedText(mainWindow, editorSelector)
-    expect(selectedText && selectedText.length > 0).toBe(true)
-
     const findInput = mainWindow.locator(FIND_INPUT)
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await expect(findInput).toHaveValue(selectedText!)
+    const expectSeed = async (text: string) => {
+      await mainWindow.keyboard.press('Control+F')
+      await expect(findInput).toBeVisible()
+      await expect(findInput).toHaveValue(text)
+      // Clear the saved query before the next field supplies its own search text.
+      await findInput.fill('')
+      await findInput.press('Escape')
+      await expect(findInput).toHaveCount(0)
+    }
+
+    await test.step('Use a partial word selected in Monaco', async () => {
+      await focusMonacoEditor(mainWindow, editorSelector)
+      await mainWindow.keyboard.press('Home')
+      await mainWindow.keyboard.down('Shift')
+      await mainWindow.keyboard.press('ArrowRight')
+      await mainWindow.keyboard.press('ArrowRight')
+      await mainWindow.keyboard.press('ArrowRight')
+      await mainWindow.keyboard.up('Shift')
+
+      const selectedText = await getMonacoSelectedText(mainWindow, editorSelector)
+      expect(selectedText).toBe('Ple')
+      await expectSeed('Ple')
+    })
+
+    await test.step('Use the word under a collapsed cursor', async () => {
+      await focusMonacoEditor(mainWindow, editorSelector)
+      await mainWindow.keyboard.press('Home')
+      await mainWindow.keyboard.press('ArrowRight')
+
+      const cursorWord = await getMonacoWordAtCursor(mainWindow, editorSelector)
+      expect(cursorWord).toBe('Please')
+      await expectSeed('Please')
+    })
+
+    await test.step('Use a selection in another prompt title', async () => {
+      const titleSelector = `${promptEditorSelector('dev-2')} ${PROMPT_TITLE_SELECTOR}`
+      await mainWindow.waitForSelector(titleSelector, { state: 'attached' })
+
+      const selectedText = await mainWindow.evaluate((selector) => {
+        const input = document.querySelector<HTMLInputElement>(selector)
+        if (!input) return null
+        const start = input.value.indexOf('Analysis')
+        if (start < 0) return null
+        const end = start + 'Analysis'.length
+        input.focus({ preventScroll: true })
+        input.setSelectionRange(start, end)
+        input.dispatchEvent(new Event('select', { bubbles: true }))
+        return input.value.slice(start, end)
+      }, titleSelector)
+      expect(selectedText).toBe('Analysis')
+      await expectSeed('Analysis')
+    })
   })
 
   // Fresh Ctrl+F searches adopt the navigated result without losing title close selections.
@@ -2084,28 +2122,6 @@ describe('Prompt collection find dialog', () => {
       .toEqual(selectionBeforeFind)
   })
 
-  test('seeds find input from Monaco word at cursor on Ctrl+F', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    const editorSelector = promptEditorSelector('dev-1')
-    await mainWindow.waitForSelector(editorSelector, { state: 'attached' })
-
-    await focusMonacoEditor(mainWindow, editorSelector)
-    await mainWindow.keyboard.press('Home')
-    await mainWindow.keyboard.press('ArrowRight')
-
-    const cursorWord = await getMonacoWordAtCursor(mainWindow, editorSelector)
-    expect(cursorWord && cursorWord.length > 0).toBe(true)
-
-    const findInput = mainWindow.locator(FIND_INPUT)
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await expect(findInput).toHaveValue(cursorWord!)
-  })
-
   test('seeds find input from Monaco configured word at numeric boundaries', async ({
     testSetup
   }) => {
@@ -2135,34 +2151,6 @@ describe('Prompt collection find dialog', () => {
     await mainWindow.keyboard.press('Control+F')
     await expect(findInput).toBeVisible()
     await expect(findInput).toHaveValue(cursorWord!)
-  })
-
-  test('seeds find input from selected title text on Ctrl+F', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    const titleSelector = `${promptEditorSelector('dev-2')} ${PROMPT_TITLE_SELECTOR}`
-    await mainWindow.waitForSelector(titleSelector, { state: 'attached' })
-
-    const selectedText = await mainWindow.evaluate((selector) => {
-      const input = document.querySelector<HTMLInputElement>(selector)
-      if (!input) return null
-      const start = input.value.indexOf('Analysis')
-      if (start < 0) return null
-      const end = start + 'Analysis'.length
-      input.focus({ preventScroll: true })
-      input.setSelectionRange(start, end)
-      input.dispatchEvent(new Event('select', { bubbles: true }))
-      return input.value.slice(start, end)
-    }, titleSelector)
-    expect(selectedText).toBe('Analysis')
-
-    const findInput = mainWindow.locator(FIND_INPUT)
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await expect(findInput).toHaveValue('Analysis')
   })
 
   // Like Monaco with cursorMoveOnType off, typing only previews results; Enter performs the first reveal.

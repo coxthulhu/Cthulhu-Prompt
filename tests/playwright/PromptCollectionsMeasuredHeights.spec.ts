@@ -102,7 +102,7 @@ describe('Prompt collections measured heights', () => {
     expect(scrollHeightAfterNavigation).toBe(scrollHeightAfterEdit)
   })
 
-  test('restores prompt collection scroll position after navigation and collection switches', async ({
+  test('restores scroll offsets and tree selection after Home and collection switches', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
@@ -114,64 +114,30 @@ describe('Prompt collections measured heights', () => {
     await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
 
-    await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, 900)
-    await expect.poll(async () => testHelpers.getElementScrollTop(HOST_SELECTOR)).toBeGreaterThan(0)
+    for (const offset of [TINY_SCROLL_TARGET_PX, 900]) {
+      await test.step(`Restore selection and scroll position from ${offset}px`, async () => {
+        await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, offset)
+        await expect.poll(() => testHelpers.getElementScrollTop(HOST_SELECTOR)).toBe(offset)
+        await mainWindow.waitForSelector(PROMPT_TREE_SELECTOR, { state: 'attached' })
+        await expect.poll(() => getActivePromptTreeEntryTestId(mainWindow)).not.toBeNull()
+        const selectedEntry = await getActivePromptTreeEntryTestId(mainWindow)
+        if (!selectedEntry) throw new Error('Expected an active prompt tree selection before navigation')
 
-    const savedScrollTop = await testHelpers.getElementScrollTop(HOST_SELECTOR)
-    expect(savedScrollTop).toBeGreaterThan(0)
-    await mainWindow.waitForSelector(PROMPT_TREE_SELECTOR, { state: 'attached' })
-    await expect.poll(async () => getActivePromptTreeEntryTestId(mainWindow)).not.toBeNull()
-    const savedPromptTreeEntryTestId = await getActivePromptTreeEntryTestId(mainWindow)
-    if (!savedPromptTreeEntryTestId) {
-      throw new Error('Expected an active prompt tree selection before navigation')
+        const returnToShortCollection = async () => {
+          await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
+          await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
+          expect(await testHelpers.getElementScrollTop(HOST_SELECTOR)).toBe(offset)
+          await expect.poll(() => getActivePromptTreeEntryTestId(mainWindow)).toBe(selectedEntry)
+        }
+
+        await testHelpers.navigateToHomeScreen()
+        await returnToShortCollection()
+        if (offset !== TINY_SCROLL_TARGET_PX) {
+          await testHelpers.navigateToPromptCollections(LONG_COLLECTION_NAME)
+          await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
+          await returnToShortCollection()
+        }
+      })
     }
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    const restoredScrollTop = await testHelpers.getElementScrollTop(HOST_SELECTOR)
-    expect(restoredScrollTop).toBe(savedScrollTop)
-    await expect.poll(async () => testHelpers.getElementScrollTop(HOST_SELECTOR)).toBeGreaterThan(0)
-    await expect
-      .poll(async () => getActivePromptTreeEntryTestId(mainWindow))
-      .toBe(savedPromptTreeEntryTestId)
-
-    await testHelpers.navigateToPromptCollections(LONG_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-
-    await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    const restoredAfterSwitchScrollTop = await testHelpers.getElementScrollTop(HOST_SELECTOR)
-    expect(restoredAfterSwitchScrollTop).toBe(savedScrollTop)
-    await expect.poll(async () => testHelpers.getElementScrollTop(HOST_SELECTOR)).toBeGreaterThan(0)
-    await expect
-      .poll(async () => getActivePromptTreeEntryTestId(mainWindow))
-      .toBe(savedPromptTreeEntryTestId)
-  })
-
-  test('restores prompt tree selection after tiny scroll navigation restore', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult?.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-
-    await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, TINY_SCROLL_TARGET_PX)
-    await expect.poll(async () => testHelpers.getElementScrollTop(HOST_SELECTOR)).toBeGreaterThan(0)
-
-    const savedPromptTreeEntryTestId = await getActivePromptTreeEntryTestId(mainWindow)
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.navigateToPromptCollections(SHORT_COLLECTION_NAME)
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    await expect.poll(async () => testHelpers.getElementScrollTop(HOST_SELECTOR)).toBeGreaterThan(0)
-    await expect
-      .poll(async () => getActivePromptTreeEntryTestId(mainWindow))
-      .toBe(savedPromptTreeEntryTestId)
   })
 })

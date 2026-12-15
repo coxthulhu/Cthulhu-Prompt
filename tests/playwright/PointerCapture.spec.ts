@@ -81,97 +81,106 @@ describe('Pointer capture', () => {
   }
 
   for (const control of ['accordion', 'sidebar', 'scrollbar'] as const) {
-    for (const interruption of ['pointercancel', 'lostpointercapture'] as const) {
-      test(`${control} stops and clears visuals after ${interruption}`, async ({ testSetup }) => {
-        /** Virtual library supplies enough content for a draggable scrollbar. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-          library: { scenario: 'virtual' }
-        })
-        if (control === 'accordion') await testHelpers.clickNavButton('Test Screen')
-        else await testHelpers.navigateToPromptCollections('Long')
-
-        /** Stable virtual frame containing the editor scrollbar. */
-        const frame = mainWindow.locator(PROMPT_COLLECTION_HOST_SELECTOR).locator('..')
-        if (control === 'scrollbar') await frame.hover()
-        /** Actual control that must own capture, including the moving accordion sash. */
-        const handle = control === 'accordion'
-          ? mainWindow.getByTestId('test-screen-accordion-sash-active')
-          : control === 'sidebar'
-            ? mainWindow.getByTestId('app-sidebar-resize-handle')
-            : frame.locator('.app-scrollbar-thumb')
-        await handle.scrollIntoViewIfNeeded()
-        await recordPointerId(handle)
-        /** Pointer origin measured before resizing moves the handle. */
-        const box = (await handle.boundingBox())!
-        /** Horizontal center of the control hitbox. */
-        const x = box.x + box.width / 2
-        /** Vertical center of the control hitbox. */
-        const y = box.y + box.height / 2
-        await mainWindow.mouse.move(x, y)
-        await mainWindow.mouse.down()
-        await mainWindow.mouse.move(x + (control === 'sidebar' ? 40 : 0), y + (control === 'sidebar' ? 0 : 40))
-        /** Browser identity proves capture was actually acquired before interruption. */
-        const pointerId = await expectPointerCapture(handle)
-        if (control === 'accordion') {
-          await expect(handle).toHaveAttribute('data-dragging', 'true')
-          // Travel beyond the sash's minimum-height limit and across the neighboring header.
-          await mainWindow.mouse.move(x, y + 220, { steps: 20 })
-          expect(await mainWindow.getByTestId('test-screen-accordion-header-active').evaluate(
-            (element) => element.matches(':hover')
-          )).toBe(false)
-        }
-        if (control === 'scrollbar') await expect(handle).toHaveClass(/active/)
-
-        await interruptPointerDrag(mainWindow, handle, pointerId, interruption)
-        if (control === 'accordion') await expect(handle).toHaveAttribute('data-dragging', 'false')
-        if (control === 'scrollbar') await expect(handle).not.toHaveClass(/active/)
-        await expect(mainWindow.locator('body')).not.toHaveCSS('cursor', /resize/)
-        expect(await mainWindow.evaluate(() => document.body.style.userSelect)).toBe('')
-        expect(await mainWindow.evaluate(() => document.documentElement.hasAttribute('data-disable-transitions'))).toBe(false)
-        /** Completed geometry must remain stationary while the original button stays held. */
-        const stoppedBox = (await handle.boundingBox())!
-        await mainWindow.mouse.move(x + 90, y + 90)
-        /** Geometry after movement that formerly continued the cancelled drag. */
-        const afterBox = (await handle.boundingBox())!
-        expect(Math.abs(afterBox.x - stoppedBox.x)).toBeLessThanOrEqual(1)
-        expect(Math.abs(afterBox.y - stoppedBox.y)).toBeLessThanOrEqual(1)
-        await mainWindow.mouse.up()
+    test(`${control} stops and clears visuals on cancellation and capture loss`, async ({ testSetup }) => {
+      /** Virtual library supplies enough content for a draggable scrollbar. */
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+        library: { scenario: 'virtual' }
       })
-    }
+      if (control === 'accordion') await testHelpers.clickNavButton('Test Screen')
+      else await testHelpers.navigateToPromptCollections('Long')
+
+      /** Stable virtual frame containing the editor scrollbar. */
+      const frame = mainWindow.locator(PROMPT_COLLECTION_HOST_SELECTOR).locator('..')
+      /** Actual control that must own capture, including the moving accordion sash. */
+      const handle = control === 'accordion'
+        ? mainWindow.getByTestId('test-screen-accordion-sash-active')
+        : control === 'sidebar'
+          ? mainWindow.getByTestId('app-sidebar-resize-handle')
+          : frame.locator('.app-scrollbar-thumb')
+
+      for (const interruption of ['pointercancel', 'lostpointercapture'] as const) {
+        await test.step(interruption, async () => {
+          if (control === 'scrollbar') await frame.hover()
+          await handle.scrollIntoViewIfNeeded()
+          await recordPointerId(handle)
+          /** Pointer origin measured before resizing moves the handle. */
+          const box = (await handle.boundingBox())!
+          /** Horizontal center of the control hitbox. */
+          const x = box.x + box.width / 2
+          /** Vertical center of the control hitbox. */
+          const y = box.y + box.height / 2
+          await mainWindow.mouse.move(x, y)
+          await mainWindow.mouse.down()
+          await mainWindow.mouse.move(x + (control === 'sidebar' ? 40 : 0), y + (control === 'sidebar' ? 0 : 40))
+          /** Browser identity proves capture was actually acquired before interruption. */
+          const pointerId = await expectPointerCapture(handle)
+          if (control === 'accordion') {
+            await expect(handle).toHaveAttribute('data-dragging', 'true')
+            // Travel beyond the sash's minimum-height limit and across the neighboring header.
+            await mainWindow.mouse.move(x, y + 220, { steps: 20 })
+            expect(await mainWindow.getByTestId('test-screen-accordion-header-active').evaluate(
+              (element) => element.matches(':hover')
+            )).toBe(false)
+            // Interrupt away from the limit so both drags have room to keep moving.
+            await mainWindow.mouse.move(x, y + 40)
+            await expect.poll(async () => Math.abs((await handle.boundingBox())!.y - box.y - 40)).toBeLessThanOrEqual(2)
+          }
+          if (control === 'scrollbar') await expect(handle).toHaveClass(/active/)
+
+          await interruptPointerDrag(mainWindow, handle, pointerId, interruption)
+          if (control === 'accordion') await expect(handle).toHaveAttribute('data-dragging', 'false')
+          if (control === 'scrollbar') await expect(handle).not.toHaveClass(/active/)
+          await expect(mainWindow.locator('body')).not.toHaveCSS('cursor', /resize/)
+          expect(await mainWindow.evaluate(() => document.body.style.userSelect)).toBe('')
+          expect(await mainWindow.evaluate(() => document.documentElement.hasAttribute('data-disable-transitions'))).toBe(false)
+          /** Completed geometry must remain stationary while the original button stays held. */
+          const stoppedBox = (await handle.boundingBox())!
+          await mainWindow.mouse.move(x + 90, y + 90)
+          /** Geometry after movement that formerly continued the cancelled drag. */
+          const afterBox = (await handle.boundingBox())!
+          expect(Math.abs(afterBox.x - stoppedBox.x)).toBeLessThanOrEqual(1)
+          expect(Math.abs(afterBox.y - stoppedBox.y)).toBeLessThanOrEqual(1)
+          await mainWindow.mouse.up()
+        })
+      }
+    })
   }
 
   for (const source of ['editor', 'tree'] as const) {
-    for (const interruption of ['pointercancel', 'lostpointercapture'] as const) {
-      test(`${source} prompt cancels a valid drop after ${interruption}`, async ({ testSetup, electronApp }) => {
-        /** Sample library provides two prompts whose persisted order can be compared. */
-        const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-          library: { scenario: 'sample' }
-        })
-        await testHelpers.navigateToPromptCollections('Development')
-        /** Capture belongs to the source virtual frame, never the recycled row. */
-        const frame = mainWindow.locator(source === 'editor'
-          ? PROMPT_COLLECTION_HOST_SELECTOR
-          : '[data-testid="prompt-tree-active-virtual-window"]').locator('..')
-        /** Existing persisted ordering must survive browser interruption unchanged. */
-        const collectionName = 'Development'
-        /** Persisted order before the drag. */
-        const before = await readPromptCollectionEntryIds(electronApp, collectionName)
-        await recordPointerId(frame)
-        if (source === 'editor') await beginPromptHandleDrag(mainWindow, 'dev-1')
-        else await beginPromptTreeRowDrag(mainWindow, 'dev-1')
-        /** Captured pointer shared by movement and cancellation. */
-        const pointerId = await expectPointerCapture(frame)
-        await moveActiveDragToTarget(mainWindow, promptTreePromptSelector('dev-2'), 'bottom')
-        await expect(mainWindow.locator('[data-drop-indicator-active="true"]')).not.toHaveCount(0)
-        await interruptPointerDrag(mainWindow, frame, pointerId, interruption)
-        await expect(mainWindow.locator(dragGhostSelector)).toHaveCount(0)
-        await expect(mainWindow.locator('[data-drop-indicator-active="true"]')).toHaveCount(0)
-        await expect(mainWindow.locator('[data-dragging="true"]')).toHaveCount(0)
-        await moveActiveDragToTarget(mainWindow, promptTreePromptSelector('dev-2'), 'bottom')
-        await mainWindow.mouse.up()
-        await expect(mainWindow.locator('body')).not.toHaveCSS('cursor', 'grabbing')
-        expect(await readPromptCollectionEntryIds(electronApp, collectionName)).toEqual(before)
+    test(`${source} prompt cancels a valid drop on cancellation and capture loss`, async ({ testSetup, electronApp }) => {
+      /** Sample library provides two prompts whose persisted order can be compared. */
+      const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+        library: { scenario: 'sample' }
       })
-    }
+      await testHelpers.navigateToPromptCollections('Development')
+      /** Capture belongs to the source virtual frame, never the recycled row. */
+      const frame = mainWindow.locator(source === 'editor'
+        ? PROMPT_COLLECTION_HOST_SELECTOR
+        : '[data-testid="prompt-tree-active-virtual-window"]').locator('..')
+      /** Existing persisted ordering must survive browser interruption unchanged. */
+      const collectionName = 'Development'
+      /** Persisted order before the drag. */
+      const before = await readPromptCollectionEntryIds(electronApp, collectionName)
+
+      for (const interruption of ['pointercancel', 'lostpointercapture'] as const) {
+        await test.step(interruption, async () => {
+          await recordPointerId(frame)
+          if (source === 'editor') await beginPromptHandleDrag(mainWindow, 'dev-1')
+          else await beginPromptTreeRowDrag(mainWindow, 'dev-1')
+          /** Captured pointer shared by movement and cancellation. */
+          const pointerId = await expectPointerCapture(frame)
+          await moveActiveDragToTarget(mainWindow, promptTreePromptSelector('dev-2'), 'bottom')
+          await expect(mainWindow.locator('[data-drop-indicator-active="true"]')).not.toHaveCount(0)
+          await interruptPointerDrag(mainWindow, frame, pointerId, interruption)
+          await expect(mainWindow.locator(dragGhostSelector)).toHaveCount(0)
+          await expect(mainWindow.locator('[data-drop-indicator-active="true"]')).toHaveCount(0)
+          await expect(mainWindow.locator('[data-dragging="true"]')).toHaveCount(0)
+          await moveActiveDragToTarget(mainWindow, promptTreePromptSelector('dev-2'), 'bottom')
+          await mainWindow.mouse.up()
+          await expect(mainWindow.locator('body')).not.toHaveCSS('cursor', 'grabbing')
+          expect(await readPromptCollectionEntryIds(electronApp, collectionName)).toEqual(before)
+        })
+      }
+    })
   }
 })

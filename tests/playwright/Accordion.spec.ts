@@ -50,7 +50,7 @@ describe('Accordion', () => {
     { groupId: 'completed', activeShare: 0.5 },
     { groupId: 'archived', activeShare: 0.6 }
   ]) {
-    test(`scales unsaved ${groupId} after dragging and window resizing`, async ({
+    test(`scales ${groupId} on resize and restores its expanded height when shown again`, async ({
       electronApp,
       testSetup
     }) => {
@@ -127,12 +127,23 @@ describe('Accordion', () => {
       )).toBeLessThanOrEqual(2)
       /** Saved height must take priority over the default on subsequent mounts. */
       const savedHeightPx = (await readBox(finalized)).height
-      await toggle.click()
-      await expect(finalized).toHaveCount(0)
-      await toggle.click()
-      await expect.poll(async () => Math.abs(
-        (await readBox(finalized)).height - savedHeightPx
-      )).toBeLessThanOrEqual(2)
+      const header = mainWindow.getByTestId(`sidebar-prompt-status-accordion-header-${groupId}`)
+      await expect(header).toHaveAttribute('aria-expanded', 'true')
+      for (const state of ['collapsed', 'expanded']) {
+        await test.step(`Hide the ${state} section and show it again`, async () => {
+          if (state === 'collapsed') {
+            await header.click()
+            await expect(header).toHaveAttribute('aria-expanded', 'false')
+          }
+          await toggle.click()
+          await expect(finalized).toHaveCount(0)
+          await toggle.click()
+          await expect(header).toHaveAttribute('aria-expanded', 'true')
+          await expect.poll(async () => Math.abs(
+            (await readBox(finalized)).height - savedHeightPx
+          )).toBeLessThanOrEqual(2)
+        })
+      }
       await waitForRendererPersistence(mainWindow)
       await mainWindow.reload()
       await expect.poll(async () => Math.abs(
