@@ -15,7 +15,7 @@ const LAST_PROMPT_SELECTOR = '[data-testid="prompt-editor-virtualization-test-50
 const PROMPT_PREFIX_SELECTOR = '[data-testid^="prompt-editor-virtualization-test-"]'
 
 describe('Prompt Collections Virtualization', () => {
-  test('renders the first prompt with expected content', async ({ testSetup }) => {
+  test('starts at the first prompt and renders the last prompt only after scrolling', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'virtual' }
     })
@@ -26,6 +26,7 @@ describe('Prompt Collections Virtualization', () => {
 
     await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
     await mainWindow.waitForSelector(FIRST_PROMPT_SELECTOR, { state: 'attached', timeout: 6000 })
+    expect(await testHelpers.getElementScrollTop(HOST_SELECTOR)).toBe(0)
 
     const firstPromptTitleInput = mainWindow.locator(
       `${FIRST_PROMPT_SELECTOR} ${PROMPT_TITLE_SELECTOR}`
@@ -33,54 +34,11 @@ describe('Prompt Collections Virtualization', () => {
     await firstPromptTitleInput.waitFor({ state: 'visible', timeout: 6000 })
     await expect(firstPromptTitleInput).toHaveValue('Large Prompt 1')
 
-    const promptInfo = await testHelpers.verifyPromptVisible('Large Prompt 1')
-    expect(promptInfo.found).toBe(true)
-    expect(promptInfo.hasPromptEditor).toBe(true)
-  })
-
-  test('does not render distant prompts before scrolling', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult?.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Long')
-
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(FIRST_PROMPT_SELECTOR, { state: 'attached', timeout: 6000 })
-
-    const lastPromptInitiallyLoaded = await mainWindow.evaluate(
-      ({ selector }) => Boolean(document.querySelector(selector)),
-      { selector: LAST_PROMPT_SELECTOR }
-    )
-    expect(lastPromptInitiallyLoaded).toBe(false)
-
-    // Preserve the existing string argument in this refactor; correcting its shape changes the check.
-    const initialEditorCount = await mainWindow.evaluate(({ selector }) => {
-      return document.querySelectorAll(selector).length
-    }, PROMPT_PREFIX_SELECTOR as unknown as { selector: string })
+    const lastPrompt = mainWindow.locator(LAST_PROMPT_SELECTOR)
+    await expect(lastPrompt).toHaveCount(0)
+    const initialEditorCount = await mainWindow.locator(PROMPT_PREFIX_SELECTOR).count()
+    expect(initialEditorCount).toBeGreaterThan(0)
     expect(initialEditorCount).toBeLessThan(50)
-
-    const scrollHeight = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
-    await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, scrollHeight)
-
-    await mainWindow.waitForFunction(({ selector }) => Boolean(document.querySelector(selector)), {
-      selector: LAST_PROMPT_SELECTOR
-    })
-  })
-
-  test('renders a scrollable spacer for virtualization', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult?.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Long')
-
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(FIRST_PROMPT_SELECTOR, { state: 'attached', timeout: 6000 })
 
     const metrics = await mainWindow.evaluate(
       ({ hostSelector, spacerSelector }) => {
@@ -102,5 +60,9 @@ describe('Prompt Collections Virtualization', () => {
     expect(metrics).not.toBeNull()
     expect(metrics?.scrollHeight).toBeGreaterThan(metrics?.clientHeight ?? 0)
     expect(metrics?.spacerHeight).toBeGreaterThan(metrics?.clientHeight ?? 0)
+
+    const scrollHeight = await testHelpers.getVirtualWindowScrollHeight(HOST_SELECTOR)
+    await testHelpers.scrollVirtualWindowTo(HOST_SELECTOR, scrollHeight)
+    await expect(lastPrompt).toBeAttached()
   })
 })

@@ -263,7 +263,7 @@ describe('Prompt collection card geometry', () => {
     await expectPromptCardExactFill(mainWindow, 'geometry-tall')
   })
 
-  test('category editor cards fit their fixed navigation rows exactly', async ({
+  test('fits category editors to their rows without clipping collection or tree content', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -273,6 +273,10 @@ describe('Prompt collection card geometry', () => {
     await testHelpers.navigateToPromptCollections('Main')
     await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 0)
+    await waitForMonacoEditor(mainWindow, promptEditorSelector('base-before'))
+
+    await expectNoRowClipsItsContent(mainWindow, PROMPT_COLLECTION_WINDOW_TEST_ID)
+    await expectNoRowClipsItsContent(mainWindow, PROMPT_TREE_WINDOW_TEST_ID)
 
     // Only categories render category-editor cards; the screen collection uses a
     // collection-header row instead.
@@ -316,22 +320,6 @@ describe('Prompt collection card geometry', () => {
       expect(titleGeometry.topInsetPx, `category ${categoryId} title top spacing`).toBe(8)
       expect(titleGeometry.bottomInsetPx, `category ${categoryId} title bottom spacing`).toBe(8)
     }
-  })
-
-  test('no virtual row clips its content in either virtual window', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'categories' }
-    })
-
-    // The categories screen mounts every collection-screen row kind: collection header,
-    // dividers, prompt editors, a category editor, and the bottom spacer.
-    await testHelpers.navigateToPromptCollections('Main')
-    await mainWindow.waitForSelector(PROMPT_COLLECTION_HOST_SELECTOR, { state: 'attached' })
-    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 0)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector('base-before'))
-
-    await expectNoRowClipsItsContent(mainWindow, PROMPT_COLLECTION_WINDOW_TEST_ID)
-    await expectNoRowClipsItsContent(mainWindow, PROMPT_TREE_WINDOW_TEST_ID)
 
     // Cover the rows mounted at the far end of the list as well.
     const scrollHeight = await testHelpers.getVirtualWindowScrollHeight(PROMPT_COLLECTION_HOST_SELECTOR)

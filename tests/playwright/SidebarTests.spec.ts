@@ -137,30 +137,6 @@ test.describe('Sidebar Tests', () => {
     await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('home selected on startup and settings enabled', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    const activeScreen = await testHelpers.getActiveScreen()
-    expect(activeScreen).toBe('home')
-
-    const isHomeActive = await testHelpers.isNavButtonActive('Home')
-    expect(isHomeActive).toBe(true)
-
-    const settingsButton = mainWindow.locator('[data-testid="nav-button-settings"]')
-    await expect(settingsButton).toBeEnabled()
-  })
-
-  test('keeps Home active on startup and when re-clicked', async ({ testSetup }) => {
-    const { testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
-
-    await testHelpers.assertHomeActive()
-
-    await testHelpers.navigateToHomeScreen()
-    await testHelpers.assertHomeActive()
-  })
-
   // The title bar icon is plain decoration; the Test Screen button carries the rotating tooltip.
   test('shows the title bar app icon and rotates the Test Screen tooltip on hover', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
@@ -189,7 +165,7 @@ test.describe('Sidebar Tests', () => {
     await testHelpers.assertHomeActive()
   })
 
-  test('allows Settings without a library', async ({ electronApp, testSetup }) => {
+  test('keeps Home active on repeated clicks and allows Settings without a library', async ({ electronApp, testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
@@ -201,6 +177,9 @@ test.describe('Sidebar Tests', () => {
     const settingsButton = mainWindow.locator('[data-testid="nav-button-settings"]')
     await expect(settingsButton).toBeVisible()
     await expect(settingsButton).toBeEnabled()
+
+    await testHelpers.navigateToHomeScreen()
+    await testHelpers.assertHomeActive()
     await testHelpers.navigateToSettingsScreen()
     expect(await testHelpers.getActiveScreen()).toBe('settings')
 

@@ -143,31 +143,6 @@ async function getMonacoThemeState(
 }
 
 describe('Prompt editor settings', () => {
-  test('uses the dark Monaco theme', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'height' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    const prompt = heightTestPrompts.singleLine
-    const rowSelector = promptEditorSelector(prompt.id)
-    const placeholderSelector = `${rowSelector} ${MONACO_PLACEHOLDER_SELECTOR}`
-
-    await testHelpers.openPromptCollectionAndWaitForHydrationReady({
-      collectionName: prompt.title,
-      hostSelector: PROMPT_COLLECTION_HOST_SELECTOR,
-      promptSelector: rowSelector,
-      placeholderSelector
-    })
-
-    await expect
-      .poll(async () => getMonacoThemeState(mainWindow, rowSelector))
-      .toMatchObject({
-        className: expect.stringContaining('vs-dark')
-      })
-  })
-
   test('applies updated font size to Monaco editors', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'height' }
@@ -215,7 +190,7 @@ describe('Prompt editor settings', () => {
     expect(largeLineHeight).toBeGreaterThan(smallLineHeight * 2)
   })
 
-  test('keeps updated font size after blur', async ({ testSetup }) => {
+  test('keeps the font size after blur and validates the editor line count ranges', async ({ testSetup }) => {
     const updatedFontSize = 27
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
@@ -232,18 +207,7 @@ describe('Prompt editor settings', () => {
     await minLinesInput.click()
     await expect(input).toHaveValue(String(updatedFontSize))
     await waitForStoredPromptFontSize(mainWindow, updatedFontSize)
-  })
 
-  test('validates editor line count setting ranges', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToSettingsScreen()
-
-    const minLinesInput = mainWindow.locator('[data-testid="min-lines-input"]')
     await minLinesInput.fill('11')
     await expect(mainWindow.locator('[data-testid="min-lines-error"]')).toContainText(
       'Use a value between 2 and 10.'
@@ -281,7 +245,7 @@ describe('Prompt editor settings', () => {
     expect(editorHeight).toBeLessThanOrEqual(lineHeight * 10 + 1)
   })
 
-  test('applies the line number setting to Monaco editors', async ({ testSetup }) => {
+  test('uses the dark Monaco theme and applies the line number setting', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'height' }
     })
@@ -299,6 +263,11 @@ describe('Prompt editor settings', () => {
       placeholderSelector
     })
 
+    await expect
+      .poll(async () => getMonacoThemeState(mainWindow, rowSelector))
+      .toMatchObject({
+        className: expect.stringContaining('vs-dark')
+      })
     await expect.poll(async () => getMonacoLineNumbersSetting(mainWindow, rowSelector)).toBe('on')
 
     await testHelpers.navigateToSettingsScreen()

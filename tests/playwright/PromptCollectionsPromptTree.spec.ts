@@ -1021,9 +1021,11 @@ describe('Prompt collection prompt tree', () => {
     await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
   })
 
-  test('expands collapsed prompts section when selecting a prompt in the prompt tree', async ({
+  test('saves the collapsed category content and reopens it when its tree prompt is selected', async ({
+    electronApp,
     testSetup
   }) => {
+    const libraryId = createDeterministicId(CATEGORIES_LIBRARY_PATH)
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'categories' }
     })
@@ -1035,9 +1037,22 @@ describe('Prompt collection prompt tree', () => {
     await mainWindow.waitForSelector(PROMPT_TREE_HOST_SELECTOR, { state: 'attached' })
 
     const promptsToggle = mainWindow.locator(CATEGORY_CONTENT_TOGGLE)
+    await expect(promptsToggle).toHaveAttribute('aria-expanded', 'true')
     await promptsToggle.click()
     await expect(promptsToggle).toHaveAttribute('aria-expanded', 'false')
     await expect(mainWindow.locator(promptEditorSelector('category-prompt'))).toHaveCount(0)
+    await expect(mainWindow.getByTestId('prompt-editor-base-before')).toBeVisible()
+
+    // Wait for the collapsed state to reach storage before navigation expands it again.
+    await expect
+      .poll(
+        async () => {
+          const view = await readCollectionView(electronApp, libraryId)
+          return view?.owners[CATEGORY_ID]?.contentSectionIsExpanded
+        },
+        { timeout: 15000 }
+      )
+      .toBe(false)
 
     await mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]').click()
 
@@ -1256,29 +1271,6 @@ describe('Prompt collection prompt tree', () => {
     await expect
       .poll(() => mainWindow.evaluate(() => window.getSelection()?.toString() ?? ''))
       .toBe('')
-  })
-
-  test('keeps root prompt rows visible when a category is collapsed', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'categories' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Main')
-    await expect(mainWindow.locator(CATEGORY_TOGGLE)).toHaveAttribute('aria-expanded', 'true')
-    await expect(mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')).toBeVisible()
-
-    await mainWindow.locator(CATEGORY_TOGGLE).click()
-
-    await expect(mainWindow.locator(CATEGORY_TOGGLE)).toHaveAttribute('aria-expanded', 'false')
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    ).toHaveCount(0)
-    await expect(mainWindow.locator('[data-testid="prompt-tree-active-prompt-base-before"]')).toBeVisible()
-    await expect(mainWindow.locator('[data-testid="prompt-editor-base-before"]')).toBeAttached()
   })
 
   test('keeps placeholder fallback numbering for unopened collections with blank titles', async ({

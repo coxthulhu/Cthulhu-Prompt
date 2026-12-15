@@ -613,38 +613,6 @@ describe('User Persistence', () => {
       .toBe('simple-1:dev-2')
   })
 
-  test('autosaves prompt collection prompts section expanded state', async ({
-    electronApp,
-    testSetup
-  }) => {
-    const libraryPath = '/libraries/categories'
-    const libraryId = createDeterministicId(libraryPath)
-    const categoryId = createDeterministicId(`${libraryPath}:Main/Category`)
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'categories' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Main')
-    const categoryContentToggle = mainWindow.locator(
-      `[data-testid="category-editor-${categoryId}"] [data-testid="category-editor-content-toggle"]`
-    )
-    await expect(categoryContentToggle).toHaveAttribute('aria-expanded', 'true')
-
-    await categoryContentToggle.click()
-    await expect(categoryContentToggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(mainWindow.locator('[data-testid="prompt-editor-category-prompt"]')).toHaveCount(0)
-    await expect(mainWindow.locator('[data-testid="prompt-editor-base-before"]')).toBeVisible()
-
-    await expect
-      .poll(
-        async () => {
-          return (await readCollectionView(electronApp, libraryId))?.owners[categoryId]?.contentSectionIsExpanded ?? null
-        },
-        { timeout: 15000 }
-      )
-      .toBe(false)
-  })
-
   test('restores persisted prompt tree entry on startup', async ({ electronApp, testSetup }) => {
     const persistedLibraryPath = '/libraries/persisted-prompt-tree-entry'
     const libraryId = createDeterministicId(persistedLibraryPath)

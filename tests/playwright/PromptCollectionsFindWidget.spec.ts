@@ -1254,72 +1254,49 @@ describe('Prompt collection find dialog', () => {
     await expect(title).toBeFocused()
   })
 
-  test('opens with Ctrl+F and closes with Escape or the close button', async ({ testSetup }) => {
+  test('toggles Find from the keyboard and toolbar and reveals a root prompt match', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
 
-    // Open a prompt collection so the find dialog is available.
     await testHelpers.navigateToPromptCollections('Development')
     await mainWindow.waitForSelector(promptEditorSelector('dev-1'), { state: 'attached' })
 
     const findInput = mainWindow.locator(FIND_INPUT)
-    const findClose = mainWindow.locator(FIND_CLOSE)
-
-    // Step 1: open find.
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-
-    // Step 2: close with Escape.
-    await mainWindow.keyboard.press('Escape')
-    await expect(findInput).toHaveCount(0)
-
-    // Step 3: reopen, then close with the X button.
-    await mainWindow.keyboard.press('Control+F')
-    await expect(findInput).toBeVisible()
-    await findClose.click()
-    await expect(findInput).toHaveCount(0)
-  })
-
-  test('toggles from the title bar find button', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await mainWindow.waitForSelector(promptEditorSelector('dev-1'), { state: 'attached' })
-
     const findButton = mainWindow.locator(FIND_BUTTON)
-    const findInput = mainWindow.locator(FIND_INPUT)
 
-    await expect(findButton).toBeVisible()
-    await expect(findButton).toHaveAttribute('title', 'Find in Collection (Control + F)')
-    await expect(findButton).toHaveCSS('border-top-width', '0px')
+    await test.step('Close keyboard searches with Escape and the close button', async () => {
+      await mainWindow.keyboard.press('Control+F')
+      await expect(findInput).toBeVisible()
+      await mainWindow.keyboard.press('Escape')
+      await expect(findInput).toHaveCount(0)
 
-    await findButton.click()
-    await expect(findInput).toBeVisible()
-    await expect(findInput).toBeFocused()
-
-    await findButton.click()
-    await expect(findInput).toHaveCount(0)
-  })
-
-  test('reveals a root prompt match without a root settings row', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+      await mainWindow.keyboard.press('Control+F')
+      await expect(findInput).toBeVisible()
+      await mainWindow.locator(FIND_CLOSE).click()
+      await expect(findInput).toHaveCount(0)
     })
 
-    await testHelpers.navigateToPromptCollections('Development')
-    await mainWindow.waitForSelector(promptEditorSelector('dev-1'), { state: 'attached' })
-    await expect(mainWindow.locator('[data-testid^="category-editor-"]')).toHaveCount(0)
+    await test.step('Toggle Find from the title bar', async () => {
+      await expect(findButton).toBeVisible()
+      await expect(findButton).toHaveAttribute('title', 'Find in Collection (Control + F)')
+      await expect(findButton).toHaveCSS('border-top-width', '0px')
+      await findButton.click()
+      await expect(findInput).toBeVisible()
+      await expect(findInput).toBeFocused()
+      await findButton.click()
+      await expect(findInput).toHaveCount(0)
+    })
 
-    await mainWindow.locator(FIND_BUTTON).click()
-    await mainWindow.locator(FIND_INPUT).fill('best practices')
-    await mainWindow.locator(FIND_INPUT).press('Enter')
-
-    await expect.poll(() => getCurrentFindMatchRowTestId(mainWindow)).toBe('prompt-editor-dev-1')
-    await expect(mainWindow.getByTestId('prompt-tree-active-prompt-dev-1')).toHaveAttribute('aria-current', 'true')
-    await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toBeVisible()
+    await test.step('Reveal a match without a category row', async () => {
+      await expect(mainWindow.locator('[data-testid^="category-editor-"]')).toHaveCount(0)
+      await findButton.click()
+      await findInput.fill('best practices')
+      await findInput.press('Enter')
+      await expect.poll(() => getCurrentFindMatchRowTestId(mainWindow)).toBe('prompt-editor-dev-1')
+      await expect(mainWindow.getByTestId('prompt-tree-active-prompt-dev-1')).toHaveAttribute('aria-current', 'true')
+      await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toBeVisible()
+    })
   })
 
   test('updates the match count while editing Monaco content and a prompt title', async ({

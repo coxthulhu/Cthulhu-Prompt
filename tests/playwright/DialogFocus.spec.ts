@@ -12,19 +12,29 @@ const readSelection = (input: Locator) =>
   }))
 
 describe('Dialog focus', () => {
-  test('focuses and selects a lone text field and confirms with Enter', async ({ testSetup }) => {
-    /** Sample library supplies a collection to rename. */
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
+  test('keeps prompts visible on rename cancellation and confirms a selected name with Enter', async ({ testSetup }) => {
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
+      library: { scenario: 'sample' }
+    })
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Development')
-    await mainWindow.getByTestId('prompt-collection-title-edit').click()
-    /** Rename dialog whose only field is the collection name. */
+    const promptRow = mainWindow.getByTestId('prompt-tree-active-prompt-dev-1')
+    const rename = mainWindow.getByTestId('prompt-collection-title-edit')
     const dialog = mainWindow.getByRole('dialog', { name: 'Rename Collection' })
-    /** Name field prefilled with the current collection name. */
     const nameInput = dialog.getByTestId('rename-prompt-collection-name-input')
-    await expect(nameInput).toBeFocused()
-    /** Length of the collection's display name, all of which starts selected. */
+
     const nameLength = 'Development Tools'.length
+    await expect(promptRow).toBeVisible()
+    await rename.click()
+    await expect(nameInput).toBeFocused()
     expect(await readSelection(nameInput)).toEqual({ start: 0, end: nameLength, length: nameLength })
+    await expect(promptRow).toBeVisible()
+    await mainWindow.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(promptRow).toBeVisible()
+
+    await rename.click()
+    await expect(nameInput).toBeFocused()
 
     // Typing replaces the selected name, and Enter confirms and closes the dialog.
     await mainWindow.keyboard.type('Dev Work')
@@ -114,19 +124,5 @@ describe('Dialog focus', () => {
     await mainWindow.keyboard.press('Enter')
     await expect(confirmation).toHaveCount(0)
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
-  })
-
-  test('focuses and selects the selected project name when Manage Projects opens to an existing project', async ({ testSetup }) => {
-    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
-    await mainWindow.getByTestId('new-tab-button').click()
-    await mainWindow.locator('[data-testid^="new-tab-edit-project-"]').first().click()
-    /** Management dialog whose selector list precedes the selected project's fields. */
-    const dialog = mainWindow.getByRole('dialog', { name: 'Manage Projects' })
-    /** Name field of the project opened by Edit Project. */
-    const nameInput = dialog.getByTestId('manage-project-name-input')
-    await expect(nameInput).toBeFocused()
-    /** Length of the opened project's name, all of which starts selected. */
-    const nameLength = 'Default Project'.length
-    expect(await readSelection(nameInput)).toEqual({ start: 0, end: nameLength, length: nameLength })
   })
 })

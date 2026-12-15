@@ -157,17 +157,20 @@ describe('Persisted projects', () => {
     await mainWindow.getByTestId('new-tab-collection-tasks').click()
     /** Original bytes include identity and timestamps in front matter. */
     const original = await projectPrompt(electronApp, 'DefaultProject', 'Keep Me')
-    // The gear immediately follows the title and opens settings to the shown project.
-        await openProjectSettings(mainWindow, projectId)
-    /** Manage Projects dialog opened by the sidebar gear. */
+    await openProjectSettings(mainWindow, projectId)
     const dialog = projectDialog(mainWindow)
     await expect(dialog.getByTestId(`manage-project-selector-${projectId}`)).toHaveAttribute('aria-pressed', 'true')
-    await projectNameInput(mainWindow).fill('Renamed Project')
+    const name = projectNameInput(mainWindow)
+    await expect(name).toBeFocused()
+    await expect(name).toHaveValue('Default Project')
+    expect(await name.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd]))
+      .toEqual([0, 'Default Project'.length])
+
+    await name.fill('Renamed Project')
     await focusMonacoEditor(mainWindow, '[data-testid="manage-project-full-description-input"]')
     await mainWindow.keyboard.insertText('New description')
     await dialog.getByTestId('manage-projects-save-button').click()
     await expect(dialog).toHaveCount(0)
-    await expect(projectNames(mainWindow)).toHaveText('Renamed Project')
     await expect(projectNames(mainWindow)).toHaveText('Renamed Project')
     expect((await findProject(electronApp, 'RenamedProject'))!).toMatchObject({ id: projectId, name: 'Renamed Project', description: 'New description' })
     expect(await projectPrompt(electronApp, 'RenamedProject', 'Keep Me')).toEqual(original)

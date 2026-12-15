@@ -12,7 +12,7 @@ const { test, describe, expect } = createPlaywrightTestSuite()
 
 
 describe('Home Screen', () => {
-  test('shows the get started state on launch without a library', async ({ testSetup }) => {
+  test('shows the Home layout and getting started actions without a library', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
@@ -31,14 +31,7 @@ describe('Home Screen', () => {
 
     expect(await testHelpers.isLibraryGetStarted()).toBe(true)
     expect(await testHelpers.isLibraryReady()).toBe(false)
-  })
 
-  test('renders the base home layout structure', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'none' }
-    })
-
-    // Validate key structural elements without relying on text matching.
     const pageStructure = await testHelpers.validatePageStructure()
     expect(pageStructure.hasMainElement).toBe(true)
     expect(pageStructure.hasSidebar).toBe(false)
@@ -243,19 +236,6 @@ describe('Home Screen', () => {
       expect(await testHelpers.isLibraryReady()).toBe(false)
     })
 
-    test('keeps library ready across navigation', async ({ testSetup }) => {
-      const { testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-        library: { scenario: 'minimal' }
-      })
-
-      expect(librarySetupResult!.libraryReady).toBe(true)
-
-      await testHelpers.navigateToSettingsScreen()
-      await testHelpers.navigateToHomeScreen()
-
-      expect(await testHelpers.isLibraryReady()).toBe(true)
-    })
-
     test('initializes a missing SQLite collection order during load', async ({
       electronApp,
       testSetup
@@ -340,7 +320,7 @@ describe('Home Screen', () => {
       await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('My Routines')
     })
 
-    test('keeps create library dialog open after outside click', async ({ testSetup }) => {
+    test('validates library names and keeps the draft after an outside click', async ({ testSetup }) => {
       const { mainWindow } = await testSetup.setupAndStart({
         library: { scenario: 'none' }
       })
@@ -362,14 +342,19 @@ describe('Home Screen', () => {
         'line-height',
         '28px'
       )
-      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Example Library')
-
-      await mainWindow.mouse.click(10, 10)
-
-      await expect(createDialog).toBeVisible()
-      await expect(mainWindow.locator('[data-testid="create-library-name-input"]')).toHaveValue(
-        'Example Library'
+      const nameInput = createDialog.getByTestId('create-library-name-input')
+      const submit = createDialog.getByTestId('create-library-submit-button')
+      await nameInput.fill('Bad/Name')
+      await expect(createDialog.getByTestId('create-library-name-error')).toContainText(
+        'Library name contains illegal characters'
       )
+      await expect(submit).toBeDisabled()
+
+      await nameInput.fill('Example Library')
+      await expect(submit).toBeEnabled()
+      await mainWindow.mouse.click(10, 10)
+      await expect(createDialog).toBeVisible()
+      await expect(nameInput).toHaveValue('Example Library')
     })
 
     test('adds examples to all three starter collections when setting up a new library', async ({
@@ -571,22 +556,5 @@ describe('Home Screen', () => {
       )
       expect((await testHelpers.getPromptCollectionScreenInfo()).promptCount).toBe(0)
     })
-
-    test('disables Create Library for invalid library names', async ({ testSetup }) => {
-      const { mainWindow } = await testSetup.setupAndStart({
-        library: { scenario: 'none' }
-      })
-
-      await mainWindow.click('[data-testid="create-library-button"]')
-      await mainWindow.fill('[data-testid="create-library-name-input"]', 'Bad/Name')
-
-      await expect(mainWindow.locator('[data-testid="create-library-name-error"]')).toContainText(
-        'Library name contains illegal characters'
-      )
-      await expect(
-        mainWindow.locator('[data-testid="create-library-submit-button"]')
-      ).toBeDisabled()
-    })
-
   })
 })

@@ -1,5 +1,4 @@
 import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
-import { test as playwrightTest, expect as playwrightExpect } from '@playwright/test'
 import type { LoadSystemSettingsResult } from '@shared/domain/settings/SystemSettings'
 import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import type { LoadUserPersistenceResult } from '@shared/domain/user-persistence/UserPersistence'
@@ -118,45 +117,30 @@ describe('Test Infrastructure', () => {
       ])
     })
 
-    test('should perform custom test setup with filesystem data', async ({
-      testSetup,
-      electronApp
+    test('waits for fixture setup before opening a window and uses the configured files and folder', async ({
+      electronApp,
+      testSetup
     }) => {
-      // Demonstrate direct filesystem setup for advanced cases
+      expect(electronApp.windows()).toHaveLength(0)
+      expect(await electronApp.evaluate(({ app }) => app.isReady())).toBe(true)
+      expect(await electronApp.evaluate(() => process.env.DEV_ENVIRONMENT)).toBe('PLAYWRIGHT')
+
       await testSetup.setupFilesystem({
-        '/test/file.txt': 'test content',
+        '/test/existing-file.txt': 'This file exists',
         '/test/dir/nested.md': '# Test heading'
       })
+      await testSetup.setupFileDialog(['/test/dir'])
+      expect(await checkFileExists(electronApp, '/test/existing-file.txt')).toBe(true)
+      expect(await checkFileExists(electronApp, '/test/nonexistent-file.txt')).toBe(false)
+      expect(electronApp.windows()).toHaveLength(0)
 
       const { mainWindow } = await testSetup.setupAndStart()
-
-      // Verify that the application is running normally after our test setup
       expect(mainWindow.isClosed()).toBe(false)
-
-      // We can also call into the main process for additional verification
-      const testSetupResult = await electronApp.evaluate(async () => {
-        // This could call additional test setup functions
-        // For now, just verify we can communicate with the main process
-        return { success: true, message: 'Test setup communication works' }
-      })
-
-      expect(testSetupResult.success).toBe(true)
-      expect(testSetupResult.message).toBe('Test setup communication works')
-    })
-
-    test('should allow granular setup control for special cases', async ({ testSetup }) => {
-      // Demonstrate the individual setup functions for special test cases
-      await testSetup.setupFilesystem({
-        '/special/case.txt': 'special content'
-      })
-
-      await testSetup.setupFileDialog(['selected-file.txt'])
-
-      // Custom logic could go here before completing startup
-
-      const { mainWindow } = await testSetup.setupAndStart()
-
-      expect(mainWindow.isClosed()).toBe(false)
+      expect(await checkFileExists(electronApp, '/test/dir/nested.md')).toBe(true)
+      const selection = await mainWindow.evaluate(() =>
+        window.electron.ipcRenderer.invoke('select-library-folder')
+      )
+      expect(selection).toEqual({ dialogCancelled: false, filePaths: ['/test/dir'] })
     })
 
     test('should expose schema_version table through test SQL event', async ({
@@ -196,71 +180,4 @@ describe('Test Infrastructure', () => {
       ]))
     })
   })
-
-  describe('Error and Edge Case Scenarios', () => {
-    test('should have no window when hung on startup', async ({ electronApp }) => {
-      // The app should be launched but hung - no windows should exist yet
-      const windows = electronApp.windows()
-      expect(windows).toHaveLength(0)
-
-      // Verify the app is still running but in hung state
-      const isRunning = await electronApp.evaluate(({ app }) => {
-        return app.isReady()
-      })
-      expect(isRunning).toBe(true)
-
-      // Verify that the hung flag is set correctly
-      const isHung = await electronApp.evaluate(() => {
-        return process.env.DEV_ENVIRONMENT === 'PLAYWRIGHT'
-      })
-      expect(isHung).toBe(true)
-    })
-
-    test('should check file existence in mocked filesystem via custom event', async ({
-      electronApp,
-      testSetup
-    }) => {
-      // Setup filesystem with test files
-      await testSetup.setupFilesystem({
-        '/test/existing-file.txt': 'This file exists',
-        '/test/another-file.md': '# Header\nContent here'
-      })
-
-      // Test file that should exist
-      await electronApp.evaluate(async ({ app }, filePath) => {
-        app.emit('test-check-file-exists', filePath)
-      }, '/test/existing-file.txt')
-
-      await expect
-        .poll(async () => {
-          return await electronApp.evaluate(() => {
-            return (global as any).testFileExistsResult
-          })
-        })
-        .toBe(true)
-
-      // Test file that should not exist
-      await electronApp.evaluate(async ({ app }, filePath) => {
-        app.emit('test-check-file-exists', filePath)
-      }, '/test/nonexistent-file.txt')
-
-      await expect
-        .poll(async () => {
-          return await electronApp.evaluate(() => {
-            return (global as any).testFileExistsResult
-          })
-        })
-        .toBe(false)
-
-      // Verify no windows were created during this test
-      const windows = electronApp.windows()
-      expect(windows).toHaveLength(0)
-    })
-  })
-})
-
-// Lightweight browser smoke test (merged from smoke.spec.ts).
-playwrightTest('placeholder passes', async ({ page }) => {
-  await page.goto('about:blank')
-  playwrightExpect(page.url()).toContain('about:blank')
 })

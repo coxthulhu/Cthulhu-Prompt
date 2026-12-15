@@ -55,7 +55,7 @@ describe('Prompt editor metadata', () => {
     expect(Math.abs(narrowedWidth - initialWidth)).toBeLessThanOrEqual(1)
   })
 
-  test('updates the token count from prompt text edits', async ({ testSetup }) => {
+  test('shows the modified time and tooltip and updates the token count after typing', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'virtual' }
     })
@@ -63,27 +63,18 @@ describe('Prompt editor metadata', () => {
     await testHelpers.navigateToPromptCollections('Empty')
     await waitForMonacoEditor(mainWindow, EMPTY_PROMPT_EDITOR)
 
-    await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('0 tokens')
-
-    await focusMonacoEditor(mainWindow, EMPTY_PROMPT_EDITOR)
-    await mainWindow.keyboard.type('A', { delay: 20 })
-
-    await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('1 token')
-  })
-
-  test('shows the prompt file modified time with a tooltip', async ({ testSetup }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    await testHelpers.navigateToPromptCollections('Empty')
-
     const modifiedTime = mainWindow.locator(promptModifiedTimeSelector)
     await expect(modifiedTime).toHaveText('Updated today')
     await expect(modifiedTime).toHaveAttribute('title', /.+/)
     await expect(
       mainWindow.locator(`${EMPTY_PROMPT_EDITOR} .prompt-editor-metadata-row`)
     ).toHaveText(/Not selected.*Updated today.*0 tokens/)
+    await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('0 tokens')
+
+    await focusMonacoEditor(mainWindow, EMPTY_PROMPT_EDITOR)
+    await mainWindow.keyboard.type('A', { delay: 20 })
+
+    await expect(mainWindow.locator(promptTokenCountSelector)).toHaveText('1 token')
   })
 
   test('refreshes the modified time immediately after title and body edits', async ({

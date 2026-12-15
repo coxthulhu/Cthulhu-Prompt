@@ -82,29 +82,28 @@ const foldAndExpectShrink = async (page: Page, unfolded: EditorHeights): Promise
 }
 
 describe('Prompt editor folding', () => {
-  test('resizes the editor and its section when a section folds and unfolds', async ({ testSetup }) => {
+  test('resizes the editor and section on folding and preserves the folded height across tabs', async ({ testSetup }) => {
     const page = await start(testSetup)
     const unfolded = (await readHeights(page))!
     expect(unfolded.editorHeight).toBe(unfolded.contentHeight)
 
-    await foldAndExpectShrink(page, unfolded)
+    await test.step('Fold and unfold in the current tab', async () => {
+      await foldAndExpectShrink(page, unfolded)
+      await toggleParentFold(page, 'unfold')
+      await expectHeights(page, unfolded)
+    })
 
-    await toggleParentFold(page, 'unfold')
-    await expectHeights(page, unfolded)
-  })
+    await test.step('Switch tabs while folded and unfold after returning', async () => {
+      const folded = await foldAndExpectShrink(page, unfolded)
 
-  test('restores the folded height after switching tabs', async ({ testSetup }) => {
-    const page = await start(testSetup)
-    const unfolded = (await readHeights(page))!
-    const folded = await foldAndExpectShrink(page, unfolded)
+      await page.getByTestId('new-tab-button').click()
+      await expect(page.getByTestId('new-tab-collection-tasks')).toBeVisible()
+      await page.getByTestId('work-tab').getByRole('tab').first().click()
+      await waitForMonacoEditor(page, EDITOR)
+      await expectHeights(page, folded)
 
-    await page.getByTestId('new-tab-button').click()
-    await expect(page.getByTestId('new-tab-collection-tasks')).toBeVisible()
-    await page.getByTestId('work-tab').getByRole('tab').first().click()
-    await waitForMonacoEditor(page, EDITOR)
-    await expectHeights(page, folded)
-
-    await toggleParentFold(page, 'unfold')
-    await expectHeights(page, unfolded)
+      await toggleParentFold(page, 'unfold')
+      await expectHeights(page, unfolded)
+    })
   })
 })

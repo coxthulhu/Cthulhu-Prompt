@@ -12,7 +12,6 @@ import { getRowViewportOffsets, scrollPromptEditorAcrossViewportTop } from '../h
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 const HOST_SELECTOR = PROMPT_COLLECTION_HOST_SELECTOR
-const FIRST_PROMPT_SELECTOR = promptEditorSelector('virtualization-test-1')
 const PLACEHOLDER_PROMPT_ID = 'placeholder-1'
 const PLACEHOLDER_COLLECTION_NAME = 'Placeholder Height'
 const PLACEHOLDER_PROMPT_SELECTOR = promptEditorSelector(PLACEHOLDER_PROMPT_ID)
@@ -22,7 +21,6 @@ const MEASUREMENT_PROMPT_ID = 'measurement-1'
 const MEASUREMENT_PROMPT_SELECTOR = promptEditorSelector(MEASUREMENT_PROMPT_ID)
 const MEASUREMENT_PLACEHOLDER_SELECTOR = `${MEASUREMENT_PROMPT_SELECTOR} ${MONACO_PLACEHOLDER_SELECTOR}`
 const PROMPT_ROW_SELECTOR = PROMPT_EDITOR_PREFIX_SELECTOR
-const LONG_COLLECTION_NAME = 'Long'
 const BASELINE_EXPAND_DRAG_DISTANCE = -200
 const MIN_EXPECTED_WIDTH_DELTA_PX = 8
 type PromptAnchorData = {
@@ -224,22 +222,6 @@ const prepareUncappedSidebarBaseline = async (
 }
 
 describe('Prompt Collection Hydration', () => {
-  test('keeps scroll position at the top when loading tall prompts', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'virtual' }
-    })
-
-    expect(librarySetupResult?.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections(LONG_COLLECTION_NAME)
-
-    await mainWindow.waitForSelector(HOST_SELECTOR, { state: 'attached' })
-    await mainWindow.waitForSelector(FIRST_PROMPT_SELECTOR, { state: 'attached', timeout: 6000 })
-
-    const scrollTop = await testHelpers.getElementScrollTop(HOST_SELECTOR)
-    expect(scrollTop).toBe(0)
-  })
-
   test('restores prompt editor Monaco view state after dehydration and rehydration', async ({
     testSetup
   }) => {

@@ -1,7 +1,11 @@
 import { findCollection, readRecord } from '../helpers/LibraryDatabaseHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { showCollectionBrowser, openCollectionCreation } from '../helpers/PromptCollectionHelpers'
-import { selectedCollectionTitleSelector } from '../helpers/PromptCollectionSelectors'
+import {
+  PROMPT_EDITOR_PREFIX_SELECTOR,
+  promptTreeCategorySelector,
+  selectedCollectionTitleSelector
+} from '../helpers/PromptCollectionSelectors'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import type { ConsoleMessage, Page } from 'playwright'
@@ -218,25 +222,7 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
 
   })
 
-  test('renders prompts when opening Examples', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Examples')
-    await mainWindow.waitForSelector(EXAMPLES_PROMPT_ROW, { state: 'attached' })
-
-    const screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(1)
-    await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
-      'Example Prompts'
-    )
-  })
-
-  test('loads and renders category entries in the prompt collection screen', async ({
+  test('renders category entries and keeps root prompts visible when the category collapses', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
@@ -256,14 +242,23 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     const screenInfo = await testHelpers.getPromptCollectionScreenInfo()
     expect(screenInfo.promptCount).toBe(3)
     await expect(mainWindow.locator('[data-testid="prompt-editor-category-prompt"]')).toBeAttached()
-    await expect(
-      mainWindow.locator('[data-testid="prompt-tree-active-prompt-category-prompt"]')
-    ).toBeVisible()
+    const categoryPrompt = mainWindow.getByTestId('prompt-tree-active-prompt-category-prompt')
+    const rootPrompt = mainWindow.getByTestId('prompt-tree-active-prompt-base-before')
+    const categoryToggle = mainWindow.locator(promptTreeCategorySelector('Category'))
+    await expect(categoryPrompt).toBeVisible()
+    await expect(rootPrompt).toBeVisible()
+    await expect(categoryToggle).toHaveAttribute('aria-expanded', 'true')
     // Stable category identity connects the flattened fixture to its category row.
     const categoryId = createDeterministicId(`${CATEGORIES_LIBRARY_PATH}:Main/Category`)
     await expect(
       mainWindow.locator(`[data-testid="category-editor-${categoryId}"]`)
     ).toContainText('Category')
+
+    await categoryToggle.click()
+    await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(categoryPrompt).toHaveCount(0)
+    await expect(rootPrompt).toBeVisible()
+    await expect(mainWindow.getByTestId('prompt-editor-base-before')).toBeAttached()
   })
 
   test('tracks and navigates the category breadcrumb from the padded viewport edge', async ({
@@ -410,118 +405,42 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
   })
 
-  test('restores prompt content when revisiting collections', async ({ testSetup }) => {
+  test('shows only the selected collection in the tree and editors when switching and returning', async ({ testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
 
     expect(librarySetupResult!.libraryReady).toBe(true)
+    const title = mainWindow.locator(selectedCollectionTitleSelector)
+    const editors = mainWindow.locator(PROMPT_EDITOR_PREFIX_SELECTOR)
+    const examplesRow = mainWindow.locator(EXAMPLES_PROMPT_ROW)
+    const developmentRow = mainWindow.locator(DEVELOPMENT_PROMPT_ROW)
+    const greeting = mainWindow.getByTestId('prompt-editor-simple-1')
+    const review = mainWindow.getByTestId('prompt-editor-dev-1')
+    const analysis = mainWindow.getByTestId('prompt-editor-dev-2')
 
-    await testHelpers.navigateToPromptCollections('Examples')
-    await mainWindow.waitForSelector(EXAMPLES_PROMPT_ROW, { state: 'attached' })
+    const openExamples = async () => {
+      await testHelpers.navigateToPromptCollections('Examples')
+      await expect(title).toContainText('Example Prompts')
+      await expect(examplesRow).toBeVisible()
+      await expect(developmentRow).toHaveCount(0)
+      await expect(editors).toHaveCount(1)
+      await expect(greeting.getByTestId('prompt-title')).toHaveValue('Simple Greeting')
+      await expect(review).toHaveCount(0)
+    }
 
-    let screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(1)
-
-    let examplesPrompt = await testHelpers.verifyPromptVisible('Simple Greeting')
-    expect(examplesPrompt.found).toBe(true)
-    expect(examplesPrompt.hasPromptEditor).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await mainWindow.waitForSelector(DEVELOPMENT_PROMPT_ROW, { state: 'attached' })
-    await mainWindow.waitForSelector('[data-testid="prompt-editor-dev-2"]', { state: 'attached' })
-
-    screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(2)
-
-    const developmentPrompt = await testHelpers.verifyPromptVisible('Code Review')
-    expect(developmentPrompt.found).toBe(true)
-    expect(developmentPrompt.hasPromptEditor).toBe(true)
-
-    examplesPrompt = await testHelpers.verifyPromptVisible('Simple Greeting')
-    expect(examplesPrompt.found).toBe(false)
-
-    await testHelpers.navigateToPromptCollections('Examples')
-    await mainWindow.waitForSelector(EXAMPLES_PROMPT_ROW, { state: 'attached' })
-
-    screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(1)
-
-    examplesPrompt = await testHelpers.verifyPromptVisible('Simple Greeting')
-    expect(examplesPrompt.found).toBe(true)
-    expect(examplesPrompt.hasPromptEditor).toBe(true)
-
-    const lingeringDevelopmentPrompt = await testHelpers.verifyPromptVisible('Code Review')
-    expect(lingeringDevelopmentPrompt.found).toBe(false)
-  })
-
-  // Coverage merged from ScreenNavigationTests.spec.ts.
-  test('navigates between prompt collections and renders expected prompts', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
+    await test.step('Open Examples', openExamples)
+    await test.step('Switch to Development', async () => {
+      await testHelpers.navigateToPromptCollections('Development')
+      await expect(title).toContainText('Development Tools')
+      await expect(developmentRow).toBeVisible()
+      await expect(examplesRow).toHaveCount(0)
+      await expect(editors).toHaveCount(2)
+      await expect(review.getByTestId('prompt-title')).toHaveValue('Code Review')
+      await expect(analysis.getByTestId('prompt-title')).toHaveValue('Bug Analysis')
+      await expect(greeting).toHaveCount(0)
     })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Examples')
-
-    let screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(1)
-    await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
-      'Example Prompts'
-    )
-
-    const promptResult = await testHelpers.verifyPromptVisible('Simple Greeting')
-    expect(promptResult.found).toBe(true)
-    expect(promptResult.hasPromptEditor).toBe(true)
-    expect(promptResult.titleText).toContain('Simple Greeting')
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await mainWindow.waitForSelector('[data-testid="prompt-editor-dev-2"]', { state: 'attached' })
-
-    screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(2)
-    await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
-      'Development Tools'
-    )
-
-    const codeReviewResult = await testHelpers.verifyPromptVisible('Code Review')
-    expect(codeReviewResult.found).toBe(true)
-
-    const bugAnalysisResult = await testHelpers.verifyPromptVisible('Bug Analysis')
-    expect(bugAnalysisResult.found).toBe(true)
-  })
-
-
-
-
-
-
-
-
-  test('shows only the selected collection prompt rows in the prompt tree', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Examples')
-    await expect(mainWindow.locator(EXAMPLES_PROMPT_ROW)).toBeVisible()
-    await expect(mainWindow.locator(DEVELOPMENT_PROMPT_ROW)).toHaveCount(0)
-
-    const screenInfo = await testHelpers.getPromptCollectionScreenInfo()
-    expect(screenInfo.hasPromptEditors).toBe(true)
-    expect(screenInfo.promptCount).toBe(1)
-
-    await testHelpers.navigateToPromptCollections('Development')
-    await expect(mainWindow.locator(DEVELOPMENT_PROMPT_ROW)).toBeVisible()
-    await expect(mainWindow.locator(EXAMPLES_PROMPT_ROW)).toHaveCount(0)
+    await test.step('Return to Examples', openExamples)
   })
 
   test('collapses and expands all categories from the sidebar action', async ({
@@ -642,25 +561,6 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(confirmDelete).toBeDisabled()
     await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
   })
-
-
-  test('root title rename button does not hide prompts', async ({ testSetup }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    expect(librarySetupResult!.libraryReady).toBe(true)
-
-    await testHelpers.navigateToPromptCollections('Development')
-    const pencilButton = mainWindow.locator('[data-testid="prompt-collection-title-edit"]')
-    await expect(mainWindow.locator(DEVELOPMENT_PROMPT_ROW)).toBeVisible()
-    await pencilButton.click()
-    await expect(mainWindow.locator(DEVELOPMENT_PROMPT_ROW)).toBeVisible()
-    await mainWindow.keyboard.press('Escape')
-    await expect(mainWindow.locator(DEVELOPMENT_PROMPT_ROW)).toBeVisible()
-  })
-
-
 
   test('creates and navigates to a new collection', async ({ electronApp, testSetup }) => {
     const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({

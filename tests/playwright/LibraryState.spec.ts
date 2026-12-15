@@ -5,7 +5,7 @@ import { readLibraryState, runSqlQuery, seedLibraryState, toSqlText } from '../h
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Unified library state', () => {
-  test('enforces nullable identities and distinguishes null from empty IDs', async ({ electronApp }) => {
+  test('distinguishes nullable identities and rejects invalid payloads and storage scopes', async ({ electronApp }) => {
     for (const libraryId of [null, '', 'library']) {
       for (const entityId of [null, '', 'entity']) {
         await seedLibraryState(electronApp, libraryId, 'identity-test', entityId, { value: 1 })
@@ -18,9 +18,7 @@ describe('Unified library state', () => {
     const duplicate = await runSqlQuery(electronApp, `INSERT INTO library_state VALUES (NULL, 'identity-test', NULL, 'user-specific', '{}')`)
     expect(duplicate.success).toBe(false)
     expect(duplicate.error).toContain('UNIQUE constraint failed')
-  })
 
-  test('rejects non-object payloads and unknown storage scopes', async ({ electronApp }) => {
     for (const payload of ['[]', '1', 'null', '{broken']) {
       /** Invalid payloads must never enter the unified JSON object storage. */
       const result = await runSqlQuery(electronApp, `INSERT INTO library_state VALUES (NULL, 'constraint-test', NULL, 'user-specific', ${toSqlText(payload)})`)

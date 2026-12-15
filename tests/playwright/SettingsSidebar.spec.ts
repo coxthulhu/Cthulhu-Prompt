@@ -194,9 +194,10 @@ describe('Settings Sidebar', () => {
     electronApp,
     testSetup
   }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
+    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
       library: { scenario: 'minimal' }
     })
+    expect(librarySetupResult!.libraryReady).toBe(true)
     await testHelpers.navigateToSettingsScreen()
 
     const aboutToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
@@ -214,6 +215,7 @@ describe('Settings Sidebar', () => {
     await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBe(200)
 
     await testHelpers.navigateToHomeScreen()
+    expect(await testHelpers.isLibraryReady()).toBe(true)
     await testHelpers.navigateToSettingsScreen()
     await expect(aboutToggle).toHaveAttribute('aria-expanded', 'false')
     await expect(aboutRow).toHaveCount(0)

@@ -526,24 +526,6 @@ describe('Prompt collection prompt drag-drop', () => {
     await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
   })
 
-  test('moves a prompt after an add prompt row in the same collection', async ({
-    testSetup,
-    electronApp
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
-
-    await dragPromptHandleToTarget(mainWindow, DEV_1_ID, promptDividerSelector(DEV_2_ID))
-
-    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
-    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
-  })
-
   test('moves a prompt from the prompt tree after a different prompt in the same collection', async ({
     testSetup,
     electronApp
@@ -585,8 +567,9 @@ describe('Prompt collection prompt drag-drop', () => {
     await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
   })
 
-  test('marks an add prompt row divider as a drop target while hovering a valid drop', async ({
-    testSetup
+  test('highlights a valid prompt divider and saves the new order on drop', async ({
+    testSetup,
+    electronApp
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
@@ -596,6 +579,8 @@ describe('Prompt collection prompt drag-drop', () => {
     await scrollUntilPromptEditorVisible(mainWindow, testHelpers, DEV_1_ID)
     await scrollUntilPromptEditorVisible(mainWindow, testHelpers, DEV_2_ID)
     await scrollUntilPromptDividerVisible(mainWindow, testHelpers, DEV_2_ID)
+    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
+    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_2_ID))
 
     const dividerButton = mainWindow.locator(promptDividerSelector(DEV_2_ID))
     const defaultStyles = await getPromptDividerHighlightStyles(dividerButton)
@@ -630,6 +615,8 @@ describe('Prompt collection prompt drag-drop', () => {
     expect(dropStyles.separatorColors[0]).not.toBe(defaultStyles.separatorColors[0])
 
     await finishActiveDrag(mainWindow)
+    await expectCurrentCollectionPromptEditors(mainWindow, [DEV_2_ID, DEV_1_ID])
+    await expectPersistedCollectionPromptIds(electronApp, DEVELOPMENT_COLLECTION_NAME, [DEV_2_ID, DEV_1_ID])
   })
 
   test('keeps scroll position stable when a same-collection drag only reorders rows', async ({
@@ -774,7 +761,7 @@ describe('Prompt collection prompt drag-drop', () => {
     await expect(mainWindow.locator('body')).not.toHaveCSS('cursor', 'grabbing')
   })
 
-  test('temporarily marks the dragged prompt row while dragging from the editor handle', async ({
+  test('dims the editor during both drags and preserves tree selection during a handle drag', async ({
     testSetup
   }) => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
@@ -785,33 +772,19 @@ describe('Prompt collection prompt drag-drop', () => {
     await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
     await mainWindow.locator(promptTreePromptSelector(DEV_2_ID)).click()
     await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
+    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
 
     await beginPromptHandleDrag(mainWindow, DEV_1_ID)
+    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
     await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, true)
     await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
     await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
 
     await finishActiveDrag(mainWindow)
+    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
     await expectPromptTreeRowDraggingState(mainWindow, DEV_1_ID, false)
     await expectPromptTreeRowActiveState(mainWindow, DEV_1_ID, false)
     await expectPromptTreeRowActiveState(mainWindow, DEV_2_ID, true)
-  })
-
-  test('temporarily dims the dragged prompt editor row from both drag sources', async ({
-    testSetup
-  }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'sample' }
-    })
-
-    await testHelpers.navigateToPromptCollections(DEVELOPMENT_COLLECTION_NAME)
-    await waitForMonacoEditor(mainWindow, promptEditorSelector(DEV_1_ID))
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
-
-    await beginPromptHandleDrag(mainWindow, DEV_1_ID)
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
-    await finishActiveDrag(mainWindow)
-    await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, false)
 
     await beginPromptTreeRowDrag(mainWindow, DEV_1_ID)
     await expectPromptEditorDraggingState(mainWindow, DEV_1_ID, true)
