@@ -93,7 +93,7 @@ Keep SQLite writes in the entity's persistence adapter. Library lifecycle handle
 
 After a successful commit to the live dataset, `withMainDomainMutation` calls `publishCommittedSnapshots` in `WindowSessions.ts`. Pass the originating `event.sender` through renderer-initiated operations so that window receives only its direct response. Main-originated commits reach all registered windows. Scratch datasets, including unopened libraries, never publish.
 
-Keep native `windowState` in main. Exclude private `windowUiState`, `libraryUiState` and `libraryTab` from pushes. Share `closedCollection` so another window can reopen a collection at its saved location. When adding an entity, check its scope in both the publisher and `receiveCommittedSnapshots`.
+Keep native `windowState` in main. Exclude private `windowUiState`, `libraryUiState` and `libraryTab` from pushes. Each tab owns all its collection views. When adding an entity, check its scope in both the publisher and `receiveCommittedSnapshots`.
 
 The renderer accepts application preferences and settings regardless of the open library. It ignores snapshots for other libraries and rejects stale or duplicate revisions before touching drafts or caches. Only a summary-to-full upgrade may reuse a revision.
 

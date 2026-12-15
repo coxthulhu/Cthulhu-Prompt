@@ -15,7 +15,8 @@ import {
 } from '../helpers/PromptCollectionSelectors'
 import { createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { dragSidebarHandleBy } from '../helpers/PromptCollectionHelpers'
-import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
+import { readCollectionView } from '../helpers/UserPersistenceHelpers'
+import { createDeterministicId } from '../fixtures/FixtureIds'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
@@ -694,11 +695,11 @@ describe('Workflow collection UI', () => {
     )
     await expect
       .poll(async () => {
-        /** Closed collection snapshot retains its editor location in the machine scope. */
-        const result = await runSqlQuery(electronApp, "SELECT data_json FROM library_state WHERE state_type = 'closed-machine'")
-        return result.rows?.some((row) => JSON.parse(String(row.data_json)).editorViewStates[WORKFLOW_ID]) ? WORKFLOW_ID : null
+        /** The tab retains its workflow editor position while showing a different collection. */
+        const view = await readCollectionView(electronApp, createDeterministicId(LIBRARY_PATH), WORKFLOW_COLLECTION_ID)
+        return view?.editorViewStates?.[WORKFLOW_ID]
       })
-      .toBe(WORKFLOW_ID)
+      .toBeTruthy()
 
     await testHelpers.navigateToPromptCollections('Workflows')
     await waitForMonacoEditor(mainWindow, WORKFLOW_EDITOR)

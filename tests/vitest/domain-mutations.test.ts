@@ -89,7 +89,7 @@ const createDomainState = (
     userPersistence: [],
     /** Complete graph includes independently persisted attachment preferences. */
     attachedNoteUiState: [],
-    windowUiState: [], libraryTab: [], closedCollection: [],
+    windowUiState: [], libraryTab: [],
     libraryUiState: [],
     ...overrides
   } as TestDomainEntities

@@ -6,7 +6,7 @@ import { setSettingsCollapsedSectionIdsWithAutosave } from '@renderer/data/UiSta
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
 import { PROMPT_STATUS_FOLDER_REGISTRY, type PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createCollectionViewState, createLibraryTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
-import { createPromptNavigationContextValue } from '@renderer/app/PromptNavigationContext.svelte.ts'
+import { createPromptNavigationContextValue, promptNavigationRowToPersistedEntryId } from '@renderer/app/PromptNavigationContext.svelte.ts'
 import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
 import type { ManageCategoriesDialogOpenOptions } from '@renderer/features/prompt-collections/ManageCategoriesDialog.svelte'
 import { settingsTreeSections } from '@renderer/features/settings/settingsTreeSections'
@@ -36,15 +36,12 @@ export class CollectionSidebarModeData {
   record = $state<LibraryTab>(createLibraryTab('', ''))
   /** Transient reveal requests and selection belong to this tab alone. */
   readonly navigation = createPromptNavigationContextValue()
-  /** Called before a collection view is closed, including entry into single-prompt mode. */
-  private readonly onCloseCollection: () => void
   /** Rename and category dialogs hosted once by the sidebar, which stays mounted beside both collection screens. */
   private collectionDialogs: CollectionDialogOpeners | null = null
 
-  /** Seeds the tab from its saved record and installs the session-owned close rule. */
-  constructor(record = createLibraryTab('', ''), onCloseCollection = () => {}) {
+  /** Seeds the tab from its saved record. */
+  constructor(record = createLibraryTab('', '')) {
     this.record = record
-    this.onCloseCollection = onCloseCollection
   }
 
   /** Selected collection, absent on the New Tab screen. */
@@ -52,13 +49,13 @@ export class CollectionSidebarModeData {
   /** Prompt currently occupying the full editor. */
   get openPromptId(): string | null { return this.record.openPromptId }
   /** Status group retained by the collection view. */
-  get screenMode(): PromptCollectionScreenMode { return this.record.view.selectedMode as PromptCollectionScreenMode }
+  get screenMode(): PromptCollectionScreenMode { return this.view.selectedMode as PromptCollectionScreenMode }
   /** Optional finalized status groups visible in this tab. */
-  get shownFinalStatusGroups() { return this.record.view.shownFinalStatusGroups }
+  get shownFinalStatusGroups() { return this.view.shownFinalStatusGroups }
   /** The tab's collection snapshot, also retained while a single prompt is open. */
-  get view() { return this.record.view }
+  get view() { return this.record.views[this.collectionId!] }
   /** Editor locations for the currently mounted screen. */
-  get editorViewStates() { return this.openPromptId ? this.record.singlePromptEditorViewStates : this.view.editorViewStates }
+  get editorViewStates() { return this.openPromptId ? this.view.singlePromptEditorViewStates : this.view.editorViewStates }
 
   /** Registers the sidebar's dialog openers and returns the cleanup for its unmount. */
   registerCollectionDialogs = (openers: CollectionDialogOpeners): (() => void) => {
@@ -78,10 +75,21 @@ export class CollectionSidebarModeData {
     this.collectionDialogs?.openManageCategories(options)
   }
 
-  /** Opens a single prompt after recording the collection's last-closed position if eligible. */
-  openPrompt = (promptId: string): void => {
+  /** Captures the visible viewport, editor locations and selection before leaving this screen. */
+  captureView(): void {
     captureRegisteredMonacoViewStates()
-    if (!this.openPromptId) this.onCloseCollection()
+    if (!this.collectionId || this.openPromptId) return
+    /** The mounted collection owns the current row selection. */
+    const { contentOwnerId, selectedRow } = this.navigation
+    if (contentOwnerId && selectedRow) {
+      this.view.contentOwnerId = contentOwnerId
+      this.view.selectedEntryId = promptNavigationRowToPersistedEntryId(selectedRow)
+    }
+  }
+
+  /** Opens a single prompt while retaining the collection's return position. */
+  openPrompt = (promptId: string): void => {
+    this.captureView()
     this.record.openPromptId = promptId
   }
 
@@ -92,15 +100,18 @@ export class CollectionSidebarModeData {
     if (!this.navigation.contentRevealRequests.pending) this.navigation.clear()
   }
 
-  /** Releases the collection while preserving the New Tab screen's search and scroll position. */
-  clear = (): void => {
-    captureRegisteredMonacoViewStates()
-    if (this.collectionId && !this.openPromptId) this.onCloseCollection()
+  /** Returns to New Tab with this tab's collection views, search and scroll positions intact. */
+  showAll = (): void => {
+    this.captureView()
     this.record.collectionId = null
     this.record.openPromptId = null
-    this.record.view = createCollectionViewState()
-    this.record.singlePromptEditorViewStates = {}
     this.navigation.clear()
+  }
+
+  /** A first visit in this tab starts fresh. Later visits reuse the same view. */
+  openCollection(collectionId: string): void {
+    this.record.views[collectionId] ??= createCollectionViewState(collectionId)
+    this.record.collectionId = collectionId
   }
 
   /** Displays a status destination and expands its sidebar section without disturbing its saved height. */

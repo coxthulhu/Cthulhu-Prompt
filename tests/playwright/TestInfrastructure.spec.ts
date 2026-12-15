@@ -85,7 +85,7 @@ describe('Test Infrastructure', () => {
         )
 
         expect(versionResult.success).toBe(true)
-        expect(versionResult.rows?.[0]).toMatchObject({ version: 2 })
+        expect(versionResult.rows?.[0]).toMatchObject({ version: 3 })
 
         /** Nullable key columns support application-wide and library-wide state. */
         const columns = await runSqlQuery(electronApp, 'PRAGMA table_info(library_state)')

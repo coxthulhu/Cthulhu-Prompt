@@ -4,7 +4,8 @@ import type { Page } from 'playwright'
 import { openWindow } from '../helpers/WindowHelpers'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState } from '../helpers/UserPersistenceHelpers'
+import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState, splitSeededView } from '../helpers/UserPersistenceHelpers'
+import { createCollectionViewState } from '@shared/domain/ui-state/TabSession'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop, scrollVirtualWindowTo } from '../helpers/VirtualWindowHelpers'
 import { pauseEditorClock, waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
@@ -52,10 +53,11 @@ const reload = async (page: Page): Promise<void> => {
 }
 
 describe('Library tab sessions', () => {
-  test('tracks open collections across windows and remembers the latest view when a window closes', async ({ testSetup, electronApp }) => {
+  test('tracks open collections across windows without inheriting a closed window’s position', async ({ testSetup, electronApp }) => {
     /** The first window already shows Tasks when the second joins. */
     const { mainWindow } = await start(testSetup)
     await openTasks(mainWindow)
+    await scrollVirtualWindowTo(mainWindow, HOST, 180)
     /** Each window can open the same collection from an independent location. */
     const peer = await openWindow(electronApp, mainWindow)
     /** New Tab marks collections shown by any other tab. */
@@ -71,13 +73,16 @@ describe('Library tab sessions', () => {
     await scrollVirtualWindowTo(peer, HOST, 740)
     await tabs(peer).first().click()
     await expectOffset(peer, 320)
-    /** Closing the native window should pick the first tab, which was accessed last. */
+    /** Closing the native window releases both tabs and their private views. */
     const closed = peer.waitForEvent('close')
     await peer.getByRole('button', { name: 'Close window', exact: true }).click()
     await closed
     await expect(indicator(mainWindow)).toHaveCount(0)
     await openTasks(mainWindow)
-    await expectOffset(mainWindow, 320)
+    await expectOffset(mainWindow, 180)
+    await mainWindow.getByTestId('new-tab-button').click()
+    await openTasks(mainWindow)
+    await expectOffset(mainWindow, 0)
   })
 
   test('keeps a peer edit as one undo step between local edits and ignores a replay', async ({ testSetup, electronApp }) => {
@@ -136,7 +141,7 @@ describe('Library tab sessions', () => {
     expect((await readRecord(electronApp, 'prompt', 'p0'))?.promptText).toBe('First line\nnewSecond line\nThird line')
   })
 
-  test('isolates tab membership and shares only the final closed collection location', async ({ testSetup, electronApp }) => {
+  test('isolates tab membership and collection positions across windows and Show All', async ({ testSetup, electronApp }) => {
     /** Main retains one open collection and an independent sidebar. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
@@ -145,30 +150,20 @@ describe('Library tab sessions', () => {
     const peer = await openWindow(electronApp, mainWindow)
     await openTasks(peer)
     await expectOffset(peer, 0)
+    await scrollVirtualWindowTo(peer, HOST, 510)
     await peer.getByTestId('sidebar-show-all-button').click()
-    await waitForRendererPersistence(peer)
-    // Wait for delivery to the renderer that will reopen the collection.
-    await peer.evaluate(() => {
-      window.windowControls.onCommittedSnapshots(({ snapshots }) => {
-        for (const item of snapshots) {
-          if (item.entityType === 'closedCollection' && item.id === 'tasks' && 'data' in item) {
-            document.body.dataset.closedOffset = String(item.data.view.scrollTopByMode.active)
-          }
-        }
-      })
-    })
     await mainWindow.getByTestId('sidebar-show-all-button').click()
-    await expect(peer.locator('body')).toHaveAttribute('data-closed-offset', '370')
-    await expect.poll(async () => (await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode.active).toBe(370)
+    await waitForRendererPersistence(mainWindow)
     await peer.getByTestId('new-tab-button').click()
     await openTasks(peer)
-    await expectOffset(peer, 370)
+    await expectOffset(peer, 0)
     await expect(tabs(mainWindow)).toHaveText(['New Tab'])
     await expect(tabs(peer)).toHaveText(['New Tab', 'Tasks'])
     await peer.getByTestId('app-sidebar-toggle-button').click()
     await expect(peer.getByTestId('app-sidebar')).toBeHidden()
     await waitForRendererPersistence(peer)
     await openTasks(mainWindow)
+    await expectOffset(mainWindow, 370)
     await expect(mainWindow.getByTestId('app-sidebar')).toBeVisible()
     /** Independent window membership must survive a reload and use different tab GUIDs. */
     const main = await readTabSession(electronApp, ID)
@@ -178,7 +173,10 @@ describe('Library tab sessions', () => {
     await reload(peer)
     await expect(peer.getByTestId('app-sidebar')).toBeHidden()
     await expect(tabs(peer)).toHaveText(['New Tab', 'Tasks'])
-    await expectOffset(peer, 370)
+    await expectOffset(peer, 0)
+    await tabs(peer).first().click()
+    await openTasks(peer)
+    await expectOffset(peer, 510)
   })
 
   test('keeps project drafts for collection changes and discards them for a peer rename', async ({ testSetup, electronApp }) => {
@@ -246,14 +244,12 @@ describe('Library tab sessions', () => {
       expect(tabId).toMatch(/^[a-f0-9]{32}$/)
       expect(session.tabs[0].revision).toBe(1)
       expect(session.libraryUiState).toMatchObject({ revision: 1, data: { selectedTabId: tabId, tabIds: [tabId] } })
-      /** Navigation and geometry are initialized for the same tab and collection. */
+      /** No collection locations exist until the first visit. */
       const { user, machine } = await readTabSession(electronApp, ID)
-      expect(user).toMatchObject({
-        selectedTabId: tabId, tabs: [{ id: tabId, collectionId: null }],
-        lastClosedCollections: { tasks: { contentOwnerId: 'tasks', selectedEntryId: 'collection-header' } }
-      })
-      expect(machine?.tabs[tabId].scrollTop).toBe(0)
-      expect(machine?.lastClosedCollections.tasks.scrollTopByMode).toEqual({})
+      expect(user?.selectedTabId).toBe(tabId)
+      expect(user?.tabs[0].collectionId).toBeNull()
+      expect(user?.tabs[0].views).toEqual({})
+      expect(machine?.tabs[tabId]).toEqual({ scrollTop: 0, views: {} })
     } finally {
       await testSetup.resumeIpcChannel('set-library-tab')
       await testSetup.resumeIpcChannel('set-library-ui-state')
@@ -263,28 +259,31 @@ describe('Library tab sessions', () => {
   test('repairs stale tab locations once and skips session writes on a clean reopen', async ({ testSetup, electronApp }) => {
     const { mainWindow, testHelpers } = await start(testSetup)
     await testHelpers.clearLibraryViaUI()
-    const { user, machine } = await readTabSession(electronApp, ID)
-    /** Seed a stale tab independently of its ordered window membership. */
-    const { id, ...tab } = user!.tabs[0]
+    /** Seed a removed active collection and a retained view with stale references. */
+    const { id } = (await readTabSession(electronApp, ID)).user!.tabs[0]
+    /** The retained view should keep the editor that still exists. */
+    const tasks = splitSeededView({ ...createCollectionViewState('tasks'),
+      contentOwnerId: 'old-category', selectedEntryId: 'category-details',
+      editorViewStates: { p1: 'keep editor', missing: 'stale editor' }
+    })
+    /** This entire view must be pruned from both storage scopes. */
+    const removed = splitSeededView(createCollectionViewState('removed'))
     await seedLibraryState(electronApp, ID, 'tab-user', id, {
-      ...tab, collectionId: 'removed', openPromptId: 'missing', search: 'keep search'
+      collectionId: 'removed', openPromptId: 'missing', search: 'keep search', views: { tasks: tasks.user, removed: removed.user }
     })
-    await seedLibraryState(electronApp, ID, 'closed-user', 'tasks', {
-      ...tab.view, contentOwnerId: 'old-category', selectedEntryId: 'category-details'
-    })
-    await seedLibraryState(electronApp, ID, 'closed-machine', 'tasks', {
-      ...machine!.lastClosedCollections.tasks, editorViewStates: { p1: 'keep editor', missing: 'stale editor' }
+    await seedLibraryState(electronApp, ID, 'tab-machine', id, {
+      scrollTop: 0, views: { tasks: tasks.machine, removed: removed.machine }
     }, 'machine-specific')
     // Count upserts across both scopes, including ones that write identical JSON.
     await runSqlStatement(electronApp, 'CREATE TEMP TABLE session_writes (state_type TEXT)')
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER track_session_writes BEFORE INSERT ON library_state
-      WHEN NEW.library_id = '${ID}' AND NEW.state_type IN ('window-tabs','tab-user','tab-machine','closed-user','closed-machine')
+      WHEN NEW.library_id = '${ID}' AND NEW.state_type IN ('window-tabs','tab-user','tab-machine')
       BEGIN INSERT INTO session_writes VALUES (NEW.state_type); END`)
     const writes = () => runSqlQuery(electronApp, 'SELECT state_type FROM session_writes ORDER BY state_type')
 
     // Fail on the second row and verify that opening can retry from the original session.
     await runSqlStatement(electronApp, `CREATE TEMP TRIGGER reject_session_repair BEFORE INSERT ON library_state
-      WHEN NEW.library_id = '${ID}' AND NEW.state_type = 'closed-machine'
+      WHEN NEW.library_id = '${ID}' AND NEW.state_type = 'tab-machine'
       BEGIN SELECT RAISE(ABORT, 'Session repair failed'); END`)
     await mainWindow.getByTestId('open-library-button').click()
     const { path } = await testSetup.prepareLibraryFixture(PATH)
@@ -314,9 +313,10 @@ describe('Library tab sessions', () => {
     await waitForRendererPersistence(mainWindow)
     const repaired = await readTabSession(electronApp, ID)
     expect(repaired.user!.tabs[0]).toMatchObject({ id, collectionId: null, openPromptId: null, search: 'keep search' })
-    expect(repaired.user!.lastClosedCollections.tasks).toMatchObject({ contentOwnerId: 'tasks', selectedEntryId: 'collection-header' })
-    expect(repaired.machine!.lastClosedCollections.tasks.editorViewStates).toEqual({ p1: 'keep editor' })
-    const repairWrites = ['closed-machine', 'closed-user', 'tab-machine', 'tab-user'].map((state_type) => ({ state_type }))
+    expect(repaired.user!.tabs[0].views).toEqual({ tasks: { ...tasks.user, contentOwnerId: 'tasks', selectedEntryId: 'collection-header' } })
+    expect(repaired.machine!.tabs[id].views).toEqual({ tasks: { ...tasks.machine, editorViewStates: { p1: 'keep editor' } } })
+    /** Exactly one repaired tab was rewritten in the two scopes. */
+    const repairWrites = ['tab-machine', 'tab-user'].map((state_type) => ({ state_type }))
     expect((await writes()).rows).toEqual(repairWrites)
 
     await reload(mainWindow)
@@ -325,26 +325,26 @@ describe('Library tab sessions', () => {
     expect((await writes()).rows).toEqual(repairWrites)
   })
 
-  test('copies the most recently accessed collection tab and restores independent positions after reload', async ({ electronApp, testSetup }) => {
+  test('starts duplicate collection tabs at the top and restores independent positions after reload', async ({ electronApp, testSetup }) => {
     /** Independent collection tabs share one library and its content. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
     await testHelpers.scrollVirtualWindowTo(HOST, 210)
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
-    await expectOffset(mainWindow, 210)
+    await expectOffset(mainWindow, 0)
     await testHelpers.scrollVirtualWindowTo(HOST, 740)
     await tabs(mainWindow).nth(0).click()
     await expectOffset(mainWindow, 210)
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
-    await expectOffset(mainWindow, 210)
+    await expectOffset(mainWindow, 0)
     await testHelpers.scrollVirtualWindowTo(HOST, 1100)
     // Leaving a tab captures its scroll offset, like editor view states, so the round trip saves 1100.
     await tabs(mainWindow).nth(0).click()
     await tabs(mainWindow).nth(2).click()
     await expectOffset(mainWindow, 1100)
-    await expect.poll(async () => Object.values((await readTabSession(electronApp, ID)).machine?.tabs ?? {}).map((tab) => tab.view.scrollTopByMode.active)).toEqual([210, 740, 1100])
+    await expect.poll(async () => Object.values((await readTabSession(electronApp, ID)).machine?.tabs ?? {}).map((tab) => tab.views.tasks?.scrollTopByMode.active)).toEqual([210, 740, 1100])
     await reload(mainWindow)
     await expect(tabs(mainWindow)).toHaveText(['Tasks', 'Tasks', 'Tasks'])
     await expect(tabs(mainWindow).nth(2)).toHaveAttribute('aria-selected', 'true')
@@ -356,48 +356,45 @@ describe('Library tab sessions', () => {
     await tabs(mainWindow).nth(1).click()
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
-    await expectOffset(mainWindow, 740)
+    await expectOffset(mainWindow, 0)
   })
 
-  test('writes the last-closed snapshot only for the final collection view and excludes single-prompt tabs', async ({ electronApp, testSetup }) => {
-    /** Collection and single-prompt tabs exercise both close rules. */
+  test('restores each tab’s own location from Show All after reopening the library', async ({ testSetup }) => {
+    /** Two tabs leave the same collection at different positions. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
     await testHelpers.scrollVirtualWindowTo(HOST, 250)
+    await mainWindow.getByTestId('sidebar-show-all-button').click()
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
+    await expectOffset(mainWindow, 0)
     await testHelpers.scrollVirtualWindowTo(HOST, 750)
-    await tabs(mainWindow).nth(0).click()
     await mainWindow.getByTestId('sidebar-show-all-button').click()
-    await expect.poll(async () => (await readTabSession(electronApp, ID)).user?.tabs[0].collectionId).toBeNull()
-    // The first open seeds the initial default snapshot; closing a nonfinal view must leave it untouched.
-    expect((await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode).toEqual({})
-    await tabs(mainWindow).nth(1).click()
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
-    await expect.poll(async () => (await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode.active).toBe(750)
+    await testHelpers.navigateToHomeScreen()
+    await testHelpers.clearLibraryViaUI()
+    testSetup.selectLibraryFixture(PATH)
+    await testHelpers.setupLibraryViaUI()
+    await expect(tabs(mainWindow)).toHaveText(['New Tab', 'New Tab'])
+    await tabs(mainWindow).first().click()
+    await openTasks(mainWindow)
+    await expectOffset(mainWindow, 250)
+    await tabs(mainWindow).last().click()
     await openTasks(mainWindow)
     await expectOffset(mainWindow, 750)
-    await testHelpers.scrollVirtualWindowTo(HOST, 0)
-    await waitForMonacoEditor(mainWindow, '[data-testid="prompt-editor-p0"]')
-    await mainWindow.getByTestId('prompt-editor-p0').getByTestId('prompt-open-button').click()
-    await expect(mainWindow.getByTestId('single-prompt-screen')).toBeVisible()
-    await expect.poll(async () => (await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode.active).toBe(0)
-    await tabs(mainWindow).nth(0).click()
+  })
+
+  test('starts fresh after closing the last tab that visited a collection', async ({ testSetup }) => {
+    /** A nondefault status and sidebar make inherited navigation visible. */
+    const { mainWindow } = await start(testSetup)
     await openTasks(mainWindow)
-    await testHelpers.scrollVirtualWindowTo(HOST, 500)
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
-    await expect.poll(async () => (await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode.active).toBe(500)
-    await tabs(mainWindow).nth(1).click()
+    await mainWindow.getByTestId('toggle-completed-prompts-button').click()
+    await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Completed')
+    await mainWindow.getByTestId('work-tab-close').press('Enter')
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
-    await expectOffset(mainWindow, 500)
-    await testHelpers.scrollVirtualWindowTo(HOST, 900)
-    await mainWindow.getByTestId('work-tab-close').nth(2).press('Enter')
-    await expect.poll(async () => (await readTabSession(electronApp, ID)).machine?.lastClosedCollections.tasks.scrollTopByMode.active).toBe(900)
-    await tabs(mainWindow).nth(1).click()
-    await mainWindow.getByTestId('single-prompt-return-button').click()
     await expectOffset(mainWindow, 0)
-    expect(testSetup.getRendererErrors().filter((error) => error.message.includes("reading 'mode'"))).toEqual([])
+    await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
+    await expect(mainWindow.getByTestId('sidebar-prompt-status-accordion-section-completed')).toHaveCount(0)
   })
 
   test('restores a single prompt and all tabs after library close and reopen', async ({ electronApp, testSetup }) => {
@@ -416,7 +413,7 @@ describe('Library tab sessions', () => {
     await expect.poll(async () => {
       /** Wait for both tabs and the latest viewport, not an earlier partial autosave. */
       const saved = await readTabSession(electronApp, ID)
-      return [saved.user?.tabs.length, saved.user?.tabs[0].openPromptId, saved.user?.selectedTabId === saved.user?.tabs[1]?.id, saved.machine?.tabs[saved.user?.tabs[1]?.id ?? '']?.view.scrollTopByMode.active]
+      return [saved.user?.tabs.length, saved.user?.tabs[0].openPromptId, saved.user?.selectedTabId === saved.user?.tabs[1]?.id, saved.machine?.tabs[saved.user?.tabs[1]?.id ?? '']?.views.tasks?.scrollTopByMode.active]
     }).toEqual([2, 'p0', true, 600])
     await reload(mainWindow)
     await expectOffset(mainWindow, 600)
@@ -509,12 +506,11 @@ describe('Library tab sessions', () => {
     await testHelpers.scrollVirtualWindowTo('[data-testid="prompt-tree-active-virtual-window"]', 350)
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
-    await expect(mainWindow.getByTestId('sidebar-prompt-status-accordion-header-backlog')).toHaveAttribute('aria-expanded', 'false')
-    await expect.poll(() => getElementScrollTop(mainWindow, '[data-testid="prompt-tree-active-virtual-window"]')).toBe(350)
+    await expect(mainWindow.getByTestId('sidebar-prompt-status-accordion-header-backlog')).toHaveAttribute('aria-expanded', 'true')
+    await expect.poll(() => getElementScrollTop(mainWindow, '[data-testid="prompt-tree-active-virtual-window"]')).toBe(0)
     await waitForMonacoEditor(mainWindow, '[data-testid="prompt-editor-p0"]')
-    await expect.poll(() => getMonacoCursorPosition(mainWindow, '[data-testid="prompt-editor-p0"]')).toEqual({ lineNumber: 2, column: 4 })
+    await expect.poll(() => getMonacoCursorPosition(mainWindow, '[data-testid="prompt-editor-p0"]')).toEqual({ lineNumber: 1, column: 1 })
     await setMonacoSelections(mainWindow, '[data-testid="prompt-editor-p0"]', [{ selectionStartLineNumber: 3, selectionStartColumn: 2, positionLineNumber: 3, positionColumn: 2 }])
-    await mainWindow.getByTestId('sidebar-prompt-status-accordion-header-backlog').click()
     await testHelpers.scrollVirtualWindowTo('[data-testid="prompt-tree-active-virtual-window"]', 650)
     await tabs(mainWindow).first().click()
     await expect.poll(() => getElementScrollTop(mainWindow, '[data-testid="prompt-tree-active-virtual-window"]')).toBe(350)
@@ -529,8 +525,8 @@ describe('Library tab sessions', () => {
       return {
         selectedSecond: saved.user?.selectedTabId === saved.user?.tabs[1]?.id,
         views: saved.user?.tabs.map((tab) => ({
-          offset: saved.machine?.tabs[tab.id].view.treeScrollTopByMode.active,
-          cursor: JSON.parse(saved.machine?.tabs[tab.id].view.editorViewStates.p0 ?? '{}').cursorState?.[0]?.position
+          offset: saved.machine?.tabs[tab.id].views.tasks?.treeScrollTopByMode.active,
+          cursor: JSON.parse(saved.machine?.tabs[tab.id].views.tasks?.editorViewStates.p0 ?? '{}').cursorState?.[0]?.position
         }))
       }
     }).toEqual({ selectedSecond: true, views: [
@@ -553,25 +549,28 @@ describe('Library tab sessions', () => {
     await expect.poll(() => getElementScrollTop(mainWindow, '[data-testid="prompt-tree-active-virtual-window"]')).toBe(350)
     await expect.poll(() => getMonacoCursorPosition(mainWindow, '[data-testid="prompt-editor-p0"]')).toEqual({ lineNumber: 2, column: 4 })
     await expect(mainWindow.getByTestId('sidebar-prompt-status-accordion-header-backlog')).toHaveAttribute('aria-expanded', 'false')
-    expect(Object.values((await readTabSession(electronApp, ID)).machine!.tabs).map((tab) => tab.view.heights))
-      .toEqual(Object.values(beforeResize.tabs).map((tab) => tab.view.heights))
+    expect(Object.values((await readTabSession(electronApp, ID)).machine!.tabs).map((tab) => tab.views.tasks.heights))
+      .toEqual(Object.values(beforeResize.tabs).map((tab) => tab.views.tasks.heights))
   })
 
   test('preserves an intentionally empty session and classifies session storage scopes', async ({ electronApp, testSetup }) => {
     /** Closing the final work tab is distinct from opening a previously unseen library. */
     const { mainWindow } = await start(testSetup)
+    await openTasks(mainWindow)
+    await waitForRendererPersistence(mainWindow)
+    /** Verify both scopes directly and detect any shared locations created on open or close. */
+    const scopes = async () => (await runSqlQuery(electronApp, `SELECT state_type, storage_scope FROM library_state
+      WHERE library_id = '${ID}' AND state_type IN ('window-tabs','tab-user','tab-machine','closed-user','closed-machine') ORDER BY state_type`)).rows
+    expect(await scopes()).toEqual([
+      { state_type: 'tab-machine', storage_scope: 'machine-specific' },
+      { state_type: 'tab-user', storage_scope: 'user-specific' },
+      { state_type: 'window-tabs', storage_scope: 'user-specific' }
+    ])
     await mainWindow.getByTestId('work-tab-close').press('Enter')
     await expect.poll(async () => (await readTabSession(electronApp, ID)).user?.tabs).toEqual([])
     await reload(mainWindow)
     await expect(tabs(mainWindow)).toHaveCount(0)
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
-    /** Storage classification is asserted against raw SQL, independently of the production adapter. */
-    const rows = await runSqlQuery(electronApp, `SELECT DISTINCT state_type, storage_scope FROM library_state WHERE library_id = '${ID}' AND state_type IN ('window-tabs','tab-user','tab-machine','closed-user','closed-machine') ORDER BY state_type`)
-    expect(rows.rows).toEqual([
-      { state_type: 'closed-machine', storage_scope: 'machine-specific' },
-      { state_type: 'closed-user', storage_scope: 'user-specific' },
-      { state_type: 'window-tabs', storage_scope: 'user-specific' }
-    ])
+    expect(await scopes()).toEqual([{ state_type: 'window-tabs', storage_scope: 'user-specific' }])
   })
-
 })

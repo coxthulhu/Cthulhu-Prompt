@@ -1,5 +1,4 @@
 import type { DomainChange, DomainEntityType, DomainPlanner } from '../DomainChanges'
-import type { LibraryTab } from '../ui-state/TabSession'
 
 /** Machine-local bounds and display mode restored by the native window. */
 export type WindowPersistence = {
@@ -23,7 +22,7 @@ export const planSaveWindowStates: DomainPlanner<WindowPersistence[], 'windowSta
     ? { type: 'update', entityType: 'windowState', id: bounds.id, recipe: (draft) => { Object.assign(draft, bounds) } }
     : { type: 'insert', entityType: 'windowState', id: bounds.id, data: bounds })
 
-/** An individually closed window leaves only the latest collection locations in the library. */
+/** An individually closed window releases its layout and every tab it owns. */
 export const planForgetWindow: DomainPlanner<string, DomainEntityType> = (state, id) => {
   /** The renderer has flushed its final tab views before this command runs. */
   const session = state.get('libraryUiState', id)!
@@ -33,21 +32,8 @@ export const planForgetWindow: DomainPlanner<string, DomainEntityType> = (state,
     { type: 'delete', entityType: 'windowUiState', id }
   ]
   if (state.get('windowState', id)) changes.push({ type: 'delete', entityType: 'windowState', id })
-  /** A single-prompt tab never supplies a collection's reopening location. */
-  const latest = new Map<string, LibraryTab>()
   for (const tabId of session.tabIds) {
-    /** Compare access order only within this window. */
-    const tab = state.get('libraryTab', tabId)!
     changes.push({ type: 'delete', entityType: 'libraryTab', id: tabId })
-    if (tab.collectionId && !tab.openPromptId && state.get('promptCollection', tab.collectionId) &&
-      tab.lastAccessed > (latest.get(tab.collectionId)?.lastAccessed ?? -1)) latest.set(tab.collectionId, tab)
-  }
-  for (const [collectionId, { libraryId, view, singlePromptEditorViewStates }] of latest) {
-    /** Retain both editor layouts independently of the discarded tab. */
-    const location = { id: collectionId, libraryId, view, singlePromptEditorViewStates }
-    changes.push(state.get('closedCollection', collectionId)
-      ? { type: 'update', entityType: 'closedCollection', id: collectionId, recipe: () => location }
-      : { type: 'insert', entityType: 'closedCollection', id: collectionId, data: location })
   }
   return changes
 }

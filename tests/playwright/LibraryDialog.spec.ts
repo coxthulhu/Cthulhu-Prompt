@@ -69,7 +69,7 @@ describe('Managed library databases', () => {
     /** Read the active attachment while the failed creation dialog is still open. */
     const projectsSql = 'SELECT id, data FROM content.projects ORDER BY id'
     /** Every library's order and both halves of each tab session must roll back together. */
-    const privateSql = "SELECT * FROM library_state WHERE state_type IN ('project-order','collection-order','window-tabs','tab-user','tab-machine','closed-user','closed-machine') ORDER BY rowid"
+    const privateSql = "SELECT * FROM library_state WHERE state_type IN ('project-order','collection-order','window-tabs','tab-user','tab-machine') ORDER BY rowid"
     /** Current attachment's project records. */
     const originalProjects = await rows(electronApp, projectsSql)
     /** Private profile rows before the failure. */

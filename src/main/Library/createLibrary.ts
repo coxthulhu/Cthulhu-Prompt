@@ -21,7 +21,7 @@ import example3PromptSource from '../BundledPrompts/Example3.md?raw'
 import exampleBugFixWorkflowSource from '../BundledPrompts/ExampleBugFixWorkflow.md?raw'
 import exampleFeatureWorkflowSource from '../BundledPrompts/ExampleFeatureWorkflow.md?raw'
 import exampleSimpleWorkflowSource from '../BundledPrompts/ExampleSimpleWorkflow.md?raw'
-import { createCollectionViewState, createLibraryTab } from '@shared/domain/ui-state/TabSession'
+import { createLibraryTab } from '@shared/domain/ui-state/TabSession'
 
 // Ordered categories created with the bundled example prompts.
 const BUNDLED_PROMPT_CATEGORY_DISPLAY_NAMES = [
@@ -106,8 +106,7 @@ export const createLibrary = (libraryName: string, examples: boolean) => {
     }
   }
   /** The initial tabs are private session state in the main database. */
-  const tabs = collections.map(({ id }) => ({ ...createLibraryTab(newId(), source.id), collectionId: id,
-    view: { ...createCollectionViewState(), contentOwnerId: id } }))
+  const tabs = collections.map(({ id }) => createLibraryTab(newId(), source.id, id))
   return withMainDomainMutation(async (commit) => {
     /** Portable and private mutations refer to the same final path and project membership. */
     const libraryAt = (libraryPath: string) => ({

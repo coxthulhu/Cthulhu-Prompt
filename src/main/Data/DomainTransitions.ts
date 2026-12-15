@@ -70,7 +70,6 @@ const createEmptyGraphEntries = (): DomainGraphEntries => ({
   attachedNoteUiState: new Map(),
   windowUiState: new Map(),
   libraryTab: new Map(),
-  closedCollection: new Map(),
   libraryUiState: new Map(),
 })
 
@@ -149,7 +148,6 @@ const copyDomainGraph = (graph: DomainGraph): DomainGraph =>
     attachedNoteUiState: new Map(graph.entries.attachedNoteUiState),
     windowUiState: new Map(graph.entries.windowUiState),
     libraryTab: new Map(graph.entries.libraryTab),
-    closedCollection: new Map(graph.entries.closedCollection),
     libraryUiState: new Map(graph.entries.libraryUiState),
   })
 

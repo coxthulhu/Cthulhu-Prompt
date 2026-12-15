@@ -19,6 +19,7 @@ import {
   readCollectionView,
   seedUserPersistence,
   seedWindowPersistence,
+  splitSeededView,
   seedTabSession
 } from '../helpers/UserPersistenceHelpers'
 
@@ -209,10 +210,10 @@ test('upgrades all version-one sessions atomically and preserves the main window
   /** Legacy first tabs were deterministic strings and must be remapped together with their selection. */
   const oldId = 'initial-first'
   /** Portable legacy view without geometry. */
-  const { scrollTopByMode, treeScrollTopByMode, editorViewStates, ...view } = createCollectionViewState()
+  const { user: view } = splitSeededView(createCollectionViewState('tasks'))
   /** Legacy geometry used independent keys for the two editor layouts. */
-  const local = { scrollTopByMode: { ...scrollTopByMode, active: 138 }, treeScrollTopByMode,
-    editorViewStates: { ...editorViewStates, prompt: 'cursor' }, heights: {} }
+  const local = { scrollTopByMode: { active: 138 }, treeScrollTopByMode: {},
+    editorViewStates: { prompt: 'cursor' }, heights: {} }
   await seedLibraryState(electronApp, 'first', 'tab-session-user', null, {
     selectedTabId: oldId, tabs: [{ id: oldId, collectionId: 'tasks', openPromptId: null, lastAccessed: 3, search: 'find', view }],
     lastClosedCollections: { tasks: view }
@@ -235,7 +236,7 @@ test('upgrades all version-one sessions atomically and preserves the main window
   expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID)).toBeNull()
   await runSqlStatement(electronApp, 'DROP TRIGGER fail_upgrade')
   await upgrade()
-  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 2 }])
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 3 }])
   expect(await readUserPersistence(electronApp)).toEqual({ hasShownWelcome: 1, lastLibraryPath: path,
     appSidebarWidthPx: 352, settingsScrollTopPx: 123, settingsCollapsedSectionIds: ['editor'] })
   expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(bounds)
@@ -248,11 +249,51 @@ test('upgrades all version-one sessions atomically and preserves the main window
   /** The old initial identity was replaced only once. */
   const id = user!.selectedTabId
   expect(id).toMatch(/^[a-f0-9]{32}$/)
-  expect(user!.tabs).toMatchObject([{ id, search: 'find', collectionId: 'tasks' }])
-  expect(machine!.tabs[id]).toEqual({ scrollTop: 25, view: local, singlePromptEditorViewStates: { prompt: 'single' } })
-  expect(machine!.lastClosedCollections.tasks).toMatchObject(local)
+  expect(user!.tabs).toEqual([{ id, search: 'find', collectionId: 'tasks', openPromptId: null, views: { tasks: view } }])
+  expect(machine!.tabs[id]).toEqual({ scrollTop: 25, views: { tasks: { ...local, singlePromptEditorViewStates: { prompt: 'single' } } } })
   expect((await readTabSession(electronApp, 'second')).user).toMatchObject({ tabs: [], selectedTabId: 'home' })
   expect(await rows(electronApp, "SELECT * FROM library_state WHERE state_type LIKE 'tab-session-%'")).toEqual([])
+})
+
+test('upgrades version-two tabs without importing shared collection locations', async ({ electronApp }) => {
+  /** The same collection has a distinct private view and a conflicting shared location. */
+  const id = createDeterministicId('saved-tab')
+  /** A tab on New Tab should retain only its own search and search results offset. */
+  const emptyId = createDeterministicId('new-tab')
+  /** Version 2 stored full-screen positions separately from the collection geometry. */
+  const { user: view, machine: { singlePromptEditorViewStates, ...local } } = splitSeededView({
+    ...createCollectionViewState('tasks'), selectedEntryId: 'p1', scrollTopByMode: { active: 320 },
+    editorViewStates: { p1: 'collection' }, singlePromptEditorViewStates: { p1: 'single' }
+  })
+  await seedLibraryState(electronApp, 'library', 'window-tabs', MAIN_WINDOW_ID, { tabIds: [id, emptyId], selectedTabId: id })
+  await seedLibraryState(electronApp, 'library', 'tab-user', id, {
+    collectionId: 'tasks', openPromptId: 'p1', search: 'find', lastAccessed: 7, view
+  })
+  await seedLibraryState(electronApp, 'library', 'tab-machine', id, {
+    scrollTop: 25, view: local, singlePromptEditorViewStates
+  }, 'machine-specific')
+  await seedLibraryState(electronApp, 'library', 'tab-user', emptyId, {
+    collectionId: null, openPromptId: null, search: 'other', lastAccessed: 1, view
+  })
+  await seedLibraryState(electronApp, 'library', 'tab-machine', emptyId, {
+    scrollTop: 55, view: local, singlePromptEditorViewStates: {}
+  }, 'machine-specific')
+  await seedLibraryState(electronApp, 'library', 'closed-user', 'tasks', { ...view, selectedEntryId: 'p2' })
+  await seedLibraryState(electronApp, 'library', 'closed-machine', 'tasks', { ...local, scrollTopByMode: { active: 900 } }, 'machine-specific')
+  await runSqlStatement(electronApp, 'UPDATE schema_version SET version = 2')
+  await electronApp.evaluate(({ app }) => { app.emit('test-upgrade-profile') })
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 3 }])
+  expect(await rows(electronApp, "SELECT * FROM library_state WHERE state_type IN ('closed-user','closed-machine')")).toEqual([])
+  expect(await readTabSession(electronApp, 'library')).toEqual({
+    user: { selectedTabId: id, tabs: [
+      { id, collectionId: 'tasks', openPromptId: 'p1', search: 'find', views: { tasks: view } },
+      { id: emptyId, collectionId: null, openPromptId: null, search: 'other', views: {} }
+    ] },
+    machine: { tabs: {
+      [id]: { scrollTop: 25, views: { tasks: { ...local, singlePromptEditorViewStates } } },
+      [emptyId]: { scrollTop: 55, views: {} }
+    } }
+  })
 })
 
 describe('User Persistence', () => {
@@ -491,7 +532,9 @@ describe('User Persistence', () => {
             /** Library persistence flushed while final window confirmation remains gated. */
             const persisted = await readTabSession(electronApp, libraryId)
             const tab = persisted.user?.tabs[0]
-            return `${tab?.collectionId ?? 'none'}:${tab?.view.contentOwnerId ?? 'none'}:${tab?.view.selectedEntryId ?? 'none'}`
+            /** Saved category selection belongs to this tab's visited collection. */
+            const view = tab?.views[promptCollectionId]
+            return `${tab?.collectionId ?? 'none'}:${view?.contentOwnerId ?? 'none'}:${view?.selectedEntryId ?? 'none'}`
           },
           { timeout: 15000 }
         )

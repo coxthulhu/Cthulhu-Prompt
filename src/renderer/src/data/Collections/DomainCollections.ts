@@ -7,13 +7,12 @@ import { systemSettingsCollection } from '@renderer/data/Collections/SystemSetti
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
 import { categoryCollection } from '@renderer/data/Collections/CategoryCollection'
-import { libraryUiStateCollection, libraryTabCollection, closedCollectionState, windowUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
+import { libraryUiStateCollection, libraryTabCollection, windowUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 
 /** Common registry for planning, optimistic writes and reconciliation. */
 export const revisionCollections = {
   windowUiState: windowUiStateCollection,
   libraryTab: libraryTabCollection,
-  closedCollection: closedCollectionState,
   userPersistence: userPersistenceCollection,
   systemSettings: systemSettingsCollection,
   library: libraryCollection,

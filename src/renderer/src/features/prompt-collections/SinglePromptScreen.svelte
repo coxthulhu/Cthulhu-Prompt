@@ -276,7 +276,7 @@
         isReady={isOpenable && draft !== null}
         segments={buildPromptCollectionBreadcrumb({
           project: collectionProject
-            ? { label: collectionProject.name, onclick: sidebarModeData.clear }
+            ? { label: collectionProject.name, onclick: sidebarModeData.showAll }
             : null,
           collection: {
             label: collection?.displayName ?? '',

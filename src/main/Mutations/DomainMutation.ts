@@ -76,7 +76,6 @@ const parseDomainRevisionExpectation: Parser<DomainRevisionExpectation> = (value
     record.entityType === 'attachedNoteUiState' ||
     record.entityType === 'windowUiState' ||
     record.entityType === 'libraryTab' ||
-    record.entityType === 'closedCollection' ||
     record.entityType === 'libraryUiState'
       ? record.entityType
       : null

@@ -15,13 +15,9 @@
   import { moveCategory } from '@renderer/data/Mutations/CategoryMutations'
   import type { CollectionSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
 
-  let {
-    sidebarModeData,
-    onPromptCollectionDeleted
-  } = $props<{
+  let { sidebarModeData } = $props<{
     /** Collection sidebar mode state that selects this screen's collection and status group. */
     sidebarModeData: CollectionSidebarModeData
-    onPromptCollectionDeleted: () => void
   }>()
 
   /** Collection displayed by this keyed screen instance. */
@@ -76,19 +72,8 @@
     const libraryId = controller.libraryId
     if (!libraryId) return
 
-    const isScreenPromptCollection = promptCollectionId === controller.screenCollectionId
     deletePromptCollectionId = null
-    const didDelete = await runIpcBestEffort(
-      async () => {
-        await deletePromptCollection(libraryId, promptCollectionId)
-        return true
-      },
-      () => false
-    )
-
-    if (didDelete && isScreenPromptCollection) {
-      onPromptCollectionDeleted()
-    }
+    await runIpcBestEffort(() => deletePromptCollection(libraryId, promptCollectionId))
   }
 
   const handleDeletePromptCollection = (promptCollectionId: string): void => {
@@ -122,7 +107,7 @@
         isReady={controller.isVirtualContentReady}
         segments={buildPromptCollectionBreadcrumb({
           project: controller.projectName
-            ? { label: controller.projectName, onclick: sidebarModeData.clear }
+            ? { label: controller.projectName, onclick: sidebarModeData.showAll }
             : null,
           collection: {
             label: controller.collectionDisplayName,

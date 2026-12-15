@@ -15,7 +15,6 @@ import {
   windowStateData,
   windowUiStateData,
   libraryTabData,
-  closedCollectionData,
   libraryUiStateData
 } from './UiStateData'
 
@@ -42,6 +41,5 @@ export const data = {
   attachedNoteUiState: attachedNoteUiStateData,
   windowUiState: windowUiStateData,
   libraryTab: libraryTabData,
-  closedCollection: closedCollectionData,
   libraryUiState: libraryUiStateData,
 }

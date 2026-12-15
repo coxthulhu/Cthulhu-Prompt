@@ -81,7 +81,7 @@ const closeWindow = async (window: BrowserWindow): Promise<void> => {
   const id = windowIdFor(window.webContents)
   if (id === MAIN_WINDOW_ID) return saveLayout('quit')
   await requestSave(window)
-  /** The last-closed locations and all deletions commit before other windows see the close. */
+  /** Remove the private session before other windows see the close. */
   const result = await runMainDomainMutation(planForgetWindow, id)
   if (!result.success) throw new Error(result.conflict ? 'Window changed during close' : result.error)
   await finishClose(window)

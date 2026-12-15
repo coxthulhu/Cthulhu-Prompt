@@ -204,7 +204,12 @@ describe('Work Tab Collections', () => {
     await mainWindow.getByTestId('new-tab-button').click()
     await mainWindow.getByTestId('new-tab-collection-short-tasks').click()
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Short Tasks')
+    await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))
     await mainWindow.getByTestId('new-tab-button').click()
+    // This tab has also visited Short Tasks, but now displays Reviews.
+    await mainWindow.getByTestId('new-tab-collection-short-tasks').click()
+    await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))
+    await mainWindow.getByTestId('sidebar-show-all-button').click()
     await mainWindow.getByTestId('new-tab-collection-reviews').click()
     await waitForMonacoEditor(mainWindow, promptEditorSelector('review-1'))
     await setMonacoSelections(mainWindow, promptEditorSelector('review-1'), [{ selectionStartLineNumber: 1, selectionStartColumn: 4, positionLineNumber: 1, positionColumn: 4 }])
@@ -215,27 +220,23 @@ describe('Work Tab Collections', () => {
     await expect.poll(async () => {
       /** Nonempty editor maps make the deletion and sibling assertions substantive. */
       const saved = await readTabSession(electronApp, libraryId)
-      return saved.user?.tabs.map((tab) => Object.keys(saved.machine?.tabs[tab.id].view.editorViewStates ?? {}))
-    }).toEqual([['short-1'], ['short-1'], ['review-1']])
+      return saved.user?.tabs.map((tab) => Object.values(saved.machine!.tabs[tab.id].views).flatMap((view) => Object.keys(view.editorViewStates)))
+    }).toEqual([['short-1'], ['short-1'], ['short-1', 'review-1']])
     /** Sibling view snapshot used to detect destructive session-wide cleanup. */
     const beforeDeletion = await readTabSession(electronApp, libraryId)
     /** Portable and local state of the unrelated tab. */
-    const sibling = { user: beforeDeletion.user!.tabs[2].view, machine: beforeDeletion.machine!.tabs[beforeDeletion.user!.tabs[2].id].view }
+    const sibling = { user: beforeDeletion.user!.tabs[2].views.reviews, machine: beforeDeletion.machine!.tabs[beforeDeletion.user!.tabs[2].id].views.reviews }
     await deleteSidebarCollection()
     await expect(getTabs(mainWindow)).toHaveText(['New Tab', 'New Tab', 'Reviews'])
     await expect.poll(async () => {
       /** Observe actual saved owners in both storage scopes after deletion. */
       const saved = await readTabSession(electronApp, libraryId)
-      return [saved.user?.tabs.map((tab) => tab.collectionId), saved.user?.lastClosedCollections['short-tasks'], saved.machine?.lastClosedCollections['short-tasks']]
-    }).toEqual([[null, null, 'reviews'], undefined, undefined])
+      return saved.user?.tabs.map((tab) => [tab.collectionId, Object.keys(tab.views), Object.keys(saved.machine!.tabs[tab.id].views)])
+    }).toEqual([[null, [], []], [null, [], []], ['reviews', ['reviews'], ['reviews']]])
     /** Cleared tabs release editor maps while the unrelated collection keeps its choices. */
     const saved = await readTabSession(electronApp, libraryId)
-    expect(saved.user!.tabs[2].view).toEqual(sibling.user)
-    expect(saved.machine!.tabs[saved.user!.tabs[2].id].view).toEqual(sibling.machine)
-    for (const tab of saved.user!.tabs.slice(0, 2)) {
-      expect(saved.machine!.tabs[tab.id].view.editorViewStates).toEqual({})
-      expect(saved.machine!.tabs[tab.id].singlePromptEditorViewStates).toEqual({})
-    }
+    expect(saved.user!.tabs[2].views.reviews).toEqual(sibling.user)
+    expect(saved.machine!.tabs[saved.user!.tabs[2].id].views.reviews).toEqual(sibling.machine)
     await getTabs(mainWindow).nth(0).click()
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect(mainWindow.getByTestId('new-tab-collection-short-tasks')).toHaveCount(0)

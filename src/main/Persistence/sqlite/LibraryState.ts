@@ -3,7 +3,7 @@ import type { WindowPersistence } from '@shared/domain/user-persistence/WindowPe
 import type { CollectionEntryRef } from '@shared/domain/OrderContainer'
 import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
 import type { WindowUiState } from '@shared/domain/user-persistence/UserPersistence'
-import type { TabUser, TabMachine, ViewUserState, ClosedMachine } from './TabSessionPersistence'
+import type { TabUser, TabMachine } from './TabSessionPersistence'
 
 /** Whether a state type can follow the user to another machine. */
 export enum StorageScope {
@@ -22,8 +22,6 @@ export type LibraryStateData = {
   'window-tabs': Pick<LibraryUiState, 'selectedTabId' | 'tabIds'>
   'tab-user': TabUser
   'tab-machine': TabMachine
-  'closed-user': ViewUserState
-  'closed-machine': ClosedMachine
   /** Most recent successful open of this library on the current machine. */
   'library-last-opened': { lastOpenedAt: number }
   /** User-owned project order, keyed by library. */
@@ -48,8 +46,6 @@ export const LIBRARY_STATE_SCOPES = {
   'window-tabs': StorageScope.UserSpecific,
   'tab-user': StorageScope.UserSpecific,
   'tab-machine': StorageScope.MachineSpecific,
-  'closed-user': StorageScope.UserSpecific,
-  'closed-machine': StorageScope.MachineSpecific,
   'library-last-opened': StorageScope.MachineSpecific,
   'project-order': StorageScope.UserSpecific,
   'collection-order': StorageScope.UserSpecific,

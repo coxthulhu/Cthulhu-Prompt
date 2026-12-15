@@ -4,22 +4,59 @@ import { compactGuid } from '@shared/utilities/compactGuid'
 import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createWindowUiState } from '@shared/domain/user-persistence/UserPersistence'
 import { writeLibraryState } from './LibraryStateDataAccess'
-import type { TabUser, TabMachine, ViewUserState, ClosedMachine } from './TabSessionPersistence'
+import type { TabUser, TabMachine } from './TabSessionPersistence'
+
+/** Versions 1 and 2 recorded only the collection currently displayed in a tab. */
+type LegacyTab = Omit<TabUser, 'views'> & { view: TabUser['views'][string] }
+
+/** Full-screen editor state previously sat beside the current collection's geometry. */
+type LegacyTabMachine = {
+  scrollTop: number
+  view: Omit<TabMachine['views'][string], 'singlePromptEditorViewStates'>
+  singlePromptEditorViewStates: Record<string, string>
+}
 
 /** Version 1 stored all portable tab choices in one row per library. */
 type LegacySession = {
-  tabs: (TabUser & { id: string })[]
+  tabs: (LegacyTab & { id: string })[]
   selectedTabId: string
-  lastClosedCollections: Record<string, ViewUserState>
 }
 
-/** Version 1 keyed local positions by the original tab or collection identity. */
+/** Version 1 keyed local positions by the original tab identity. */
 type LegacyGeometry = {
-  tabs: Record<string, TabMachine>
-  lastClosedCollections: Record<string, Omit<ClosedMachine, 'singlePromptEditorViewStates'>>
+  tabs: Record<string, LegacyTabMachine>
 }
 
-/** Runs within the schema transaction, including for libraries that are currently closed. */
+/** Retain the tab's own view, excluding shared locations and the old access counter. */
+const migrateTab = (
+  db: Database.Database, libraryId: string, id: string, tab: LegacyTab, local?: LegacyTabMachine
+): void => {
+  /** A New Tab screen has no prior collection that can be attributed to it. */
+  const { collectionId, openPromptId, search, view } = tab
+  writeLibraryState(db, libraryId, 'tab-user', id, {
+    collectionId, openPromptId, search, views: collectionId ? { [collectionId]: view } : {}
+  })
+  if (local) writeLibraryState(db, libraryId, 'tab-machine', id, {
+    scrollTop: local.scrollTop,
+    views: collectionId ? { [collectionId]: { ...local.view, singlePromptEditorViewStates: local.singlePromptEditorViewStates } } : {}
+  })
+}
+
+/** Upgrades the independent version 2 tab records across all windows and libraries. */
+export const migrateTabViews = (db: Database.Database): void => {
+  /** Read both scopes before rewriting any tab. */
+  const tabs = db.prepare(`SELECT u.library_id, u.entity_id, u.data_json AS tab, m.data_json AS local
+    FROM library_state u LEFT JOIN library_state m ON m.library_id = u.library_id
+      AND m.entity_id = u.entity_id AND m.state_type = 'tab-machine'
+    WHERE u.state_type = 'tab-user'`).all() as
+    Array<{ library_id: string; entity_id: string; tab: string; local: string | null }>
+  for (const { library_id, entity_id, tab, local } of tabs) {
+    migrateTab(db, library_id, entity_id, JSON.parse(tab), local ? JSON.parse(local) : undefined)
+  }
+  db.exec("DELETE FROM library_state WHERE state_type IN ('closed-user', 'closed-machine')")
+}
+
+/** Upgrades version 1 library sessions directly to the current window and tab records. */
 export const migrateWindowSessions = (db: Database.Database): void => {
   /** Each old record used a null entity key. */
   const read = db.prepare('SELECT data_json FROM library_state WHERE library_id IS ? AND state_type = ? AND entity_id IS NULL').pluck()
@@ -57,16 +94,10 @@ export const migrateWindowSessions = (db: Database.Database): void => {
       /** Existing compact GUIDs stay stable through the upgrade. */
       const tabId = /^[a-f0-9]{32}$/.test(id) ? id : compactGuid(randomUUID())
       if (id === selected) selected = tabId
-      writeLibraryState(db, libraryId, 'tab-user', tabId, tab)
-      if (local?.tabs[id]) writeLibraryState(db, libraryId, 'tab-machine', tabId, local.tabs[id])
+      migrateTab(db, libraryId, tabId, tab, local?.tabs[id])
       return tabId
     })
     writeLibraryState(db, libraryId, 'window-tabs', MAIN_WINDOW_ID, { tabIds, selectedTabId: selected })
-    for (const [id, view] of Object.entries(session.lastClosedCollections)) {
-      writeLibraryState(db, libraryId, 'closed-user', id, view)
-      if (local?.lastClosedCollections[id]) writeLibraryState(db, libraryId, 'closed-machine', id,
-        { ...local.lastClosedCollections[id], singlePromptEditorViewStates: {} })
-    }
   }
   db.exec("DELETE FROM library_state WHERE state_type IN ('tab-session-user', 'tab-session-machine')")
 }

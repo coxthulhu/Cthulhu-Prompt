@@ -1,4 +1,7 @@
+import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
+import { getStandaloneNoteIds } from '@shared/domain/note/Note'
 import { isPromptStatusFolderId, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
+import { getPromptCollectionCategoryIds, type PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
 import { parseLibraryAccordionSections, type LibraryAccordionSectionViewEntry } from '@shared/domain/user-persistence/UserPersistence'
 
 /** Expansion choices owned by one tab's collection or category. */
@@ -7,7 +10,7 @@ export type TabContentOwnerState = {
   contentSectionIsExpanded: boolean
 }
 
-/** Complete collection location copied when a collection opens and retained independently thereafter. */
+/** One collection's location in one work tab, including both editor layouts. */
 export type CollectionViewState = {
   selectedMode: PromptStatusFolderId
   shownFinalStatusGroups: Partial<Record<PromptStatusFolderId, boolean>>
@@ -19,6 +22,8 @@ export type CollectionViewState = {
   treeScrollTopByMode: Partial<Record<PromptStatusFolderId, number>>
   accordionSections: LibraryAccordionSectionViewEntry[]
   editorViewStates: Record<string, string>
+  /** Full-screen editors have independent cursors and scroll positions. */
+  singlePromptEditorViewStates: Record<string, string>
 }
 
 /** One library tab, including its retained New Tab and collection locations. */
@@ -27,38 +32,37 @@ export type LibraryTab = {
   id: string
   collectionId: string | null
   openPromptId: string | null
-  lastAccessed: number
   newTab: { search: string; scrollTop: number }
-  view: CollectionViewState
-  singlePromptEditorViewStates: Record<string, string>
+  /** Only collections visited in this tab have a saved location. */
+  views: Record<string, CollectionViewState>
 }
 
-/** Empty collection location before any saved state exists. */
-export const createCollectionViewState = (): CollectionViewState => ({
+/** The first visit in a tab starts at the collection header in Active. */
+export const createCollectionViewState = (collectionId: string): CollectionViewState => ({
   selectedMode: PromptStatusFolderId.Active,
   shownFinalStatusGroups: {},
   modeHistory: [],
-  contentOwnerId: null,
+  contentOwnerId: collectionId,
   selectedEntryId: 'collection-header',
   owners: {},
   scrollTopByMode: {},
   treeScrollTopByMode: {},
   accordionSections: [],
-  editorViewStates: {}
+  editorViewStates: {},
+  singlePromptEditorViewStates: {}
 })
 
 /** Creates a fresh tab without inheriting another tab's search or scroll position. */
-export const createLibraryTab = (id: string, libraryId: string): LibraryTab => ({
-  id, libraryId, collectionId: null, openPromptId: null, lastAccessed: 0,
-  newTab: { search: '', scrollTop: 0 }, view: createCollectionViewState(),
-  singlePromptEditorViewStates: {}
+export const createLibraryTab = (id: string, libraryId: string, collectionId: string | null = null): LibraryTab => ({
+  id, libraryId, collectionId, openPromptId: null, newTab: { search: '', scrollTop: 0 },
+  views: collectionId ? { [collectionId]: createCollectionViewState(collectionId) } : {}
 })
 
 /** Plain record validation shared by the nested IPC payload checks. */
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Finite nonnegative viewport or access-order value. */
+/** Finite nonnegative viewport offset. */
 const isOffset = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
 
@@ -67,8 +71,8 @@ const isEditorStates = (value: unknown): value is Record<string, string> =>
   isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string')
 
 /** Strictly validates a collection snapshot at the IPC boundary. */
-export const isCollectionViewState = (value: unknown): value is CollectionViewState => {
-  if (!isRecord(value) || Object.keys(value).length !== 10) return false
+const isCollectionViewState = (value: unknown): value is CollectionViewState => {
+  if (!isRecord(value) || Object.keys(value).length !== 11) return false
   return isPromptStatusFolderId(value.selectedMode) &&
     isRecord(value.shownFinalStatusGroups) && Object.entries(value.shownFinalStatusGroups).every(([key, shown]) => isPromptStatusFolderId(key) && typeof shown === 'boolean') &&
     Array.isArray(value.modeHistory) && value.modeHistory.every(isPromptStatusFolderId) &&
@@ -76,51 +80,49 @@ export const isCollectionViewState = (value: unknown): value is CollectionViewSt
     typeof value.selectedEntryId === 'string' &&
     isRecord(value.owners) && Object.values(value.owners).every((owner) => isRecord(owner) && Object.keys(owner).length === 2 && typeof owner.treeIsExpanded === 'boolean' && typeof owner.contentSectionIsExpanded === 'boolean') &&
     [value.scrollTopByMode, value.treeScrollTopByMode].every((offsets) => isRecord(offsets) && Object.entries(offsets).every(([mode, offset]) => isPromptStatusFolderId(mode) && isOffset(offset))) &&
-    parseLibraryAccordionSections(value.accordionSections) !== null && isEditorStates(value.editorViewStates)
+    parseLibraryAccordionSections(value.accordionSections) !== null &&
+    isEditorStates(value.editorViewStates) && isEditorStates(value.singlePromptEditorViewStates)
 }
 
 /** Strictly validates one persisted tab supplied through IPC. */
 export const isLibraryTab = (value: unknown): value is LibraryTab =>
-  isRecord(value) && Object.keys(value).length === 8 && typeof value.libraryId === 'string' &&
+  isRecord(value) && Object.keys(value).length === 6 && typeof value.libraryId === 'string' &&
   typeof value.id === 'string' && /^[a-f0-9]{32}$/.test(value.id) &&
-  (value.collectionId === null || typeof value.collectionId === 'string') &&
-  (value.openPromptId === null || typeof value.openPromptId === 'string') &&
-  isOffset(value.lastAccessed) && isRecord(value.newTab) && Object.keys(value.newTab).length === 2 &&
-  typeof value.newTab.search === 'string' && isOffset(value.newTab.scrollTop) &&
-  isCollectionViewState(value.view) && isEditorStates(value.singlePromptEditorViewStates)
+  isRecord(value.views) && Object.values(value.views).every(isCollectionViewState) &&
+  (value.collectionId === null ? value.openPromptId === null :
+    typeof value.collectionId === 'string' && Object.hasOwn(value.views, value.collectionId) &&
+    (value.openPromptId === null || typeof value.openPromptId === 'string')) &&
+  isRecord(value.newTab) && Object.keys(value.newTab).length === 2 &&
+  typeof value.newTab.search === 'string' && isOffset(value.newTab.scrollTop)
 
-/** Collection and full-screen editor locations retained after the last local view closes. */
-export type ClosedCollection = Pick<LibraryTab, 'libraryId' | 'view' | 'singlePromptEditorViewStates'> & {
-  id: string
-}
-
-/** Repairs all retained views after content disappears or moves outside this collection. */
-export const pruneCollectionTabViews = (
-  state: { tabs: LibraryTab[]; closed?: ClosedCollection },
-  collectionId: string,
-  categoryIds: string[],
-  contentIds: string[],
-  noteIds: string[]
+/** Repairs visible and retained views after deletion, both live and during library open. */
+export const pruneTabViews = (
+  tab: LibraryTab, collections: ReadonlyMap<string, PromptCollection>, noteIds: ReadonlySet<string>
 ): void => {
-  /** Every independently owned collection snapshot, including a single prompt's return location. */
-  const locations: Array<LibraryTab | ClosedCollection> = state.tabs.filter((tab) => tab.collectionId === collectionId)
-  if (state.closed) locations.push(state.closed)
-  for (const tab of locations) {
-    /** Both open tabs and closed locations retain their own view. */
-    const { view } = tab
-    for (const id of Object.keys(view.editorViewStates)) if (!contentIds.includes(id) && !noteIds.includes(id)) delete view.editorViewStates[id]
+  for (const [collectionId, view] of Object.entries(tab.views)) {
+    /** Removing the visible collection returns this tab to its saved New Tab screen. */
+    const collection = collections.get(collectionId)
+    if (!collection) {
+      delete tab.views[collectionId]
+      if (tab.collectionId === collectionId) {
+        tab.collectionId = null
+        tab.openPromptId = null
+      }
+      continue
+    }
+    /** Category and content membership come from the library summaries. */
+    const categoryIds = getPromptCollectionCategoryIds(collection)
+    /** Standalone notes can also be selected and opened full-screen. */
+    const contentIds = new Set([...getMarkdownContentIds(collection), ...getStandaloneNoteIds(collection)])
+    for (const editors of [view.editorViewStates, view.singlePromptEditorViewStates]) {
+      for (const id of Object.keys(editors)) if (!contentIds.has(id) && !noteIds.has(id)) delete editors[id]
+    }
     for (const id of Object.keys(view.owners)) if (id !== collectionId && !categoryIds.includes(id)) delete view.owners[id]
     if (view.contentOwnerId && view.contentOwnerId !== collectionId && !categoryIds.includes(view.contentOwnerId)) {
       view.contentOwnerId = collectionId
       if (view.selectedEntryId === 'category-details') view.selectedEntryId = 'collection-header'
     }
-    if (!['collection-header', 'category-details'].includes(view.selectedEntryId) && !contentIds.includes(view.selectedEntryId)) view.selectedEntryId = 'collection-header'
-    for (const id of Object.keys(tab.singlePromptEditorViewStates)) if (!contentIds.includes(id) && !noteIds.includes(id)) delete tab.singlePromptEditorViewStates[id]
-    if ('openPromptId' in tab && tab.openPromptId && !contentIds.includes(tab.openPromptId)) tab.openPromptId = null
+    if (!['collection-header', 'category-details'].includes(view.selectedEntryId) && !contentIds.has(view.selectedEntryId)) view.selectedEntryId = 'collection-header'
+    if (tab.collectionId === collectionId && tab.openPromptId && !contentIds.has(tab.openPromptId)) tab.openPromptId = null
   }
 }
-
-/** Closed locations have no membership or selection in a window. */
-export const isClosedCollection = (value: unknown): value is ClosedCollection =>
-  isRecord(value) && Object.keys(value).length === 4 && typeof value.id === 'string' &&
-  typeof value.libraryId === 'string' && isCollectionViewState(value.view) && isEditorStates(value.singlePromptEditorViewStates)

@@ -20,7 +20,7 @@ import { promptWorkflowsCollection } from '@renderer/data/Collections/PromptWork
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
 import { libraryCollection } from '@renderer/data/Collections/LibraryCollection'
-import { libraryUiStateCollection, libraryTabCollection, closedCollectionState, windowUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
+import { libraryUiStateCollection, libraryTabCollection, windowUiStateCollection } from '@renderer/data/Collections/LibraryUiStateCollection'
 import { clearPromptEditorMeasuredHeight } from '@renderer/data/UiState/cache/PromptEditorUiCache.svelte.ts'
 
 /** Returns the renderer collection owning one registered entity's authoritative revision. */
@@ -122,9 +122,6 @@ const reconcileRendererAuthoritativeSnapshot = (
       return
     case 'libraryTab':
       libraryTabCollection.utils.upsertAuthoritative(snapshot)
-      return
-    case 'closedCollection':
-      closedCollectionState.utils.upsertAuthoritative(snapshot)
       return
     case 'libraryUiState':
       libraryUiStateCollection.utils.upsertAuthoritative(snapshot)

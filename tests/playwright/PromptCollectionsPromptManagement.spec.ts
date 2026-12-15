@@ -31,7 +31,7 @@ import {
   moveActiveDragToTarget
 } from '../helpers/PromptDragDropHelpers'
 import { measureEditorCardGeometry } from '../helpers/CardGeometryHelpers'
-import { readTabSession, runSqlQuery } from '../helpers/UserPersistenceHelpers'
+import { readCollectionView, runSqlQuery } from '../helpers/UserPersistenceHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
@@ -2549,7 +2549,9 @@ describe('Prompt collection prompt management', () => {
       )
     ).rows?.[0]?.libraryId as string
     await testHelpers.navigateToHomeScreen()
-    await expect.poll(async () => Object.keys((await readTabSession(electronApp, libraryId)).machine?.tabs[(await readTabSession(electronApp, libraryId)).user!.tabs[0].id].view.editorViewStates ?? {}).sort()).toEqual(['dev-1', 'dev-2'])
+    /** Compare saved editor keys before and after deletion in the same tab. */
+    const savedEditorIds = async () => Object.keys((await readCollectionView(electronApp, libraryId))?.editorViewStates ?? {}).sort()
+    await expect.poll(savedEditorIds).toEqual(['dev-1', 'dev-2'])
     await mainWindow.getByTestId('work-tab').getByRole('tab').first().click()
 
     // Create an empty prompt, then delete it without the confirmation dialog.
@@ -2595,7 +2597,7 @@ describe('Prompt collection prompt management', () => {
     await dialog.locator('button:has-text("Delete")').click()
     await expect(mainWindow.locator(promptEditorSelector('dev-1'))).toHaveCount(0)
     await waitForPromptCount(mainWindow, 1)
-    await expect.poll(async () => Object.keys((await readTabSession(electronApp, libraryId)).machine?.tabs[(await readTabSession(electronApp, libraryId)).user!.tabs[0].id].view.editorViewStates ?? {}).sort()).toEqual(['dev-2'])
+    await expect.poll(savedEditorIds).toEqual(['dev-2'])
 
     // Navigate away and back to ensure deletions persist.
     await testHelpers.navigateToHomeScreen()

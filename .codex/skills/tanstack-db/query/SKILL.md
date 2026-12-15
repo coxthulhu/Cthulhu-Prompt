@@ -100,7 +100,7 @@ For mutation command/parser/planner registration, target/revision conflicts, ato
 ## Loading Boundaries
 
 - Subscribe to committed snapshots before startup queries in `main.ts`. Load system settings, shared preferences and the requesting window's layout before the first Svelte mount.
-- Main resolves private session ownership with `windowIdFor(event.sender)`. Joining the open library reuses its live revisions. Return only the requesting window's membership and tabs alongside the library's shared reopening locations.
+- Main resolves private session ownership with `windowIdFor(event.sender)`. Joining the open library reuses its live revisions. Return only the requesting window's membership and tabs, including each tab's own collection views.
 - Load full prompt-collection data on navigation, while library loads retain prompt summaries.
 - Track active request IDs and feature loading/error state in the owning Svelte component or controller.
 - Do not rely on revision collection `isReady()` or live-query `isLoading` for IPC requests made outside collection sync.

@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { migrateWindowSessions } from './MigrateWindowSessions'
+import { migrateTabViews, migrateWindowSessions } from './MigrateWindowSessions'
 import { app } from 'electron'
 import * as path from 'path'
 import { getFs } from '../../fs-provider'
@@ -7,7 +7,7 @@ import { isPlaywrightEnvironment } from '../../appEnvironment'
 
 const SQLITE_FILENAME = 'CthulhuPrompt.sqlite3'
 /** Profile database schema version supported by this build. */
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 let database: Database.Database | null = null
 let inMemoryDatabase = false
@@ -22,8 +22,9 @@ export const initializeSchema = (db: Database.Database): void => {
     db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)')
     /** Version stored by the build that created this profile database. */
     const existing = db.prepare('SELECT version FROM schema_version').pluck().get() as number | undefined
-    if (existing === 1) {
-      migrateWindowSessions(db)
+    if (existing === 1 || existing === 2) {
+      if (existing === 1) migrateWindowSessions(db)
+      else migrateTabViews(db)
       db.prepare('UPDATE schema_version SET version = ?').run(SCHEMA_VERSION)
       return
     }

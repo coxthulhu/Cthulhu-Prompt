@@ -1,5 +1,5 @@
 import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
-import type { TabUser, TabMachine, ClosedMachine, ViewUserState } from '../../src/main/Persistence/sqlite/TabSessionPersistence'
+import type { TabUser, TabMachine } from '../../src/main/Persistence/sqlite/TabSessionPersistence'
 import type { ElectronApplication } from 'playwright'
 import type { EventEmitter } from 'node:events'
 import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
@@ -132,12 +132,12 @@ export const seedWindowPersistence = async (
 type SeededCollectionView = Omit<CollectionViewState, 'selectedMode'> & { selectedMode: `${PromptStatusFolderId}` }
 
 /** Splits a seeded collection location into the portable and machine-local halves stored by a tab session. */
-const splitSeededView = (view: SeededCollectionView) => {
+export const splitSeededView = (view: SeededCollectionView) => {
   /** Pixel geometry and editor state belong to the machine-local half. */
-  const { scrollTopByMode, treeScrollTopByMode, editorViewStates, accordionSections, ...choices } = view
+  const { scrollTopByMode, treeScrollTopByMode, editorViewStates, singlePromptEditorViewStates, accordionSections, ...choices } = view
   return {
     user: { ...choices, accordionSections: accordionSections.map(({ id, isExpanded }) => ({ id, isExpanded })) },
-    machine: { scrollTopByMode, treeScrollTopByMode, editorViewStates,
+    machine: { scrollTopByMode, treeScrollTopByMode, editorViewStates, singlePromptEditorViewStates,
       heights: Object.fromEntries(accordionSections.map((section) => [section.id, section.configuredExpandedHeightPx])) }
   }
 }
@@ -147,7 +147,7 @@ export const seedTabSession = async (
   electronApp: ElectronApplication,
   libraryId: string,
   session: {
-    /** Last-closed location of each collection; omitted fields use new-location defaults owned by the collection. */
+    /** Locations visited by this tab, including collections currently out of view. */
     collections: Record<string, Partial<SeededCollectionView>>
     /** Listed collection shown by the only open tab, which starts selected. */
     tabCollectionId?: string
@@ -158,27 +158,21 @@ export const seedTabSession = async (
   windowId = MAIN_WINDOW_ID
 ): Promise<void> => {
   /** Complete location of each listed collection. */
-  const views = Object.fromEntries(Object.entries(session.collections).map(([id, view]) =>
-    [id, splitSeededView({ ...createCollectionViewState(), contentOwnerId: id, ...view })]))
+  const views = Object.entries(session.collections).map(([id, view]) =>
+    [id, splitSeededView({ ...createCollectionViewState(id), ...view })] as const)
   /** Stable identity of the optional collection tab. */
   const tabId = createDeterministicId(`${libraryId}:${windowId}:tab-${session.tabCollectionId}`)
-  /** The open tab starts from a copy of its collection's last-closed location. */
-  const tab = session.tabCollectionId ? views[session.tabCollectionId] : undefined
   await seedLibraryState(electronApp, libraryId, 'window-tabs', windowId, {
-    selectedTabId: tab ? tabId : session.selectedTabId ?? 'home', tabIds: tab ? [tabId] : []
+    selectedTabId: session.tabCollectionId ? tabId : session.selectedTabId ?? 'home', tabIds: session.tabCollectionId ? [tabId] : []
   })
-  if (tab) {
+  if (session.tabCollectionId) {
     await seedLibraryState(electronApp, libraryId, 'tab-user', tabId, {
-      collectionId: session.tabCollectionId, openPromptId: null, lastAccessed: 0, search: '', view: tab.user
+      collectionId: session.tabCollectionId, openPromptId: null, search: '',
+      views: Object.fromEntries(views.map(([id, view]) => [id, view.user]))
     })
     await seedLibraryState(electronApp, libraryId, 'tab-machine', tabId, {
-      scrollTop: 0, view: tab.machine, singlePromptEditorViewStates: {}
+      scrollTop: 0, views: Object.fromEntries(views.map(([id, view]) => [id, view.machine]))
     }, 'machine-specific')
-  }
-  for (const [id, view] of Object.entries(views)) {
-    await seedLibraryState(electronApp, libraryId, 'closed-user', id, view.user)
-    await seedLibraryState(electronApp, libraryId, 'closed-machine', id,
-      { ...view.machine, singlePromptEditorViewStates: {} }, 'machine-specific')
   }
 }
 
@@ -209,7 +203,7 @@ export const readUserPersistence = async (electronApp: ElectronApplication): Pro
 export const readTabSession = async (electronApp: ElectronApplication, libraryId: string, windowId = MAIN_WINDOW_ID) => {
   /** Fetch all records together so an autosave cannot split the observation. */
   const result = await runSqlQuery(electronApp, `SELECT state_type, entity_id, data_json FROM library_state
-    WHERE library_id = ${toSqlText(libraryId)} AND state_type IN ('window-tabs','tab-user','tab-machine','closed-user','closed-machine')`)
+    WHERE library_id = ${toSqlText(libraryId)} AND state_type IN ('window-tabs','tab-user','tab-machine')`)
   if (!result.success) throw new Error(result.error)
   /** Actual persisted rows of one type indexed by their raw SQLite key. */
   const records = <T>(type: string): Record<string, T> => Object.fromEntries(result.rows!
@@ -222,25 +216,25 @@ export const readTabSession = async (electronApp: ElectronApplication, libraryId
   /** Pixel geometry keyed by tab identity. */
   const local = records<TabMachine>('tab-machine')
   return {
-    user: { selectedTabId: session.selectedTabId, tabs: session.tabIds.map((id) => ({ id, ...portable[id] })),
-      lastClosedCollections: records<ViewUserState>('closed-user') },
-    machine: { tabs: Object.fromEntries(session.tabIds.map((id) => [id, local[id]])),
-      lastClosedCollections: records<ClosedMachine>('closed-machine') }
+    user: { selectedTabId: session.selectedTabId, tabs: session.tabIds.map((id) => ({ id, ...portable[id] })) },
+    machine: { tabs: Object.fromEntries(session.tabIds.map((id) => [id, local[id]])) }
   }
 }
 
-/** Reads one collection view from an explicitly chosen tab, or its last-closed snapshot. */
+/** Reads a current or previously visited collection from the chosen tab. */
 export const readCollectionView = async (electronApp: ElectronApplication, libraryId: string, collectionId?: string, tabIndex?: number) => {
   /** Actual persisted session in both storage scopes. */
   const { user, machine } = await readTabSession(electronApp, libraryId)
-  /** Selected tab by identity, explicit index, or collection identity for single-view tests. */
-  const tab = tabIndex !== undefined ? user?.tabs[tabIndex] : collectionId
-    ? user?.tabs.find((candidate) => candidate.collectionId === collectionId && !candidate.openPromptId)
+  /** Single-tab tests may read the saved tab while a fixed screen is selected. */
+  const tab = tabIndex !== undefined ? user?.tabs[tabIndex]
     : user?.tabs.find((candidate) => candidate.id === user.selectedTabId) ?? user?.tabs[0]
-  /** Portable view choices from an open tab or remembered final close. */
-  const view = tab?.view ?? (tabIndex === undefined && collectionId ? user?.lastClosedCollections[collectionId] : undefined)
+  /** An explicit collection ID can address a retained view on New Tab. */
+  const id = collectionId ?? tab?.collectionId
+  if (!tab || !id) return
+  /** Portable view choices belonging to the requested tab. */
+  const view = tab.views[id]
   /** Machine-local geometry with the same owner. */
-  const local = tab ? machine?.tabs[tab.id]?.view : machine?.lastClosedCollections[collectionId!]
+  const local = machine?.tabs[tab.id]?.views[id]
   return view ? { ...view, ...local, accordionSections: view.accordionSections.map((section) => ({
     ...section, configuredExpandedHeightPx: local?.heights[section.id] ?? 1
   })) } : undefined

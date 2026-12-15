@@ -20,10 +20,10 @@ All windows use one open library. Only the Playwright harness currently opens a 
 | Application | System settings, `hasShownWelcome` and `lastLibraryPath` |
 | Window | Native bounds and display mode in main-only `windowState`. Sidebar layout, fixed screens and attached-note sizing in `windowUiState` |
 | Window within a library | Ordered tab IDs and selected tab or fixed screen in `libraryUiState` |
-| Work tab within a library | Independent `libraryTab` record keyed by tab GUID, including navigation, search, scroll and Monaco view states |
-| Library shared across windows | Content, project and collection order, attached-note visibility and one `closedCollection` location per collection |
+| Work tab within a library | Independent `libraryTab` record keyed by tab GUID, including the current screen, New Tab search and scroll, and a view for every collection visited in that tab |
+| Library shared across windows | Content, project and collection order and attached-note visibility |
 
-`saveWindowTabs` debounces changes to individual tabs. It commits membership and selection changes together with affected tabs and reopening locations. Closing the last collection view in a window updates the shared location. When opening a collection, prefer the most recently accessed collection view in that window, then fall back to the saved location. Single-prompt tabs are excluded from both decisions.
+`saveWindowTabs` debounces changes to individual tabs. It commits membership and selection changes together with affected tabs. A collection's first visit in a tab starts at the top of Active. Returning in that tab restores its selection, layout, scroll positions and both Monaco editor layouts. Show All retains these views and leaves single-prompt mode. Closing the tab discards its views.
 
 ## Classify state
 
@@ -53,10 +53,10 @@ Use domain mutations for application content and preferences. Renderer edits use
 
 ## Schema upgrades
 
-Schema initialization writes directly to SQLite. The profile and library databases each use schema version 2 and upgrade version 1 independently.
+Schema initialization writes directly to SQLite. The profile and library databases upgrade independently.
 
-- **Profile.** `SqliteDataAccess.ts` runs `migrateWindowSessions` and updates the version in one transaction. It assigns existing layout, geometry and per-library tab membership to the main window, splits out tabs and closed locations for every library, and preserves selection when replacing legacy tab IDs with GUIDs.
-- **Library.** `LibraryDatabase.ts` upgrades stored rulesets to workflows when attaching a version 1 file.
+- **Profile.** Version 3 stores collection views by collection ID within each tab. `SqliteDataAccess.ts` upgrades versions 1 and 2 atomically, keeping open tabs and discarding shared locations. Version 1 also assigns layout, geometry and membership to the main window and preserves selection when replacing legacy tab IDs with GUIDs.
+- **Library.** `LibraryDatabase.ts` upgrades stored rulesets to workflows when attaching a version 1 file and writes version 2.
 
 Both reject other stored versions. Add an upgrade step and raise the affected version for future schema changes.
 

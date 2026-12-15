@@ -1,7 +1,7 @@
 import type { LibrarySessionSnapshots } from '@shared/domain/ui-state/UiState'
 import type { DomainDataset } from './DomainDataset'
 import { createCommittedStore } from './CommittedStore'
-import { listLibraryWindowIds, writeWindowTabs, writeLibraryTab, writeClosedCollection } from '../Persistence/sqlite/TabSessionPersistence'
+import { listLibraryWindowIds, writeWindowTabs, writeLibraryTab } from '../Persistence/sqlite/TabSessionPersistence'
 import {
   attachedNoteUiStateSqlitePersistence,
   userPersistenceSqlitePersistence,
@@ -39,12 +39,7 @@ export const libraryTabData: DomainDataset['libraryTab'] = {
   committedStore: createCommittedStore(), persistence: { command: writeLibraryTab }, targetPolicy: 'requirePresent'
 }
 
-/** Shared reopening locations are revised independently per collection. */
-export const closedCollectionData: DomainDataset['closedCollection'] = {
-  committedStore: createCommittedStore(), persistence: { command: writeClosedCollection }, targetPolicy: 'deleteIfPresent'
-}
-
-/** Returns only this window's membership and tabs, plus the open library's shared locations. */
+/** Returns only the requesting window's membership and tabs. */
 export const getLibrarySessionSnapshots = (libraryId: string, windowId: string): LibrarySessionSnapshots => {
   /** The single attached library determines which sessions are live. */
   const entry = libraryUiStateData.committedStore.getEntry(windowId)
@@ -55,9 +50,7 @@ export const getLibrarySessionSnapshots = (libraryId: string, windowId: string):
       /** Membership and tab creation are committed in one transaction. */
       const tab = libraryTabData.committedStore.getEntry(id)!
       return { id, revision: tab.revision, data: tab.committed }
-    }),
-    closedCollections: closedCollectionData.committedStore.getAllEntries()
-      .map(({ revision, committed }) => ({ id: committed.id, revision, data: committed }))
+    })
   }
 }
 

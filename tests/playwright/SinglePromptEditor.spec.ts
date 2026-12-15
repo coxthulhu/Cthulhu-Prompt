@@ -140,6 +140,27 @@ describe('Single prompt editor', () => {
     await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(savedScrollTop)
   })
 
+  test('Show All leaves the single prompt and retains the collection offset through reload', async ({ testSetup, electronApp }) => {
+    /** The collection is already scrolled when the full-screen editor opens. */
+    const { mainWindow, testHelpers } = await startLibrary(testSetup)
+    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 900)
+    await openPrompt(mainWindow, await getFirstPromptIdInViewport(mainWindow))
+    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
+    await expect.poll(async () => {
+      /** Wait for the saved screen and its retained viewport to reach SQLite together. */
+      const saved = await readTabSession(electronApp, LIBRARY_ID)
+      /** The fixture visits one collection in its only tab. */
+      const tab = saved.user!.tabs[0]
+      return [tab.collectionId, tab.openPromptId, Object.values(saved.machine!.tabs[tab.id].views)[0]?.scrollTopByMode.active]
+    }).toEqual([null, null, 900])
+    await mainWindow.reload()
+    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
+    await testHelpers.navigateToPromptCollections('Content')
+    await expect(mainWindow.locator(SCREEN)).toHaveCount(0)
+    await expect.poll(async () => Math.abs(await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR) - 900)).toBeLessThanOrEqual(2)
+  })
+
   test('returns to the collection view at path segments and sidebar entries', async ({ testSetup }) => {
     const { mainWindow, testHelpers } = await startLibrary(testSetup)
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 600)

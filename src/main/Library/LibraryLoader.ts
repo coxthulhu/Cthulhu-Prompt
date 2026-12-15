@@ -29,7 +29,7 @@ type LibraryLoadPayload = Omit<
 >
 
 const buildLibraryLoadPayloadFromData = async (
-  library: Library, repairOrder: boolean, commit: MainDomainCommit, windowId: string, firstLoad: boolean
+  library: Library, repairOrder: boolean, commit: MainDomainCommit, windowId: string
 ): Promise<LibraryLoadPayload> => {
   const libraryId = library.id
   const promptCollections: LibraryLoadPayload['promptCollections'] = []
@@ -105,12 +105,10 @@ const buildLibraryLoadPayloadFromData = async (
     }
   }
 
-  /** Only the requesting window's private records are included. */
-  const session = prepareLibraryTabSession(libraryId, windowId, promptCollections.map((entry) => entry.data),
-    notes.map((note) => note.id), firstLoad)
-
   /** Live attachment identities prune preferences left by external deletes or detachments. */
   const attachedNoteIds = new Set(notes.filter((note) => note.data.kind === 'attached').map((note) => note.id))
+  /** Only the requesting window's private records are included. */
+  const session = prepareLibraryTabSession(libraryId, windowId, promptCollections.map((entry) => entry.data), attachedNoteIds)
   const staleNoteIds = listSavedAttachedNoteIds(libraryId)
     .filter((noteId) => !attachedNoteIds.has(noteId))
   // Every open-time repair commits in one SQLite transaction. A clean open plans no changes and writes nothing.
@@ -138,7 +136,7 @@ export const loadLibraryByPath = (libraryPath: string, windowId: string, sender:
     const current = data.library.committedStore.getAllEntries()[0]?.committed
     if (current) {
       if (!isAttachedLibrary(libraryPath)) throw new Error('Another library is already open')
-      return { success: true, ...await buildLibraryLoadPayloadFromData(current, false, commit, windowId, false) }
+      return { success: true, ...await buildLibraryLoadPayloadFromData(current, false, commit, windowId) }
     }
     /** Stable identity used to look up the existing machine-specific state. */
     const { id } = attachLibrary(libraryPath)
@@ -152,7 +150,7 @@ export const loadLibraryByPath = (libraryPath: string, windowId: string, sender:
     const repairOrder = needsLibraryOrderRepair(library)
     // A repaired order enters the store through the library-open commit.
     if (!repairOrder) data.library.committedStore.setFromDisk(id, library, {})
-    const payload = await buildLibraryLoadPayloadFromData(library, repairOrder, commit, windowId, true)
+    const payload = await buildLibraryLoadPayloadFromData(library, repairOrder, commit, windowId)
     return { success: true, ...payload }
   } catch (error) {
     if (!joining) {

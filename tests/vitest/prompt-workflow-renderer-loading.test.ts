@@ -37,7 +37,7 @@ describe('workflow renderer loading', () => {
         id: MAIN_WINDOW_ID, revision: 1,
         data: { libraryId: 'renderer-workflow-library', windowId: MAIN_WINDOW_ID, tabIds: [], selectedTabId: 'home' }
       },
-      tabs: [], closedCollections: [],
+      tabs: [],
       library: {
         id: 'renderer-workflow-library',
         revision: 0,

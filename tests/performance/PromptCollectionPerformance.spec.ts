@@ -6,7 +6,7 @@ import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
-import { seedWindowPersistence, seedLibraryState } from '../helpers/UserPersistenceHelpers'
+import { seedWindowPersistence, seedLibraryState, splitSeededView } from '../helpers/UserPersistenceHelpers'
 import {
   installFrameTracker,
   isScenarioSelected,
@@ -179,7 +179,8 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
         await seedLibraryState(electronApp, libraryId, 'window-tabs', MAIN_WINDOW_ID, { selectedTabId: 'home', tabIds })
         for (const [index, collection] of collections.entries()) {
           await seedLibraryState(electronApp, libraryId, 'tab-user', tabIds[index], {
-            collectionId: collection.id, openPromptId: null, lastAccessed: 0, search: '', view: createCollectionViewState()
+            collectionId: collection.id, openPromptId: null, search: '',
+            views: { [collection.id]: splitSeededView(createCollectionViewState(collection.id)).user }
           })
         }
         testSetup.setLibraryFixtures(libraryFiles)
