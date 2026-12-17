@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.0.47
+
+### New Features
+
+- **Back and Forward Navigation** - You can now retrace your steps within a tab, as in a web browser.
+  - Click the Back and Forward arrows in the toolbar, press Alt + Left and Alt + Right, or use your mouse's side buttons.
+  - Each tab keeps its own history of up to 100 collections, categories, prompts, and New Tab visits.
+  - Going back restores the field and cursor you left, even after the prompt has moved.
+
+### Feature Updates
+
+- One toolbar now spans the sidebar and screen, showing the full path from All Projects to the open prompt.
+- All Projects in the toolbar replaces the sidebar's Show All button.
+- Each tab now keeps its own place in every collection it visits, so a collection opened in a new tab starts at the top.
+- Moving a prompt with keyboard shortcuts now scrolls only as far as needed to keep it in view.
+- Full-screen editors keep five lines visible around the cursor.
+
+### Bug Fixes & Technical Changes
+
+- Completed and archived prompts now stay open full screen instead of returning to the collection.
+- Split buttons keep their highlighted border while their More Options menu is open.
+- Development scripts run the same way from Windows and WSL.
+- Overlapping Playwright tests are consolidated to reduce Electron launches.
+
 ## 0.0.46
 
 ### New Features
