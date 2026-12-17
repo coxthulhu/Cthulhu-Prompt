@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
+import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '@renderer/features/prompt-collections/promptCollectionScrollOffsets'
 import {
   createConsumableRequestCoordinator,
   type ConsumableRequest,
@@ -81,6 +82,8 @@ export type PromptTreeExpansionRequest = PromptNavigationTarget & {
 }
 
 type SelectPromptNavigationOptions = {
+  /** An initial reveal or history traversal reuses an existing visit. */
+  recordVisit?: boolean
   screenCollectionId: string
   contentOwnerId: string
   row: PromptNavigationRow
@@ -101,6 +104,8 @@ type SelectPromptNavigationResult = {
 }
 
 export type PromptNavigationContext = {
+  /** Apply the same selection, placement and rail highlight for clicks and history. */
+  revealTreeRow: (target: PromptNavigationTarget, fromHistory?: boolean) => void
   screenCollectionId: string | null
   contentOwnerId: string | null
   selectedRow: PromptNavigationRow | null
@@ -135,7 +140,10 @@ export const persistedPromptTreeEntryIdToPromptNavigationRow = (
     : `prompt:${entryId}`
 }
 
-export const createPromptNavigationContextValue = (): PromptNavigationContext => {
+export const createPromptNavigationContextValue = (
+  /** Explicit destinations reported to the owning work tab. */
+  onVisit?: (target: PromptNavigationTarget) => void
+): PromptNavigationContext => {
   const state = $state<PromptNavigationState>({
     screenCollectionId: null,
     contentOwnerId: null,
@@ -155,6 +163,7 @@ export const createPromptNavigationContextValue = (): PromptNavigationContext =>
   let navigationHighlightTimeoutId: number | null = null
 
   const select = ({
+    recordVisit = true,
     screenCollectionId,
     contentOwnerId,
     row,
@@ -165,6 +174,10 @@ export const createPromptNavigationContextValue = (): PromptNavigationContext =>
     focusPromptId,
     treeExpansion
   }: SelectPromptNavigationOptions): SelectPromptNavigationResult => {
+    if (recordVisit && source !== 'find' && source !== 'scroll-follow' &&
+      source !== 'restore' && source !== 'restore-hold' && source !== 'editor-interaction') {
+      onVisit?.({ screenCollectionId, contentOwnerId, row })
+    }
     const hasChanged =
       state.screenCollectionId !== screenCollectionId ||
       state.contentOwnerId !== contentOwnerId ||
@@ -274,6 +287,21 @@ export const createPromptNavigationContextValue = (): PromptNavigationContext =>
     treeExpansionRequests,
     treeRevealRequests,
     select,
+    revealTreeRow: (target, fromHistory = false) => {
+      /** Only an explicit category open expands the category's contents. */
+      const category = target.row === 'category-details'
+      select({
+        ...target,
+        recordVisit: !fromHistory,
+        source: category ? 'category-open' : 'tree-click',
+        navigationHighlightPromptId: target.row.startsWith('prompt:') ? promptNavigationRowToPersistedEntryId(target.row) : undefined,
+        forceRequest: true,
+        contentReveal: category
+          ? { scrollType: 'vertical-bias', verticalBiasPx: PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX, expandContent: true }
+          : { scrollType: 'midline' },
+        treeExpansion: category || fromHistory ? 'owner' : undefined
+      })
+    },
     onNavigate: (cancel) => {
       navigationListeners.add(cancel)
       return () => navigationListeners.delete(cancel)

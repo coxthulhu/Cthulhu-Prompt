@@ -19,6 +19,13 @@ export const initializeMonacoKeyboardContext = async (): Promise<void> => {
 export const isMonacoSuggestWidgetVisible = (editor: monaco.editor.ICodeEditor): boolean =>
   keyboardServices!.contextKeyService.getContext(editor.getDomNode()).getValue<boolean>('suggestWidgetVisible') === true
 
+/** A suggestion dropdown keeps the focused editor in place during navigation gestures. */
+export const focusedEditorHasSuggestions = (): boolean => {
+  /** Only the focused editor can own an active suggestion list. */
+  const editor = keyboardServices?.codeEditorService.getFocusedCodeEditor()
+  return !!editor && isMonacoSuggestWidgetVisible(editor)
+}
+
 /** Lets Monaco dismiss its active interaction before an application-level Escape action. */
 export const shouldMonacoHandleEscape = (event: KeyboardEvent): boolean => {
   // These native dismissal commands accept Escape and Shift+Escape, without other modifiers.

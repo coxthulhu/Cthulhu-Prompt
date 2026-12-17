@@ -1,7 +1,11 @@
 <script lang="ts">
   import ManageProjectsDialog from '@renderer/features/projects/ManageProjectsDialog.svelte'
   import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
-  import { tick, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
+  import { indexHistoryLocations } from './WorkTabHistory.svelte.ts'
+  import { registerKeyboardScope, screenShortcutsBlocked } from '@renderer/common/keyboardRouter'
+  import { focusedEditorHasSuggestions } from '@renderer/common/monacoKeyboardContext'
+  import { monacoMenuOpen } from '@renderer/common/monacoContextMenuScroll'
   import { clearLibraryMonacoModels } from '@renderer/common/Monaco'
   import { useLiveQuery } from '@tanstack/svelte-db'
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
@@ -485,6 +489,9 @@
     saveTabSession()
   })
 
+  /** Resolve moved content once per library ordering change for all tabs in this window. */
+  const historyLocations = $derived(indexHistoryLocations(selectedLibraryPromptCollections))
+
   // Side effect: prune deleted collections and entries even while a tab shows New Tab.
   $effect(() => {
     if (!getSelectedLibraryId() || restoringSession) return
@@ -495,6 +502,7 @@
     for (const { mode } of workTabs) {
       untrack(() => {
         pruneTabViews(mode.record, collections, noteIds)
+        mode.history.prune(historyLocations, noteIds)
         if (!mode.collectionId) mode.navigation.clear()
       })
     }
@@ -581,6 +589,45 @@
     selectedWorkTab!.mode.openCollection(collectionId)
     setSidebarExpanded(true)
   }
+
+  /** All three ways of moving through history use the selected work tab. */
+  const navigateHistory = (direction: -1 | 1): void => {
+    selectedWorkTab?.mode.navigateHistory(direction, historyLocations)
+  }
+
+  /** Keep keyboard and mouse navigation out of dialogs and editor popups. */
+  const navigateByShortcut = (direction: -1 | 1): void => {
+    if (!screenShortcutsBlocked() && !monacoMenuOpen && !focusedEditorHasSuggestions()) {
+      navigateHistory(direction)
+    }
+  }
+
+  // Side effect: capture side buttons before inputs, dropdowns or Monaco handle the press.
+  onMount(() => {
+    /** Alt plus an unmodified horizontal arrow traverses only the selected work tab. */
+    const unregister = registerKeyboardScope({
+      layer: 'screen',
+      bindings: [{
+        matches: (event) => event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight'),
+        run: (event) => navigateByShortcut(event.key === 'ArrowLeft' ? -1 : 1)
+      }]
+    })
+    /** Suppress each part of the gesture, including at history boundaries and over covered fields. */
+    const handleButton = (event: MouseEvent): void => {
+      if (event.button !== 3 && event.button !== 4) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.type === 'pointerdown') navigateByShortcut(event.button === 3 ? -1 : 1)
+    }
+    /** A single press can produce pointer, compatibility mouse and auxiliary click events. */
+    const events = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'auxclick', 'click'] as const
+    for (const type of events) window.addEventListener(type, handleButton, true)
+    return () => {
+      unregister()
+      for (const type of events) window.removeEventListener(type, handleButton, true)
+    }
+  })
 
   /** Reuses a My Tasks collection tab, opens the collection, or leaves a new tab ready to pick one. */
   const openWelcomeTab = (): void => {
@@ -669,6 +716,8 @@
       <!-- Only the open screen supplies links and Find for the current collection. -->
       {@const screen = mode?.openPromptId ? singlePromptScreen : promptCollectionScreen}
       <AppToolbar
+        history={mode?.history}
+        onNavigate={navigateHistory}
         isSettings={activeScreen === 'settings'}
         onShowAll={mode?.collectionId ? mode.showAll : undefined}
         collection={mode?.collectionId ? screen?.getToolbar() : undefined}
@@ -689,7 +738,7 @@
     >
       {#snippet sidebar()}
         {#if activeSidebarMode}
-          {#key selectedTabId}
+          {#key `${selectedTabId}:${selectedWorkTab?.mode.collectionId}`}
           <AppSidebar
             mode={activeSidebarMode}
             {isLibraryReady}

@@ -3,10 +3,11 @@ import {
   createLibraryWithCollections,
   createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
-import { waitForMonacoEditor, setMonacoSelections } from '../helpers/MonacoHelpers'
+import { focusMonacoEditor, getMonacoCursorPosition, isMonacoEditorFocused, waitForMonacoEditor, setMonacoSelections } from '../helpers/MonacoHelpers'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { createPlaywrightTestSuite, type TestSetup } from '../helpers/PlaywrightTestFramework'
 import {
+  PROMPT_COLLECTION_HOST_SELECTOR,
   promptEditorSelector,
   promptTreePromptSelector
 } from '../helpers/PromptCollectionSelectors'
@@ -87,10 +88,10 @@ describe('Work Tab Collections', () => {
     await expect(allProjects).toHaveText('All Projects')
     /** Both arrows keep their compact hover surfaces inside larger pointer targets. */
     const back = toolbar.getByRole('button', { name: 'Back', exact: true })
-    /** Forward is enabled for preview and leaves the current collection open. */
+    /** Opening the first collection leaves New Tab behind it. */
     const forward = toolbar.getByRole('button', { name: 'Forward', exact: true })
-    await expect(back).toBeDisabled()
-    await expect(forward).toBeEnabled()
+    await expect(back).toBeEnabled()
+    await expect(forward).toBeDisabled()
     /** The toolbar's full width leaves no break above the resize handle. */
     const toolbarBox = (await toolbar.boundingBox())!
     /** Measure the full-height target and its centered compact hover surface independently. */
@@ -127,13 +128,18 @@ describe('Work Tab Collections', () => {
     expect(Math.abs(forwardArea.box.x - backArea.box.x - backArea.box.width)).toBeLessThanOrEqual(1)
     expect(Math.abs(forwardArea.left - backArea.right - 8)).toBeLessThanOrEqual(1)
     expect(Math.abs(pathBox.x - forwardArea.right - 40)).toBeLessThanOrEqual(1)
-    // A click in the top-left corner, outside the visible surface, still reaches Forward.
-    await mainWindow.mouse.click(forwardArea.box.x + 1, forwardArea.box.y + 1)
-    await expect(forward).toBeFocused()
-    await expect(collection).toHaveText('Long Tasks')
+    // Both arrows respond to the top-left corner outside their visible surfaces.
+    await mainWindow.mouse.click(backArea.box.x + 1, backArea.box.y + 1)
+    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
+    await expect(back).toBeDisabled()
+    await expect(forward).toBeEnabled()
+    await mainWindow.mouse.move(forwardArea.box.x + 1, forwardArea.box.y + 1)
     await expect(forward).toHaveCSS('background-color', await resolvePaletteColor(toolbar, '--ui-ghost-surface'))
     await expect.poll(() => forward.evaluate((button) => getComputedStyle(button, '::before').backgroundColor))
       .toBe(await resolvePaletteColor(toolbar, '--ui-neutral-action-fill'))
+    await mainWindow.mouse.click(forwardArea.box.x + 1, forwardArea.box.y + 1)
+    await expect(collection).toHaveText('Long Tasks')
+    await expect(forward).toBeDisabled()
     await expect(toolbar).toHaveCSS('background-color', await resolvePaletteColor(toolbar, '--app-chrome-surface'))
     await expect(toolbar).toHaveCSS('height', '36px')
     for (const testId of ['sidebar-manage-projects-button', 'sidebar-prompt-collection-selector-trigger', 'sidebar-quick-collections-sash']) {
@@ -208,6 +214,231 @@ describe('Work Tab Collections', () => {
     await expect(getTabs(mainWindow)).toHaveText(['Long Tasks', 'Reviews'])
     await expect(getTabs(mainWindow).nth(1)).toHaveAttribute('aria-selected', 'true')
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Reviews')
+    await expect(back).toBeDisabled()
+    await expect(forward).toBeDisabled()
+  })
+
+  test('keeps search and history private to each tab and branches only on a new destination', async ({ testSetup }) => {
+    /** Two tabs visit the same library with independent histories. */
+    const { mainWindow: page } = await startLibrary(testSetup)
+    /** These controls always belong to the selected tab. */
+    const back = page.getByRole('button', { name: 'Back', exact: true })
+    /** Forward becomes unavailable when a new branch replaces it. */
+    const forward = page.getByRole('button', { name: 'Forward', exact: true })
+    /** Search retains both its query and caret through a round trip. */
+    const search = page.getByTestId('new-tab-search-input')
+    if (!await search.isVisible()) await page.getByTestId('new-tab-button').click()
+    await search.fill('Tasks')
+    await search.press('Home')
+    await search.press('ArrowRight')
+    await page.getByTestId('new-tab-collection-long-tasks').click()
+    await page.getByTestId('prompt-collection-backlog-filter').click()
+    await back.click()
+    await expect(page.getByTestId('prompt-collection-active-filter')).toHaveAttribute('aria-pressed', 'true')
+    await openInNewTab(page, 'reviews')
+    await expect(forward).toBeDisabled()
+    await page.getByTestId('nav-button-settings').click()
+    await expect(back).toBeDisabled()
+    await expect(forward).toBeDisabled()
+    await getTabs(page).first().click()
+    await expect(forward).toBeEnabled()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('Tasks')
+    expect(await search.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(1)
+    await search.press('End')
+    await expect(forward).toBeEnabled()
+    await page.getByTestId('new-tab-collection-short-tasks').click()
+    await expect(forward).toBeDisabled()
+    await getTabs(page).nth(1).click()
+    await expect(page.getByTestId('prompt-collection-header-collection')).toHaveText('Reviews')
+    await back.click()
+    await expect(search).toHaveValue('')
+  })
+
+  test('merges tree and editor visits and restores separate title, Monaco and full-screen selections', async ({ testSetup }) => {
+    /** Revisit the same card with different selections to distinguish history from the last saved cursor. */
+    const { mainWindow: page } = await startLibrary(testSetup)
+    await openInNewTab(page, 'long-tasks')
+    /** First card and its editable title. */
+    const first = page.getByTestId('prompt-editor-p0')
+    /** Second card remains mounted during the first navigation. */
+    const title = page.getByTestId('prompt-editor-p1').getByTestId('prompt-title')
+    /** Two independent selection directions must survive another visit to p0. */
+    const ranges = [
+      { selectionStartLineNumber: 1, selectionStartColumn: 5, positionLineNumber: 1, positionColumn: 2 },
+      { selectionStartLineNumber: 2, selectionStartColumn: 2, positionLineNumber: 2, positionColumn: 4 }
+    ]
+    await page.locator(promptTreePromptSelector('p0')).click()
+    await first.getByTestId('prompt-title').focus()
+    await focusMonacoEditor(page, promptEditorSelector('p0'))
+    await setMonacoSelections(page, promptEditorSelector('p0'), ranges)
+    await title.focus()
+    await title.press('End')
+    await title.press('Shift+ArrowLeft')
+    await expect(page.locator(promptTreePromptSelector('p0'))).toHaveAttribute('aria-current', 'true')
+    await focusMonacoEditor(page, promptEditorSelector('p0'))
+    await page.keyboard.press('Control+End')
+    await first.getByTestId('prompt-open-button').click()
+    await expect(page.locator(SINGLE_PROMPT_SCREEN)).toBeVisible()
+    await focusMonacoEditor(page, SINGLE_PROMPT_SCREEN)
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.locator(SINGLE_PROMPT_SCREEN)).toHaveCount(0)
+    await expect.poll(() => isMonacoEditorFocused(page, promptEditorSelector('p0'))).toBe(true)
+    expect(await getMonacoCursorPosition(page, promptEditorSelector('p0'))).toEqual({ lineNumber: 3, column: 11 })
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(title).toBeFocused()
+    expect(await title.evaluate((input: HTMLInputElement) =>
+      [input.selectionStart, input.selectionEnd, input.selectionDirection])).toEqual([7, 8, 'backward'])
+    await title.press('Home')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect.poll(() => isMonacoEditorFocused(page, promptEditorSelector('p0'))).toBe(true)
+    expect(await first.evaluate((row) =>
+      window.__cthulhuMonacoEditors!.find((item) => row.contains(item.container))!.editor.getSelections()
+    )).toMatchObject(ranges)
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.getByTestId('app-toolbar').getByRole('button', { name: 'Back', exact: true })).toBeEnabled()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.getByTestId('new-tab-screen')).toBeVisible()
+    for (let step = 0; step < 5; step++) await page.keyboard.press('Alt+ArrowRight')
+    await expect.poll(() => isMonacoEditorFocused(page, SINGLE_PROMPT_SCREEN)).toBe(true)
+    expect(await getMonacoCursorPosition(page, SINGLE_PROMPT_SCREEN)).toEqual({ lineNumber: 1, column: 2 })
+  })
+
+  test('consumes mouse buttons over inputs and suppresses navigation under menus and dialogs', async ({ testSetup }) => {
+    /** Use real Chromium back and forward buttons so native focus behavior is exercised. */
+    const { mainWindow: page } = await startLibrary(testSetup)
+    await openInNewTab(page, 'long-tasks')
+    /** The side buttons should never reach this input. */
+    const title = page.getByTestId('prompt-editor-p0').getByTestId('prompt-title')
+    /** Browser input supports both additional mouse buttons. */
+    const session = await page.context().newCDPSession(page)
+    /** A covered shortcut must leave this destination available. */
+    const forward = page.getByRole('button', { name: 'Forward', exact: true })
+    /** Dispatch one complete press over the first title. */
+    const press = async (button: 'back' | 'forward') => {
+      /** Measure after each reveal so the pointer stays over the field. */
+      const box = (await title.boundingBox())!
+      for (const type of ['mousePressed', 'mouseReleased'] as const) {
+        await session.send('Input.dispatchMouseEvent', {
+          type, button, x: box.x + 10, y: box.y + 10, clickCount: 1,
+          buttons: type === 'mouseReleased' ? 0 : button === 'back' ? 8 : 16
+        })
+      }
+    }
+    await page.locator(promptTreePromptSelector('p1')).click()
+    await press('forward')
+    await expect(title).not.toBeFocused()
+    await press('back')
+    await expect(forward).toBeEnabled()
+    await expect(title).not.toBeFocused()
+    await page.getByTestId('selected-prompt-collection-actions-button').click()
+    await press('forward')
+    await page.keyboard.press('Alt+ArrowRight')
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(forward).toBeEnabled()
+    await page.getByTestId('prompt-collection-manage-categories-button').click()
+    await press('back')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(forward).toBeEnabled()
+    await press('forward')
+    await expect(forward).toBeDisabled()
+    await expect(page.locator(promptTreePromptSelector('p1'))).toHaveAttribute('aria-current', 'true')
+    await expect(title).not.toBeFocused()
+    await session.detach()
+  })
+
+  test('ignores Find and scrolling, follows moved prompts and removes deleted visits', async ({ testSetup }) => {
+    /** Two visited editors and a distant Find result exercise the same tab history. */
+    const { mainWindow: page, testHelpers } = await startLibrary(testSetup)
+    await openInNewTab(page, 'long-tasks')
+    /** An editor action moves the first visit into a different status group. */
+    const first = page.getByTestId('prompt-editor-p0')
+    await first.getByTestId('prompt-backlog-button').click()
+    await page.locator(promptTreePromptSelector('p1')).click()
+    await testHelpers.scrollVirtualWindowTo('[data-testid="prompt-collection-virtual-window"]', 650)
+    await page.keyboard.press('Control+F')
+    await page.getByTestId('prompt-find-input').fill('Prompt 29')
+    await page.keyboard.press('Enter')
+    /** Find mounts distant results offscreen for measurement. Escape would cancel that pending scroll. */
+    const resultTitle = page.getByTestId('prompt-editor-p29').getByTestId('prompt-title')
+    await expect(resultTitle).toBeInViewport()
+    await page.keyboard.press('Escape')
+    await expect(resultTitle).toBeFocused()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.locator(promptTreePromptSelector('p0', 'backlog'))).toHaveAttribute('aria-current', 'true')
+    await expect(first.getByTestId('prompt-title')).not.toBeFocused()
+    await page.keyboard.press('Alt+ArrowRight')
+    await expect(page.locator(promptTreePromptSelector('p1'))).toHaveAttribute('aria-current', 'true')
+    await page.locator(promptTreePromptSelector('p0', 'backlog')).click()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.locator(promptTreePromptSelector('p1'))).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('Alt+ArrowRight')
+    await first.getByTestId('prompt-delete-more-options-button').click()
+    await page.getByTestId('prompt-delete-menu-item').click()
+    await page.getByTestId('prompt-confirm-delete-button').click()
+    await expect(first).toHaveCount(0)
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.locator(promptTreePromptSelector('p1'))).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.getByTestId('prompt-collection-active-filter')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(page.getByTestId('new-tab-screen')).toBeVisible()
+  })
+
+  test('Back supersedes an unfinished tree reveal and restores a virtualized editor after remount', async ({ testSetup }) => {
+    /** Distant cards leave the virtual window entirely. */
+    const { mainWindow: page, testHelpers } = await startLibrary(testSetup)
+    await openInNewTab(page, 'long-tasks')
+    await waitForMonacoEditor(page, promptEditorSelector('p0'))
+    await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 123)
+    await testHelpers.scrollVirtualWindowTo('[data-testid="prompt-tree-active-virtual-window"]', 12 * 32)
+    /** Hold the new rows as placeholders while Back returns to the original offset. */
+    const distant = page.getByTestId('prompt-editor-p12')
+    await page.evaluate(() => window.svelteVirtualWindowTestControls!.pauseMonacoHydration())
+    try {
+      await page.locator(promptTreePromptSelector('p12')).click()
+      await expect(distant.getByTestId('monaco-placeholder')).toBeVisible()
+      await page.keyboard.press('Alt+ArrowLeft')
+      await expect.poll(async () =>
+        Math.abs(await testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR) - 123)
+      ).toBeLessThanOrEqual(2)
+    } finally {
+      await page.evaluate(() => window.svelteVirtualWindowTestControls!.resumeMonacoHydration())
+    }
+    await page.keyboard.press('Alt+ArrowRight')
+    await focusMonacoEditor(page, promptEditorSelector('p12'))
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('ArrowRight')
+    await page.getByTestId('sidebar-collection-overview-button').click()
+    await expect(distant).toHaveCount(0)
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect.poll(() => isMonacoEditorFocused(page, promptEditorSelector('p12'))).toBe(true)
+    expect(await getMonacoCursorPosition(page, promptEditorSelector('p12'))).toEqual({ lineNumber: 1, column: 2 })
+  })
+
+  test('retains exactly 100 visits including the current editor', async ({ testSetup }) => {
+    /** Alternating between mounted fields fills the history without scrolling. */
+    const { mainWindow: page } = await startLibrary(testSetup)
+    await openInNewTab(page, 'long-tasks')
+    await page.getByTestId('prompt-editor-p1').getByTestId('prompt-title').waitFor()
+    await page.evaluate(() => {
+      /** Focus repeatedly without waiting for a round trip per field. */
+      const fields = document.querySelectorAll<HTMLInputElement>('[data-testid="prompt-title"]')
+      for (let visit = 0; visit < 102; visit++) fields[visit % 2].focus()
+    })
+    /** Exactly 99 backward steps reach the oldest retained field. */
+    const back = page.getByRole('button', { name: 'Back', exact: true })
+    for (let step = 0; step < 98; step++) await page.keyboard.press('Alt+ArrowLeft')
+    await expect(back).toBeEnabled()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect(back).toBeDisabled()
+    await expect(page.getByTestId('prompt-editor-p0').getByTestId('prompt-title')).toBeFocused()
   })
 
   test('names its tab after the prompt open in its single-prompt editor and keeps it open across tab switches', async ({ testSetup }) => {

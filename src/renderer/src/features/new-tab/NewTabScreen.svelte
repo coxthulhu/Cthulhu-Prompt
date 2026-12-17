@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { inputSelection } from '@renderer/app/WorkTabHistory.svelte.ts'
+  import { getTabStateContext } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
   import type { Action } from 'svelte/action'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
   import { Folder, Move, Plus, Search, Settings } from '@lucide/svelte'
@@ -58,8 +60,27 @@
 
   /** Scroll host restored once after the tab's filtered content mounts. */
   let scrollHost: HTMLElement
-  // Side effect: restore the retained New Tab viewport after applying its saved search.
-  onMount(() => { scrollHost.scrollTop = viewState.scrollTop })
+  /** The search field and navigation history belong to the mounted work tab. */
+  const history = getTabStateContext()?.history
+  /** Native text field carrying the search caret. */
+  let searchInput = $state<HTMLInputElement | null>(null)
+  /** Search edits and movement update one New Tab visit. */
+  const rememberSearch = (): void => {
+    if (searchInput && document.activeElement === searchInput) history?.visit({ kind: 'new-tab', range: inputSelection(searchInput) })
+  }
+  // Side effect: restore the retained viewport and any search selection requested by history.
+  onMount(() => {
+    scrollHost.scrollTop = viewState.scrollTop
+    /** Ordinary tab switches retain the query without forcing focus. */
+    const request = history?.restore.pending
+    if (request?.payload.kind !== 'new-tab') return
+    /** Capture before focus reports a new selection. */
+    const range = request.payload.range!
+    history!.restore.consume(request, () => {
+      searchInput!.setSelectionRange(...range)
+      searchInput!.focus({ preventScroll: true })
+    })
+  })
   /** Clock for the tiles' relative modification times. */
   let nowMs = $state(Date.now())
   /** Project that receives the collection created from its New Collection button. */
@@ -162,6 +183,11 @@
     <div class="flex items-center gap-2.5">
       <TextInput
         icon={Search}
+        bind:ref={searchInput}
+        onfocus={rememberSearch}
+        onselectionchange={rememberSearch}
+        oninput={rememberSearch}
+        onkeyup={rememberSearch}
         class="flex-1"
         bind:value={viewState.search}
         aria-label="Search projects and collections"

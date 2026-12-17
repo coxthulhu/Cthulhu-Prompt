@@ -82,7 +82,6 @@
   } from './promptTreeDrag'
   import { createPromptInCollection } from '../prompt-collections/createPromptInCollection'
   import { createPromptWorkflowInCollection } from '../prompt-collections/createPromptWorkflowInCollection'
-  import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '../prompt-collections/promptCollectionScrollOffsets'
 
   type CollectionListState = 'no-library' | 'loading' | 'empty' | 'ready'
   type PromptTreeBulkExpansionRequest = {
@@ -111,7 +110,7 @@
     isPromptCollectionsScreenActive?: boolean
     screenMode?: PromptCollectionScreenMode
     onAllCategoriesCollapsedChange: (isCollapsed: boolean) => void
-    onScreenModeSelect: (screenMode: PromptCollectionScreenMode) => void
+    onScreenModeSelect: (screenMode: PromptCollectionScreenMode, selectingRow?: boolean) => void
     /** Opens category management to one tree category. */
     onManageCategory: (categoryId: string) => void
     onScreenCollectionSelect: (screenCollectionId: string) => void
@@ -504,33 +503,14 @@
 
   const handlePromptTreeEntrySelect = (
     contentOwnerId: string,
-    row: PromptNavigationRow,
-    source: 'tree-click' | 'category-open' = 'tree-click',
-    navigationHighlightPromptId?: string
+    row: PromptNavigationRow
   ) => {
     const collectionId = screenCollection?.id
     if (!collectionId) return
     const isSameCollectionActive = isPromptCollectionsScreenActive
 
-    onScreenModeSelect(screenMode)
-    promptNavigation.select({
-      screenCollectionId: collectionId,
-      contentOwnerId,
-      row,
-      source,
-      navigationHighlightPromptId,
-      forceRequest: true,
-      contentReveal: {
-        ...(row === 'category-details'
-          ? {
-              scrollType: 'vertical-bias' as const,
-              verticalBiasPx: PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX
-            }
-          : { scrollType: 'midline' as const }),
-        expandContent: source === 'category-open'
-      },
-      treeExpansion: source === 'category-open' ? 'owner' : undefined
-    })
+    onScreenModeSelect(screenMode, true)
+    promptNavigation.revealTreeRow({ screenCollectionId: collectionId, contentOwnerId, row })
 
     if (!isSameCollectionActive) {
       onScreenCollectionSelect(collectionId)
@@ -539,12 +519,7 @@
 
   /** Selects a prompt owned by either the collection or a category. */
   const handlePromptTreePromptSelect = (contentOwnerId: string, promptId: string) => {
-    handlePromptTreeEntrySelect(
-      contentOwnerId,
-      promptIdToPromptNavigationRow(promptId),
-      'tree-click',
-      promptId
-    )
+    handlePromptTreeEntrySelect(contentOwnerId, promptIdToPromptNavigationRow(promptId))
   }
 
   const handleCategoryExpandedChange = (categoryId: string, isExpanded: boolean) => {
@@ -552,7 +527,7 @@
   }
 
   const handleCategoryOpen = (categoryId: string) => {
-    handlePromptTreeEntrySelect(categoryId, 'category-details', 'category-open')
+    handlePromptTreeEntrySelect(categoryId, 'category-details')
   }
 
   /** Opens the shared management dialog to the selected tree category. */
@@ -577,7 +552,7 @@
     /** Navigation row that selects the new content. */
     const row = promptIdToPromptNavigationRow(contentId)
 
-    onScreenModeSelect(screenMode)
+    onScreenModeSelect(screenMode, true)
     promptNavigation.select({
       screenCollectionId: collection.id,
       contentOwnerId: categoryId ?? collection.id,

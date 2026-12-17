@@ -1,7 +1,8 @@
 <script lang="ts">
   import { collectionItemLabel, getCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
   import { Notebook, Repeat } from '@lucide/svelte'
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
+  import { inputSelection, type EditorFocus } from '@renderer/app/WorkTabHistory.svelte.ts'
   import AttachedNoteButton from './AttachedNoteButton.svelte'
   import AttachedNoteSection from './AttachedNoteSection.svelte'
   import { ATTACHED_NOTE_HEADER_HEIGHT_PX, getAttachedNoteSectionHeight, getNoteSizingWithPrompt, getPromptSizingWithNote, type AttachedNoteLayout } from './attachedNoteSizing'
@@ -98,7 +99,7 @@
     copyWorkflowTexts = [],
     onTitleChange,
     onTextChange,
-    onInteraction,
+    onInteraction: selectEditor,
     onWorkflowSelect,
     onCopyWithWorkflow,
     onCopySuccess,
@@ -227,8 +228,10 @@
   const subtitleBarHeightPx = $derived(
     showsWorkflowParameters ? EDITOR_SUBTITLE_BAR_HEIGHT_PX : 0
   )
+  /** Each mounted editor keeps its owning tab through teardown. */
+  const tab = getTabStateContext()
   /** Editor locations remain bound to the screen that mounted this editor. */
-  const editorViewStates = getTabStateContext()?.editorViewStates
+  const editorViewStates = tab?.editorViewStates
   /** Saved selection and viewport for this prompt in this tab. */
   const initialEditorViewStateJson = $derived(editorViewStates?.[promptId] ?? null)
   // Derived content state and sizing so the row updates with virtual window changes.
@@ -297,7 +300,7 @@
 
   /** Adds and reveals a new note, then focuses its editor once it mounts. */
   const addAttachedNote = (): void => {
-    onInteraction?.()
+    onInteraction()
     void runIpcBestEffort(async () => {
       /** Set focus intent before optimistic creation can mount the visible editor. */
       const noteId = compactGuid(window.crypto.randomUUID())
@@ -314,7 +317,7 @@
   /** Expands or collapses the existing note from its header without moving focus. */
   const toggleAttachedNote = (): void => {
     if (!attachment) return
-    onInteraction?.()
+    selectEditor?.()
     const { note, visible } = attachment
     void runIpcBestEffort(() => setAttachedNoteVisible(libraryId!, note.id, !visible))
   }
@@ -332,6 +335,7 @@
   /** Tracks note focus independently and fulfills only the Add Note focus request. */
   const handleNoteEditorLifecycle = (editor: monaco.editor.IStandaloneCodeEditor, active: boolean): void => {
     noteEditorInstance = active ? editor : null
+    if (active) trackEditor(editor, attachment!.note.id)
     if (active && focusNewNoteId === attachment?.note.id) {
       focusNewNoteId = null
       editor.focus()
@@ -347,6 +351,58 @@
     revealSectionMatch: null
   })
   const findContext = getPromptCollectionFindContext()
+
+  /** Field changes update the visit without changing the tree's selection. */
+  const visitEditor = (focus?: EditorFocus): void => {
+    tab?.history.visit({ kind: layout === 'screen' ? 'single' : 'prompt', promptId, focus })
+  }
+
+  /** Edits and toolbar activations also hold the tree selection until manual scrolling. */
+  const onInteraction = (): void => {
+    visitEditor()
+    selectEditor?.()
+  }
+
+  /** Monaco owns these listeners until the hydrated editor is disposed. */
+  const trackEditor = (editor: monaco.editor.IStandaloneCodeEditor, noteId?: string): void => {
+    /** Keep all selections in their original direction, including multiple cursors. */
+    const remember = (): void => {
+      if (findContext?.focusRequests.pending) return
+      /** Snapshot only the selection for this visit, leaving folding and layout to the tab. */
+      const selections = editor.getSelections()!
+      visitEditor(noteId ? { field: 'note', noteId, selections } : { field: 'body', selections })
+    }
+    editor.onDidFocusEditorText(remember)
+    editor.onDidChangeCursorSelection((event) => {
+      // Find applies its match through setSelection while the editor can still have text focus.
+      if (!editor.hasTextFocus() || (event.source === 'api' && findContext?.isFindOpen)) return
+      remember()
+    })
+  }
+
+  // Side effect: consume a history focus request only once the right virtual row and field exist.
+  $effect(() => {
+    /** Pending traversal can be replaced while a distant editor hydrates. */
+    const request = tab?.history.restore.pending
+    if (!request || !('promptId' in request.payload) || request.payload.promptId !== promptId) return
+    /** The collection card and the full editor have independent cursor locations. */
+    const { kind, focus } = request.payload
+    if (!focus || (kind === 'single') !== (layout === 'screen')) return
+    /** Attached notes can hydrate after the owner. */
+    const editor = focus.field === 'note' ? noteEditorInstance : editorInstance
+    if (focus.field === 'title' ? !titleInputRef : !editor) return
+    // Restoring focus can report selections to Find without subscribing this effect to them.
+    untrack(() => tab!.history.restore.consume(request, () => {
+      if (focus.field === 'title') {
+        titleInputRef!.setSelectionRange(...focus.range)
+        titleInputRef!.focus({ preventScroll: true })
+      } else {
+        if (focus.selections) editor!.setSelections(focus.selections)
+        editor!.revealPositionInCenterIfOutsideViewport(editor!.getPosition()!)
+        editor!.focus()
+      }
+    }))
+  })
 
   const MONACO_VERTICAL_PADDING_PX = MONACO_PADDING_PX / 2
 
@@ -462,7 +518,7 @@
   })
 
   const handleTitleChange = (title: string) => {
-    if (title !== promptData.draft.title) onInteraction?.()
+    if (title !== promptData.draft.title) onInteraction()
     promptData.setTitle(title)
     const startOffset = titleInputRef?.selectionStart ?? null
     const endOffset = titleInputRef?.selectionEnd ?? null
@@ -482,14 +538,23 @@
   ) => {
     if (isActive) {
       editorInstance = editor
+      trackEditor(editor)
     } else if (editorInstance === editor) {
       editorInstance = null
     }
     onEditorLifecycle?.(editor, isActive)
   }
 
+  /** Native select events can arrive after Find finishes applying its title selection. */
+  let findTitleSelection: PromptCollectionFindSelection | null = null
+
   /** Reports the title selection that Find navigates from. */
   const reportTitleSelection = (selection: PromptCollectionFindSelection) => {
+    if (titleInputRef && document.activeElement === titleInputRef && !findContext?.focusRequests.pending &&
+      (findTitleSelection?.startOffset !== selection.startOffset || findTitleSelection.endOffset !== selection.endOffset)) {
+      findTitleSelection = null
+      visitEditor({ field: 'title', range: inputSelection(titleInputRef) })
+    }
     findContext?.reportSelection({
       entityId: promptId,
       sectionKey: PROMPT_COLLECTION_FIND_TITLE_SECTION_KEY,
@@ -524,7 +589,7 @@
   }
 
   const handlePromptTextParameterClick = async () => {
-    onInteraction?.()
+    onInteraction()
     if (!editorInstance) {
       await ensureHydrated()
       // Side effect: wait for Monaco lifecycle registration before editing or restoring focus.
@@ -623,6 +688,8 @@
       const input = titleInputRef
       if (!input) return
       findContext.focusRequests.consume(request, ({ selection }) => {
+        findTitleSelection = selection ?? { startOffset: input.selectionStart!, endOffset: input.selectionEnd! }
+        input.addEventListener('blur', () => { findTitleSelection = null }, { once: true })
         input.focus({ preventScroll: true })
         if (!selection) return
         input.setSelectionRange(selection.startOffset, selection.endOffset)
@@ -695,7 +762,7 @@
     const wasTitleFocused = event.target === titleInputRef
     /** Preserve the note's own caret and selection when its owner is moved. */
     const focusedEditor = noteEditorInstance?.hasTextFocus() ? noteEditorInstance : editorInstance
-    onInteraction?.()
+    onInteraction()
     void (moveUp ? onMoveUp() : onMoveDown())
     // Reveal the optimistic row before rendering so a jump past a tall neighbor keeps it mounted.
     scrollToWithinWindowBand?.(rowId, 'clipped-edge', 'minimal')
@@ -869,7 +936,7 @@
       onHydrationChange={handleHydrationChange}
       onChange={(text, meta) => {
         // Monaco also reports hydration and size changes with unchanged content.
-        if (text !== promptData.draft.text) onInteraction?.()
+        if (text !== promptData.draft.text) onInteraction()
         if (meta.heightPx !== monacoHeightPx) {
           monacoHeightPx = meta.heightPx
         }

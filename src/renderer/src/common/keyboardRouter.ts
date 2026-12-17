@@ -19,6 +19,10 @@ const layerPriority: Record<KeyboardLayer, number> = { screen: 0, dialog: 1, dro
 /** Imperative listener registrations; these do not drive rendered state. */
 const scopes: KeyboardScope[] = []
 
+/** Mouse shortcuts yield to the same foreground surfaces as keyboard shortcuts. */
+export const screenShortcutsBlocked = (): boolean =>
+  scopes.some((scope) => scope.layer !== 'screen')
+
 /** Routes one shortcut, swallowing covered bindings while leaving ordinary DOM input alone. */
 const routeKeydown = (event: KeyboardEvent): void => {
   /** Highest visible layer, with the newest registration first within that layer. */

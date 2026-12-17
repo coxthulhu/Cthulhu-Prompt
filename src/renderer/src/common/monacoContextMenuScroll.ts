@@ -4,6 +4,9 @@ import {
   IContextViewService
 } from '@codingame/monaco-vscode-api/vscode/vs/platform/contextview/browser/contextView.service'
 
+/** Monaco's shadow-root menu also covers work tab navigation shortcuts. */
+export let monacoMenuOpen = false
+
 /** Connects Monaco's renderer-wide menu lifecycle to background scroll blocking once at startup. */
 export const initializeMonacoContextMenuScroll = async (): Promise<void> => {
   /** Menu lifecycle and its shadow-root content share the renderer's Monaco services. */
@@ -23,10 +26,12 @@ export const initializeMonacoContextMenuScroll = async (): Promise<void> => {
 
   // These subscriptions live for the renderer lifetime, alongside Monaco's shared services.
   contextMenuService.onDidShowContextMenu(() => {
+    monacoMenuOpen = true
     document.addEventListener('wheel', preventBackgroundScroll, { capture: true, passive: false })
     document.addEventListener('touchmove', preventBackgroundScroll, { capture: true, passive: false })
   })
   contextMenuService.onDidHideContextMenu(() => {
+    monacoMenuOpen = false
     document.removeEventListener('wheel', preventBackgroundScroll, true)
     document.removeEventListener('touchmove', preventBackgroundScroll, true)
   })

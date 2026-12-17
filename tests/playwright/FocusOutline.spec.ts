@@ -77,9 +77,9 @@ describe('Focus outline', () => {
     const tab = mainWindow.getByTestId('work-tab').first()
     /** Full-tab select button that takes keyboard focus. */
     const tabSelect = tab.getByRole('tab')
-    /** Forward keeps its ordinary outside outline around the compact surface. */
-    const forward = mainWindow.getByTestId('app-toolbar').getByRole('button', { name: 'Forward', exact: true })
-    for (const [target, surface, offset] of [[tabSelect, tab, '-2px'], [forward, forward, '2px']] as const) {
+    /** Back is available after opening the collection from New Tab. */
+    const back = mainWindow.getByTestId('app-toolbar').getByRole('button', { name: 'Back', exact: true })
+    for (const [target, surface, offset] of [[tabSelect, tab, '-2px'], [back, back, '2px']] as const) {
       await focusWithKeyboard(mainWindow, target)
       await expect(target).toHaveCSS('outline-style', 'none')
       await expect.poll(() => surface.evaluate((element) => {

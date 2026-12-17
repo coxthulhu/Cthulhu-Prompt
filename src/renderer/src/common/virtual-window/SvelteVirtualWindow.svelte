@@ -189,6 +189,8 @@
   const scrollApiInternal: VirtualWindowScrollApi = {
     scrollTo: (scrollTopPx: number) => {
       cancelPendingScroll()
+      // A restored viewport supersedes row centering even while that row is hydrating.
+      setScrollAnchorMode('top')
       applyProgrammaticScrollTop(scrollTopPx)
     },
     getScrollTop: () => getScrollTopPx(),

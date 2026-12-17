@@ -23,9 +23,14 @@
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
   import { screens } from './screens'
+  import type { WorkTabHistory } from './WorkTabHistory.svelte.ts'
 
   /** Full-width navigation row shared by Settings and work tabs, even with the sidebar collapsed. */
-  let { isSettings, onShowAll, collection }: {
+  let { isSettings, onShowAll, collection, history, onNavigate }: {
+    /** Only work tabs own a navigation history. */
+    history?: WorkTabHistory
+    /** Moves one visit in the chosen direction. */
+    onNavigate: (direction: -1 | 1) => void
     /** Settings replaces the work tab path with a single label. */
     isSettings: boolean
     /** Returns the owning tab to All Projects, available even while its collection loads. */
@@ -60,9 +65,8 @@
 
 <header class="appToolbar sidebarSurface flex h-9 shrink-0 items-center pl-1 pr-6 select-none" data-testid="app-toolbar">
   <!-- Each target adds 4px on each side, leaving 8px between visible buttons and 40px before the path. -->
-  <IconButton icon={ArrowLeft} iconSize={20} label="Back" size="compact" hitWidth={36} hitHeight="full" borderless disabled />
-  <!-- Preview Forward's enabled appearance until navigation history is available. -->
-  <IconButton icon={ArrowRight} iconSize={20} label="Forward" size="compact" hitWidth={36} hitHeight="full" borderless />
+  <IconButton icon={ArrowLeft} iconSize={20} label="Back" title="Back (Alt + Left)" size="compact" hitWidth={36} hitHeight="full" borderless disabled={!history?.canGoBack} onclick={() => onNavigate(-1)} />
+  <IconButton icon={ArrowRight} iconSize={20} label="Forward" title="Forward (Alt + Right)" size="compact" hitWidth={36} hitHeight="full" borderless disabled={!history?.canGoForward} onclick={() => onNavigate(1)} />
 
   <nav aria-label="Breadcrumb" class="ml-9 flex min-w-0 items-center text-sm font-semibold">
     {#if isSettings}

@@ -226,6 +226,29 @@ const scrollPromptCollectionRowAwayFromMidline = async (
 }
 
 describe('Prompt collection prompt tree', () => {
+  test('history restores category and prompt placement across collapses and overview navigation', async ({ testSetup }) => {
+    /** The categorized editor and its header use different positioning rules. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories' } })
+    await testHelpers.navigateToPromptCollections('Main')
+    /** This row disappears while the tree category is collapsed. */
+    const prompt = mainWindow.getByTestId('prompt-tree-active-prompt-category-prompt')
+    await mainWindow.locator(CATEGORY_TOGGLE).click({ button: 'right' })
+    await mainWindow.locator(CATEGORY_OPEN_MENU_ITEM).click()
+    await prompt.click()
+    await mainWindow.locator(CATEGORY_CONTENT_TOGGLE).click()
+    await mainWindow.locator(CATEGORY_TOGGLE).click()
+    await expect(prompt).toHaveCount(0)
+    await mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON_SELECTOR).click()
+    await mainWindow.keyboard.press('Alt+ArrowLeft')
+    await expect(prompt).toHaveAttribute('aria-current', 'true')
+    await expectRowToReachPromptCollectionPlacement(mainWindow, testHelpers, promptEditorSelector('category-prompt'))
+    await mainWindow.keyboard.press('Alt+ArrowLeft')
+    await expectRowToReachPromptCollectionCategoryBias(mainWindow, testHelpers, CATEGORY_EDITOR)
+    await mainWindow.keyboard.press('Alt+ArrowRight')
+    await mainWindow.keyboard.press('Alt+ArrowRight')
+    await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(0)
+  })
+
   test('highlights the full editor rail on every prompt click while status accents stay steady', async ({
     testSetup
   }) => {

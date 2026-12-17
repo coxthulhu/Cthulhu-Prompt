@@ -6,7 +6,11 @@ import { setSettingsCollapsedSectionIdsWithAutosave } from '@renderer/data/UiSta
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
 import { PROMPT_STATUS_FOLDER_REGISTRY, type PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createCollectionViewState, createLibraryTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
-import { createPromptNavigationContextValue, promptNavigationRowToPersistedEntryId } from '@renderer/app/PromptNavigationContext.svelte.ts'
+import { createPromptNavigationContextValue, promptIdToPromptNavigationRow, promptNavigationRowToPersistedEntryId } from '@renderer/app/PromptNavigationContext.svelte.ts'
+import { WorkTabHistory, type indexHistoryLocations } from '@renderer/app/WorkTabHistory.svelte.ts'
+import { getAttachedNoteVisible } from '@renderer/data/Collections/AttachedNoteUiStateCollection'
+import { setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
+import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
 import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
 import type { ManageCategoriesDialogOpenOptions } from '@renderer/features/prompt-collections/ManageCategoriesDialog.svelte'
 import { settingsTreeSections } from '@renderer/features/settings/settingsTreeSections'
@@ -34,14 +38,25 @@ export const getTabStateContext = (): CollectionSidebarModeData | undefined => g
 export class CollectionSidebarModeData {
   /** Serializable location observed by the library session autosave. */
   record = $state<LibraryTab>(createLibraryTab('', ''))
-  /** Transient reveal requests and selection belong to this tab alone. */
-  readonly navigation = createPromptNavigationContextValue()
+  /** Private visits are discarded when the tab or its library closes. */
+  readonly history: WorkTabHistory
+  /** Only explicit row navigation records a visit. Editor focus is independent of tree selection. */
+  readonly navigation = createPromptNavigationContextValue(({ screenCollectionId, contentOwnerId, row }) => {
+    if (row === 'collection-header') {
+      this.history.visit({ kind: 'overview', collectionId: screenCollectionId, mode: this.screenMode })
+    } else if (row === 'category-details') {
+      this.history.visit({ kind: 'category', collectionId: screenCollectionId, mode: this.screenMode, categoryId: contentOwnerId })
+    } else {
+      this.history.visit({ kind: 'prompt', promptId: promptNavigationRowToPersistedEntryId(row) })
+    }
+  })
   /** Rename and category dialogs hosted once by the sidebar, which stays mounted beside both collection screens. */
   private collectionDialogs: CollectionDialogOpeners | null = null
 
   /** Seeds the tab from its saved record. */
   constructor(record = createLibraryTab('', '')) {
     this.record = record
+    this.history = new WorkTabHistory(this.record)
   }
 
   /** Selected collection, absent on the New Tab screen. */
@@ -90,14 +105,20 @@ export class CollectionSidebarModeData {
   /** Opens a single prompt while retaining the collection's return position. */
   openPrompt = (promptId: string): void => {
     this.captureView()
+    this.history.visit({ kind: 'prompt', promptId })
     this.record.openPromptId = promptId
+    this.history.visit({ kind: 'single', promptId })
   }
 
   /** Returns to this tab's retained collection location. */
   closeOpenPrompt = (): void => {
+    if (!this.openPromptId) return
     captureRegisteredMonacoViewStates()
     this.record.openPromptId = null
-    if (!this.navigation.contentRevealRequests.pending) this.navigation.clear()
+    if (!this.navigation.contentRevealRequests.pending) {
+      this.navigation.clear()
+      this.history.visit(this.history.screen())
+    }
   }
 
   /** Returns to New Tab with this tab's collection views, search and scroll positions intact. */
@@ -106,24 +127,87 @@ export class CollectionSidebarModeData {
     this.record.collectionId = null
     this.record.openPromptId = null
     this.navigation.clear()
+    this.history.visit({ kind: 'new-tab' })
   }
 
   /** A first visit in this tab starts fresh. Later visits reuse the same view. */
   openCollection(collectionId: string): void {
+    this.selectCollection(collectionId)
+    this.history.visit(this.history.screen())
+  }
+
+  /** History may follow an entry to a collection this tab has never opened. */
+  private selectCollection(collectionId: string): void {
     this.record.views[collectionId] ??= createCollectionViewState(collectionId)
     this.record.collectionId = collectionId
   }
 
+  /** A tree click chooses its status and row as one visit. */
+  setScreenMode = (nextMode: PromptCollectionScreenMode, selectingRow = false): void => {
+    if (this.openPromptId) {
+      captureRegisteredMonacoViewStates()
+      this.record.openPromptId = null
+      this.navigation.clear()
+    }
+    this.selectGroup(nextMode)
+    if (!selectingRow) this.history.visit(this.history.screen())
+  }
+
   /** Displays a status destination and expands its sidebar section without disturbing its saved height. */
-  setScreenMode = (nextMode: PromptCollectionScreenMode): void => {
+  private selectGroup(nextMode: PromptCollectionScreenMode): void {
     if (promptCollectionsCollection.get(this.collectionId ?? '')?.kind !== 'prompt' && nextMode !== 'active' && nextMode !== 'archived') return
-    if (this.openPromptId) this.closeOpenPrompt()
     if (PROMPT_STATUS_FOLDER_REGISTRY[nextMode].ordering === 'finalizedAt') this.shownFinalStatusGroups[nextMode] = true
     this.view.selectedMode = nextMode
     this.rememberScreenMode()
     /** Existing section retains its configured height when reopened. */
     const section = this.view.accordionSections.find((entry) => entry.id === nextMode)
     if (section) section.isExpanded = true
+  }
+
+  /** Revisit a screen, resolving prompt ownership from the latest library ordering. */
+  navigateHistory(direction: -1 | 1, locations: ReturnType<typeof indexHistoryLocations>): void {
+    /** Every navigation command shares this cursor, including the mouse side buttons. */
+    const destination = this.history.step(direction)
+    if (!destination) return
+    // A keyboard traversal can leave the old editor mounted under the new selection.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    this.captureView()
+    this.navigation.clear()
+    this.record.openPromptId = null
+    if (destination.kind === 'new-tab') {
+      this.record.collectionId = null
+      if (destination.range) this.history.restore.request(destination)
+      return
+    }
+
+    /** Non-editor visits keep their original group when entries move. */
+    const location = 'promptId' in destination ? locations.prompts.get(destination.promptId)! : destination
+    this.selectCollection(location.collectionId)
+    this.selectGroup(location.mode)
+    if (destination.kind === 'collection') {
+      this.view.scrollTopByMode[location.mode] = destination.scrollTop
+      this.history.restore.request(destination)
+      return
+    }
+    if ('promptId' in destination) {
+      if (destination.kind === 'single') this.record.openPromptId = destination.promptId
+      if (destination.focus) {
+        /** Reveal an existing attachment before its editor is asked for focus. */
+        const noteId = destination.focus.field === 'note' && destination.focus.noteId
+        if (noteId && !getAttachedNoteVisible(this.record.libraryId, noteId)) {
+          void runIpcBestEffort(() => setAttachedNoteVisible(this.record.libraryId, noteId, true))
+        }
+        this.history.restore.request(destination)
+      }
+      if (destination.kind === 'single') return
+    }
+    this.navigation.revealTreeRow({
+      screenCollectionId: location.collectionId,
+      contentOwnerId: 'ownerId' in location ? location.ownerId
+        : destination.kind === 'category' ? destination.categoryId : location.collectionId,
+      row: 'promptId' in destination ? promptIdToPromptNavigationRow(destination.promptId)
+        : destination.kind === 'category' ? 'category-details' : 'collection-header'
+    }, true)
   }
 
   /** Follows an open prompt's status folder without resizing the accordion. */

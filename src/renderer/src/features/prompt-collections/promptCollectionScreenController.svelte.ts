@@ -141,7 +141,7 @@ export const createPromptCollectionScreenController = ({
   const systemSettings = getSystemSettingsContext()
   const promptNavigation = getPromptNavigationContext()
   /** Capture this tab's view so unmount callbacks cannot write into its next screen. */
-  const tabView = getTabStateContext()!.view
+  const { view: tabView, history } = getTabStateContext()!
   const promptEditorSizingConfig: PromptEditorSizingConfig = $derived({
     fontSize: systemSettings.promptFontSize,
     minLines: systemSettings.promptEditorMinLines,
@@ -908,6 +908,7 @@ export const createPromptCollectionScreenController = ({
             }
           : { scrollType: 'midline' }
       const result = promptNavigation.select({
+        recordVisit: false,
         screenCollectionId,
         contentOwnerId: initialSelectionTarget.contentOwnerId,
         row: toPromptNavigationRow(initialSelectionTarget),
@@ -922,14 +923,7 @@ export const createPromptCollectionScreenController = ({
           initialSelectionTarget.kind === 'prompt'
             ? initialSelectionTarget.promptId
             : undefined,
-        treeExpansion:
-          source === 'prompt-move'
-            ? 'owner'
-            : source === 'category-open' || source === 'prompt-tree-create'
-              ? 'owner'
-              : source === 'category-move'
-                ? 'ancestors'
-                : undefined
+        treeExpansion: promptNavigation.treeExpansionRequests.pending?.payload.expandPath
       })
       initialContentRevealRequestId = result.contentRevealRequest?.id ?? null
     } else if (!currentNavigationTarget || savedScrollTop !== null) {
@@ -1305,6 +1299,7 @@ export const createPromptCollectionScreenController = ({
   /** Records actual virtual offsets, including clamping and explicit navigation results, for the next capture. */
   const handleVirtualScrollTopChange = (nextScrollTop: number) => {
     scrollTopPx = nextScrollTop
+    history.rememberViewport(screenCollectionId, screenMode, nextScrollTop)
     if (!libraryId) return
     // An offset recorded for another status mode belongs to that mode and is written before this one replaces it.
     if (pendingScrollTopWrite && pendingScrollTopWrite.mode !== screenMode) flushPendingScrollTopWrite()
@@ -1330,6 +1325,20 @@ export const createPromptCollectionScreenController = ({
     clearManualSelectionSource()
     setCurrentCollectionSelection(resolveScrollFollowRow(latestMidlinePromptScreenRow), 'scroll-follow')
   }
+
+  // Side effect: restore the visit's viewport even if the same collection screen stayed mounted.
+  $effect(() => {
+    /** The virtual window can mount after the history command. */
+    const request = history.restore.pending
+    if (request?.payload.kind !== 'collection' || !scrollApi || !viewportMetrics?.heightPx) return
+    /** Saved offset belongs to this visit, independently of the group's latest scroll position. */
+    const target = request.payload
+    if (target.collectionId !== screenCollectionId || target.mode !== screenMode) return
+    history.restore.consume(request, () => {
+      scrollApi!.scrollTo(target.scrollTop)
+      handleVirtualUserScroll()
+    })
+  })
 
   return {
     get libraryId(): string | null {

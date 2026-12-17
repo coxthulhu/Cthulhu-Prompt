@@ -83,6 +83,33 @@ const expectCardFits = async (page: Page) => {
 }
 
 describe('Attached note editors', () => {
+  test('history expands a hidden workflow attachment and falls back to its body after deletion', async ({ testSetup }) => {
+    /** Two workflows let the test leave a collapsed note behind. */
+    const { mainWindow: page } = await startNotes(testSetup, 'workflow')
+    /** Note controls stay on the owner throughout the trip. */
+    const owner = page.locator(OWNER)
+    /** A different workflow creates the next visit. */
+    const neighbor = page.getByTestId('prompt-tree-workflow-prompt-neighbor')
+    await owner.getByTestId('attached-note-button').click()
+    await expect.poll(() => isMonacoEditorFocused(page, NOTE)).toBe(true)
+    await page.keyboard.insertText('Remember me')
+    await page.keyboard.press('ArrowLeft')
+    await owner.getByTestId('attached-note-header').click()
+    await expect(page.locator(NOTE)).toHaveCount(0)
+    await neighbor.click()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect.poll(() => isMonacoEditorFocused(page, NOTE)).toBe(true)
+    expect(await page.locator(NOTE).evaluate((section) =>
+      window.__cthulhuMonacoEditors!.find((item) => section.contains(item.container))!.editor.getPosition()!.column
+    )).toBe(11)
+    await owner.getByTestId('attached-note-button').click()
+    await page.getByTestId('attached-note-confirm-delete').click()
+    await expect(owner.getByTestId('attached-note-header')).toHaveCount(0)
+    await neighbor.click()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await expect.poll(() => isMonacoEditorFocused(page, BODY)).toBe(true)
+  })
+
   for (const kind of ['prompt', 'workflow'] as const) {
     test(`${kind} scrolls the hovered editor while its title or paired editor keeps focus`, async ({ testSetup }) => {
       /** Both documents overflow so either can scroll independently. */
