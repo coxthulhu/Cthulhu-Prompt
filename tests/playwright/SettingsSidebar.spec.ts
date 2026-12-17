@@ -48,23 +48,22 @@ describe('Settings Sidebar', () => {
     })
     await testHelpers.navigateToSettingsScreen()
 
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('System Settings')
+    /** Settings retains its page heading beneath the unclickable toolbar location. */
+    const toolbar = mainWindow.getByTestId('app-toolbar')
+    await expect(toolbar.getByRole('navigation')).toHaveText('System Settings')
+    await expect(toolbar.getByRole('navigation').getByRole('button')).toHaveCount(0)
+    await expect(toolbar.getByTestId('toolbar-settings').locator('svg')).toContainClass('lucide-settings')
+    await expect(toolbar.getByTestId('toolbar-settings'))
+      .toHaveCSS('color', await resolvePaletteColor(toolbar, '--ui-hoverable-text'))
+    await expect(toolbar.getByTestId('prompt-collection-find-button')).toHaveCount(0)
+    await expect(mainWindow.getByTestId('settings-screen-title')).toHaveText('System Settings')
     await expect(mainWindow.getByTestId('sidebar-prompt-collection-selector-trigger')).toHaveCount(0)
 
-    // The header matches the collection sidebar's: the title bar's gear leads the title in normal text, with no Show All
-    // button, above a full-width separator.
+    // Settings controls begin directly below the shared toolbar.
     const sidebarBox = (await mainWindow.getByTestId('app-sidebar').boundingBox())!
-    const titleIconBox = (await mainWindow.getByTestId('sidebar-title-icon').boundingBox())!
-    const titleBox = (await mainWindow.getByTestId('sidebar-title').boundingBox())!
-    const separatorBox = (await mainWindow.getByTestId('sidebar-header-separator').boundingBox())!
-    await expect(mainWindow.getByTestId('sidebar-title-icon')).toContainClass('lucide-settings')
-    expect(Math.abs(titleBox.x - (titleIconBox.x + titleIconBox.width) - 8)).toBeLessThanOrEqual(1)
-    await expect(mainWindow.getByTestId('sidebar-title'))
-      .toHaveCSS('color', await resolvePaletteColor(mainWindow.locator('body'), '--ui-normal-text'))
-    await expect(mainWindow.getByTestId('sidebar-show-all-button')).toHaveCount(0)
-    expect(separatorBox.x).toBe(sidebarBox.x)
-    expect(separatorBox.width).toBe(sidebarBox.width)
-    expect(Math.abs(separatorBox.y - sidebarBox.y - 36)).toBeLessThanOrEqual(1)
+    /** The same bottom edge spans the sidebar and the settings page. */
+    const toolbarBox = (await toolbar.boundingBox())!
+    expect(Math.abs(sidebarBox.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
 
     const tree = mainWindow.getByTestId('settings-tree')
     await test.step('List all sections and rows expanded with no selection', async () => {
@@ -98,6 +97,7 @@ describe('Settings Sidebar', () => {
     await expect(goToTopButton.locator('svg')).toContainClass('lucide-arrow-up-to-line')
     // A full-width separator closes the bar, as the first accordion header's top border does in the collection sidebar.
     const buttonBarBox = (await mainWindow.getByTestId('sidebar-button-bar').boundingBox())!
+    expect(Math.abs(buttonBarBox.y - sidebarBox.y)).toBeLessThanOrEqual(1)
     const barSeparatorBox = (await mainWindow.getByTestId('settings-sidebar-button-bar-separator').boundingBox())!
     expect(barSeparatorBox.x).toBe(sidebarBox.x)
     expect(barSeparatorBox.width).toBe(sidebarBox.width)

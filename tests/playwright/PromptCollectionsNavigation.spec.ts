@@ -312,15 +312,16 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(headerSection).toHaveText('Active')
     await expect(headerCategory).toHaveCount(0)
     await mainWindow.mouse.move(0, 0)
-    /** Muted ancestor color used when a category follows the status group. */
-    const ancestorBreadcrumbColor = await mainWindow
-      .locator('[data-testid="prompt-collection-header-collection"]')
-      .evaluate((element) => getComputedStyle(element).color)
-    /** Light trailing-segment color shared by the group and category breadcrumbs. */
-    const currentBreadcrumbColor = await headerSection.evaluate(
-      (element) => getComputedStyle(element).color
-    )
-    expect(currentBreadcrumbColor).not.toBe(ancestorBreadcrumbColor)
+    /** All Projects and the project stay muted throughout collection navigation. */
+    const ancestorBreadcrumbColor = await resolvePaletteColor(headerSection, '--ui-muted-text')
+    /** Highlighting starts at the collection and continues through the sampled category. */
+    const currentBreadcrumbColor = await resolvePaletteColor(headerSection, '--ui-hoverable-text')
+    /** Only All Projects navigates out to the tab's project list. */
+    const project = mainWindow.getByTestId('prompt-collection-header-project')
+    await expect(project).toHaveCSS('color', ancestorBreadcrumbColor)
+    await expect(mainWindow.getByTestId('toolbar-all-projects')).toHaveCSS('color', ancestorBreadcrumbColor)
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveCSS('color', currentBreadcrumbColor)
+    await expect(headerSection).toHaveCSS('color', currentBreadcrumbColor)
 
     /** Reads a rendered row's top edge relative to the virtual viewport. */
     const readRowTopInset = async (selector: string): Promise<number | null> => {
@@ -351,9 +352,10 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST, categoryOffsetPx! - 82)
     await expect(headerCategory).toHaveText('Primary')
     await expect(headerSection).toHaveText('Active')
-    await expect(headerSection).toHaveCSS('color', ancestorBreadcrumbColor)
+    await expect(headerSection).toHaveCSS('color', currentBreadcrumbColor)
     await expect(headerCategory).toHaveCSS('color', currentBreadcrumbColor)
-    await expect(mainWindow.locator('.prompt-collection-header-breadcrumb button')).toHaveText([
+    await expect(mainWindow.getByTestId('app-toolbar').locator('nav .toolbarSegment')).toHaveText([
+      'All Projects',
       'Default Project',
       'Hierarchy',
       'Active',
@@ -420,7 +422,9 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     )
     await expect(mainWindow.locator('.monaco-editor textarea:focus')).toHaveCount(0)
 
-    await mainWindow.getByTestId('prompt-collection-header-project').click()
+    await project.click()
+    await expect(mainWindow.getByTestId('prompt-collection-screen')).toBeVisible()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
   })
 
@@ -857,9 +861,6 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await renameButton.click()
 
     await expect(nameInput).toHaveCount(0)
-    await expect(mainWindow.locator('[data-testid="prompt-collection-header-collection"]')).toContainText(
-      'Renamed Development'
-    )
     await expect(mainWindow.locator(selectedCollectionTitleSelector)).toContainText(
       'Renamed Development'
     )

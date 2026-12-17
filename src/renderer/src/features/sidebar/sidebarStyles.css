@@ -16,13 +16,12 @@
 
 .appSidebar {
   --sidebar-left-inset: 2px;
-  border-top: 1px solid var(--ui-neutral-hover-border);
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Inset the content while the header separator and accordion borders span the sidebar. */
-.appSidebar :is(.sidebarHeader, .sidebarButtonBar, .sidebarPromptTree) {
+/* Inset the content while the accordion borders span the sidebar. */
+.appSidebar :is(.sidebarButtonBar, .sidebarPromptTree) {
   margin-left: var(--sidebar-left-inset);
 }
 
@@ -37,7 +36,8 @@
 }
 
 .mainScreenSurface {
-  overflow: clip;
+  /* Editor popups can overlap the toolbar. The shell clips them below the title bar. */
+  overflow-x: clip;
 }
 
 .sidebarPromptTreeCategoryRow {

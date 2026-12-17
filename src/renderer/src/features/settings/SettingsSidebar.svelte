@@ -1,17 +1,15 @@
 <script lang="ts">
-  import { ArrowUpToLine, ChevronsDownUp, ChevronsUpDown, Settings } from '@lucide/svelte'
+  import { ArrowUpToLine, ChevronsDownUp, ChevronsUpDown } from '@lucide/svelte'
   import PromptTreeCategoryRow from '@renderer/features/prompt-tree/PromptTreeCategoryRow.svelte'
   import PromptTreePromptRow from '@renderer/features/prompt-tree/PromptTreePromptRow.svelte'
-  import SidebarHeader from '@renderer/features/sidebar/SidebarHeader.svelte'
   import SidebarButtonBar from '@renderer/features/sidebar/SidebarButtonBar.svelte'
   import SidebarButtonBarButton from '@renderer/features/sidebar/SidebarButtonBarButton.svelte'
   import type { SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import { settingsTreeSections } from './settingsTreeSections'
 
-  let { title, modeData }: {
-    /** Mode title shown in the shared sidebar header. */
-    title: string
+  /** Settings tree and navigation controls below the shared toolbar. */
+  let { modeData }: {
     /** Settings mode state shared with the settings screen. */
     modeData: SettingsSidebarModeData
   } = $props()
@@ -21,9 +19,6 @@
     modeData.areAllSectionsCollapsed ? 'Expand All Sections' : 'Collapse All Sections'
   )
 </script>
-
-<!-- The gear matches the title bar's Settings button icon. -->
-<SidebarHeader {title} icon={Settings} />
 
 <SidebarButtonBar>
   <SidebarButtonBarButton

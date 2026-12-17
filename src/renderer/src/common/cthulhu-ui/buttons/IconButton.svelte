@@ -17,10 +17,17 @@
   export type IconButtonHoverVariant = 'neutral' | 'accent' | 'success' | 'danger' | 'glyph'
   type IconButtonAction = Action<HTMLButtonElement, unknown>
 
+  /** A pointer target dimension in pixels or the full available space. */
+  type HitSize = number | 'full'
+
   type Props = {
     icon: LucideIcon
     label: string
     size?: IconButtonSize
+    /** Width of the native button, leaving the visible surface at its preset size. */
+    hitWidth?: HitSize
+    /** Height of the native button, leaving the visible surface at its preset size. */
+    hitHeight?: HitSize
     appearance?: IconButtonAppearance
     iconSize?: number
     baseVariant?: IconButtonBaseVariant
@@ -49,10 +56,18 @@
 
   const noopButtonAction: IconButtonAction = () => undefined
 
+  /** Omitted dimensions keep the width or height defined by the size preset. */
+  function hitLength(value?: HitSize): string | undefined {
+    if (value === undefined) return undefined
+    return value === 'full' ? '100%' : `${value}px`
+  }
+
   let {
     icon: Icon,
     label,
     size = 'default',
+    hitWidth,
+    hitHeight,
     appearance = 'ghost',
     iconSize: requestedIconSize,
     baseVariant = 'normal',
@@ -83,12 +98,20 @@
       (size === 'default' || size === 'large' || size === 'compact-large-icon' ? 20 : size === 'tiny' ? 14 : 16)
   )
   const resolvedButtonAction = $derived(buttonAction ?? noopButtonAction)
+  /** Only buttons with an explicit hit area need an inset surface. */
+  const expanded = $derived(hitWidth !== undefined || hitHeight !== undefined)
 </script>
 
 <button
   use:resolvedButtonAction={buttonActionParameter}
   type="button"
-  class={mergeClasses('cthulhuUiButtonBase cthulhuUiButtonSurface cthulhuUiIconButton', className)}
+  class={mergeClasses(
+    'cthulhuUiButtonBase cthulhuUiButtonSurface cthulhuUiIconButton',
+    expanded && 'cthulhuUiButtonHitArea',
+    className
+  )}
+  style:width={hitLength(hitWidth)}
+  style:height={hitLength(hitHeight)}
   aria-label={label}
   aria-haspopup={ariaHaspopup}
   aria-expanded={ariaExpanded}
@@ -99,7 +122,7 @@
   data-base-variant={baseVariant}
   data-hover-variant={hoverVariant}
   data-active={active === undefined ? undefined : active ? 'true' : 'false'}
-  data-borderless={borderless ? 'true' : 'false'}
+  data-borderless={borderless || hoverVariant === 'glyph' ? 'true' : 'false'}
   data-text-baseline={textBaseline ? 'true' : undefined}
   style:--cthulhu-ui-icon-half-size={textBaseline ? `${iconSize / 2}px` : undefined}
   data-testid={testId}
@@ -118,32 +141,43 @@
   .cthulhuUiIconButton {
     /* Icon-only controls use the glyph foreground instead of the text foreground. */
     --cthulhu-ui-button-text: var(--ui-hoverable-icon-glyph);
-    height: 36px;
+    /* Presets describe the visible surface. Only the native button accepts a larger hit size. */
+    --surface-height: 36px;
+    --surface-width: var(--surface-height);
+    height: var(--surface-height);
     justify-content: center;
     padding: 0;
-    width: 36px;
+    width: var(--surface-width);
+  }
+
+  .cthulhuUiIconButton.cthulhuUiButtonHitArea {
+    /* Center the preset surface independently along each expanded axis. */
+    --cthulhu-ui-button-inset: calc((100% - var(--surface-height)) / 2) calc((100% - var(--surface-width)) / 2);
+  }
+
+  .cthulhuUiIconButton.cthulhuUiButtonHitArea:focus-visible::before {
+    /* Keep the usual icon button focus ring outside the compact surface. */
+    outline-offset: 2px;
   }
 
   .cthulhuUiIconButton[data-size='large'] {
     /* Matches the 40px height of text action buttons so the two can share a row. */
-    height: 40px;
-    width: 40px;
+    --surface-height: 40px;
   }
 
   .cthulhuUiIconButton[data-size='compact'] {
-    height: 28px;
-    width: 28px;
+    --surface-height: 28px;
   }
 
   .cthulhuUiIconButton[data-size='compact-large-icon'] {
-    height: 28px;
-    width: 36px;
+    --surface-height: 28px;
+    --surface-width: 36px;
   }
 
-  .cthulhuUiIconButton[data-size='tiny'] {
+  .cthulhuUiIconButton[data-size='tiny'],
+  .cthulhuUiIconButton[data-size='tiny']::before {
     border-radius: 0;
-    height: 18px;
-    width: 18px;
+    --surface-height: 18px;
   }
 
   .cthulhuUiIconButton[data-size='sidebar-rail'] {
@@ -152,9 +186,8 @@
     border-bottom: 1px solid var(--ui-neutral-normal-border);
     border-radius: 0;
     box-sizing: content-box;
-    height: 100%;
+    --surface-height: 100%;
     min-height: 0;
-    width: 100%;
   }
 
   .cthulhuUiIconButton[data-size='sidebar-rail']:last-child {
@@ -197,19 +230,19 @@
   }
 
   .cthulhuUiIconButton[data-hover-variant='glyph'] {
-    /* Glyph-only actions intentionally remain visually borderless. */
-    border: 0;
-  }
-
-  .cthulhuUiIconButton[data-hover-variant='glyph']:hover,
-  .cthulhuUiIconButton[data-hover-variant='glyph']:focus-visible {
-    background: var(--ui-ghost-surface);
-    color: var(--ui-normal-text);
+    /* Glyph-only actions brighten the icon without painting a hover fill. */
+    --cthulhu-ui-button-hover-fill: var(--ui-ghost-surface);
   }
 
   .cthulhuUiIconButton[data-active='true'] {
-    background: var(--ui-neutral-action-fill);
-    border-color: var(--ui-neutral-normal-border);
+    --cthulhu-ui-button-fill: var(--ui-neutral-action-fill);
+    --cthulhu-ui-button-hover-fill: var(--ui-neutral-action-fill);
     color: var(--ui-normal-text);
+  }
+
+  /* Segmented controls still use their own hover border while a menu is open. */
+  .cthulhuUiIconButton[data-active='true'],
+  .cthulhuUiIconButton[data-active='true']::before {
+    border-color: var(--ui-neutral-normal-border);
   }
 </style>

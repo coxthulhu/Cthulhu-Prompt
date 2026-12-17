@@ -3,6 +3,7 @@
   // Application artwork shown at the start of the title bar.
   import appIcon from '@renderer/assets/cutethulhu.png'
   import { screens, type ScreenId } from '@renderer/app/screens'
+  import '@renderer/common/cthulhu-ui/buttons/button.css'
   import { startPointerDrag } from '@renderer/common/drag-drop/pointerDrag'
   import Scrollbar from '@renderer/common/scrollbar/Scrollbar.svelte'
   import { WHEEL_SCROLL_MULTIPLIER } from '@renderer/common/scrollTimings'
@@ -290,7 +291,7 @@
       {@const active = selectedTabId === screenId}
       <button
         type="button"
-        class="titlebar__screen"
+        class="titlebar__screen cthulhuUiButtonHitArea"
         aria-label={config.label}
         aria-current={active ? 'page' : undefined}
         data-active={active ? 'true' : 'false'}
@@ -306,7 +307,7 @@
     {/each}
     <button
       type="button"
-      class="titlebar__screen"
+      class="titlebar__screen cthulhuUiButtonHitArea"
       disabled={!hasSidebar}
       aria-expanded={isAppSidebarExpanded}
       aria-label={sidebarLabel}
@@ -319,7 +320,7 @@
     {#if isMainWindow}
       <button
         type="button"
-        class="titlebar__screen"
+        class="titlebar__screen cthulhuUiButtonHitArea"
         disabled={!canOpenWindow}
         aria-label="New Window"
         title="New Window"
@@ -362,7 +363,7 @@
           {@const dragging = draggedTab?.id === tab.id}
           <!-- Middle clicks close the tab from anywhere on the pill, including its close button. -->
           <div
-            class="titlebar__tab"
+            class="titlebar__tab cthulhuUiButtonHitArea"
             data-selected={selected}
             data-dragging={dragging}
             data-testid="work-tab"
@@ -413,7 +414,7 @@
     </div>
     <button
       type="button"
-      class="titlebar__new-tab"
+      class="titlebar__new-tab cthulhuUiButtonHitArea"
       aria-label="New Tab"
       title="New Tab"
       data-testid="new-tab-button"
@@ -512,8 +513,14 @@
     -webkit-app-region: no-drag;
   }
 
+  /* Touching targets leave 4px between the 36px-tall screen and tab pills. */
+  .titlebar__screen,
+  .titlebar__tab {
+    --cthulhu-ui-button-inset: 4px 2px;
+    --cthulhu-ui-button-hover-fill: var(--ui-neutral-emphasis-surface);
+  }
+
   .titlebar__screen {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -523,24 +530,8 @@
     cursor: default;
   }
 
-  /* Hovered and selected screens reuse the prompt tree's row fills as an inset pill, 36px square and 4px from its neighbours. */
-  .titlebar__screen::before {
-    position: absolute;
-    inset: 4px 2px;
-    border-radius: var(--cthulhu-ui-radius-control);
-    content: '';
-  }
-
-  .titlebar__screen :global(svg) {
-    position: relative;
-  }
-
   .titlebar__screen:enabled:is(:hover, :focus-visible, [data-active='true']) {
     color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .titlebar__screen:where(:enabled):is(:hover, :focus-visible)::before {
-    background: var(--ui-neutral-emphasis-surface);
   }
 
   /* Choosing the shown screen again does nothing, so its brighter fill stays the same while hovered. */
@@ -594,7 +585,6 @@
 
   /* Tabs shrink from 222px to 120px to fit the strip before it scrolls. */
   .titlebar__tab {
-    position: relative;
     display: flex;
     flex: 0 1 222px;
     width: 222px;
@@ -602,16 +592,9 @@
     -webkit-app-region: no-drag;
   }
 
-  /* Insets keep each pill 36px tall in the 44px title bar and 4px from its neighbours across the touching hit areas. */
-  .titlebar__tab::before {
-    position: absolute;
-    inset: 4px 2px;
-    border-radius: var(--cthulhu-ui-radius-control);
-    content: '';
-  }
-
+  /* Both the select button and its sibling close button highlight their shared tab. */
   .titlebar__tab:is(:hover, :focus-within)::before {
-    background: var(--ui-neutral-emphasis-surface);
+    background: var(--cthulhu-ui-button-hover-fill);
   }
 
   /* Choosing the selected tab again does nothing, so its brighter fill stays the same while hovered. */
@@ -686,7 +669,9 @@
 
   /* Full-height hit area touching the last tab; its pill sits 4px from the last tab pill, like the gap between tabs. The opaque fill hides the background folder label. */
   .titlebar__new-tab {
-    position: relative;
+    /* The wider New Tab target still contains a square 36px pill. */
+    --cthulhu-ui-button-inset: 4px 3px;
+    --cthulhu-ui-button-hover-fill: var(--ui-neutral-normal-surface);
     display: flex;
     flex: none;
     align-self: stretch;
@@ -699,24 +684,8 @@
     cursor: default;
   }
 
-  /* The hover pill matches the tab pills' 36px visible height. */
-  .titlebar__new-tab::before {
-    position: absolute;
-    inset: 4px 3px;
-    border-radius: var(--cthulhu-ui-radius-control);
-    content: '';
-  }
-
-  .titlebar__new-tab :global(svg) {
-    position: relative;
-  }
-
   .titlebar__new-tab:is(:hover, :focus-visible):not(:disabled) {
     color: var(--ui-normal-text);
-  }
-
-  .titlebar__new-tab:is(:hover, :focus-visible):not(:disabled)::before {
-    background: var(--ui-neutral-normal-surface);
   }
 
   /* Matches the shared disabled button appearance while no library is open; only the glyph fades so the opaque fill
@@ -726,16 +695,11 @@
     opacity: 0.5;
   }
 
-  /* Pill controls draw the shared focus outline inside their visible pill rather than around the full-height hit area,
-     which keeps it clear of neighboring pills and the scrolling tab strip's edges. */
-  .titlebar__screen:focus-visible,
-  .titlebar__new-tab:focus-visible,
+  /* Only focus on the select button draws the wrapper's outline. Close has its own focus ring. */
   .titlebar__tab-select:focus-visible {
     outline: none;
   }
 
-  .titlebar__screen:focus-visible::before,
-  .titlebar__new-tab:focus-visible::before,
   .titlebar__tab:has(.titlebar__tab-select:focus-visible)::before {
     outline: var(--cthulhu-ui-focus-outline);
     outline-offset: -2px;

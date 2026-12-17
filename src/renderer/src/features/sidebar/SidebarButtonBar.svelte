@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  /** Shared row of centered sidebar actions beneath the sidebar header; fill it with SidebarButtonBarButton controls. */
+  /** Shared row of centered sidebar actions beneath the app toolbar. */
   let { children }: {
     /** Buttons centered in the bar; the bar keeps its height while this renders nothing. */
     children?: Snippet

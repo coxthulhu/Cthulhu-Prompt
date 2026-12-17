@@ -32,13 +32,9 @@
 
   type PromptCollectionFindIntegrationProps = {
     items: PromptCollectionFindItem[]
-    children?: Snippet<[PromptCollectionFindControls]>
+    children: Snippet
     scrollToWithinWindowBand?: ScrollToWithinWindowBand | null
     onRevealMatch?: (match: PromptCollectionFindMatch) => void
-  }
-
-  type PromptCollectionFindControls = {
-    toggleFindDialog: () => void
   }
 
   let {
@@ -310,16 +306,13 @@
     openFindDialog()
   }
 
-  const toggleFindDialog = () => {
+  /** Toggles this screen's Find widget from the app toolbar, using the same selection as Ctrl+F. */
+  export const toggleFindDialog = () => {
     if (isFindOpen) {
       closeFindDialog()
       return
     }
     openFindDialogFromSelection()
-  }
-
-  const findControls: PromptCollectionFindControls = {
-    toggleFindDialog
   }
 
   const setCurrentMatchIndex = (nextIndex: number, selectMatch = true) => {
@@ -699,7 +692,7 @@
 </script>
 
 <div class="prompt-collection-find-integration">
-  {@render children?.(findControls)}
+  {@render children()}
 
   {#if isFindOpen}
     <PromptCollectionFindWidget

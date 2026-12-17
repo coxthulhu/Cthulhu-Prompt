@@ -59,7 +59,7 @@ const watchTextSelectionStarts = async (page: Page): Promise<void> => {
 const didStartTextSelection = async (page: Page): Promise<boolean> =>
   (await page.locator('body').getAttribute('data-text-selection-started')) === 'true'
 
-/** Starts a real pointer drag on a Show All collection row, Manage Projects row, or project button. */
+/** Starts a real pointer drag on a collection row, Manage Projects row, or project button. */
 const beginPointerDrag = async (page: Page, selector: string): Promise<void> => {
   /** Source row scrolled into view before measuring its geometry. */
   const row = page.locator(selector)
@@ -125,7 +125,8 @@ describe('Persisted projects', () => {
     await mainWindow.getByTestId('create-prompt-collection-name-input').fill('Tasks')
     await mainWindow.getByTestId('create-prompt-collection-button').click()
     // Creating the collection opens it in the New Tab's place.
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Tasks')
+    await expect(mainWindow.getByTestId('prompt-collection-header-project')).toHaveText('Second Project')
     await expect(mainWindow.getByTestId('prompt-title')).toHaveCount(0)
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Workflows', 'Tasks'])
     testSetup.selectLibraryFixture(otherPath)
@@ -136,9 +137,9 @@ describe('Persisted projects', () => {
     await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
     await expect(mainWindow.getByTestId('work-tab').getByRole('tab')).toHaveText(['Workflows', 'Tasks'])
     await mainWindow.getByTestId('work-tab').getByRole('tab', { name: 'Tasks' }).click()
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Tasks')
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Tasks')
     await mainWindow.getByTestId('work-tab').getByRole('tab').first().click()
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Workflows')
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Workflows')
   })
 
   test('renames a project from the sidebar gear and deletes the final project after confirmation', async ({ testSetup, electronApp }) => {
@@ -410,7 +411,7 @@ describe('Persisted projects', () => {
     await expect(dialog.getByTestId('manage-projects-save-button')).toBeDisabled()
     await dialog.getByTestId('manage-projects-drag-handle-second').hover()
     await expect(dialog.getByTestId('manage-projects-drag-handle-second')).toHaveCSS('cursor', 'grab')
-    // Dragging previews the new order live with the Show All dragged-row styling and no ghost.
+    // Dragging previews the new order live with the All Projects dragged-row styling and no ghost.
     await watchTextSelectionStarts(mainWindow)
     await beginPointerDrag(mainWindow, '[data-testid="manage-project-selector-second"]')
     await expect(secondRow).toHaveAttribute('data-row-state', 'dragging')

@@ -18,13 +18,13 @@ export const promptTreePromptSelector = (promptId: string, group: 'active' | 'co
 export const promptTreeCategorySelector = (categoryName: string, group: 'active' | 'backlog' | 'workflow' = 'active'): string =>
   `[data-testid="prompt-tree-${group}-category-toggle-button-${categoryName.replace(/\s+/g, '')}"]`
 
-/** Returns the active tab to its collection browser. */
-export const showAllCollectionsSelector =
-  '[data-testid="sidebar-show-all-button"]'
+/** The All Projects segment is a button only when a collection is open. */
+export const allProjectsButtonSelector =
+  'button[data-testid="toolbar-all-projects"]'
 
 /** Title of the collection displayed by the active tab. */
 export const selectedCollectionTitleSelector =
-  '[data-testid="sidebar-title"]'
+  '[data-testid="prompt-collection-header-collection"]'
 
 /** New Tab screen containing selectable collections. */
 export const collectionBrowserSelector =

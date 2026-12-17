@@ -16,6 +16,11 @@ describe('Prompt collection stacking', () => {
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 100)
     await mainWindow.getByTestId('prompt-collection-find-button').click()
     await expect(mainWindow.getByTestId('prompt-find-widget')).toBeVisible()
+    /** Find must sit flush below the toolbar after the old in-screen header is removed. */
+    const toolbarBox = (await mainWindow.getByTestId('app-toolbar').boundingBox())!
+    /** Widget bounds reveal any leftover header offset. */
+    const findBox = (await mainWindow.getByTestId('prompt-find-widget').boundingBox())!
+    expect(Math.abs(findBox.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
 
     // Mount a deterministic widget through Monaco's real overflow path, without language services.
     await expect.poll(() => mainWindow.evaluate((hostSelector) => {
@@ -53,12 +58,12 @@ describe('Prompt collection stacking', () => {
     const widget = mainWindow.getByTestId('stacking-overflow-widget')
     await expect(widget).toBeVisible()
     await expect(mainWindow.locator('.virtual-window-overlay').filter({ has: widget })).toHaveCount(1)
-    await expect(mainWindow.locator('.prompt-collection-header-bar')).toHaveCSS('z-index', '20')
+    await expect(mainWindow.getByTestId('app-toolbar')).toHaveCSS('z-index', '20')
     await expect(mainWindow.locator('.prompt-find-widget-host')).toHaveCSS('z-index', '20')
 
     /** Overlapping boundaries that previously painted above editor overflow widgets. */
     const targets = [
-      '.prompt-collection-header-bar',
+      '[data-testid="app-toolbar"]',
       '.prompt-find-widget-host',
       '[data-testid="prompt-collection-screen"] .virtual-window-scroll-shadow',
       '[data-testid="prompt-collection-screen"] .app-scrollbar-track'

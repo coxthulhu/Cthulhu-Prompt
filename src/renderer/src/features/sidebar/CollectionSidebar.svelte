@@ -1,6 +1,5 @@
 <script lang="ts">
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
-  import { collectionIcons } from '@renderer/features/prompt-collections/collectionIcons'
   import { findCollectionProject } from '@shared/domain/library/Project'
   import { PromptWorkflowStatus } from '@shared/domain/prompt-workflow/PromptWorkflow'
   import { getPromptStatusFolderDefinition } from '@shared/domain/prompt/Prompt'
@@ -20,7 +19,6 @@
     ChevronsDownUp,
     ChevronsUpDown,
     FolderCog,
-    LayoutGrid,
     MoreHorizontal,
     Pencil,
     Trash2
@@ -38,7 +36,6 @@
   import DropdownPopupSimple, {
     type DropdownPopupItem
   } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupSimple.svelte'
-  import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import { createConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
   import Accordion from '@renderer/features/sidebar/accordion/Accordion.svelte'
   import AccordionSection from '@renderer/features/sidebar/accordion/AccordionSection.svelte'
@@ -53,7 +50,6 @@
   } from '../prompt-collections/ManageCategoriesDialog.svelte'
   import RenamePromptCollectionDialog from '../prompt-collections/RenamePromptCollectionDialog.svelte'
   import PromptTree from '@renderer/features/prompt-tree/PromptTree.svelte'
-  import SidebarHeader from './SidebarHeader.svelte'
   import SidebarButtonBar from './SidebarButtonBar.svelte'
   import SidebarButtonBarButton from './SidebarButtonBarButton.svelte'
   import type { CollectionSidebarModeData } from './sidebarModes.svelte.ts'
@@ -76,24 +72,18 @@
   }
 
   let {
-    title,
     modeData,
     isLibraryReady = false,
     isLibraryLoading = false,
     onScreenCollectionSelect,
-    onDeleteSelectedPromptCollection,
-    onShowAll
+    onDeleteSelectedPromptCollection
   } = $props<{
-    /** Mode title shown in the shared sidebar header. */
-    title: string
     /** Project mode state shared with the collection screen. */
     modeData: CollectionSidebarModeData
     isLibraryReady?: boolean
     isLibraryLoading?: boolean
     onScreenCollectionSelect: (screenCollectionId: string) => void
     onDeleteSelectedPromptCollection: (screenCollectionId: string) => void
-    /** Returns a work tab to its New Tab screen; when set, the header holds only the title and this Show All button. */
-    onShowAll: () => void
   }>()
 
   /** Selected collection owned by this mode. */
@@ -344,11 +334,6 @@
 </script>
 
 <div class="collectionSidebar flex min-h-0 flex-1 flex-col">
-  <SidebarHeader {title} icon={collectionIcons[collectionKind]}>
-    <Button text="Show All" appearance="outline" borderless icon={LayoutGrid}
-      class="sidebarCollectionShowAll" onclick={onShowAll} testId="sidebar-show-all-button" />
-  </SidebarHeader>
-
   <SidebarButtonBar>
     {#if isLibraryReady}
       <SidebarButtonBarButton
@@ -471,11 +456,6 @@
 />
 
 <style>
-  .collectionSidebar :global(.sidebarCollectionShowAll) {
-    height: 32px;
-    padding: 0 8px;
-  }
-
   /* Allow tree-edge drop indicators to overlap adjacent status headers slightly. */
   .collectionSidebar :global(.sidebarPromptStatusAccordion.cthulhuUiAccordion),
   .collectionSidebar :global(.sidebarPromptStatusAccordion .cthulhuUiAccordionSection),

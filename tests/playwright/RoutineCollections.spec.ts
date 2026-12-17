@@ -60,7 +60,7 @@ describe('Routine collections', () => {
     // Restoring in fullscreen follows the routine to Active, where archiving closes the editor again.
     await editor.getByTestId('prompt-open-button').click()
     await screen.getByRole('button', { name: 'Restore to Active' }).click()
-    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Active')
+    await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
     await screen.getByTestId('prompt-archive-button').click()
     await expect(screen).toHaveCount(0)
     await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toHaveAttribute('aria-pressed', 'true')

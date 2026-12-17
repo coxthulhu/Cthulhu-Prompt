@@ -8,6 +8,7 @@
   import ResizableSidebar from '@renderer/features/sidebar/ResizableSidebar.svelte'
   import AppSidebar from '@renderer/features/sidebar/AppSidebar.svelte'
   import WindowsTitleBar from '@renderer/features/window/WindowsTitleBar.svelte'
+  import AppToolbar from './AppToolbar.svelte'
   import AppOverlays from './AppOverlays.svelte'
   import { getRuntimeConfig, isDevOrPlaywrightEnvironment } from './runtimeConfig'
   import TestScreen from '../features/dev-tools/TestScreen.svelte'
@@ -76,10 +77,6 @@
   import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
   import AppUpdatesPopup from '@renderer/features/updates/AppUpdatesPopup.svelte'
   import { createAppUpdates } from '@renderer/features/updates/appUpdates.svelte'
-
-  type PromptCollectionScreenHandle = {
-    openDeletePromptCollectionDialog: (promptCollectionId: string) => void
-  }
 
   const runtimeConfig = getRuntimeConfig()
   /** Only the main window owns application screens and library lifecycle actions. */
@@ -210,7 +207,7 @@
       const collection = selectedLibraryPromptCollections.find(
         (candidate) => candidate.id === selectedWorkTab?.mode.collectionId
       )
-      return collection ? { id: modeId, title: collection.displayName, data: selectedWorkTab!.mode } : null
+      return collection ? { id: modeId, data: selectedWorkTab!.mode } : null
     }
     return modeId === null ? null : sidebarModes[modeId]
   })
@@ -261,8 +258,10 @@
   const myTasks = $derived(selectedLibraryPromptCollections.find(
     (collection) => collection.kind === 'prompt' && collection.displayName === 'My Tasks'
   ))
-  /** Mounted prompt-collection screen used for sidebar actions owned by that screen. */
-  let promptCollectionScreen = $state<PromptCollectionScreenHandle | null>(null)
+  /** Mounted collection supplies its toolbar and handles deletion from the sidebar. */
+  let promptCollectionScreen = $state<PromptCollectionScreen | null>(null)
+  /** Mounted single editor supplies the path and Find for its open entry. */
+  let singlePromptScreen = $state<SinglePromptScreen | null>(null)
   /** Shell-owned project management opened from the New Tab screen. */
   let manageProjectsDialog = $state<ManageProjectsDialog | null>(null)
   const isLibraryReady = $derived(Boolean(selectedLibrary))
@@ -640,7 +639,7 @@
 {#snippet collectionScreen(modeData: CollectionSidebarModeData)}
   {#if modeData.openPromptId}
     {#key `${modeData.record.id}:${modeData.collectionId}:${modeData.openPromptId}`}
-      <SinglePromptScreen sidebarModeData={modeData} />
+      <SinglePromptScreen bind:this={singlePromptScreen} sidebarModeData={modeData} />
     {/key}
   {:else}
     {#key `${modeData.record.id}:${modeData.collectionId}:${modeData.screenMode}`}
@@ -663,7 +662,19 @@
       }} />
   {/if}
 
-  <div class="sidebarSurface flex min-h-0 flex-1">
+  <div class="sidebarSurface sidebarFrameBorder flex min-h-0 flex-1 flex-col overflow-clip border-t">
+    {#if activeScreen === 'settings' || selectedWorkTab}
+      <!-- The tab owns All Projects even while its collection is loading. -->
+      {@const mode = selectedWorkTab?.mode}
+      <!-- Only the open screen supplies links and Find for the current collection. -->
+      {@const screen = mode?.openPromptId ? singlePromptScreen : promptCollectionScreen}
+      <AppToolbar
+        isSettings={activeScreen === 'settings'}
+        onShowAll={mode?.collectionId ? mode.showAll : undefined}
+        collection={mode?.collectionId ? screen?.getToolbar() : undefined}
+      />
+    {/if}
+
     <ResizableSidebar
       isSidebarVisible={isAppSidebarExpanded}
       defaultWidth={appSidebarDefaultWidthPx}
@@ -685,7 +696,6 @@
             {isLibraryLoading}
             onScreenCollectionSelect={navigateToScreenCollection}
             onDeleteSelectedPromptCollection={requestSelectedPromptCollectionDelete}
-            onShowAll={() => selectedWorkTab!.mode.showAll()}
           />
           {/key}
         {/if}
@@ -693,7 +703,7 @@
 
       {#snippet content()}
         <div
-          class="mainScreenSurface sidebarFrameBorder bg-background relative flex w-full min-h-0 flex-1 flex-col border-t"
+          class="mainScreenSurface bg-background relative flex w-full min-h-0 flex-1 flex-col"
         >
           {#if isMainWindow && activeScreen === 'home'}
             <HomeScreen

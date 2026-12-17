@@ -228,17 +228,20 @@ describe('Button styling', () => {
     await sidebarActionsButton.hover()
     await expect(sidebarActionsButton).toHaveCSS('border-top-style', 'none')
 
-    const collectionSelectorTrigger = mainWindow.locator(
-      '[data-testid="sidebar-show-all-button"]'
-    )
+    /** All Projects brightens on hover while keeping the toolbar surface visible. */
+    const allProjects = mainWindow.getByTestId('toolbar-all-projects')
     await mainWindow.mouse.move(0, 0)
-    await expect(collectionSelectorTrigger).toHaveCSS('background-color', transparent)
-    await collectionSelectorTrigger.hover()
-    await expect(collectionSelectorTrigger).toHaveCSS(
-      'background-color',
-      await resolvePaletteColor(collectionSelectorTrigger, '--ui-neutral-subtle-action-hover-fill')
-    )
-    await expect(collectionSelectorTrigger).toHaveCSS('border-top-style', 'none')
+    await expect(allProjects).toHaveCSS('color', await resolvePaletteColor(allProjects, '--ui-muted-text'))
+    await allProjects.hover()
+    await expect(allProjects).toHaveCSS('color', await resolvePaletteColor(allProjects, '--ui-hoverable-text'))
+    await expect(allProjects).toHaveCSS('background-color', transparent)
+    await expect(allProjects).toHaveCSS('border-top-width', '0px')
+    // Keyboard navigation skips the static project and brightens the collection.
+    await allProjects.press('Tab')
+    /** First actionable segment after All Projects. */
+    const collectionLink = mainWindow.getByTestId('prompt-collection-header-collection')
+    await expect(collectionLink).toBeFocused()
+    await expect(collectionLink).toHaveCSS('color', await resolvePaletteColor(collectionLink, '--ui-normal-text'))
     await testHelpers.clickNavButton('Test Screen')
     const sidebarRailButton = mainWindow.getByRole('button', {
       name: 'normal neutral sidebar-rail',

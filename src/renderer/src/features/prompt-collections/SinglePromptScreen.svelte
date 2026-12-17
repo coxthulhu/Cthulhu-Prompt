@@ -2,8 +2,7 @@
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
   import { onMount, untrack } from 'svelte'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
-  import { X } from '@lucide/svelte'
-  import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
+  import type { CollectionToolbar } from '@renderer/app/AppToolbar.svelte'
   import type { ScrollToWithinWindowBand } from '@renderer/common/virtual-window/virtualWindowTypes'
   import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
   import {
@@ -41,8 +40,6 @@
     PROMPT_COLLECTION_FIND_BODY_SECTION_KEY,
     PROMPT_COLLECTION_FIND_TITLE_SECTION_KEY
   } from './find/promptCollectionFindSectionKeys'
-  import PromptCollectionHeaderBar from './PromptCollectionHeaderBar.svelte'
-  import { buildPromptCollectionBreadcrumb } from './promptCollectionBreadcrumb'
   import { findCollectionProject } from '@shared/domain/library/Project'
   import { promptEditorRowId } from './promptCollectionRowIds'
   import { deleteMarkdownContent, setMarkdownContentStatus } from './markdownContentActions'
@@ -74,7 +71,7 @@
   const noteVisibilityQuery = liveCollections.attachedNoteUiStates
   const noteClientStateQuery = liveCollections.noteClientStates
   const libraryQuery = liveCollections.libraries
-  /** Project that owns this collection, shown first in the breadcrumb like the collection screen. */
+  /** Project that owns this collection, shown after All Projects in the toolbar. */
   const collectionProject = $derived.by(() => {
     /** Current library owns all loaded project records. */
     const library = libraryQuery.data.find((candidate) => candidate.id === libraryId)
@@ -188,6 +185,31 @@
     })
   }
 
+  /** Search stays scoped to the open prompt, workflow, routine, or note. */
+  let find: PromptCollectionFindIntegration
+
+  /** The name reveals the entry in its collection while the X restores the saved viewport. */
+  export const getToolbar = (): CollectionToolbar | undefined => {
+    if (!isOpenable || !draft) return
+    return {
+      projectName: collectionProject?.name,
+      collectionName: collection!.displayName,
+      kind: contentKind,
+      status: statusFolder.label,
+      onOverview: () => navigateToCollectionRow(collectionId, 'collection-header'),
+      category: categoryId && categoryLabel
+        ? { label: categoryLabel, onclick: () => navigateToCollectionRow(categoryId!, 'category-details') }
+        : undefined,
+      prompt: {
+        label: getPromptDisplayTitle(draft),
+        onclick: () => navigateToCollectionRow(categoryId ?? collectionId, promptIdToPromptNavigationRow(promptId)),
+        onReturn: sidebarModeData.closeOpenPrompt
+      },
+      findLabel: `Find in ${note ? 'Note' : collectionItemLabel[contentKind]} (Control + F)`,
+      onFind: () => find.toggleFindDialog()
+    }
+  }
+
   /** Opens a note separated from this screen's attachment and asks its editor to take focus like a new prompt. */
   const openSeparatedNote = (noteId: string): void => {
     promptNavigation.select({
@@ -258,6 +280,7 @@
 </script>
 
 <PromptCollectionFindIntegration
+  bind:this={find}
   items={draft
     ? [{
         entityId: promptId,
@@ -270,116 +293,73 @@
     : []}
   scrollToWithinWindowBand={revealFindMatch}
 >
-  {#snippet children(findControls)}
-    <main class="relative flex min-h-0 flex-1 flex-col" data-testid="single-prompt-screen">
-      <PromptCollectionHeaderBar
-        isReady={isOpenable && draft !== null}
-        segments={buildPromptCollectionBreadcrumb({
-          project: collectionProject
-            ? { label: collectionProject.name, onclick: sidebarModeData.showAll }
-            : null,
-          collection: {
-            label: collection?.displayName ?? '',
-            onclick: () => navigateToCollectionRow(collectionId, 'collection-header')
-          },
-          statusGroup: {
-            label: statusFolder.label,
-            onclick: () => navigateToCollectionRow(collectionId, 'collection-header')
-          },
-          category: categoryId && categoryLabel
-            ? { label: categoryLabel, onclick: () => navigateToCollectionRow(categoryId, 'category-details') }
-            : null,
-          prompt: {
-            label: draft ? getPromptDisplayTitle(draft) : '',
-            onclick: () => navigateToCollectionRow(categoryId ?? collectionId, promptIdToPromptNavigationRow(promptId))
-          }
-        })}
-        findLabel={`Find in ${note ? 'Note' : collectionItemLabel[contentKind]} (Control + F)`}
-        onFind={findControls.toggleFindDialog}
-      >
-        {#snippet pathActions()}
-          <IconButton
-            icon={X}
-            iconSize={18}
-            label="Return to collection view"
-            title="Return to collection view"
-            size="compact"
-            baseVariant="muted"
-            hoverVariant="glyph"
-            textBaseline
-            testId="single-prompt-return-button"
-            onclick={sidebarModeData.closeOpenPrompt}
-          />
-        {/snippet}
-      </PromptCollectionHeaderBar>
-
-      <div
-        class="min-h-0 flex-1"
-        bind:clientWidth={editorAreaWidthPx}
-        bind:clientHeight={editorAreaHeightPx}
-      >
-        {#if isOpenable && draft && editorAreaHeightPx > 0}
-          <ContentEditor
-            {contentKind}
-            layout="screen"
-            onClose={sidebarModeData.closeOpenPrompt}
-            {libraryId}
-            screenCollectionId={collectionId}
-            promptCollectionId={collectionId}
-            {promptId}
-            {attachment}
-            promptDraftRecord={draft}
-            initialText={note ? undefined : categoryQuery.data.find((category) => category.id === categoryId)?.initialPromptText}
-            {rowId}
-            virtualWindowWidthPx={editorAreaWidthPx}
-            devicePixelRatio={window.devicePixelRatio}
-            rowHeightPx={editorAreaHeightPx}
-            hydrationPriority={0}
-            shouldDehydrate={false}
-            copyWorkflowTexts={copyController?.getCopyWorkflowTexts(draft.workflows) ?? []}
-            screenMode={statusFolder.id}
-            {status}
-            finalizedAt={content?.finalizedAt ?? null}
-            isFirstPrompt
-            isLastPrompt
-            onDelete={() => deleteMarkdownContent(collectionId, promptId)}
-            onArchive={() =>
-              setMarkdownContentStatus(
-                collectionId,
-                promptId,
-                isWorkflowCollection ? PromptWorkflowStatus.Archived : PromptStatus.Archived
-              )}
-            onRestore={contentKind !== 'prompt' && status === PromptWorkflowStatus.Archived
-              ? () => setMarkdownContentStatus(collectionId, promptId, PromptWorkflowStatus.Active)
-              : undefined}
-            onWorkflowSelect={isWorkflowCollection || note
-              ? undefined
-              : () => copyController?.openWorkflowSelection(promptId, 'set-workflow')}
-            onCopyWithWorkflow={isWorkflowCollection || note
-              ? undefined
-              : () => copyController!.openWorkflowSelection(promptId, 'copy-with-workflow')}
-            onCopySuccess={isWorkflowCollection || note ? undefined : () => copyController?.handlePromptCopySuccess(promptId)}
-            onBeforeCopy={isWorkflowCollection || note ? undefined : () => copyController!.confirmPromptCopy(promptId)}
-            onStatusChange={contentKind !== 'prompt'
-              ? undefined
-              : (nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
-            onMoveUp={() => Promise.resolve(false)}
-            onMoveDown={() => Promise.resolve(false)}
-            onPromptTreeDrop={(dropPayload) =>
-              promptDragController.handleDragFinish({
-                sourcePayload: {
-                  fromId: promptId,
-                  location: getPromptLocation(collectionId, promptId),
-                  contentKind: collection!.kind
-                },
-                dropPayload
-              })}
-            onSeparateNote={openSeparatedNote}
-          />
-        {/if}
-      </div>
-    </main>
-  {/snippet}
+  <main class="relative flex min-h-0 flex-1 flex-col" data-testid="single-prompt-screen">
+    <div
+      class="min-h-0 flex-1"
+      bind:clientWidth={editorAreaWidthPx}
+      bind:clientHeight={editorAreaHeightPx}
+    >
+      {#if isOpenable && draft && editorAreaHeightPx > 0}
+        <ContentEditor
+          {contentKind}
+          layout="screen"
+          onClose={sidebarModeData.closeOpenPrompt}
+          {libraryId}
+          screenCollectionId={collectionId}
+          promptCollectionId={collectionId}
+          {promptId}
+          {attachment}
+          promptDraftRecord={draft}
+          initialText={note ? undefined : categoryQuery.data.find((category) => category.id === categoryId)?.initialPromptText}
+          {rowId}
+          virtualWindowWidthPx={editorAreaWidthPx}
+          devicePixelRatio={window.devicePixelRatio}
+          rowHeightPx={editorAreaHeightPx}
+          hydrationPriority={0}
+          shouldDehydrate={false}
+          copyWorkflowTexts={copyController?.getCopyWorkflowTexts(draft.workflows) ?? []}
+          screenMode={statusFolder.id}
+          {status}
+          finalizedAt={content?.finalizedAt ?? null}
+          isFirstPrompt
+          isLastPrompt
+          onDelete={() => deleteMarkdownContent(collectionId, promptId)}
+          onArchive={() =>
+            setMarkdownContentStatus(
+              collectionId,
+              promptId,
+              isWorkflowCollection ? PromptWorkflowStatus.Archived : PromptStatus.Archived
+            )}
+          onRestore={contentKind !== 'prompt' && status === PromptWorkflowStatus.Archived
+            ? () => setMarkdownContentStatus(collectionId, promptId, PromptWorkflowStatus.Active)
+            : undefined}
+          onWorkflowSelect={isWorkflowCollection || note
+            ? undefined
+            : () => copyController?.openWorkflowSelection(promptId, 'set-workflow')}
+          onCopyWithWorkflow={isWorkflowCollection || note
+            ? undefined
+            : () => copyController!.openWorkflowSelection(promptId, 'copy-with-workflow')}
+          onCopySuccess={isWorkflowCollection || note ? undefined : () => copyController?.handlePromptCopySuccess(promptId)}
+          onBeforeCopy={isWorkflowCollection || note ? undefined : () => copyController!.confirmPromptCopy(promptId)}
+          onStatusChange={contentKind !== 'prompt'
+            ? undefined
+            : (nextStatus) => setMarkdownContentStatus(collectionId, promptId, nextStatus)}
+          onMoveUp={() => Promise.resolve(false)}
+          onMoveDown={() => Promise.resolve(false)}
+          onPromptTreeDrop={(dropPayload) =>
+            promptDragController.handleDragFinish({
+              sourcePayload: {
+                fromId: promptId,
+                location: getPromptLocation(collectionId, promptId),
+                contentKind: collection!.kind
+              },
+              dropPayload
+            })}
+          onSeparateNote={openSeparatedNote}
+        />
+      {/if}
+    </div>
+  </main>
 </PromptCollectionFindIntegration>
 
 <PromptCopyController

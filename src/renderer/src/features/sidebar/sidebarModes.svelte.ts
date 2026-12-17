@@ -194,10 +194,10 @@ export class SettingsSidebarModeData {
 
 /** Sidebar identity and its owning navigation state. */
 export type SidebarMode =
-  | { id: SidebarModeId.Collection; title: string; data: CollectionSidebarModeData }
-  | { id: SidebarModeId.Settings; title: string; data: SettingsSidebarModeData }
+  | { id: SidebarModeId.Collection; data: CollectionSidebarModeData }
+  | { id: SidebarModeId.Settings; data: SettingsSidebarModeData }
 
 /** Creates the fixed settings mode; collection modes belong to individual tabs. */
 export const createSidebarModes = () => ({
-  [SidebarModeId.Settings]: { id: SidebarModeId.Settings, title: 'System Settings', data: new SettingsSidebarModeData() }
+  [SidebarModeId.Settings]: { id: SidebarModeId.Settings, data: new SettingsSidebarModeData() }
 }) satisfies Record<SidebarModeId.Settings, SidebarMode>

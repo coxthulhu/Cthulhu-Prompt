@@ -29,9 +29,6 @@
   /* Components with faster feedback override only this transition value. */
   --cthulhu-ui-button-transition: var(--ui-animation-duration-standard) ease;
 
-  background-color: var(--cthulhu-ui-button-fill);
-  border: 1px solid var(--cthulhu-ui-button-border);
-  border-radius: var(--cthulhu-ui-radius-control);
   color: var(--cthulhu-ui-button-text);
   flex: 0 0 auto;
   transition:
@@ -40,13 +37,54 @@
     color var(--cthulhu-ui-button-transition);
 }
 
+/* An expanded target owns the full layout box and paints its visible surface inside it. */
+.cthulhuUiButtonHitArea {
+  position: relative;
+}
+
+.cthulhuUiButtonHitArea::before {
+  content: '';
+  position: absolute;
+  inset: var(--cthulhu-ui-button-inset);
+  border-radius: var(--cthulhu-ui-radius-control);
+  pointer-events: none;
+  transition: inherit;
+}
+
+/* Paint the glyph above the inset fill. */
+.cthulhuUiButtonHitArea > svg {
+  position: relative;
+}
+
+.cthulhuUiButtonHitArea:focus-visible {
+  outline: none;
+}
+
+.cthulhuUiButtonHitArea:focus-visible::before {
+  outline: var(--cthulhu-ui-focus-outline);
+  outline-offset: -2px;
+}
+
+/* Keep the same border and fills whether the surface is the button itself or inset. */
+.cthulhuUiButtonSurface:where(:not(.cthulhuUiButtonHitArea)),
+.cthulhuUiButtonSurface:where(.cthulhuUiButtonHitArea)::before {
+  background-color: var(--cthulhu-ui-button-fill);
+  border: 1px solid var(--cthulhu-ui-button-border);
+  border-radius: var(--cthulhu-ui-radius-control);
+}
+
 .cthulhuUiButtonSurface:where(:hover, :focus-visible) {
-  background-color: var(--cthulhu-ui-button-hover-fill);
-  border-color: var(--cthulhu-ui-button-hover-border);
   color: var(--ui-normal-text);
 }
 
-.cthulhuUiButtonSurface[data-borderless='true'] {
+.cthulhuUiButtonSurface:where(:not(.cthulhuUiButtonHitArea):is(:hover, :focus-visible)),
+.cthulhuUiButtonHitArea:where(:enabled:is(:hover, :focus-visible))::before {
+  background-color: var(--cthulhu-ui-button-hover-fill);
+  border-color: var(--cthulhu-ui-button-hover-border);
+}
+
+.cthulhuUiButtonSurface[data-borderless='true'],
+.cthulhuUiButtonSurface[data-borderless='true']::before {
   border: 0;
 }
 

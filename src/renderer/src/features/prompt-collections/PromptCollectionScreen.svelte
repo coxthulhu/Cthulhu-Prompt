@@ -2,8 +2,7 @@
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
   import { onDestroy } from 'svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
-  import PromptCollectionHeaderBar from './PromptCollectionHeaderBar.svelte'
-  import { buildPromptCollectionBreadcrumb } from './promptCollectionBreadcrumb'
+  import type { CollectionToolbar } from '@renderer/app/AppToolbar.svelte'
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { isPromptCollectionEmpty } from '@renderer/data/Collections/PromptCollectionEntries'
@@ -29,6 +28,26 @@
     getScreenCollectionId: () => screenCollectionId,
     getScreenMode: () => screenMode
   })
+
+  /** Search stays scoped to the collection and its current status group. */
+  let find: PromptCollectionFindIntegration
+
+  /** Supplies the toolbar with the category currently at the top of the collection viewport. */
+  export const getToolbar = (): CollectionToolbar | undefined => {
+    if (!controller.isVirtualContentReady) return
+    return {
+      projectName: controller.projectName,
+      collectionName: controller.collectionDisplayName,
+      kind: controller.contentKind,
+      status: controller.headerGroupLabel,
+      onOverview: controller.handleHeaderCollectionClick,
+      category: controller.headerCategoryLabel !== null
+        ? { label: controller.headerCategoryLabel, onclick: controller.handleHeaderCategoryClick }
+        : undefined,
+      findLabel: 'Find in Collection (Control + F)',
+      onFind: () => find.toggleFindDialog()
+    }
+  }
 
   /** Keeps the collection header at its current offset when selecting a different status tab. */
   const handleScreenModeChange = (nextMode: PromptCollectionScreenMode): void => {
@@ -97,99 +116,76 @@
 </script>
 
 <PromptCollectionFindIntegration
+  bind:this={find}
   items={controller.findItems}
   scrollToWithinWindowBand={controller.scrollToWithinWindowBandWithManualClear}
   onRevealMatch={controller.handleFindMatchReveal}
 >
-  {#snippet children(findControls)}
-    <main class="relative flex-1 min-h-0 flex flex-col" data-testid="prompt-collection-screen">
-      <PromptCollectionHeaderBar
-        isReady={controller.isVirtualContentReady}
-        segments={buildPromptCollectionBreadcrumb({
-          project: controller.projectName
-            ? { label: controller.projectName, onclick: sidebarModeData.showAll }
-            : null,
-          collection: {
-            label: controller.collectionDisplayName,
-            onclick: controller.handleHeaderCollectionClick
-          },
-          statusGroup: {
-            label: controller.headerGroupLabel,
-            onclick: controller.handleHeaderCollectionClick
-          },
-          category: controller.headerCategoryLabel !== null
-            ? { label: controller.headerCategoryLabel, onclick: controller.handleHeaderCategoryClick }
-            : null
-        })}
-        findLabel="Find in Collection (Control + F)"
-        onFind={findControls.toggleFindDialog}
-      />
-
-      <div class="flex-1 min-h-0">
-        {#if controller.errorMessage}
-          <div class="h-full min-h-0 overflow-y-auto pt-6 pl-6">
-            <h2 class="text-lg font-semibold mb-4">
-              {collectionItemLabel[controller.contentKind]}s ({controller.visiblePromptIds.length})
-            </h2>
-            <p class="mt-6 text-red-500">
-              Error loading {collectionItemLabel[controller.contentKind].toLowerCase()}s:
-              {controller.errorMessage}
-            </p>
-          </div>
-        {:else if controller.isVirtualContentReady}
-          <PromptCollectionVirtualContent
-            libraryId={controller.libraryId}
-            contentKind={controller.contentKind}
-            screenCollectionId={controller.screenCollectionId}
-            promptEditorSizingConfig={controller.promptEditorSizingConfig}
-            promptDraftById={controller.promptDraftById}
-            promptWorkflowTextById={controller.promptWorkflowTextById}
-            promptMetadataByPromptId={controller.promptMetadataByPromptId}
-            promptCollections={controller.promptCollections}
-            categories={controller.categories}
-            orderedScreenRows={controller.orderedPromptCollectionScreenRows}
-            visiblePromptIds={controller.visiblePromptIds}
-            orderedPromptCount={controller.orderedPromptCount}
-            statusGroupCounts={controller.statusGroupCounts}
-            finalizedPromptContentOwnerByPromptId={controller.finalizedPromptContentOwnerByPromptId}
-            {screenMode}
-            isCreatingPrompt={controller.isCreatingPrompt}
-            contentSectionExpandedByOwnerId={controller.contentSectionExpandedByOwnerId}
-            initialScrollTopPx={controller.initialPromptCollectionScrollTopPx}
-            scrollToWithinWindowBandForRows={controller.scrollToWithinWindowBandWithManualClear}
-            onAddPrompt={controller.handleAddPrompt}
-            onSeparateNote={controller.handleSeparateNote}
-            onPromptInteraction={controller.handlePromptInteraction}
-            onManageCategories={openManageCategoriesDialog}
-            onDeletePrompt={controller.handleDeletePrompt}
-            onDeletePromptCollection={handleDeletePromptCollection}
-            onSetPromptStatus={controller.handleSetPromptStatus}
-            onOpenPrompt={sidebarModeData.openPrompt}
-            onMovePromptUp={controller.handleMovePromptUp}
-            onMovePromptDown={controller.handleMovePromptDown}
-            canMovePrompt={controller.canMovePrompt}
-            onPromptTreeDrop={controller.handlePromptTreeDrop}
-            onMoveCategory={handleMoveCategory}
-            onScrollApiChange={controller.setScrollApi}
-            onViewportMetricsChange={controller.setViewportMetrics}
-            onScrollTopChange={controller.handleVirtualScrollTopChange}
-            onMidlineRowChange={controller.handleVirtualMidlineRowChange}
-            breadcrumbSampleOffsetPx={controller.breadcrumbSampleOffsetPx}
-            onBreadcrumbCategoryChange={controller.handleBreadcrumbCategoryChange}
-            onUserScroll={controller.handleVirtualUserScroll}
-            onContentSectionToggle={controller.toggleContentSectionExpanded}
-            onRenamePromptCollection={sidebarModeData.openRenamePromptCollectionDialog}
-            onManageCategory={openManageCategoryDialog}
-            onScreenModeChange={handleScreenModeChange}
-          />
-        {/if}
-      </div>
-
-      {#if controller.isLoadingOverlayVisible}
-        <LoadingOverlay testId="prompt-collection-loading-overlay" message="Loading collection..." />
+  <main class="relative flex-1 min-h-0 flex flex-col" data-testid="prompt-collection-screen">
+    <div class="flex-1 min-h-0">
+      {#if controller.errorMessage}
+        <div class="h-full min-h-0 overflow-y-auto pt-6 pl-6">
+          <h2 class="text-lg font-semibold mb-4">
+            {collectionItemLabel[controller.contentKind]}s ({controller.visiblePromptIds.length})
+          </h2>
+          <p class="mt-6 text-red-500">
+            Error loading {collectionItemLabel[controller.contentKind].toLowerCase()}s:
+            {controller.errorMessage}
+          </p>
+        </div>
+      {:else if controller.isVirtualContentReady}
+        <PromptCollectionVirtualContent
+          libraryId={controller.libraryId}
+          contentKind={controller.contentKind}
+          screenCollectionId={controller.screenCollectionId}
+          promptEditorSizingConfig={controller.promptEditorSizingConfig}
+          promptDraftById={controller.promptDraftById}
+          promptWorkflowTextById={controller.promptWorkflowTextById}
+          promptMetadataByPromptId={controller.promptMetadataByPromptId}
+          promptCollections={controller.promptCollections}
+          categories={controller.categories}
+          orderedScreenRows={controller.orderedPromptCollectionScreenRows}
+          visiblePromptIds={controller.visiblePromptIds}
+          orderedPromptCount={controller.orderedPromptCount}
+          statusGroupCounts={controller.statusGroupCounts}
+          finalizedPromptContentOwnerByPromptId={controller.finalizedPromptContentOwnerByPromptId}
+          {screenMode}
+          isCreatingPrompt={controller.isCreatingPrompt}
+          contentSectionExpandedByOwnerId={controller.contentSectionExpandedByOwnerId}
+          initialScrollTopPx={controller.initialPromptCollectionScrollTopPx}
+          scrollToWithinWindowBandForRows={controller.scrollToWithinWindowBandWithManualClear}
+          onAddPrompt={controller.handleAddPrompt}
+          onSeparateNote={controller.handleSeparateNote}
+          onPromptInteraction={controller.handlePromptInteraction}
+          onManageCategories={openManageCategoriesDialog}
+          onDeletePrompt={controller.handleDeletePrompt}
+          onDeletePromptCollection={handleDeletePromptCollection}
+          onSetPromptStatus={controller.handleSetPromptStatus}
+          onOpenPrompt={sidebarModeData.openPrompt}
+          onMovePromptUp={controller.handleMovePromptUp}
+          onMovePromptDown={controller.handleMovePromptDown}
+          canMovePrompt={controller.canMovePrompt}
+          onPromptTreeDrop={controller.handlePromptTreeDrop}
+          onMoveCategory={handleMoveCategory}
+          onScrollApiChange={controller.setScrollApi}
+          onViewportMetricsChange={controller.setViewportMetrics}
+          onScrollTopChange={controller.handleVirtualScrollTopChange}
+          onMidlineRowChange={controller.handleVirtualMidlineRowChange}
+          breadcrumbSampleOffsetPx={controller.breadcrumbSampleOffsetPx}
+          onBreadcrumbCategoryChange={controller.handleBreadcrumbCategoryChange}
+          onUserScroll={controller.handleVirtualUserScroll}
+          onContentSectionToggle={controller.toggleContentSectionExpanded}
+          onRenamePromptCollection={sidebarModeData.openRenamePromptCollectionDialog}
+          onManageCategory={openManageCategoryDialog}
+          onScreenModeChange={handleScreenModeChange}
+        />
       {/if}
-    </main>
-  {/snippet}
+    </div>
+
+    {#if controller.isLoadingOverlayVisible}
+      <LoadingOverlay testId="prompt-collection-loading-overlay" message="Loading collection..." />
+    {/if}
+  </main>
 </PromptCollectionFindIntegration>
 
 <ConfirmationDialog

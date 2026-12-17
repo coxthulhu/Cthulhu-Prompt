@@ -223,7 +223,7 @@ describe('New Tab Screen', () => {
     await expect(mainWindow.getByTestId('new-tab-new-project-button')).toHaveText('New Project')
     await expect(mainWindow.getByText('Drag to reorder projects and collections')).toBeVisible()
 
-    // Projects follow the library, and each one's collections follow its Show All order with kind icons and counts.
+    // Projects follow the library, and each one's collections follow its saved order with kind icons and counts.
     await expectSectionNames(mainWindow, ['Harbor API', 'Default Project'])
     await expect(getTiles(mainWindow, harborProjectId)).toHaveText([tileText.endpointTests, tileText.releaseNotes, tileText.routines])
     await expect(getTiles(mainWindow, defaultProjectId)).toHaveText([tileText.codeReview, tileText.featureWork, tileText.bugTriage, tileText.routines])
@@ -438,9 +438,9 @@ describe('New Tab Screen', () => {
     await nameInput.fill('Changelog')
     await createButton.click()
     await expect(dialog).toHaveCount(0)
-    // Each created collection opens in the New Tab's place, and Show All returns to the New Tab screen.
+    // Each created collection opens in the New Tab's place, and All Projects returns to the New Tab screen.
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Changelog')
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
 
     // Reopening selects Task again, and a task collection may reuse another project's task collection name.
     await mainWindow.getByTestId(`new-tab-new-collection-${harborProjectId}`).click()
@@ -449,7 +449,7 @@ describe('New Tab Screen', () => {
     await createButton.click()
     await expect(dialog).toHaveCount(0)
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Bug Triage')
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
 
     await mainWindow.getByTestId(`new-tab-new-collection-${harborProjectId}`).click()
     await routineOption.click()
@@ -457,7 +457,7 @@ describe('New Tab Screen', () => {
     await createButton.click()
     await expect(dialog).toHaveCount(0)
     await expect(mainWindow.getByTestId('prompt-collection-title')).toHaveText('Release Checks')
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
 
     // The new collections show in that project only, with their kind icons.
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()

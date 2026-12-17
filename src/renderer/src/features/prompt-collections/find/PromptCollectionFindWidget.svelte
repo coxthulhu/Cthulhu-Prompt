@@ -157,8 +157,8 @@
     --prompt-find-toolbar-hover: #5a5d5e50;
     --prompt-find-error-foreground: #f48771;
     position: absolute;
-    /* Keep the widget below the prompt-collection header row. */
-    top: 36px;
+    /* The screen now starts directly beneath the app toolbar. */
+    top: 0;
     right: 18px;
     width: 400px;
     z-index: var(--z-chrome);

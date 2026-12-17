@@ -9,6 +9,7 @@ import {
   promptTreePromptSelector
 } from '../helpers/PromptCollectionSelectors'
 import { readTabSession } from '../helpers/UserPersistenceHelpers'
+import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 
 /** Real application coverage for the full-screen single-prompt editor. */
 const { test, describe, expect } = createPlaywrightTestSuite()
@@ -115,9 +116,18 @@ describe('Single prompt editor', () => {
     const promptId = await getFirstPromptIdInViewport(mainWindow)
 
     await openPrompt(mainWindow, promptId)
-    await expect(mainWindow.locator('.prompt-collection-header-breadcrumb button')).toHaveText([
-      'Default Project', 'Content', 'Active', `Prompt ${promptId.slice(1)}`
+    /** Single-prompt mode retains the collection icon and highlights just the open entry. */
+    const toolbar = mainWindow.getByTestId('app-toolbar')
+    await expect(toolbar.locator('nav .toolbarSegment')).toHaveText([
+      'All Projects', 'Default Project', 'Content', 'Active', `Prompt ${promptId.slice(1)}`
     ])
+    await expect(toolbar.getByTestId('prompt-collection-header-collection').locator('svg')).toContainClass('lucide-file-text')
+    /** All parent locations use the muted path color. */
+    const muted = await resolvePaletteColor(toolbar, '--ui-muted-text')
+    for (const ancestor of ['toolbar-all-projects', 'prompt-collection-header-project', 'prompt-collection-header-collection', 'prompt-collection-header-section']) {
+      await expect(toolbar.getByTestId(ancestor)).toHaveCSS('color', muted)
+    }
+    await expect(toolbar.getByTestId('prompt-collection-header-prompt')).toHaveCSS('color', await resolvePaletteColor(toolbar, '--ui-hoverable-text'))
     await expect(mainWindow.getByTestId('prompt-collection-find-button')).toHaveAttribute('title', 'Find in Task (Control + F)')
     expect(await getMonacoEditorText(mainWindow, BODY)).toBe(`Body ${promptId.slice(1)} Second line Third line`)
     await expect(mainWindow.locator(SCREEN).getByTestId('prompt-open-button')).toHaveCount(0)
@@ -126,6 +136,7 @@ describe('Single prompt editor', () => {
     const sidebarToggle = mainWindow.getByTestId('app-sidebar-toggle-button')
     await sidebarToggle.click()
     await expect(mainWindow.getByTestId('app-sidebar')).toBeHidden()
+    await expect(toolbar.getByTestId('toolbar-all-projects')).toBeVisible()
     await expect(mainWindow.locator(SCREEN)).toBeVisible()
     await sidebarToggle.click()
     await expect(mainWindow.getByTestId('app-sidebar')).toBeVisible()
@@ -140,12 +151,40 @@ describe('Single prompt editor', () => {
     await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(savedScrollTop)
   })
 
-  test('Show All leaves the single prompt and retains the collection offset through reload', async ({ testSetup, electronApp }) => {
+  test('keeps navigation, the collection icon, return and Find visible for a long prompt name', async ({ testSetup }) => {
+    /** A title wider than the window forces the breadcrumb to shrink. */
+    const { mainWindow } = await startLibrary(testSetup)
+    await openPrompt(mainWindow, 'p1')
+    /** The live title updates the toolbar without leaving the single editor. */
+    const longTitle = 'Long prompt name '.repeat(50).trim()
+    await mainWindow.locator(SCREEN).getByTestId('prompt-title').fill(longTitle)
+    /** The label should elide inside its button while the complete title remains available. */
+    const label = mainWindow.getByTestId('prompt-collection-header-prompt').locator('span')
+    await expect(label).toHaveText(longTitle)
+    await expect(label).toHaveCSS('text-overflow', 'ellipsis')
+    expect(await label.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true)
+    /** Fixed controls must fit in the viewport even with the sidebar expanded. */
+    const toolbar = mainWindow.getByTestId('app-toolbar')
+    for (const control of [
+      toolbar.getByRole('button', { name: 'Back', exact: true }),
+      toolbar.getByRole('button', { name: 'Forward', exact: true }),
+      toolbar.getByTestId('toolbar-all-projects'),
+      toolbar.getByTestId('prompt-collection-header-collection').locator('svg'),
+      toolbar.getByTestId('single-prompt-return-button'),
+      toolbar.getByTestId('prompt-collection-find-button')
+    ]) await expect(control).toBeInViewport({ ratio: 1 })
+    await toolbar.getByTestId('prompt-collection-find-button').click()
+    await expect(mainWindow.getByTestId('prompt-find-input')).toBeFocused()
+    await toolbar.getByTestId('single-prompt-return-button').click()
+    await expect(mainWindow.getByTestId('prompt-collection-screen')).toBeVisible()
+  })
+
+  test('All Projects leaves the single prompt and retains the collection offset through reload', async ({ testSetup, electronApp }) => {
     /** The collection is already scrolled when the full-screen editor opens. */
     const { mainWindow, testHelpers } = await startLibrary(testSetup)
     await testHelpers.scrollVirtualWindowTo(PROMPT_COLLECTION_HOST_SELECTOR, 900)
     await openPrompt(mainWindow, await getFirstPromptIdInViewport(mainWindow))
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect.poll(async () => {
       /** Wait for the saved screen and its retained viewport to reach SQLite together. */
@@ -267,13 +306,13 @@ describe('Single prompt editor', () => {
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'categories-ui' } })
     /** Use the second row so the default highlight on the first row cannot satisfy the assertion. */
     const promptId = 'categories-ui-category-completed-1'
-    /** Scope actions and breadcrumbs to the fullscreen editor. */
+    /** Only editor actions are inside the fullscreen editor. The toolbar stays in the app shell. */
     const screen = mainWindow.locator(SCREEN)
     await testHelpers.navigateToPromptCollections('Hierarchy')
     await mainWindow.getByTestId('prompt-collection-completed-filter').click()
     await openPrompt(mainWindow, promptId)
-    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Completed')
-    await expect(screen.getByTestId('prompt-collection-header-category')).toHaveCount(0)
+    await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Completed')
+    await expect(mainWindow.getByTestId('prompt-collection-header-category')).toHaveCount(0)
     await expect(mainWindow.locator(promptTreePromptSelector(promptId, 'completed'))).toHaveAttribute('aria-current', 'true')
 
     // Moving to another final group closes the editor and leaves the original group selected.
@@ -282,14 +321,14 @@ describe('Single prompt editor', () => {
     await expect(mainWindow.getByTestId('prompt-collection-completed-filter')).toHaveAttribute('aria-pressed', 'true')
     await mainWindow.getByTestId('prompt-collection-archived-filter').click()
     await openPrompt(mainWindow, promptId)
-    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Archived')
-    await expect(screen.getByTestId('prompt-collection-header-category')).toHaveCount(0)
+    await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Archived')
+    await expect(mainWindow.getByTestId('prompt-collection-header-category')).toHaveCount(0)
     await expect(mainWindow.locator(promptTreePromptSelector(promptId, 'archived'))).toHaveAttribute('aria-current', 'true')
 
     await screen.getByTestId('prompt-status-pill').click()
     await mainWindow.getByTestId('prompt-status-option-todo').click()
-    await expect(screen.getByTestId('prompt-collection-header-section')).toHaveText('Active')
-    await expect(screen.getByTestId('prompt-collection-header-category')).toHaveText('Primary')
+    await expect(mainWindow.getByTestId('prompt-collection-header-section')).toHaveText('Active')
+    await expect(mainWindow.getByTestId('prompt-collection-header-category')).toHaveText('Primary')
     await expect(mainWindow.locator(promptTreePromptSelector(promptId))).toHaveAttribute('aria-current', 'true')
   })
 

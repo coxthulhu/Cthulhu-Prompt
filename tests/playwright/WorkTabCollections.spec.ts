@@ -1,4 +1,4 @@
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import {
   createLibraryWithCollections,
   createLibraryWithWorkflowCollections
@@ -59,13 +59,18 @@ const openInNewTab = async (page: Page, collectionId: string): Promise<void> => 
 }
 
 describe('Work Tab Collections', () => {
-  test('opens collections in their tabs beside a title-only sidebar, returns to New Tab with Show All, and restores their collection locations', async ({
+  test('shares one toolbar across the sidebar and collection, returns to All Projects and restores each tab', async ({
     electronApp,
     testSetup
   }) => {
     const { mainWindow } = await startLibrary(testSetup)
     const sidebar = mainWindow.getByTestId('app-sidebar')
-    const showAllButton = mainWindow.getByTestId('sidebar-show-all-button')
+    /** The toolbar extends over both panes independently of the sidebar width. */
+    const toolbar = mainWindow.getByTestId('app-toolbar')
+    /** This location becomes plain text on the New Tab screen. */
+    const allProjects = toolbar.getByTestId('toolbar-all-projects')
+    /** Only the collection segment carries a kind icon. */
+    const collection = toolbar.getByTestId('prompt-collection-header-collection')
 
     // A tile opens its collection in the tab, which takes the collection's name and kind icon.
     await openInNewTab(mainWindow, 'long-tasks')
@@ -74,17 +79,63 @@ describe('Work Tab Collections', () => {
     await expect(getTabs(mainWindow)).toHaveText(['Long Tasks'])
     await expect(getTabs(mainWindow).locator('svg')).toContainClass(['lucide-file-text'])
 
-    // The sidebar holds only the collection's title and a New Tab icon Show All above the button bar and prompt tree.
+    // The sidebar begins with its action buttons. The toolbar holds the collection icon and name.
     await expect(sidebar).toHaveAttribute('data-sidebar-mode', 'collection')
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Long Tasks')
-    // The tab's kind icon leads the title, 8px before it like the tab's own icon.
-    await expect(mainWindow.getByTestId('sidebar-title-icon')).toContainClass('lucide-file-text')
-    /** Leading title icon and the title it precedes. */
-    const titleIconBox = (await mainWindow.getByTestId('sidebar-title-icon').boundingBox())!
-    const titleBox = (await mainWindow.getByTestId('sidebar-title').boundingBox())!
-    expect(Math.abs(titleBox.x - (titleIconBox.x + titleIconBox.width) - 8)).toBeLessThanOrEqual(1)
-    await expect(showAllButton).toHaveText('Show All')
-    await expect(showAllButton.locator('svg')).toContainClass('lucide-layout-grid')
+    await expect(collection).toHaveText('Long Tasks')
+    await expect(collection.locator('svg')).toContainClass('lucide-file-text')
+    await expect(toolbar.getByRole('navigation').locator('svg')).toHaveCount(1)
+    await expect(allProjects).toHaveText('All Projects')
+    /** Both arrows keep their compact hover surfaces inside larger pointer targets. */
+    const back = toolbar.getByRole('button', { name: 'Back', exact: true })
+    /** Forward is enabled for preview and leaves the current collection open. */
+    const forward = toolbar.getByRole('button', { name: 'Forward', exact: true })
+    await expect(back).toBeDisabled()
+    await expect(forward).toBeEnabled()
+    /** The toolbar's full width leaves no break above the resize handle. */
+    const toolbarBox = (await toolbar.boundingBox())!
+    /** Measure the full-height target and its centered compact hover surface independently. */
+    const measureArrow = async (arrow: Locator) => {
+      await expect(arrow).toHaveCSS('width', '36px')
+      await expect(arrow.locator('svg')).toHaveCSS('width', '20px')
+      await expect(arrow.locator('svg')).toHaveCSS('height', '20px')
+      /** The button fills the toolbar down to its bottom border, including at fractional display scales. */
+      const box = (await arrow.boundingBox())!
+      expect(Math.abs(box.y - toolbarBox.y)).toBeLessThanOrEqual(1)
+      expect(Math.abs(box.y + box.height - (toolbarBox.y + toolbarBox.height - 1))).toBeLessThanOrEqual(1)
+      /** Insets position the visible surface inside the native target. */
+      const surface = await arrow.evaluate((button) => {
+        /** Computed dimensions of the visible hover fill. */
+        const pill = getComputedStyle(button, '::before')
+        return {
+          width: pill.width, height: pill.height,
+          left: parseFloat(pill.left), right: parseFloat(pill.right), top: parseFloat(pill.top)
+        }
+      })
+      expect(surface.width).toBe('28px')
+      expect(surface.height).toBe('28px')
+      expect(Math.abs(surface.left - 4)).toBeLessThanOrEqual(1)
+      expect(Math.abs(surface.top - (box.height - 28) / 2)).toBeLessThanOrEqual(1)
+      return { box, left: box.x + surface.left, right: box.x + box.width - surface.right }
+    }
+    await expect(toolbar.locator('[data-orientation="vertical"]')).toHaveCount(0)
+    /** The targets touch, leaving 8px between their inset surfaces. */
+    const backArea = await measureArrow(back)
+    /** The rightmost 4px of Forward count towards the 40px visual gap before the path. */
+    const forwardArea = await measureArrow(forward)
+    /** The first segment marks the start of the path. */
+    const pathBox = (await allProjects.boundingBox())!
+    expect(Math.abs(forwardArea.box.x - backArea.box.x - backArea.box.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(forwardArea.left - backArea.right - 8)).toBeLessThanOrEqual(1)
+    expect(Math.abs(pathBox.x - forwardArea.right - 40)).toBeLessThanOrEqual(1)
+    // A click in the top-left corner, outside the visible surface, still reaches Forward.
+    await mainWindow.mouse.click(forwardArea.box.x + 1, forwardArea.box.y + 1)
+    await expect(forward).toBeFocused()
+    await expect(collection).toHaveText('Long Tasks')
+    await expect(forward).toHaveCSS('background-color', await resolvePaletteColor(toolbar, '--ui-ghost-surface'))
+    await expect.poll(() => forward.evaluate((button) => getComputedStyle(button, '::before').backgroundColor))
+      .toBe(await resolvePaletteColor(toolbar, '--ui-neutral-action-fill'))
+    await expect(toolbar).toHaveCSS('background-color', await resolvePaletteColor(toolbar, '--app-chrome-surface'))
+    await expect(toolbar).toHaveCSS('height', '36px')
     for (const testId of ['sidebar-manage-projects-button', 'sidebar-prompt-collection-selector-trigger', 'sidebar-quick-collections-sash']) {
       await expect(mainWindow.getByTestId(testId)).toHaveCount(0)
     }
@@ -94,29 +145,36 @@ describe('Work Tab Collections', () => {
     }
     await expect(mainWindow.locator(promptTreePromptSelector('p0'))).toBeVisible()
 
-    // The title names the collection in normal text, and the header's separator continues the bottom border of the
-    // collection screen's header bar beside it.
-    await expect(mainWindow.getByTestId('sidebar-title'))
-      .toHaveCSS('color', await resolvePaletteColor(mainWindow.locator('body'), '--ui-normal-text'))
+    // Both panes and the resize handle meet the same bottom edge.
     const sidebarBox = (await sidebar.boundingBox())!
-    const separatorBox = (await mainWindow.getByTestId('sidebar-header-separator').boundingBox())!
+    /** The existing one-pixel frame separates the title bar and the toolbar. */
+    const titleBarBox = (await mainWindow.locator('.titlebar').boundingBox())!
+    expect(Math.abs(toolbarBox.y - titleBarBox.y - titleBarBox.height - 1)).toBeLessThanOrEqual(1)
+    expect(Math.abs(toolbarBox.x - titleBarBox.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(toolbarBox.width - titleBarBox.width)).toBeLessThanOrEqual(1)
+    for (const testId of ['sidebar-button-bar', 'app-sidebar-resize-handle', 'prompt-collection-screen']) {
+      /** Each pane starts below the toolbar, with no second title row. */
+      const pane = (await mainWindow.getByTestId(testId).boundingBox())!
+      expect(Math.abs(pane.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
+    }
     const activeHeaderBox = (await mainWindow.getByTestId('sidebar-prompt-status-accordion-header-active').boundingBox())!
     const indicatorBox = (await sidebar.getByTestId('prompt-tree-status-indicator').first().boundingBox())!
     expect(indicatorBox.width).toBe(2)
     expect(indicatorBox.x - sidebarBox.x).toBe(2)
-    for (const divider of [separatorBox, activeHeaderBox]) {
-      expect(divider.x).toBe(sidebarBox.x)
-      expect(divider.width).toBe(sidebarBox.width)
-    }
-    /** Header bar holding the breadcrumb path, whose last pixel row is its bottom border. */
-    const headerBarBox = (await mainWindow.locator('.prompt-collection-header-bar').boundingBox())!
-    // Under 1px, so a separator one pixel row off fails while fractional rounding passes.
-    expect(Math.abs(separatorBox.y - (headerBarBox.y + headerBarBox.height - 1))).toBeLessThan(1)
+    expect(activeHeaderBox.x).toBe(sidebarBox.x)
+    expect(activeHeaderBox.width).toBe(sidebarBox.width)
 
-    // Show All returns the tab to its New Tab screen, which hides the sidebar, and a tile opens the collection again.
-    await showAllButton.click()
+    // All Projects works with the sidebar hidden and becomes the only location on New Tab.
+    await mainWindow.getByTestId('app-sidebar-toggle-button').click()
+    await expect(sidebar).toBeHidden()
+    await allProjects.click()
     await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
     await expect(sidebar).toHaveCount(0)
+    await expect(toolbar.getByRole('navigation')).toHaveText('All Projects')
+    await expect(toolbar.getByRole('navigation').getByRole('button')).toHaveCount(0)
+    await expect(toolbar.getByRole('navigation').locator('svg')).toHaveCount(0)
+    await expect(allProjects).toHaveCSS('color', await resolvePaletteColor(toolbar, '--ui-hoverable-text'))
+    await expect(toolbar.getByTestId('prompt-collection-find-button')).toHaveCount(0)
     await expect(getTabs(mainWindow)).toHaveText(['New Tab'])
     await expect(getTabs(mainWindow).locator('svg')).toContainClass(['lucide-layout-grid'])
     await mainWindow.getByTestId('new-tab-collection-long-tasks').click()
@@ -126,19 +184,17 @@ describe('Work Tab Collections', () => {
     await openInNewTab(mainWindow, 'reviews')
     await expect(getTabs(mainWindow)).toHaveText(['Long Tasks', 'Reviews'])
     await expect(getTabs(mainWindow).locator('svg')).toContainClass(['lucide-file-text', 'lucide-layers'])
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Reviews')
-    await expect(mainWindow.getByTestId('sidebar-title-icon')).toContainClass('lucide-layers')
+    await expect(collection).toHaveText('Reviews')
+    await expect(collection.locator('svg')).toContainClass('lucide-layers')
 
     // Switching between the two collection tabs swaps the sidebar and screen to each tab's collection.
     await getTabs(mainWindow).nth(0).click()
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Long Tasks')
-    await expect(mainWindow.getByTestId('sidebar-title-icon')).toContainClass('lucide-file-text')
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Long Tasks')
+    await expect(collection).toHaveText('Long Tasks')
+    await expect(collection.locator('svg')).toContainClass('lucide-file-text')
     await expect(mainWindow.locator(promptTreePromptSelector('p0'))).toBeVisible()
     await getTabs(mainWindow).nth(1).click()
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Reviews')
-    await expect(mainWindow.getByTestId('sidebar-title-icon')).toContainClass('lucide-layers')
-    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Reviews')
+    await expect(collection).toHaveText('Reviews')
+    await expect(collection.locator('svg')).toContainClass('lucide-layers')
 
     // Saved identities reopen the actual collections and keep the selected tab.
     await expect.poll(async () => {
@@ -159,13 +215,24 @@ describe('Work Tab Collections', () => {
     await openInNewTab(mainWindow, 'long-tasks')
     await waitForMonacoEditor(mainWindow, promptEditorSelector('p0'))
 
+    /** Short paths leave extra space before Find in both collection and single-prompt views. */
+    const expectFindAtRight = async (): Promise<void> => {
+      /** Right inset retained from the collection header. */
+      const toolbarBox = (await mainWindow.getByTestId('app-toolbar').boundingBox())!
+      /** Find remains 24px inside the toolbar's right edge. */
+      const findBox = (await mainWindow.getByTestId('prompt-collection-find-button').boundingBox())!
+      expect(Math.abs(toolbarBox.x + toolbarBox.width - findBox.x - findBox.width - 24)).toBeLessThanOrEqual(1)
+    }
+    await expectFindAtRight()
+
     // Opening a prompt names the tab after it, keeping the collection's icon and sidebar.
     await mainWindow.locator(promptEditorSelector('p0')).getByTestId('prompt-open-button').click()
     await expect(mainWindow.locator(SINGLE_PROMPT_SCREEN)).toBeVisible()
     await expect(getTabs(mainWindow)).toHaveText(['Prompt 0'])
     await expect(getTabs(mainWindow).locator('svg')).toContainClass(['lucide-file-text'])
     await expect(mainWindow.getByTestId('app-sidebar')).toHaveAttribute('data-sidebar-mode', 'collection')
-    await expect(mainWindow.getByTestId('sidebar-title')).toHaveText('Long Tasks')
+    await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Long Tasks')
+    await expectFindAtRight()
 
     // Renaming the prompt renames the tab.
     await mainWindow.locator(SINGLE_PROMPT_SCREEN).getByTestId('prompt-title').fill('Renamed Prompt')
@@ -209,7 +276,7 @@ describe('Work Tab Collections', () => {
     // This tab has also visited Short Tasks, but now displays Reviews.
     await mainWindow.getByTestId('new-tab-collection-short-tasks').click()
     await waitForMonacoEditor(mainWindow, promptEditorSelector('short-1'))
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await mainWindow.getByTestId('new-tab-collection-reviews').click()
     await waitForMonacoEditor(mainWindow, promptEditorSelector('review-1'))
     await setMonacoSelections(mainWindow, promptEditorSelector('review-1'), [{ selectionStartLineNumber: 1, selectionStartColumn: 4, positionLineNumber: 1, positionColumn: 4 }])

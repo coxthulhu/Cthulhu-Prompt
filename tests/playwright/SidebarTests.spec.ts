@@ -26,6 +26,7 @@ test.describe('Sidebar Tests', () => {
       await expect(sidebar).toBeVisible()
       const activity = screen === 'work-tab' ? mainWindow.getByTestId('work-tab').getByRole('tab').first() : mainWindow.getByTestId(`nav-button-${screen}`)
       await activity.click()
+      await expect(mainWindow.getByTestId('app-toolbar')).toHaveCount(0)
       await expect(toggle).toBeVisible()
       await expect(toggle).toBeDisabled()
       await expect(sidebar).toHaveCount(0)
@@ -59,8 +60,8 @@ test.describe('Sidebar Tests', () => {
     testSetup.selectLibraryFixture(path)
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
-    /** Shared header title identifying the displayed sidebar mode. */
-    const sidebarTitle = mainWindow.getByTestId('sidebar-title')
+    /** The toolbar tracks the collection belonging to the active work tab. */
+    const toolbarTitle = mainWindow.getByTestId('prompt-collection-header-collection')
     /** Collection screen title identifying the displayed collection. */
     const collectionTitle = mainWindow.getByTestId('prompt-collection-title')
 
@@ -68,22 +69,22 @@ test.describe('Sidebar Tests', () => {
     await mainWindow.getByTestId('toggle-archived-prompts-button').click()
     await expect(mainWindow.getByTestId('prompt-collection-archived-filter')).toHaveAttribute('aria-pressed', 'true')
     await test.step('Open the workflow tile from the task collection', async () => {
-      await mainWindow.getByTestId('sidebar-show-all-button').click()
+      await mainWindow.getByTestId('toolbar-all-projects').click()
       const task = mainWindow.getByTestId('new-tab-collection-prompt-Beta')
       const workflow = mainWindow.getByTestId('new-tab-collection-workflow-Delta')
       await expect(task.locator('svg').first()).toContainClass('lucide-file-text')
       await expect(workflow.locator('svg').first()).toContainClass('lucide-layers')
       await workflow.click()
     })
-    await expect(sidebarTitle).toHaveText('Delta')
+    await expect(toolbarTitle).toHaveText('Delta')
     await expect(collectionTitle).toHaveText('Delta')
     await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toHaveAttribute('aria-pressed', 'true')
 
     // The project reopens its last collection of either kind, and each collection keeps its status mode.
     await testHelpers.navigateToHomeScreen()
-    await expect(sidebarTitle).toHaveCount(0)
+    await expect(toolbarTitle).toHaveCount(0)
     await mainWindow.getByTestId('work-tab').getByRole('tab').first().click()
-    await expect(sidebarTitle).toHaveText('Delta')
+    await expect(toolbarTitle).toHaveText('Delta')
     await expect(collectionTitle).toHaveText('Delta')
     await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toHaveAttribute('aria-pressed', 'true')
     await testHelpers.navigateToPromptCollections('Beta')

@@ -63,7 +63,7 @@ describe('Library tab sessions', () => {
     /** New Tab marks collections shown by any other tab. */
     const indicator = (page: Page) => page.getByTestId('new-tab-collection-tasks').getByTitle('Open in another tab')
     await expect(indicator(peer)).toBeVisible()
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await expect(indicator(peer)).toHaveCount(0)
     await openTasks(peer)
     await expect(indicator(mainWindow)).toBeVisible()
@@ -141,7 +141,7 @@ describe('Library tab sessions', () => {
     expect((await readRecord(electronApp, 'prompt', 'p0'))?.promptText).toBe('First line\nnewSecond line\nThird line')
   })
 
-  test('isolates tab membership and collection positions across windows and Show All', async ({ testSetup, electronApp }) => {
+  test('isolates tab membership and collection positions across windows and All Projects', async ({ testSetup, electronApp }) => {
     /** Main retains one open collection and an independent sidebar. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
@@ -151,8 +151,8 @@ describe('Library tab sessions', () => {
     await openTasks(peer)
     await expectOffset(peer, 0)
     await scrollVirtualWindowTo(peer, HOST, 510)
-    await peer.getByTestId('sidebar-show-all-button').click()
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await peer.getByTestId('toolbar-all-projects').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await waitForRendererPersistence(mainWindow)
     await peer.getByTestId('new-tab-button').click()
     await openTasks(peer)
@@ -197,7 +197,7 @@ describe('Library tab sessions', () => {
     // A remote rename must dismiss the pending confirmation along with the management dialog.
     await mainWindow.getByTestId('manage-projects-close-button').click()
     await expect(mainWindow.getByRole('dialog', { name: 'Discard Changes' })).toBeVisible()
-    await peer.getByTestId('sidebar-show-all-button').click()
+    await peer.getByTestId('toolbar-all-projects').click()
     await peer.getByTestId(/^new-tab-edit-project-/).click()
     await peer.getByTestId('manage-project-name-input').fill('Peer')
     await peer.getByTestId('manage-projects-save-button').click()
@@ -359,17 +359,17 @@ describe('Library tab sessions', () => {
     await expectOffset(mainWindow, 0)
   })
 
-  test('restores each tab’s own location from Show All after reopening the library', async ({ testSetup }) => {
+  test('restores each tab’s own location from All Projects after reopening the library', async ({ testSetup }) => {
     /** Two tabs leave the same collection at different positions. */
     const { mainWindow, testHelpers } = await start(testSetup)
     await openTasks(mainWindow)
     await testHelpers.scrollVirtualWindowTo(HOST, 250)
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
     await expectOffset(mainWindow, 0)
     await testHelpers.scrollVirtualWindowTo(HOST, 750)
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await testHelpers.navigateToHomeScreen()
     await testHelpers.clearLibraryViaUI()
     testSetup.selectLibraryFixture(PATH)
@@ -432,12 +432,12 @@ describe('Library tab sessions', () => {
     await expectOffset(mainWindow, 600)
   })
 
-  test('retains each New Tab search through Show All and reload while new tabs start empty', async ({ electronApp, testSetup }) => {
+  test('retains each New Tab search through All Projects and reload while new tabs start empty', async ({ electronApp, testSetup }) => {
     /** Browser tabs retain separate searches while sharing their library. */
     const { mainWindow } = await start(testSetup)
     await mainWindow.getByTestId('new-tab-search-input').fill('Tasks')
     await openTasks(mainWindow)
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('Tasks')
     await mainWindow.getByTestId('new-tab-button').click()
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('')
@@ -449,7 +449,7 @@ describe('Library tab sessions', () => {
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('Tasks')
   })
 
-  test('restores independent New Tab scroll positions through Show All, switching, and reload', async ({ electronApp, testSetup }) => {
+  test('restores independent New Tab scroll positions through All Projects, switching, and reload', async ({ electronApp, testSetup }) => {
     testSetup.setLibraryFixtures(createLibraryWithCollections(PATH, Array.from({ length: 80 }, (_, index) => ({
       folderName: `Collection${String(index).padStart(2, '0')}`, displayName: `Collection ${index}`, promptCollectionId: `collection-${index}`
     })), { settings: { libraryId: ID } }))
@@ -473,7 +473,7 @@ describe('Library tab sessions', () => {
       })!.dataset.testid!
     })
     await mainWindow.getByTestId(tileId).click()
-    await mainWindow.getByTestId('sidebar-show-all-button').click()
+    await mainWindow.getByTestId('toolbar-all-projects').click()
     await expect.poll(() => browser.evaluate((host) => host.scrollTop)).toBe(300)
     await mainWindow.getByTestId('new-tab-button').click()
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('')

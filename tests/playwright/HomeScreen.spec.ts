@@ -436,7 +436,7 @@ describe('Home Screen', () => {
       await expect(mainWindow.locator('[data-testid^="prompt-tree-active-prompt-"]')).toHaveCount(0)
 
       // The default project lists its starter collections in tab order.
-      await mainWindow.locator('[data-testid="sidebar-show-all-button"]').click()
+      await mainWindow.locator('[data-testid="toolbar-all-projects"]').click()
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]')
       ).toHaveCount(3)
@@ -530,7 +530,7 @@ describe('Home Screen', () => {
       expect(screenInfo.promptCount).toBe(0)
 
       // The default project lists its starter collections in tab order.
-      await mainWindow.locator('[data-testid="sidebar-show-all-button"]').click()
+      await mainWindow.locator('[data-testid="toolbar-all-projects"]').click()
       await expect(
         mainWindow.locator('[data-testid^="new-tab-collection-"]')
       ).toHaveCount(3)

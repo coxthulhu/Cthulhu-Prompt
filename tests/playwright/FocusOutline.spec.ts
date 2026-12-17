@@ -56,7 +56,7 @@ describe('Focus outline', () => {
     await expect(stepper).toHaveCSS('box-shadow', 'none')
   })
 
-  test('draws the shared outline inside focused prompt tree rows and title bar tab pills', async ({ testSetup }) => {
+  test('positions the shared outline on prompt tree rows, title bar tabs and toolbar arrows', async ({ testSetup }) => {
     /** Opening a collection shows its prompt tree and a work tab. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'sample' } })
     await testHelpers.navigateToPromptCollections('Development')
@@ -77,12 +77,16 @@ describe('Focus outline', () => {
     const tab = mainWindow.getByTestId('work-tab').first()
     /** Full-tab select button that takes keyboard focus. */
     const tabSelect = tab.getByRole('tab')
-    await focusWithKeyboard(mainWindow, tabSelect)
-    await expect(tabSelect).toHaveCSS('outline-style', 'none')
-    await expect.poll(() => tab.evaluate((element) => {
-      /** Computed pill styles, which Playwright's toHaveCSS cannot read from a pseudo-element. */
-      const pill = getComputedStyle(element, '::before')
-      return [pill.outlineStyle, pill.outlineWidth, pill.outlineColor, pill.outlineOffset]
-    })).toEqual(['solid', '2px', focusBorder, '-2px'])
+    /** Forward keeps its ordinary outside outline around the compact surface. */
+    const forward = mainWindow.getByTestId('app-toolbar').getByRole('button', { name: 'Forward', exact: true })
+    for (const [target, surface, offset] of [[tabSelect, tab, '-2px'], [forward, forward, '2px']] as const) {
+      await focusWithKeyboard(mainWindow, target)
+      await expect(target).toHaveCSS('outline-style', 'none')
+      await expect.poll(() => surface.evaluate((element) => {
+        /** Computed pill styles, which Playwright's toHaveCSS cannot read from a pseudo-element. */
+        const pill = getComputedStyle(element, '::before')
+        return [pill.outlineStyle, pill.outlineWidth, pill.outlineColor, pill.outlineOffset]
+      })).toEqual(['solid', '2px', focusBorder, offset])
+    }
   })
 })

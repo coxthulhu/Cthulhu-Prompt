@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { PROMPT_EDITOR_PREFIX_SELECTOR, PROMPT_TITLE_SELECTOR } from './PromptCollectionSelectors'
+import { allProjectsButtonSelector, PROMPT_EDITOR_PREFIX_SELECTOR, PROMPT_TITLE_SELECTOR } from './PromptCollectionSelectors'
 
 /** Selectors and collection name used by the existing hydration readiness sequence. */
 type PromptHydrationReadyOptions = {
@@ -10,7 +10,7 @@ type PromptHydrationReadyOptions = {
 }
 
 /**
- * Selects a prompt collection from the sidebar collection selector.
+ * Selects a prompt collection from All Projects in the current tab.
  * @param window - The Playwright window instance
  * @param collectionName - The display name or fixture name of the collection to select
  * @param timeout - Optional timeout for the click action
@@ -26,15 +26,14 @@ export async function clickPromptCollectionItem(
   }
   const displayName = displayNameByCollectionName[collectionName] ?? collectionName
 
-  // Reuse the selected tab, treating Show All as closing its collection before opening another.
-  if (await page.getByTestId('sidebar-show-all-button').isVisible()) await page.getByTestId('sidebar-show-all-button').click()
-  else if (!await page.getByTestId('new-tab-screen').isVisible()) {
+  /** A fixed screen may have a work tab to reuse before opening a new one. */
+  const allProjects = page.locator(allProjectsButtonSelector)
+  if (!await allProjects.isVisible() && !await page.getByTestId('new-tab-screen').isVisible()) {
     const tab = page.getByTestId('work-tab').getByRole('tab').first()
-    if (await tab.count()) {
-      await tab.click()
-      if (await page.getByTestId('sidebar-show-all-button').isVisible()) await page.getByTestId('sidebar-show-all-button').click()
-    } else await page.getByTestId('new-tab-button').click()
+    if (await tab.count()) await tab.click()
+    else await page.getByTestId('new-tab-button').click()
   }
+  if (await allProjects.isVisible()) await allProjects.click()
   await page.getByTestId('new-tab-search-input').fill('')
   await page.locator('[data-testid^="new-tab-collection-"]')
     .filter({ has: page.getByText(displayName, { exact: true }) }).click({ timeout })
@@ -115,9 +114,8 @@ export async function getPromptCollectionScreenInfo(page: Page): Promise<{
   )
 }
 
-/** Opens the default project before selecting one task or workflow collection. */
+/** Opens a collection through the current tab's project list. */
 export async function navigateToPromptCollections(page: Page, collectionName: string): Promise<void> {
-  // Re-clicking the already active project leaves its screen and sidebar unchanged.
   await clickPromptCollectionItem(page, collectionName)
 }
 
@@ -173,7 +171,9 @@ export const openManageCategoriesFromSidebar = async (page: Page): Promise<void>
 
 /** Returns the current tab to its browser, creating a tab only when none is visible. */
 export async function showCollectionBrowser(page: Page): Promise<void> {
-  if (await page.getByTestId('sidebar-show-all-button').isVisible()) await page.getByTestId('sidebar-show-all-button').click()
+  /** A New Tab already shows the browser and has no clickable All Projects segment. */
+  const allProjects = page.locator(allProjectsButtonSelector)
+  if (await allProjects.isVisible()) await allProjects.click()
   else if (!await page.getByTestId('new-tab-screen').isVisible()) await page.getByTestId('new-tab-button').click()
 }
 
