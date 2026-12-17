@@ -192,7 +192,15 @@ describe('Button styling', () => {
       .first()
     await moreOptionsItem.hover()
     await expect(moreOptionsItem).toHaveCSS('background-color', neutralFill)
-    await mainWindow.keyboard.press('Escape')
+    // The open menu keeps the chevron and its shared edge highlighted after the pointer leaves.
+    await expect(compoundChevronButton).toHaveCSS('background-color', neutralFill)
+    await expect(compoundChevronButton).toHaveCSS('border-top-color', neutralHoverBorder)
+    await expect(compoundSeparator).toHaveCSS('border-left-color', neutralHoverBorder)
+    await expect(compoundSeparator).toHaveCSS('background-color', neutralFill)
+    await moreOptionsItem.click()
+    await expect(compoundChevronButton).toHaveCSS('border-top-color', neutralBorder)
+    await expect(compoundSeparator).toHaveCSS('border-left-color', neutralBorder)
+    await expect(compoundSeparator).toHaveCSS('background-color', transparent)
 
     const simpleDropdownTrigger = mainWindow.getByRole('button', {
       name: 'Task actions',

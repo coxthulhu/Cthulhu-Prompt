@@ -28,7 +28,7 @@
 }
 
 /* Open icon menus retain the hovered segment's border instead of its idle active border. */
-.cthulhuUiSegmentedControl > .cthulhuUiIconButton:is(:hover, :focus-visible):not(:disabled) {
+.cthulhuUiSegmentedControl > .cthulhuUiIconButton:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) {
   border-color: var(--cthulhu-ui-button-hover-border);
 }
 
@@ -48,7 +48,7 @@
 
 /* Either neighboring segment can highlight the divider, including a selector's nested button. */
 .cthulhuUiSegmentedControl > :is(:hover, :focus-visible, :has(:focus-visible)) + .cthulhuUiSegmentedControlDivider,
-.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ :is(:hover, :focus-visible)),
+.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ :is(:hover, :focus-visible, [aria-expanded='true'])),
 .cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiSimpleSelectorButton :focus-visible) {
   background-color: var(--ui-neutral-action-fill);
   border-left-color: var(--ui-neutral-hover-border);
