@@ -24,6 +24,12 @@ export default defineConfig(async (): Promise<UserConfig> => ({
     }
   },
   preload: {
+    // The sandboxed preview only receives a tab appearance, without the application bridge.
+    build: {
+      rollupOptions: {
+        input: { index: resolve('src/preload/index.ts'), tabPreview: resolve('src/preload/tabPreview.ts') }
+      }
+    },
     // Purpose: keep preload build logs consistent with chosen log level.
     logLevel,
     plugins: [externalizeDepsPlugin()],
@@ -34,6 +40,12 @@ export default defineConfig(async (): Promise<UserConfig> => ({
     }
   },
   renderer: {
+    // Keep the floating tab independent of application startup, Monaco and library hydration.
+    build: {
+      rollupOptions: {
+        input: [resolve('src/renderer/index.html'), resolve('src/renderer/tab-preview.html')]
+      }
+    },
     // Purpose: renderer build is the noisiest; suppress when needed.
     logLevel,
     // Monaco VSCode TextMate worker uses code-splitting; Vite worker output must be ES modules.

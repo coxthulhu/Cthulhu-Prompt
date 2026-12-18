@@ -2,7 +2,8 @@ import { planSetSystemSettingsDomainMutation } from '@shared/domain/settings/Sys
 import { getRequiredSystemSettingsEntry } from '../Data/SystemSettingsData'
 import { runMainDomainMutation } from '../Mutations/DomainMutation'
 import { publishFixtureLibrary, type LibraryContents } from '../Persistence/sqlite/LibraryDatabase'
-import { app, dialog, ipcMain, screen } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen } from 'electron'
+import { desktop } from '../TabDrag'
 import { Volume } from 'memfs'
 import { startupNormally } from '../NormalStartup'
 import { getMainWindow } from '../IpcFramework/WindowSessions'
@@ -241,6 +242,10 @@ export function setupTestStartupListener(): void {
     }
   })
   initializeIpcGatingForE2E()
+  // Headless displays have no desktop z-order. Replace just the native window lookup.
+  ;(app as NodeJS.EventEmitter).on('test-tab-window', (id: number) => {
+    desktop.windowAt = () => BrowserWindow.fromId(id) ?? undefined
+  })
   // Side effect: allow the persistent logging integration test to opt in without cross-test logs.
   ;(app as any).on('test-initialize-persistent-logging', () => {
     initializePersistentLogging()

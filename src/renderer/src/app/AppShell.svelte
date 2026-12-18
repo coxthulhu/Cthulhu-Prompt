@@ -35,7 +35,7 @@
   import type { LibrarySelectionResult } from '@renderer/features/library/types'
   import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
   import { userPersistenceCollection } from '@renderer/data/Collections/UserPersistenceCollection'
-  import { libraryUiStateCollection, getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
+  import { libraryTabCollection, libraryUiStateCollection, getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { getMarkdownContentIds } from '@shared/domain/markdown-content/MarkdownContent'
   import { setSystemSettingsContext, type SystemSettingsContext } from './systemSettingsContext'
   import { createLiveCollections, setLiveCollectionsContext } from './liveCollectionsContext'
@@ -165,6 +165,8 @@
   const createWorkTab = (record: LibraryTab): OpenWorkTab => ({
     id: record.id, mode: new CollectionSidebarModeData(record)
   })
+  /** Give the mounted tab a mutable copy of its saved navigation and editor state. */
+  const restoreWorkTab = (id: string): OpenWorkTab => createWorkTab(globalThis.structuredClone(readTab(id)))
   /** Describes a work tab on its New Tab screen to the title bar and to persistence. */
   const toNewTab = (id: string): WorkTab => ({ id, title: 'New Tab', screen: 'new-tab' })
   /** Open work tabs in display order, restored from the library session. */
@@ -353,7 +355,7 @@
     /** Each mounted tab receives its own mutable copy of the loaded location. */
     const session = libraryUiStateCollection.get(runtimeConfig.windowId)!
     restoringSession = true
-    workTabs = session.tabIds.map((id) => createWorkTab(globalThis.structuredClone(readTab(id))))
+    workTabs = session.tabIds.map(restoreWorkTab)
     /** A saved fixed-screen selection has no matching work tab. */
     const tab = workTabs.find((candidate) => candidate.id === session.selectedTabId)
     selectedWorkTabId = tab?.id ?? null
@@ -523,15 +525,15 @@
     untrack(() => setApplicationNavigationWithAutosave(screen, mockupId))
   })
 
-  // Side effect: flush pending autosaves before allowing the main process to close the window.
+  // Side effect: flush pending autosaves before closing the window or transferring a tab.
   $effect(() => {
     if (isStartupRestoring) return
-    const unsubscribe = windowControls.onCloseRequested(() => {
+    const unsubscribe = windowControls.onSaveRequested(() => {
       void (async () => {
         selectedWorkTab?.mode.captureView()
         saveTabSession()
         await flushAllAutosaves()
-        await windowControls.confirmClose().catch((error) => console.error('Failed to save window state before closing.', error))
+        await windowControls.confirmSave().catch((error) => console.error('Failed to save window state.', error))
       })()
     })
 
@@ -666,6 +668,22 @@
     const otherTabs = workTabs.filter((tab) => tab.id !== tabId)
     workTabs = [...otherTabs.slice(0, index), workTabs.find((tab) => tab.id === tabId)!, ...otherTabs.slice(index)]
   }
+
+  // Side effect: reconcile the committed membership before the tab autosave observes the changed strip.
+  $effect(() => windowControls.tabDrag.onTransfer(({ session, tabId, incoming }) => {
+    libraryUiStateCollection.utils.upsertAuthoritative(session)
+    if (!incoming) {
+      libraryTabCollection.utils.deleteAuthoritative(tabId)
+      closeWorkTab(tabId)
+      return
+    }
+    libraryTabCollection.utils.upsertAuthoritative(incoming)
+    /** Restore only the transferred tab so the destination's other views stay mounted in memory. */
+    const tab = restoreWorkTab(tabId)
+    workTabs.splice(session.data.tabIds.indexOf(tabId), 0, tab)
+    selectWorkTab(tabId)
+    tab.mode.history.restoreFocus()
+  }))
 
   /** Returns the selected tab from a single prompt to its collection. */
   const navigateToScreenCollection = (): void => { selectedWorkTab?.mode.closeOpenPrompt() }

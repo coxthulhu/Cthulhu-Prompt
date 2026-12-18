@@ -555,7 +555,7 @@ describe('User Persistence', () => {
     await categoryToggle.click({ button: 'right' })
     await mainWindow.locator('[data-testid="prompt-tree-active-category-open-menu-item-Category"]').click()
 
-    await testHelpers.pauseIpcChannel('window-confirm-close')
+    await testHelpers.pauseIpcChannel('window-confirm-save')
     /** Whether the final close gate has already been released successfully. */
     let didReleaseCloseGate = false
     try {
@@ -582,12 +582,12 @@ describe('User Persistence', () => {
 
       /** Window-close completion observed after releasing the held confirmation IPC. */
       const windowClosed = mainWindow.waitForEvent('close')
-      await testHelpers.resumeIpcChannel('window-confirm-close')
+      await testHelpers.resumeIpcChannel('window-confirm-save')
       didReleaseCloseGate = true
       await windowClosed
     } finally {
       if (!didReleaseCloseGate) {
-        await testHelpers.resumeIpcChannel('window-confirm-close')
+        await testHelpers.resumeIpcChannel('window-confirm-save')
       }
     }
   })

@@ -13,6 +13,21 @@ export const openWindow = async (app: ElectronApplication, main: Page): Promise<
   return page
 }
 
+/** Headless Windows leaves the native visibility flag unset. Track Electron's show and hide notifications. */
+export const watchPreviewVisibility = async (electronApp: ElectronApplication) => {
+  /** Subscribe before the first floating move creates the preview. */
+  const state = await electronApp.evaluateHandle(({ app }) => {
+    /** The same window hides and reappears when the pointer crosses the source band again. */
+    const preview = { visible: false }
+    app.once('browser-window-created', (_, window) => {
+      window.on('show', () => { preview.visible = true })
+      window.on('hide', () => { preview.visible = false })
+    })
+    return preview
+  })
+  return () => state.evaluate((preview) => preview.visible)
+}
+
 /** Read a specific window's visible monitor and independent normal bounds. */
 export const nativeWindowState = async (app: ElectronApplication, page: Page) =>
   app.evaluate(({ screen }, window: BrowserWindow) => ({

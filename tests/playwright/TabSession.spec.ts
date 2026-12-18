@@ -1,7 +1,10 @@
 import { COMMITTED_SNAPSHOTS_CHANNEL } from '@shared/ipc/AuthoritativeSnapshot'
 import { readRecord } from '../helpers/LibraryDatabaseHelpers'
-import type { Page } from 'playwright'
-import { openWindow } from '../helpers/WindowHelpers'
+import type { ElectronApplication, Page } from 'playwright'
+import type { BrowserWindow } from 'electron'
+import { moveTabOver } from '../helpers/OsCursorHelpers'
+import { resolvePaletteColor } from '../helpers/PaletteHelpers'
+import { openWindow, watchPreviewVisibility } from '../helpers/WindowHelpers'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
 import { createDeterministicId } from '../fixtures/FixtureIds'
@@ -55,7 +58,225 @@ const reload = async (page: Page): Promise<void> => {
   await expect(page.getByTestId('startup-loading-overlay')).toHaveCount(0)
 }
 
+/** Keep both title bars accessible on the same headless display. */
+const openDropWindow = async (app: ElectronApplication, main: Page): Promise<Page> => {
+  /** New windows initially overlap their main window exactly. */
+  const peer = await openWindow(app, main)
+  await (await app.browserWindow(peer)).evaluate((win: BrowserWindow) =>
+    win.setBounds({ x: 100, y: 240, width: 1440, height: 760 }))
+  return peer
+}
+
+/** Select on pointer down and cross the capture threshold before leaving this page. */
+const pressTab = async (page: Page, index: number): Promise<void> => {
+  /** Start over the title, clear of the close button. */
+  const box = (await tabs(page).nth(index).boundingBox())!
+  await page.mouse.move(box.x + 40, 22)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 44, 22)
+}
+
+/** Check the blue line at a measured boundary without relying on the drop implementation's index. */
+const expectMarker = async (page: Page, left: number): Promise<void> => {
+  /** One line covers the 36px tab pill, centered on the requested edge. */
+  const marker = page.getByTestId('tab-drop-indicator')
+  await expect(marker).toBeVisible()
+  await expect.poll(async () => {
+    /** The marker can already be visible from the previous slot. */
+    const box = (await marker.boundingBox())!
+    return Math.abs(box.x + box.width / 2 - left)
+  }).toBeLessThanOrEqual(1)
+  await expect(marker).toHaveCSS('width', '2px')
+  await expect(marker).toHaveCSS('height', '36px')
+  await expect(marker).toHaveCSS('background-color', await resolvePaletteColor(marker, '--ui-info-strong-border'))
+}
+
 describe('Library tab sessions', () => {
+  test('moves a tab between windows at the nearest edge and restores its identity, viewport and history', async ({
+    electronApp, testSetup
+  }) => {
+    /** A selected collection between two distinct New Tabs exercises right-neighbor selection. */
+    const { mainWindow } = await start(testSetup)
+    await mainWindow.getByTestId('new-tab-search-input').fill('left')
+    await mainWindow.getByTestId('new-tab-button').click()
+    await mainWindow.getByTestId('new-tab-search-input').fill('Tasks')
+    await openTasks(mainWindow)
+    await mainWindow.getByTestId('new-tab-button').click()
+    await mainWindow.getByTestId('new-tab-search-input').fill('right')
+    /** The destination already has the same collection and a collapsed sidebar. */
+    const peer = await openDropWindow(electronApp, mainWindow)
+    await peer.getByTestId('new-tab-button').click()
+    await openTasks(peer)
+    await peer.getByTestId('app-sidebar-toggle-button').click()
+    /** Headless windows can both report focus. Observe the actual focus request on the receiving window. */
+    const activation = await (await electronApp.browserWindow(peer)).evaluateHandle((win: BrowserWindow) => {
+      /** Preserve native focus behavior while counting requests from main. */
+      const focus = win.focus.bind(win)
+      /** Hovering must leave the destination alone until release. */
+      const requests = { count: 0 }
+      win.focus = () => {
+        requests.count++
+        focus()
+      }
+      return requests
+    })
+    await tabs(mainWindow).nth(1).click()
+    await scrollVirtualWindowTo(mainWindow, HOST, 370)
+    /** The tab GUID must survive even if the latest viewport had not autosaved at release. */
+    const original = (await readTabSession(electronApp, ID)).user!.tabs
+    /** Destination tabs must stay put while the insertion marker moves. */
+    const positions = () => tabs(peer).evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().x))
+    /** The strip has room for two full-size tabs. */
+    const before = await positions()
+    /** The floating tab should display the collection icon and title. */
+    const opened = electronApp.waitForEvent('window')
+    await pressTab(mainWindow, 1)
+    await moveTabOver(electronApp, mainWindow, peer, { x: 10, y: 10 })
+    await expectMarker(peer, before[0])
+    /** Verify the actual preview page without relying on Electron window enumeration order. */
+    const preview = await opened
+    await expect(tabs(preview)).toHaveText('Tasks')
+    await expect(tabs(preview).locator('svg')).toContainClass('lucide-file-text')
+    await moveTabOver(electronApp, mainWindow, peer, { x: 1430, y: 30 })
+    await expectMarker(peer, before[1] + (before[1] - before[0]))
+    await moveTabOver(electronApp, mainWindow, peer, { x: before[1] - 45, y: 22 })
+    await expectMarker(peer, before[1])
+    expect(await positions()).toEqual(before)
+    await expect(tabs(mainWindow).nth(1)).toHaveAttribute('aria-selected', 'true')
+    expect(await activation.jsonValue()).toEqual({ count: 0 })
+    await mainWindow.mouse.up()
+    await expect(peer.getByTestId('tab-drop-indicator')).toHaveCount(0)
+    await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('right')
+    await expect(tabs(peer)).toHaveText(['New Tab', 'Tasks', 'Tasks'])
+    await expect(tabs(peer).nth(1)).toHaveAttribute('aria-selected', 'true')
+    await expect(peer.getByTestId('app-sidebar')).toBeVisible()
+    await expectOffset(peer, 370)
+    expect(await activation.jsonValue()).toEqual({ count: 1 })
+    /** The private memberships and selection must already agree on disk. */
+    const received = (await readTabSession(electronApp, ID, await peer.evaluate(() => window.runtimeConfig.windowId))).user!
+    expect(received.tabs[1].id).toBe(original[1].id)
+    expect(received.selectedTabId).toBe(original[1].id)
+    expect((await readTabSession(electronApp, ID)).user!.tabs.map((tab) => tab.id)).toEqual([original[0].id, original[2].id])
+    await reload(peer)
+    await expectOffset(peer, 370)
+    await peer.keyboard.press('Alt+ArrowLeft')
+    await expect(peer.getByTestId('new-tab-search-input')).toHaveValue('Tasks')
+    await tabs(peer).last().click()
+    await expectOffset(peer, 0)
+  })
+
+  test('moves the last tab to a scrolled strip and closes an extra window when moving it back to empty Home', async ({
+    electronApp, testSetup
+  }) => {
+    /** Give the two source tabs distinct saved searches. */
+    const { mainWindow } = await start(testSetup)
+    /** Search focus and selection belong to the tab that will make the round trip. */
+    const search = mainWindow.getByTestId('new-tab-search-input')
+    await search.fill('moved')
+    await mainWindow.getByTestId('new-tab-button').click()
+    await search.fill('append')
+    /** The peer scrolls to its last tab before accepting the drop. */
+    const peer = await openDropWindow(electronApp, mainWindow)
+    /** This extra window must be forgotten when its final tab leaves. */
+    const peerId = await peer.evaluate(() => window.runtimeConfig.windowId)
+    for (let i = 0; i < 10; i++) await peer.getByTestId('new-tab-button').click()
+    /** Scrolled coordinates differ from indices in the complete list. */
+    const strip = peer.getByRole('tablist')
+    await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+    await strip.evaluate((element) => { element.scrollLeft = 0 })
+    /** Dropping beyond the viewport appends even when the last tab is offscreen. */
+    const viewport = (await strip.boundingBox())!
+    await pressTab(mainWindow, 1)
+    await moveTabOver(electronApp, mainWindow, peer, { x: 1430, y: 22 })
+    await expectMarker(peer, viewport.x + viewport.width)
+    await mainWindow.mouse.up()
+    await expect(search).toHaveValue('moved')
+    await expect(peer.getByTestId('new-tab-search-input')).toHaveValue('append')
+    await expect(tabs(peer).last()).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+    /** The first visible boundary after the clipped leftmost tab. */
+    const edge = await strip.evaluate((element) => {
+      /** Physical viewport edge, independent of the scroll offset. */
+      const left = element.getBoundingClientRect().left
+      return [...element.children].map((tab) => tab.getBoundingClientRect().left).find((x) => x > left)!
+    })
+    await search.press('End')
+    await search.press('Shift+ArrowLeft')
+    /** Save the same GUID even when the tab returns to its earlier renderer. */
+    const id = (await readTabSession(electronApp, ID)).user!.tabs[0].id
+    await pressTab(mainWindow, 0)
+    await moveTabOver(electronApp, mainWindow, peer, { x: edge + 12, y: 22 })
+    await expectMarker(peer, edge)
+    await moveTabOver(electronApp, mainWindow, peer, { x: 12, y: 22 })
+    await expectMarker(peer, (await strip.boundingBox())!.x)
+    await mainWindow.mouse.up()
+    await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
+    await expect(tabs(mainWindow)).toHaveCount(0)
+    await expect(peer.getByTestId('new-tab-search-input')).toHaveValue('moved')
+    await expect(peer.getByTestId('new-tab-search-input')).toBeFocused()
+    expect(await peer.getByTestId('new-tab-search-input').evaluate((input: HTMLInputElement) =>
+      [input.selectionStart, input.selectionEnd, input.selectionDirection])).toEqual([4, 5, 'backward'])
+    expect((await readTabSession(electronApp, ID, peerId)).user!.tabs[0].id).toBe(id)
+    // Keyboard closes avoid holding the strip width under the mouse.
+    for (let i = 0; i < 12; i++) await peer.getByTestId('work-tab-close').last().press('Enter')
+    await expect(tabs(peer)).toHaveCount(1)
+    /** The empty main window has one insertion point beside New Tab. */
+    const emptyLeft = await mainWindow.getByRole('tablist').evaluate((element) => element.getBoundingClientRect().left)
+    await pressTab(peer, 0)
+    await moveTabOver(electronApp, peer, mainWindow, { x: 800, y: 22 })
+    await expectMarker(mainWindow, emptyLeft)
+    /** Window close happens only after the tab is owned by main. */
+    const closed = peer.waitForEvent('close')
+    await peer.mouse.up()
+    await closed
+    await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('moved')
+    expect((await readTabSession(electronApp, ID, peerId)).user).toBeNull()
+    expect((await readTabSession(electronApp, ID)).user!.selectedTabId).toBe(id)
+  })
+
+  test('rejects covered title bars, modal windows and drops below the destination title bar', async ({
+    electronApp, testSetup
+  }) => {
+    /** The peer's title bar is under the source content rectangle on the virtual desktop. */
+    const { mainWindow } = await start(testSetup)
+    /** Only the native topmost hit can make this destination eligible. */
+    const peer = await openDropWindow(electronApp, mainWindow)
+    /** A point in the title bar independent of tab widths. */
+    const point = { x: 300, y: 22 }
+    /** The same line must disappear immediately when the window becomes ineligible. */
+    const marker = peer.getByTestId('tab-drop-indicator')
+    /** Synchronize rejected drops with main hiding the actual preview. */
+    const visible = await watchPreviewVisibility(electronApp)
+    await pressTab(mainWindow, 0)
+    await moveTabOver(electronApp, mainWindow, peer, point)
+    await expect(marker).toBeVisible()
+    await expect.poll(visible).toBe(true)
+    await moveTabOver(electronApp, mainWindow, peer, { ...point, y: 44 })
+    await expect(marker).toHaveCount(0)
+    await mainWindow.mouse.up()
+    await expect.poll(visible).toBe(false)
+    await pressTab(mainWindow, 0)
+    await moveTabOver(electronApp, mainWindow, peer, point)
+    await expect(marker).toBeVisible()
+    await expect.poll(visible).toBe(true)
+    await moveTabOver(electronApp, mainWindow, peer, { ...point, x: 301 }, true)
+    await expect(marker).toHaveCount(0)
+    await mainWindow.mouse.up()
+    await expect.poll(visible).toBe(false)
+    await peer.getByTestId('new-tab-new-project-button').click()
+    await expect(peer.getByRole('dialog')).toBeVisible()
+    await pressTab(mainWindow, 0)
+    await moveTabOver(electronApp, mainWindow, peer, point)
+    await expect.poll(visible).toBe(true)
+    await expect(marker).toHaveCount(0)
+    await mainWindow.mouse.up()
+    await expect.poll(visible).toBe(false)
+    await peer.getByTestId('manage-projects-close-button').click()
+    await expect(tabs(mainWindow)).toHaveCount(1)
+    await expect(tabs(peer)).toHaveCount(1)
+    await expect(marker).toHaveCount(0)
+  })
+
   test('tracks open collections across windows without inheriting a closed window’s position', async ({ testSetup, electronApp }) => {
     /** The first window already shows Tasks when the second joins. */
     const { mainWindow } = await start(testSetup)

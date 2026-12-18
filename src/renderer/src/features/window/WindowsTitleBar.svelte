@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Download, FileText, Layers, LayoutGrid, PanelLeftClose, PanelLeftOpen, Plus, Repeat, X, type LucideIcon } from '@lucide/svelte'
+  import { Download, PanelLeftClose, PanelLeftOpen, Plus } from '@lucide/svelte'
+  import WorkTabButton from './WorkTabButton.svelte'
+  import { popupActivity } from '@renderer/common/cthulhu-ui/dialogs/popupActivity.svelte.ts'
   // Application artwork shown at the start of the title bar.
   import appIcon from '@renderer/assets/cutethulhu.png'
   import { screens, type ScreenId } from '@renderer/app/screens'
@@ -7,7 +9,7 @@
   import { startPointerDrag } from '@renderer/common/drag-drop/pointerDrag'
   import Scrollbar from '@renderer/common/scrollbar/Scrollbar.svelte'
   import { WHEEL_SCROLL_MULTIPLIER } from '@renderer/common/scrollTimings'
-  import type { WorkTab, WorkTabScreen } from '@shared/domain/user-persistence/UserPersistence'
+  import type { WorkTab } from '@shared/domain/user-persistence/UserPersistence'
   import { getNextTestScreenTooltip, INITIAL_TEST_SCREEN_TOOLTIP } from './testScreenTooltip'
 
   let {
@@ -83,17 +85,14 @@
   const visibleScreenIds = $derived(
     isMainWindow ? titleBarScreenIds.filter((screenId) => isDevMode || !screens[screenId].devOnly) : []
   )
-  /** Icon shown for each screen a work tab can be on. */
-  const workTabIcons: Record<WorkTabScreen, LucideIcon> = {
-    'new-tab': LayoutGrid,
-    'prompt-collection': FileText,
-    'workflow-collection': Layers,
-    'routine-collection': Repeat
-  }
   /** Rotating hover message on the Test Screen button; it changes on each pointer entry. */
   let testScreenTooltip = $state<string>(INITIAL_TEST_SCREEN_TOOLTIP)
   /** Distance the pointer must move along either axis before a pressed tab starts dragging. */
   const tabDragThresholdPx = 4
+  /** Extra room below the source bar for both leaving and reentering horizontal reordering. */
+  const reorderBandPx = 40
+  /** A foreign tab hovers over this insertion edge without taking up space. */
+  let markerX = $state<number | null>(null)
   /** Stationary tab strip that owns pointer capture while its tabs reorder. */
   let tabStripElement = $state<HTMLElement>()
   /** Dragged work tab and its horizontal offset from its current slot, or null while no tab is dragged. */
@@ -124,29 +123,54 @@
     tabStripElement!.scrollLeft += event.deltaY * WHEEL_SCROLL_MULTIPLIER
   }
 
-  /** Selects a work tab on a left press, then drags it along the strip once the pointer moves far enough. */
-  const handleTabPointerDown = (event: PointerEvent, tabId: string): void => {
+  /** Select on press and keep one pointer capture across local reordering and desktop dragging. */
+  const handleTabPointerDown = (event: PointerEvent, tab: WorkTab): void => {
     if (event.button !== 0) return
     isTabPressed = true
+    /** Stable identity across keyed reorders. */
+    const tabId = tab.id
     onSelectWorkTab(tabId)
-    /** Shared width of the touching tab slots. */
-    const slotWidth = (event.currentTarget as HTMLElement).getBoundingClientRect().width
+    /** The full hit area spans the title bar. The pill is inset by 2px horizontally and 4px vertically. */
+    const { width: slotWidth, height, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    /** Each native position update carries the measured dimensions of this tab. */
+    const preview = { tab, width: Math.round(slotWidth - 4), height: height - 8 }
+    /** Leaving the bar cancels any intermediate swaps made while dragging diagonally. */
+    const originalIndex = workTabs.findIndex((candidate: WorkTab) => candidate.id === tabId)
     /** Slot the tab occupies, updated as it snaps into new slots. */
-    let index = workTabs.findIndex((tab: WorkTab) => tab.id === tabId)
+    let index = originalIndex
+    /** A floating tab remains selected at its original slot. */
+    let floating = false
     /** Tab's left edge relative to the first slot when pressed. */
     const startLeft = index * slotWidth
     /** Left edge of the last slot, which keeps the tab inside the strip. */
     const maxLeft = (workTabs.length - 1) * slotWidth
+    /** The stationary strip retains capture when its keyed children move. */
     const session = startPointerDrag({
       target: tabStripElement!,
       event,
       captureImmediately: false,
       onMove: (moveEvent) => {
-        /** Horizontal pointer movement since the press; vertical movement only counts toward the threshold. */
-        const deltaX = moveEvent.clientX - event.clientX
-        if (!draggedTab) {
-          if (Math.max(Math.abs(deltaX), Math.abs(moveEvent.clientY - event.clientY)) < tabDragThresholdPx) return
+        /** Captured coordinates remain relative to the source even outside its bounds. */
+        const { clientX, clientY } = moveEvent
+        /** Preserve the original grab offset across transitions between drag modes. */
+        const deltaX = clientX - event.clientX
+        if (!draggedTab && !floating) {
+          if (Math.max(Math.abs(deltaX), Math.abs(clientY - event.clientY)) < tabDragThresholdPx) return
           session.capture()
+        }
+        if (clientX < 0 || clientX >= window.innerWidth || clientY < 0 || clientY >= bottom + reorderBandPx) {
+          if (index !== originalIndex) {
+            index = originalIndex
+            onMoveWorkTab(tabId, index)
+          }
+          draggedTab = null
+          floating = true
+          windowControls.tabDrag.move(preview)
+          return
+        }
+        if (floating) {
+          windowControls.tabDrag.finish(false)
+          floating = false
         }
         /** Tab's left edge relative to the first slot, clamped to the strip. */
         const left = Math.min(Math.max(startLeft + deltaX, 0), maxLeft)
@@ -158,7 +182,8 @@
         }
         draggedTab = { id: tabId, offsetX: left - index * slotWidth }
       },
-      onFinish: () => {
+      onFinish: (cancelled) => {
+        if (floating) windowControls.tabDrag.finish(!cancelled)
         draggedTab = null
         isTabPressed = false
       }
@@ -231,6 +256,28 @@
     observer.observe(tabStripElement!)
     return () => observer.disconnect()
   })
+
+  // Side effect: publish the measured slots on resize, scroll or membership changes. Modal windows cannot receive tabs.
+  $effect(() => {
+    if (!canOpenWindow || popupActivity.modalCount) {
+      windowControls.tabDrag.setStrip(null)
+      return
+    }
+    /** Re-read the live geometry after the resize observer or scrollbar updates. */
+    const { offsetPx } = tabScroll
+    /** The title bar extends beyond the scrolling viewport in both directions. */
+    const { left, right, bottom } = tabStripElement!.getBoundingClientRect()
+    /** Keep logical indices for offscreen tabs, including the single slot of an empty strip. */
+    const edges = [left - offsetPx]
+    void workTabs.length
+    for (const button of tabStripElement!.children) {
+      edges.push(edges.at(-1)! + button.getBoundingClientRect().width)
+    }
+    windowControls.tabDrag.setStrip({ left, right, bottom, edges })
+  })
+
+  // Side effect: display only the insertion line assigned to this window by the native hit test.
+  $effect(() => windowControls.tabDrag.onMarker((x) => { markerX = x }))
 
   // Side effect: while a strip width is held, read the OS cursor through the main process every 5ms, since the renderer
   // gets no pointer events once the cursor reaches the title bar's drag region or leaves the window, and release the
@@ -358,44 +405,14 @@
         }}
       >
         {#each workTabs as tab (tab.id)}
-          {@const TabIcon = workTabIcons[tab.screen]}
-          {@const selected = selectedTabId === tab.id}
-          {@const dragging = draggedTab?.id === tab.id}
-          <!-- Middle clicks close the tab from anywhere on the pill, including its close button. -->
-          <div
-            class="titlebar__tab cthulhuUiButtonHitArea"
-            data-selected={selected}
-            data-dragging={dragging}
-            data-testid="work-tab"
-            style:transform={dragging ? `translateX(${draggedTab!.offsetX}px)` : undefined}
-            onauxclick={(event) => {
-              if (event.button === 1) closeTab(event, tab.id)
-            }}
-          >
-            <!-- The tab button covers the whole pill so presses around the close button still select and drag the tab.
-                 Mouse presses select on pointer down; the click keeps Enter and Space selection. -->
-            <button
-              type="button"
-              class="titlebar__tab-select text-sm leading-5"
-              role="tab"
-              aria-selected={selected}
-              onpointerdown={(event) => handleTabPointerDown(event, tab.id)}
-              onclick={() => onSelectWorkTab(tab.id)}
-            >
-              <TabIcon size={16} aria-hidden="true" />
-              <span class="titlebar__tab-title">{tab.title}</span>
-            </button>
-            <button
-              type="button"
-              class="titlebar__tab-close"
-              aria-label={`Close ${tab.title}`}
-              title="Close Tab"
-              data-testid="work-tab-close"
-              onclick={(event) => closeTab(event, tab.id)}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
+          <WorkTabButton
+            {tab}
+            selected={selectedTabId === tab.id}
+            offsetX={draggedTab?.id === tab.id ? draggedTab!.offsetX : undefined}
+            onpress={(event) => handleTabPointerDown(event, tab)}
+            onselect={() => onSelectWorkTab(tab.id)}
+            onclose={(event) => closeTab(event, tab.id)}
+          />
         {/each}
       </div>
       <Scrollbar
@@ -427,6 +444,9 @@
       <Plus size={20} strokeWidth={1.5} aria-hidden="true" />
     </button>
   </div>
+  {#if markerX !== null}
+    <div class="titlebar__tab-marker" data-testid="tab-drop-indicator" style:left={`${markerX}px`} aria-hidden="true"></div>
+  {/if}
   <div class="titlebar__controls">
     {#if isMainWindow}
       <button
@@ -514,13 +534,9 @@
   }
 
   /* Touching targets leave 4px between the 36px-tall screen and tab pills. */
-  .titlebar__screen,
-  .titlebar__tab {
+  .titlebar__screen {
     --cthulhu-ui-button-inset: 4px 2px;
     --cthulhu-ui-button-hover-fill: var(--ui-neutral-emphasis-surface);
-  }
-
-  .titlebar__screen {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -583,88 +599,15 @@
     cursor: default;
   }
 
-  /* Tabs shrink from 222px to 120px to fit the strip before it scrolls. */
-  .titlebar__tab {
-    display: flex;
-    flex: 0 1 222px;
-    width: 222px;
-    min-width: 120px;
-    -webkit-app-region: no-drag;
-  }
-
-  /* Both the select button and its sibling close button highlight their shared tab. */
-  .titlebar__tab:is(:hover, :focus-within)::before {
-    background: var(--cthulhu-ui-button-hover-fill);
-  }
-
-  /* Choosing the selected tab again does nothing, so its brighter fill stays the same while hovered. */
-  .titlebar__tab[data-selected='true']::before {
-    background: var(--ui-neutral-selection-surface);
-  }
-
-  /* The dragged tab slides over its neighbours. */
-  .titlebar__tab[data-dragging='true'] {
-    z-index: 1;
-  }
-
-  /* The dragged tab keeps the selected fill, layered on the chrome surface so the tabs beneath stay hidden. */
-  .titlebar__tab[data-selected='true'][data-dragging='true']::before {
-    background: linear-gradient(var(--ui-neutral-selection-surface), var(--ui-neutral-selection-surface)),
-      var(--app-chrome-surface);
-  }
-
-  /* The right padding reserves the close button's slot inside the full-pill tab button. */
-  .titlebar__tab-select {
+  /* Keep the line above the viewport so neither outer edge is clipped. */
+  .titlebar__tab-marker {
     position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 0 34px 0 13px;
-    text-align: left;
-    color: var(--ui-hoverable-text);
-    cursor: default;
-  }
-
-  .titlebar__tab-select :global(svg) {
-    flex: none;
-    color: var(--ui-secondary-icon-glyph);
-  }
-
-  .titlebar__tab:is(:hover, :focus-within, [data-selected='true']) .titlebar__tab-select {
-    color: var(--ui-normal-text);
-  }
-
-  .titlebar__tab:is(:hover, :focus-within, [data-selected='true']) .titlebar__tab-select :global(svg) {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .titlebar__tab-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .titlebar__tab-close {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-self: center;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin: 0 8px 0 auto;
-    border-radius: 4px;
-    color: var(--ui-secondary-icon-glyph);
-    cursor: default;
-  }
-
-  .titlebar__tab-close:is(:hover, :focus-visible) {
-    background: var(--ui-neutral-action-hover-fill);
-    color: var(--ui-normal-text);
+    inset-block: 4px;
+    width: 2px;
+    transform: translateX(-50%);
+    background: var(--ui-info-strong-border);
+    pointer-events: none;
+    z-index: 1;
   }
 
   /* Full-height hit area touching the last tab; its pill sits 4px from the last tab pill, like the gap between tabs. The opaque fill hides the background folder label. */
@@ -693,16 +636,6 @@
   .titlebar__screen:disabled :global(svg),
   .titlebar__new-tab:disabled :global(svg) {
     opacity: 0.5;
-  }
-
-  /* Only focus on the select button draws the wrapper's outline. Close has its own focus ring. */
-  .titlebar__tab-select:focus-visible {
-    outline: none;
-  }
-
-  .titlebar__tab:has(.titlebar__tab-select:focus-visible)::before {
-    outline: var(--cthulhu-ui-focus-outline);
-    outline-offset: -2px;
   }
 
   /* Window controls touch the window edges, so they draw the shared focus outline inside. */

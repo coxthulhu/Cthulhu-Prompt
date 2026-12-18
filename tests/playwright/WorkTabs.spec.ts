@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
+import type { BrowserWindow } from 'electron'
 import type { ElectronApplication } from 'playwright'
 import { moveOsCursor, type Point } from '../helpers/OsCursorHelpers'
+import { watchPreviewVisibility } from '../helpers/WindowHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { resolvePaletteColors } from '../helpers/PaletteHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
@@ -452,6 +454,8 @@ describe('Work Tabs', () => {
     const x = slots[0]! + 40
     /** Vertical centre of the title bar. */
     const y = (await tabStrip.boundingBox())!.height / 2
+    /** The last pixel before the drag switches from local reordering to a floating tab. */
+    const reorderY = y * 2 + 39
     /** Saved work tab labels in display order. */
     const readSavedLabels = async (): Promise<string[]> =>
       (await readTabState(electronApp)).workTabs.map((tab) => getSavedLabel(tab.id))
@@ -470,7 +474,7 @@ describe('Work Tabs', () => {
     await expectTabAt(mainWindow, 'Tab 1', slots[0]! + 3)
 
     // Short of half of its neighbour, the tab slides over the unmoved neighbour on an opaque selected fill.
-    await mainWindow.mouse.move(x + slotWidth / 2 - 5, y + 100)
+    await mainWindow.mouse.move(x + slotWidth / 2 - 5, reorderY)
     await expectTabAt(mainWindow, 'Tab 1', slots[0]! + slotWidth / 2 - 5)
     await expectTabLabels(mainWindow, ['Tab 1', 'Tab 2', 'Tab 3'])
     /** Work tab drawn on top where the dragged tab overlaps Tab 2. */
@@ -492,17 +496,17 @@ describe('Work Tabs', () => {
     expect(dragFill).toEqual([`linear-gradient(${selectionFill}, ${selectionFill}), none`, chromeSurface])
 
     // Covering half of the neighbour snaps it into the dragged tab's old slot without animating.
-    await mainWindow.mouse.move(x + slotWidth / 2 + 5, y + 100)
+    await mainWindow.mouse.move(x + slotWidth / 2 + 5, reorderY)
     await expectTabLabels(mainWindow, ['Tab 2', 'Tab 1', 'Tab 3'])
     expect(await tabStrip.evaluate((strip) => strip.getAnimations({ subtree: true }).length)).toBe(0)
     await expectTabAt(mainWindow, 'Tab 1', slots[0]! + slotWidth / 2 + 5)
 
     // The tab stops at either end of the strip when the pointer goes past it, and each snap saves during the drag.
-    await mainWindow.mouse.move(x + slotWidth * 3, y + 100)
+    await mainWindow.mouse.move(x + slotWidth * 3, reorderY)
     await expectTabLabels(mainWindow, ['Tab 2', 'Tab 3', 'Tab 1'])
     await expectTabAt(mainWindow, 'Tab 1', slots[2]!)
     await expect.poll(readSavedLabels).toEqual(['Tab 2', 'Tab 3', 'Tab 1'])
-    await mainWindow.mouse.move(1, y + 100)
+    await mainWindow.mouse.move(1, reorderY)
     await expectTabLabels(mainWindow, ['Tab 1', 'Tab 2', 'Tab 3'])
     await expectTabAt(mainWindow, 'Tab 1', slots[0]!)
 
@@ -527,6 +531,63 @@ describe('Work Tabs', () => {
     await mainWindow.mouse.up()
     await expectTabLabels(mainWindow, ['Tab 2', 'Tab 1', 'Tab 3'])
     await expectSelectedTab(mainWindow, 'Tab 1')
+  })
+
+  test('floats the selected tab at 40px, restores its original slot and resumes reordering on return', async ({
+    electronApp, testSetup
+  }) => {
+    /** Shrunken tabs catch previews that assume the maximum tab width. */
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    await mainWindow.getByTestId('work-tab-close').press('Enter')
+    await openSevenTabs(mainWindow)
+    /** The first tab starts unselected and crosses a neighbor before leaving the band. */
+    const first = (await getTab(mainWindow, 'Tab 1').boundingBox())!
+    /** One horizontal slot to the right of the initial press. */
+    const x = Math.round(first.x + first.width + 40)
+    /** The first floating pixel belongs to the source window's content. */
+    const y = first.height + 40
+    await mainWindow.mouse.move(first.x + 40, first.height / 2)
+    await mainWindow.mouse.down()
+    await mainWindow.mouse.move(x, y - 1)
+    await expectTabAt(mainWindow, 'Tab 2', first.x)
+    /** Visibility follows the overlay's native show and hide events. */
+    const visible = await watchPreviewVisibility(electronApp)
+    /** The desktop preview is an independent, non-focusable Electron window. */
+    const opened = electronApp.waitForEvent('window')
+    await moveOsCursor(electronApp, mainWindow, { x, y })
+    /** The preview should have the original tab's actual pill size and glyphs. */
+    const preview = await opened
+    await expect(getTabs(preview)).toHaveText('New Tab')
+    await expect(getTabs(preview).locator('svg')).toContainClass('lucide-layout-grid')
+    await expect(preview.getByTestId('work-tab-close').locator('svg')).toContainClass('lucide-x')
+    await expectTabAt(mainWindow, 'Tab 1', first.x)
+    await expectSelectedTab(mainWindow, 'Tab 1')
+    /** Native preview bounds are screen-relative, while the tab's DOM box includes transparent insets. */
+    const origin = await (await electronApp.browserWindow(mainWindow)).evaluate((win: BrowserWindow) => win.getContentBounds())
+    /** The same overlay should be reused across repeated transitions in this drag. */
+    const overlay = await electronApp.browserWindow(preview)
+    await expect.poll(visible).toBe(true)
+    /** Check each native edge against the 4px cursor offset and the measured tab pill. */
+    const bounds = await overlay.evaluate((win: BrowserWindow) => win.getBounds())
+    expect(Math.abs(bounds.x - (origin.x + x + 4))).toBeLessThanOrEqual(1)
+    expect(Math.abs(bounds.y - (origin.y + y + 4))).toBeLessThanOrEqual(1)
+    expect(Math.abs(bounds.width - (first.width - 4))).toBeLessThanOrEqual(1)
+    expect(Math.abs(bounds.height - (first.height - 8))).toBeLessThanOrEqual(1)
+    await mainWindow.mouse.move(x, y - 1)
+    await expect.poll(visible).toBe(false)
+    await expectTabAt(mainWindow, 'Tab 2', first.x)
+    // Above the window, even a single pixel outside enters floating mode. Releasing cancels the reorder.
+    await moveOsCursor(electronApp, mainWindow, { x, y: -1 })
+    await expect.poll(visible).toBe(true)
+    await mainWindow.mouse.up()
+    await expect.poll(visible).toBe(false)
+    await expectTabAt(mainWindow, 'Tab 1', first.x)
+    await expectSelectedTab(mainWindow, 'Tab 1')
+    await expect.poll(async () => {
+      /** Cancellation restores the saved order as well as the displayed one. */
+      const saved = await readTabState(electronApp)
+      return saved.workTabs[0].id === saved.selectedTabId
+    }).toBe(true)
   })
 
   test('holds tab widths after mouse closes so repeated clicks close the following tabs until the OS cursor leaves the tabs', async ({
@@ -649,7 +710,7 @@ describe('Work Tabs', () => {
     await moveOsCursor(electronApp, mainWindow, null)
     await waitForCursorReads(electronApp)
     await expectTabWidths(mainWindow, fillWidth(7))
-    await mainWindow.mouse.move(pressPoint.x + 20, pressPoint.y + 100)
+    await mainWindow.mouse.move(pressPoint.x + 20, pressPoint.y + 40)
     await expect(pressedTab).toHaveAttribute('data-dragging', 'true')
     await waitForCursorReads(electronApp)
     await expectTabWidths(mainWindow, fillWidth(7))

@@ -1,5 +1,7 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron'
-import { MAIN_WINDOW_ID, planForgetWindow, planSaveWindowStates } from '@shared/domain/user-persistence/WindowPersistence'
+import { MAIN_WINDOW_ID, planForgetWindow, planSaveWindowStates, planTransferTab } from '@shared/domain/user-persistence/WindowPersistence'
+import type { TabTransfer } from '@shared/ipc/TabDrag'
+import { getLibraryTabSnapshot } from './Data/UiStateData'
 import { getMainWindow, windowIdFor, windowSessions } from './IpcFramework/WindowSessions'
 import { runMainDomainMutation } from './Mutations/DomainMutation'
 import { isUpdateInstalling, isUpdateRestarting } from './updates/AppUpdater'
@@ -25,13 +27,13 @@ const ready = new WeakSet<BrowserWindow>()
 /** Each renderer acknowledges its own flush. */
 const pending = new Map<BrowserWindow, () => void>()
 
-/** Start a flush once the renderer has restored its session and installed its close listener. */
+/** Start a flush once the renderer has restored its session and installed its save listener. */
 const requestSave = (window: BrowserWindow): Promise<void> =>
   new Promise((resolve) => {
-    // Block changes between the final flush and native close or installer handoff.
+    // Block changes between the final flush and close, transfer or installer handoff.
     window.setEnabled(false)
     pending.set(window, resolve)
-    if (ready.has(window)) window.webContents.send('window-close-requested')
+    if (ready.has(window)) window.webContents.send('window-save-requested')
   })
 
 /** Save before destroying any windows, without holding the mutation queue while renderers flush. */
@@ -63,7 +65,7 @@ const schedule = (action: () => Promise<void>): Promise<void> => {
   const operation = transition.then(action)
   transition = operation.catch((error) => {
     for (const { window } of windowSessions()) window.setEnabled(true)
-    console.error(`Failed to save window state before closing. ${error}`)
+    console.error(`Failed to save window state. ${error}`)
   })
   return operation
 }
@@ -73,6 +75,35 @@ export const closeLibraryWindows = (): Promise<void> => schedule(() => saveLayou
 
 /** The installer owns the final quit once every window has saved. */
 export const saveWindowsForUpdate = (): Promise<void> => schedule(() => saveLayout('update'))
+
+/** Serialize transfers with native closes and library switches, allowing both renderers to flush first. */
+export const transferTab = (source: BrowserWindow, destination: BrowserWindow, tabId: string, index: number): Promise<void> =>
+  schedule(async () => {
+    if (source.isDestroyed() || destination.isDestroyed() || !canOpenWindow()) return
+    /** The sending renderer cannot choose either session ID. */
+    const sourceId = windowIdFor(source.webContents)
+    /** The native window under the cursor owns the insertion slot. */
+    const destinationId = windowIdFor(destination.webContents)
+    await Promise.all([requestSave(source), requestSave(destination)])
+    /** The saved tab stays in place until both membership changes commit. */
+    const result = await runMainDomainMutation(planTransferTab, { sourceId, destinationId, tabId, index })
+    if (!result.success) throw new Error(result.conflict ? 'Tab session changed during drag' : result.error)
+    for (const session of result.payload.snapshots) {
+      if (session.entityType !== 'libraryUiState') continue
+      if ('deleted' in session) {
+        // An extra window lost its last tab. Its layout has already been forgotten.
+        await finishClose(source)
+        continue
+      }
+      /** Only the receiving renderer needs to hydrate the saved tab. */
+      const window = session.id === sourceId ? source : destination
+      window.webContents.send('tab-transfer', {
+        session, tabId, incoming: window === destination ? getLibraryTabSnapshot(tabId) : undefined
+      } satisfies TabTransfer)
+      window.setEnabled(true)
+    }
+    destination.focus()
+  })
 
 /** An explicit close of an extra window also forgets its private SQLite records. */
 const closeWindow = async (window: BrowserWindow): Promise<void> => {
@@ -103,7 +134,7 @@ export const guardWindowClose = (window: BrowserWindow): void => {
   window.webContents.on('did-navigate', () => ready.delete(window))
   window.webContents.ipc.on('window-ready', () => {
     ready.add(window)
-    if (pending.has(window)) window.webContents.send('window-close-requested')
+    if (pending.has(window)) window.webContents.send('window-save-requested')
   })
   window.on('close', (event) => {
     if (saved.has(window) || isUpdateInstalling()) return
@@ -115,7 +146,7 @@ export const guardWindowClose = (window: BrowserWindow): void => {
 
 /** A process quit must follow the main window even when a different window has focus. */
 export const setupWindowLifecycle = (): void => {
-  ipcMain.handle('window-confirm-close', ({ sender }) => {
+  ipcMain.handle('window-confirm-save', ({ sender }) => {
     /** Each sender can release only its own pending save. */
     const window = BrowserWindow.fromWebContents(sender)!
     pending.get(window)?.()

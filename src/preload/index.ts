@@ -3,6 +3,7 @@ import { contextBridge } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import type { AppUpdatesApi, AppUpdateState } from '@shared/runtime/AppUpdates'
+import type { TabDragApi, TabTransfer } from '@shared/ipc/TabDrag'
 import {
   DEFAULT_RUNTIME_CONFIG,
   RUNTIME_ARG_PREFIX,
@@ -69,7 +70,19 @@ function loadRuntimeConfig(): RuntimeConfig {
 const runtimeConfig = loadRuntimeConfig()
 const ipcClientId = compactGuid(crypto.randomUUID())
 
+/** Keep native window identities and Electron's event objects in main and preload. */
+const tabDrag: TabDragApi = {
+  setStrip: (strip) => electronAPI.ipcRenderer.send('tab-strip', strip),
+  move: (preview) => electronAPI.ipcRenderer.send('tab-drag-move', preview),
+  finish: (drop) => electronAPI.ipcRenderer.send('tab-drag-finish', drop),
+  onMarker: (callback) =>
+    electronAPI.ipcRenderer.on('tab-marker', (_, x: number | null) => callback(x)),
+  onTransfer: (callback) =>
+    electronAPI.ipcRenderer.on('tab-transfer', (_, transfer: TabTransfer) => callback(transfer))
+}
+
 const windowControls = {
+  tabDrag,
   /** Opens a new independent window in the attached library. */
   newWindow: () => electronAPI.ipcRenderer.invoke('window-new'),
   /** Restores saved windows once the main renderer has remembered the current library. */
@@ -85,7 +98,8 @@ const windowControls = {
   minimize: () => electronAPI.ipcRenderer.invoke('window-minimize'),
   toggleMaximize: () => electronAPI.ipcRenderer.invoke('window-toggle-maximize'),
   close: () => electronAPI.ipcRenderer.invoke('window-close'),
-  confirmClose: () => electronAPI.ipcRenderer.invoke('window-confirm-close'),
+  /** Acknowledge this window's pending save. */
+  confirmSave: () => electronAPI.ipcRenderer.invoke('window-confirm-save'),
   isMaximized: () => electronAPI.ipcRenderer.invoke('window-is-maximized'),
   /** Reads the OS cursor's position in the window's content, or null while the cursor is outside the window. */
   getCursorPoint: () => electronAPI.ipcRenderer.invoke('window-cursor-point'),
@@ -95,12 +109,13 @@ const windowControls = {
     }
     return electronAPI.ipcRenderer.on('window-maximize-changed', listener)
   },
-  onCloseRequested: (callback: () => void) => {
+  /** Capture the current view before closing or moving a tab. */
+  onSaveRequested: (callback: () => void) => {
     const listener = () => {
       callback()
     }
-    /** A close requested during launch can now reach the mounted renderer. */
-    const unsubscribe = electronAPI.ipcRenderer.on('window-close-requested', listener)
+    /** A save requested during launch can now reach the mounted renderer. */
+    const unsubscribe = electronAPI.ipcRenderer.on('window-save-requested', listener)
     electronAPI.ipcRenderer.send('window-ready')
     return unsubscribe
   }

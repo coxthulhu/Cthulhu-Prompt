@@ -26,6 +26,7 @@ import { initializeDatabase } from './Persistence/sqlite/SqliteDataAccess'
 import { getMainWindow, registerWindowSession, windowIdFor, windowSessions } from './IpcFramework/WindowSessions'
 import { MAIN_WINDOW_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
 import { canOpenWindow, guardWindowClose, readWindowState, saveWindowsForUpdate, setupWindowLifecycle } from './WindowLifecycle'
+import { registerTabDrag } from './TabDrag'
 import { data } from './Data/Data'
 import { loadMissingWindowStates, windowStateData } from './Data/UiStateData'
 import {
@@ -209,6 +210,7 @@ function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState
   })
 
   registerWindowSession(window, windowId)
+  registerTabDrag(window)
   guardWindowClose(window)
   configureRendererSecurity(window, rendererDirectory, developmentUrl)
   attachRendererLogging(window)

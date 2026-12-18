@@ -39,6 +39,13 @@ export const libraryTabData: DomainDataset['libraryTab'] = {
   committedStore: createCommittedStore(), persistence: { command: writeLibraryTab }, targetPolicy: 'requirePresent'
 }
 
+/** A transfer restores just the incoming tab with its original revision. */
+export const getLibraryTabSnapshot = (id: string) => {
+  /** Membership and tab creation are committed in one transaction. */
+  const tab = libraryTabData.committedStore.getEntry(id)!
+  return { id, revision: tab.revision, data: tab.committed }
+}
+
 /** Returns only the requesting window's membership and tabs. */
 export const getLibrarySessionSnapshots = (libraryId: string, windowId: string): LibrarySessionSnapshots => {
   /** The single attached library determines which sessions are live. */
@@ -46,11 +53,7 @@ export const getLibrarySessionSnapshots = (libraryId: string, windowId: string):
   if (entry?.committed.libraryId !== libraryId) throw new Error('Library tab session not loaded')
   return {
     libraryUiState: { id: windowId, revision: entry.revision, data: entry.committed },
-    tabs: entry.committed.tabIds.map((id) => {
-      /** Membership and tab creation are committed in one transaction. */
-      const tab = libraryTabData.committedStore.getEntry(id)!
-      return { id, revision: tab.revision, data: tab.committed }
-    })
+    tabs: entry.committed.tabIds.map(getLibraryTabSnapshot)
   }
 }
 
