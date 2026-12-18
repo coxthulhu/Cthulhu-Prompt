@@ -4,7 +4,8 @@
   "version": "0.0.47",
   "packageManager": "npm@11.19.0",
   "allowScripts": {
-    "better-sqlite3": false
+    "better-sqlite3": false,
+    "koffi": false
   },
   "devEngines": {
     "packageManager": {
@@ -54,6 +55,7 @@
     "electron-updater": "^6.8.0",
     "gray-matter": "^4.0.3",
     "immer": "^11.1.4",
+    "koffi": "^3.5.0",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@^37.1.0",
     "semver": "^7.7.0",
     "tailwind-merge": "^3.4.0",
