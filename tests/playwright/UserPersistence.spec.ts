@@ -236,7 +236,7 @@ test('upgrades all version-one sessions atomically and preserves the main window
   expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID)).toBeNull()
   await runSqlStatement(electronApp, 'DROP TRIGGER fail_upgrade')
   await upgrade()
-  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 3 }])
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 4 }])
   expect(await readUserPersistence(electronApp)).toEqual({ hasShownWelcome: 1, lastLibraryPath: path,
     appSidebarWidthPx: 352, settingsScrollTopPx: 123, settingsCollapsedSectionIds: ['editor'] })
   expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(bounds)
@@ -249,8 +249,10 @@ test('upgrades all version-one sessions atomically and preserves the main window
   /** The old initial identity was replaced only once. */
   const id = user!.selectedTabId
   expect(id).toMatch(/^[a-f0-9]{32}$/)
-  expect(user!.tabs).toEqual([{ id, search: 'find', collectionId: 'tasks', openPromptId: null, views: { tasks: view } }])
-  expect(machine!.tabs[id]).toEqual({ scrollTop: 25, views: { tasks: { ...local, singlePromptEditorViewStates: { prompt: 'single' } } } })
+  expect(user!.tabs).toEqual([{ id, search: 'find', collectionId: 'tasks', openPromptId: null, views: { tasks: view },
+    history: { entries: [{ kind: 'collection', collectionId: 'tasks', mode: 'active' }], index: 0 } }])
+  expect(machine!.tabs[id]).toEqual({ scrollTop: 25, history: [{ scrollTop: 138 }],
+    views: { tasks: { ...local, singlePromptEditorViewStates: { prompt: 'single' } } } })
   expect((await readTabSession(electronApp, 'second')).user).toMatchObject({ tabs: [], selectedTabId: 'home' })
   expect(await rows(electronApp, "SELECT * FROM library_state WHERE state_type LIKE 'tab-session-%'")).toEqual([])
 })
@@ -282,18 +284,51 @@ test('upgrades version-two tabs without importing shared collection locations', 
   await seedLibraryState(electronApp, 'library', 'closed-machine', 'tasks', { ...local, scrollTopByMode: { active: 900 } }, 'machine-specific')
   await runSqlStatement(electronApp, 'UPDATE schema_version SET version = 2')
   await electronApp.evaluate(({ app }) => { app.emit('test-upgrade-profile') })
-  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 3 }])
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 4 }])
   expect(await rows(electronApp, "SELECT * FROM library_state WHERE state_type IN ('closed-user','closed-machine')")).toEqual([])
   expect(await readTabSession(electronApp, 'library')).toEqual({
     user: { selectedTabId: id, tabs: [
-      { id, collectionId: 'tasks', openPromptId: 'p1', search: 'find', views: { tasks: view } },
-      { id: emptyId, collectionId: null, openPromptId: null, search: 'other', views: {} }
+      { id, collectionId: 'tasks', openPromptId: 'p1', search: 'find', views: { tasks: view },
+        history: { entries: [{ kind: 'single', promptId: 'p1' }], index: 0 } },
+      { id: emptyId, collectionId: null, openPromptId: null, search: 'other', views: {},
+        history: { entries: [{ kind: 'new-tab' }], index: 0 } }
     ] },
     machine: { tabs: {
-      [id]: { scrollTop: 25, views: { tasks: { ...local, singlePromptEditorViewStates } } },
-      [emptyId]: { scrollTop: 55, views: {} }
+      [id]: { scrollTop: 25, views: { tasks: { ...local, singlePromptEditorViewStates } }, history: [{}] },
+      [emptyId]: { scrollTop: 55, views: {}, history: [{}] }
     } }
   })
+})
+
+test('upgrades version-three tabs with one visit and preserves every retained collection', async ({ electronApp }) => {
+  /** The tab displays Backlog but previously visited a different collection. */
+  const id = createDeterministicId('multi-view-tab')
+  /** Distinct group offsets show which one becomes the initial visit. */
+  const tasks = splitSeededView({ ...createCollectionViewState('tasks'), selectedMode: 'backlog',
+    scrollTopByMode: { active: 50, backlog: 327 } })
+  /** A prior collection view does not imply an earlier history entry. */
+  const other = splitSeededView(createCollectionViewState('other'))
+  /** Original user record for both rollback and preservation checks. */
+  const tab = { collectionId: 'tasks', openPromptId: null, search: 'query', views: { tasks: tasks.user, other: other.user } }
+  /** The old scroll positions must remain available in both collections. */
+  const local = { scrollTop: 13, views: { tasks: tasks.machine, other: other.machine } }
+  await seedLibraryState(electronApp, 'library', 'tab-user', id, tab)
+  await seedLibraryState(electronApp, 'library', 'tab-machine', id, local, 'machine-specific')
+  await runSqlStatement(electronApp, 'UPDATE schema_version SET version = 3')
+  /** Fail the second write to exercise rollback of the first and a normal retry. */
+  const upgrade = () => electronApp.evaluate(({ app }) => { app.emit('test-upgrade-profile') })
+  await runSqlStatement(electronApp, `CREATE TEMP TRIGGER fail_upgrade BEFORE INSERT ON library_state
+    WHEN NEW.state_type = 'tab-machine' BEGIN SELECT RAISE(ABORT, 'History interrupted'); END`)
+  await expect(upgrade()).rejects.toThrow('History interrupted')
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 3 }])
+  expect(await readLibraryState(electronApp, 'library', 'tab-user', id)).toEqual(tab)
+  await runSqlStatement(electronApp, 'DROP TRIGGER fail_upgrade')
+  await upgrade()
+  expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 4 }])
+  expect(await readLibraryState(electronApp, 'library', 'tab-user', id)).toEqual({
+    ...tab, history: { index: 0, entries: [{ kind: 'collection', collectionId: 'tasks', mode: 'backlog' }] }
+  })
+  expect(await readLibraryState(electronApp, 'library', 'tab-machine', id)).toEqual({ ...local, history: [{ scrollTop: 327 }] })
 })
 
 describe('User Persistence', () => {
@@ -539,6 +574,11 @@ describe('User Persistence', () => {
           { timeout: 15000 }
         )
         .toBe(`${promptCollectionId}:${categoryId}:category-details`)
+      /** The close flush must keep the visit that produced the saved selection. */
+      const history = (await readTabSession(electronApp, libraryId)).user!.tabs[0].history
+      expect(history.entries[history.index]).toEqual({
+        kind: 'category', collectionId: promptCollectionId, mode: 'active', categoryId
+      })
 
       /** Window-close completion observed after releasing the held confirmation IPC. */
       const windowClosed = mainWindow.waitForEvent('close')

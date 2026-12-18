@@ -10,8 +10,8 @@ import { AUTOSAVE_MS } from '@renderer/data/UiState/autosave/draftAutosave'
 /** Copies persisted fields without TanStack's virtual properties. */
 export const readTab = (id: string): LibraryTab => {
   /** Private tab previously loaded with this window's membership. */
-  const { libraryId, collectionId, openPromptId, newTab, views } = libraryTabCollection.get(id)!
-  return { id, libraryId, collectionId, openPromptId, newTab, views }
+  const { libraryId, collectionId, openPromptId, newTab, views, history } = libraryTabCollection.get(id)!
+  return { id, libraryId, collectionId, openPromptId, newTab, views, history }
 }
 
 /** Saves structural changes atomically and debounces independent viewport changes per tab. */

@@ -4,7 +4,9 @@ import type { Page } from 'playwright'
 import { openWindow } from '../helpers/WindowHelpers'
 import { createPlaywrightTestSuite, type PlaywrightTestFixtures } from '../helpers/PlaywrightTestFramework'
 import { createLibraryWithCollections } from '../fixtures/LibraryFixtures'
-import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState, splitSeededView } from '../helpers/UserPersistenceHelpers'
+import { createDeterministicId } from '../fixtures/FixtureIds'
+import { readTabSession, runSqlQuery, runSqlStatement, seedLibraryState, seedUserPersistence, splitSeededView } from '../helpers/UserPersistenceHelpers'
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createCollectionViewState } from '@shared/domain/ui-state/TabSession'
 import { focusMonacoEditor, getMonacoEditorText, waitForMonacoEditor, setMonacoSelections, getMonacoCursorPosition } from '../helpers/MonacoHelpers'
 import { getElementScrollTop, scrollVirtualWindowTo } from '../helpers/VirtualWindowHelpers'
@@ -43,6 +45,7 @@ const openTasks = async (page: Page): Promise<void> => {
 }
 /** Verifies the visible scroll location within the repository's two-pixel tolerance. */
 const expectOffset = async (page: Page, expected: number): Promise<void> => {
+  await expect(page.locator(HOST)).toBeVisible()
   await expect.poll(async () => Math.abs(await getElementScrollTop(page, HOST) - expected)).toBeLessThanOrEqual(2)
 }
 /** Reloads after the session autosave is observable in SQLite. */
@@ -249,11 +252,41 @@ describe('Library tab sessions', () => {
       expect(user?.selectedTabId).toBe(tabId)
       expect(user?.tabs[0].collectionId).toBeNull()
       expect(user?.tabs[0].views).toEqual({})
-      expect(machine?.tabs[tabId]).toEqual({ scrollTop: 0, views: {} })
+      expect(user?.tabs[0].history).toEqual({ index: 0, entries: [{ kind: 'new-tab' }] })
+      expect(machine?.tabs[tabId]).toEqual({ scrollTop: 0, views: {}, history: [{}] })
     } finally {
       await testSetup.resumeIpcChannel('set-library-tab')
       await testSetup.resumeIpcChannel('set-library-ui-state')
     }
+  })
+
+  test('starts from SQLite with the current title focused and both history directions available', async ({ testSetup, electronApp }) => {
+    testSetup.setLibraryFixtures(files)
+    await seedUserPersistence(electronApp, { lastLibraryPath: (await testSetup.prepareLibraryFixture(PATH)).path })
+    /** A saved tab with no live main-process session to fall back on. */
+    const id = createDeterministicId('saved-history-tab')
+    /** The current viewport is independent of the earlier collection visit. */
+    const tasks = splitSeededView({ ...createCollectionViewState('tasks'), selectedEntryId: 'p0', scrollTopByMode: { active: 0 } })
+    await seedLibraryState(electronApp, ID, 'window-tabs', MAIN_WINDOW_ID, { tabIds: [id], selectedTabId: id })
+    await seedLibraryState(electronApp, ID, 'tab-user', id, {
+      collectionId: 'tasks', openPromptId: null, search: '', views: { tasks: tasks.user },
+      history: { index: 1, entries: [{ kind: 'collection', collectionId: 'tasks', mode: 'active' },
+        { kind: 'prompt', promptId: 'p0' }, { kind: 'single', promptId: 'p0' }] }
+    })
+    await seedLibraryState(electronApp, ID, 'tab-machine', id, {
+      scrollTop: 0, views: { tasks: tasks.machine },
+      history: [{ scrollTop: 325 }, { focus: { field: 'title', range: [1, 4, 'backward'] } }, {}]
+    }, 'machine-specific')
+    /** Startup must focus the current field without truncating the forward visit. */
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    /** The direction matters when extending the selection with the keyboard. */
+    const title = mainWindow.getByTestId('prompt-editor-p0').getByTestId('prompt-title')
+    await expect(title).toBeFocused()
+    expect(await title.evaluate((input: HTMLInputElement) =>
+      [input.selectionStart, input.selectionEnd, input.selectionDirection])).toEqual([1, 4, 'backward'])
+    await expect(mainWindow.getByRole('button', { name: 'Forward', exact: true })).toBeEnabled()
+    await mainWindow.keyboard.press('Alt+ArrowLeft')
+    await expectOffset(mainWindow, 325)
   })
 
   test('repairs stale tab locations once and skips session writes on a clean reopen', async ({ testSetup, electronApp }) => {
@@ -268,10 +301,19 @@ describe('Library tab sessions', () => {
     })
     /** This entire view must be pruned from both storage scopes. */
     const removed = splitSeededView(createCollectionViewState('removed'))
+    /** The surviving visits straddle a deleted current prompt and other stale entries. */
+    const prior = { kind: 'collection', collectionId: 'tasks', mode: 'active' }
+    /** This forward visit keeps its own selection when earlier entries disappear. */
+    const next = { kind: 'prompt', promptId: 'p1' }
+    /** Local caret stored at the forward visit's original index. */
+    const caret = { focus: { field: 'title', range: [2, 2, 'none'] } }
     await seedLibraryState(electronApp, ID, 'tab-user', id, {
+      history: { index: 2, entries: [prior, { kind: 'overview', collectionId: 'removed', mode: 'active' },
+        { kind: 'single', promptId: 'missing' }, { kind: 'category', collectionId: 'tasks', mode: 'active', categoryId: 'old-category' }, next] },
       collectionId: 'removed', openPromptId: 'missing', search: 'keep search', views: { tasks: tasks.user, removed: removed.user }
     })
     await seedLibraryState(electronApp, ID, 'tab-machine', id, {
+      history: [{ scrollTop: 137 }, {}, {}, {}, caret],
       scrollTop: 0, views: { tasks: tasks.machine, removed: removed.machine }
     }, 'machine-specific')
     // Count upserts across both scopes, including ones that write identical JSON.
@@ -313,13 +355,18 @@ describe('Library tab sessions', () => {
     await waitForRendererPersistence(mainWindow)
     const repaired = await readTabSession(electronApp, ID)
     expect(repaired.user!.tabs[0]).toMatchObject({ id, collectionId: null, openPromptId: null, search: 'keep search' })
+    expect(repaired.user!.tabs[0].history).toEqual({ index: 1, entries: [prior, { kind: 'new-tab' }, next] })
+    expect(repaired.machine!.tabs[id].history).toEqual([{ scrollTop: 137 }, {}, caret])
     expect(repaired.user!.tabs[0].views).toEqual({ tasks: { ...tasks.user, contentOwnerId: 'tasks', selectedEntryId: 'collection-header' } })
     expect(repaired.machine!.tabs[id].views).toEqual({ tasks: { ...tasks.machine, editorViewStates: { p1: 'keep editor' } } })
     /** Exactly one repaired tab was rewritten in the two scopes. */
     const repairWrites = ['tab-machine', 'tab-user'].map((state_type) => ({ state_type }))
     expect((await writes()).rows).toEqual(repairWrites)
 
-    await reload(mainWindow)
+    // Read the repaired history from SQLite again, with the write counter still active.
+    await testHelpers.clearLibraryViaUI()
+    testSetup.selectLibraryFixture(PATH)
+    await testHelpers.setupLibraryViaUI()
     await expect(tabs(mainWindow)).toHaveText(['New Tab'])
     await waitForRendererPersistence(mainWindow)
     expect((await writes()).rows).toEqual(repairWrites)
@@ -368,6 +415,10 @@ describe('Library tab sessions', () => {
     await mainWindow.getByTestId('new-tab-button').click()
     await openTasks(mainWindow)
     await expectOffset(mainWindow, 0)
+    // The earlier visit must keep its own offset after this tab scrolls the same collection again.
+    await testHelpers.scrollVirtualWindowTo(HOST, 380)
+    await mainWindow.getByTestId('toolbar-all-projects').click()
+    await openTasks(mainWindow)
     await testHelpers.scrollVirtualWindowTo(HOST, 750)
     await mainWindow.getByTestId('toolbar-all-projects').click()
     await testHelpers.navigateToHomeScreen()
@@ -379,8 +430,12 @@ describe('Library tab sessions', () => {
     await openTasks(mainWindow)
     await expectOffset(mainWindow, 250)
     await tabs(mainWindow).last().click()
-    await openTasks(mainWindow)
+    await mainWindow.keyboard.press('Alt+ArrowLeft')
     await expectOffset(mainWindow, 750)
+    await mainWindow.keyboard.press('Alt+ArrowLeft')
+    await expect(mainWindow.getByTestId('new-tab-screen')).toBeVisible()
+    await mainWindow.keyboard.press('Alt+ArrowLeft')
+    await expectOffset(mainWindow, 380)
   })
 
   test('starts fresh after closing the last tab that visited a collection', async ({ testSetup }) => {
@@ -443,8 +498,15 @@ describe('Library tab sessions', () => {
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('')
     await mainWindow.getByTestId('new-tab-search-input').fill('missing')
     await expect.poll(async () => (await readTabSession(electronApp, ID)).user?.tabs.map((tab) => tab.search)).toEqual(['Tasks', 'missing'])
+    /** A caret-only change must save even after the query itself has committed. */
+    const search = mainWindow.getByTestId('new-tab-search-input')
+    await search.press('Home')
+    await search.press('ArrowRight')
+    await waitForRendererPersistence(mainWindow)
     await reload(mainWindow)
-    await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('missing')
+    await expect(search).toHaveValue('missing')
+    await expect(search).toBeFocused()
+    expect(await search.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(1)
     await tabs(mainWindow).nth(0).click()
     await expect(mainWindow.getByTestId('new-tab-search-input')).toHaveValue('Tasks')
   })

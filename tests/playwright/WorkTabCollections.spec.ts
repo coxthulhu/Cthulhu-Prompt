@@ -13,6 +13,7 @@ import {
 } from '../helpers/PromptCollectionSelectors'
 import { createDeterministicId } from '../fixtures/FixtureIds'
 import { readTabSession } from '../helpers/UserPersistenceHelpers'
+import { waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
@@ -214,13 +215,13 @@ describe('Work Tab Collections', () => {
     await expect(getTabs(mainWindow)).toHaveText(['Long Tasks', 'Reviews'])
     await expect(getTabs(mainWindow).nth(1)).toHaveAttribute('aria-selected', 'true')
     await expect(mainWindow.getByTestId('prompt-collection-header-collection')).toHaveText('Reviews')
-    await expect(back).toBeDisabled()
+    await expect(back).toBeEnabled()
     await expect(forward).toBeDisabled()
   })
 
-  test('keeps search and history private to each tab and branches only on a new destination', async ({ testSetup }) => {
+  test('keeps search and both directions of history private to each tab after reopening the library', async ({ testSetup }) => {
     /** Two tabs visit the same library with independent histories. */
-    const { mainWindow: page } = await startLibrary(testSetup)
+    const { mainWindow: page, testHelpers } = await startLibrary(testSetup)
     /** These controls always belong to the selected tab. */
     const back = page.getByRole('button', { name: 'Back', exact: true })
     /** Forward becomes unavailable when a new branch replaces it. */
@@ -240,8 +241,15 @@ describe('Work Tab Collections', () => {
     await page.getByTestId('nav-button-settings').click()
     await expect(back).toBeDisabled()
     await expect(forward).toBeDisabled()
+    // Closing the library clears the main process's live tab records before the next open.
+    await testHelpers.clearLibraryViaUI()
+    testSetup.selectLibraryFixture(libraryPath)
+    await testHelpers.setupLibraryViaUI()
     await getTabs(page).first().click()
     await expect(forward).toBeEnabled()
+    await forward.click()
+    await expect(page.getByTestId('prompt-collection-backlog-filter')).toHaveAttribute('aria-pressed', 'true')
+    await back.click()
     await page.keyboard.press('Alt+ArrowLeft')
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('Tasks')
@@ -256,7 +264,7 @@ describe('Work Tab Collections', () => {
     await expect(search).toHaveValue('')
   })
 
-  test('merges tree and editor visits and restores separate title, Monaco and full-screen selections', async ({ testSetup }) => {
+  test('merges tree and editor visits and restores separate title, Monaco and full-screen selections after reload', async ({ testSetup, electronApp }) => {
     /** Revisit the same card with different selections to distinguish history from the last saved cursor. */
     const { mainWindow: page } = await startLibrary(testSetup)
     await openInNewTab(page, 'long-tasks')
@@ -286,6 +294,22 @@ describe('Work Tab Collections', () => {
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Alt+ArrowLeft')
     await expect(page.locator(SINGLE_PROMPT_SCREEN)).toHaveCount(0)
+    await expect.poll(() => isMonacoEditorFocused(page, promptEditorSelector('p0'))).toBe(true)
+    expect(await getMonacoCursorPosition(page, promptEditorSelector('p0'))).toEqual({ lineNumber: 3, column: 11 })
+    // Startup must restore focus in the middle of history without replacing either neighbor.
+    await waitForRendererPersistence(page)
+    /** The portable record keeps the two visits to p0 distinct without including editor state. */
+    const saved = await readTabSession(electronApp, createDeterministicId(libraryPath))
+    /** The selected visit precedes the full-screen editor. */
+    const tab = saved.user!.tabs[0]
+    expect(tab.history).toEqual({ index: 4, entries: [
+      { kind: 'new-tab' }, { kind: 'collection', collectionId: 'long-tasks', mode: 'active' },
+      { kind: 'prompt', promptId: 'p0' }, { kind: 'prompt', promptId: 'p1' },
+      { kind: 'prompt', promptId: 'p0' }, { kind: 'single', promptId: 'p0' }
+    ] })
+    expect(saved.machine!.tabs[tab.id].history[2]).toEqual({ focus: { field: 'body', selections: ranges } })
+    await page.reload()
+    await expect(page.getByTestId('startup-loading-overlay')).toHaveCount(0)
     await expect.poll(() => isMonacoEditorFocused(page, promptEditorSelector('p0'))).toBe(true)
     expect(await getMonacoCursorPosition(page, promptEditorSelector('p0'))).toEqual({ lineNumber: 3, column: 11 })
     await page.keyboard.press('Alt+ArrowLeft')

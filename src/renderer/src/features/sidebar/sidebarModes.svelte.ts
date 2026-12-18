@@ -7,7 +7,8 @@ import { PromptCollectionScreenMode } from '@renderer/features/prompt-collection
 import { PROMPT_STATUS_FOLDER_REGISTRY, type PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createCollectionViewState, createLibraryTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
 import { createPromptNavigationContextValue, promptIdToPromptNavigationRow, promptNavigationRowToPersistedEntryId } from '@renderer/app/PromptNavigationContext.svelte.ts'
-import { WorkTabHistory, type indexHistoryLocations } from '@renderer/app/WorkTabHistory.svelte.ts'
+import { WorkTabHistory } from '@renderer/app/WorkTabHistory.svelte.ts'
+import { tabScreen, type indexHistoryLocations } from '@shared/domain/ui-state/TabHistory'
 import { getAttachedNoteVisible } from '@renderer/data/Collections/AttachedNoteUiStateCollection'
 import { setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
 import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
@@ -38,7 +39,7 @@ export const getTabStateContext = (): CollectionSidebarModeData | undefined => g
 export class CollectionSidebarModeData {
   /** Serializable location observed by the library session autosave. */
   record = $state<LibraryTab>(createLibraryTab('', ''))
-  /** Private visits are discarded when the tab or its library closes. */
+  /** Navigation through this tab's saved visits. */
   readonly history: WorkTabHistory
   /** Only explicit row navigation records a visit. Editor focus is independent of tree selection. */
   readonly navigation = createPromptNavigationContextValue(({ screenCollectionId, contentOwnerId, row }) => {
@@ -93,6 +94,7 @@ export class CollectionSidebarModeData {
   /** Captures the visible viewport, editor locations and selection before leaving this screen. */
   captureView(): void {
     captureRegisteredMonacoViewStates()
+    this.history.captureViewport()
     if (!this.collectionId || this.openPromptId) return
     /** The mounted collection owns the current row selection. */
     const { contentOwnerId, selectedRow } = this.navigation
@@ -117,7 +119,7 @@ export class CollectionSidebarModeData {
     this.record.openPromptId = null
     if (!this.navigation.contentRevealRequests.pending) {
       this.navigation.clear()
-      this.history.visit(this.history.screen())
+      this.history.visit(tabScreen(this.record))
     }
   }
 
@@ -133,7 +135,7 @@ export class CollectionSidebarModeData {
   /** A first visit in this tab starts fresh. Later visits reuse the same view. */
   openCollection(collectionId: string): void {
     this.selectCollection(collectionId)
-    this.history.visit(this.history.screen())
+    this.history.visit(tabScreen(this.record))
   }
 
   /** History may follow an entry to a collection this tab has never opened. */
@@ -150,7 +152,7 @@ export class CollectionSidebarModeData {
       this.navigation.clear()
     }
     this.selectGroup(nextMode)
-    if (!selectingRow) this.history.visit(this.history.screen())
+    if (!selectingRow) this.history.visit(tabScreen(this.record))
   }
 
   /** Displays a status destination and expands its sidebar section without disturbing its saved height. */

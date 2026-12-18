@@ -3,11 +3,12 @@ import type Database from 'better-sqlite3'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createWindowUiState } from '@shared/domain/user-persistence/UserPersistence'
+import { tabScreen } from '@shared/domain/ui-state/TabHistory'
 import { writeLibraryState } from './LibraryStateDataAccess'
-import type { TabUser, TabMachine } from './TabSessionPersistence'
+import { joinTabViews, splitHistory, type TabUser, type TabMachine } from './TabSessionPersistence'
 
 /** Versions 1 and 2 recorded only the collection currently displayed in a tab. */
-type LegacyTab = Omit<TabUser, 'views'> & { view: TabUser['views'][string] }
+type LegacyTab = Omit<TabUser, 'views' | 'history'> & { view: TabUser['views'][string] }
 
 /** Full-screen editor state previously sat beside the current collection's geometry. */
 type LegacyTabMachine = {
@@ -27,23 +28,36 @@ type LegacyGeometry = {
   tabs: Record<string, LegacyTabMachine>
 }
 
+/** Version 3 retained collection views but only the current screen is a known visit. */
+const migrateTabHistory = (
+  db: Database.Database, libraryId: string, id: string, tab: Omit<TabUser, 'history'>, local?: Omit<TabMachine, 'history'>
+): void => {
+  /** Seed the same starting destination as a tab opened directly on this screen. */
+  const screen = tabScreen({ ...tab, views: joinTabViews(tab.views, local?.views) })
+  /** Keep an absent machine record absent. */
+  const history = splitHistory({ entries: [screen], index: 0 })
+  writeLibraryState(db, libraryId, 'tab-user', id, { ...tab, history: history.user })
+  if (local) writeLibraryState(db, libraryId, 'tab-machine', id, { ...local, history: history.machine })
+}
+
 /** Retain the tab's own view, excluding shared locations and the old access counter. */
 const migrateTab = (
   db: Database.Database, libraryId: string, id: string, tab: LegacyTab, local?: LegacyTabMachine
 ): void => {
   /** A New Tab screen has no prior collection that can be attributed to it. */
   const { collectionId, openPromptId, search, view } = tab
-  writeLibraryState(db, libraryId, 'tab-user', id, {
+  migrateTabHistory(db, libraryId, id, {
     collectionId, openPromptId, search, views: collectionId ? { [collectionId]: view } : {}
-  })
-  if (local) writeLibraryState(db, libraryId, 'tab-machine', id, {
+  }, local && {
     scrollTop: local.scrollTop,
     views: collectionId ? { [collectionId]: { ...local.view, singlePromptEditorViewStates: local.singlePromptEditorViewStates } } : {}
   })
 }
 
-/** Upgrades the independent version 2 tab records across all windows and libraries. */
-export const migrateTabViews = (db: Database.Database): void => {
+/** Upgrades independent tab records across all windows and libraries. */
+export const migrateTabs = (db: Database.Database, version: 2 | 3): void => {
+  /** Version 2 also needs its single collection view converted. */
+  const migrate = version === 2 ? migrateTab : migrateTabHistory
   /** Read both scopes before rewriting any tab. */
   const tabs = db.prepare(`SELECT u.library_id, u.entity_id, u.data_json AS tab, m.data_json AS local
     FROM library_state u LEFT JOIN library_state m ON m.library_id = u.library_id
@@ -51,9 +65,9 @@ export const migrateTabViews = (db: Database.Database): void => {
     WHERE u.state_type = 'tab-user'`).all() as
     Array<{ library_id: string; entity_id: string; tab: string; local: string | null }>
   for (const { library_id, entity_id, tab, local } of tabs) {
-    migrateTab(db, library_id, entity_id, JSON.parse(tab), local ? JSON.parse(local) : undefined)
+    migrate(db, library_id, entity_id, JSON.parse(tab), local ? JSON.parse(local) : undefined)
   }
-  db.exec("DELETE FROM library_state WHERE state_type IN ('closed-user', 'closed-machine')")
+  if (version === 2) db.exec("DELETE FROM library_state WHERE state_type IN ('closed-user', 'closed-machine')")
 }
 
 /** Upgrades version 1 library sessions directly to the current window and tab records. */

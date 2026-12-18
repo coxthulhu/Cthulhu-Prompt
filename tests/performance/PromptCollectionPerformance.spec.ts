@@ -180,6 +180,7 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
         for (const [index, collection] of collections.entries()) {
           await seedLibraryState(electronApp, libraryId, 'tab-user', tabIds[index], {
             collectionId: collection.id, openPromptId: null, search: '',
+            history: { index: 0, entries: [{ kind: 'collection', collectionId: collection.id, mode: 'active' }] },
             views: { [collection.id]: splitSeededView(createCollectionViewState(collection.id)).user }
           })
         }

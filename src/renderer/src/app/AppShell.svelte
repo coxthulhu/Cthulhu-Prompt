@@ -2,7 +2,7 @@
   import ManageProjectsDialog from '@renderer/features/projects/ManageProjectsDialog.svelte'
   import { getLibraryCollectionEntries } from '@shared/domain/library/Project'
   import { onMount, tick, untrack } from 'svelte'
-  import { indexHistoryLocations } from './WorkTabHistory.svelte.ts'
+  import { indexHistoryLocations } from '@shared/domain/ui-state/TabHistory'
   import { registerKeyboardScope, screenShortcutsBlocked } from '@renderer/common/keyboardRouter'
   import { focusedEditorHasSuggestions } from '@renderer/common/monacoKeyboardContext'
   import { monacoMenuOpen } from '@renderer/common/monacoContextMenuScroll'
@@ -68,7 +68,7 @@
   } from './PromptNavigationContext.svelte.ts'
   import { flushAllAutosaves } from '@renderer/data/UiState/autosave/AutosaveFlushes.svelte.ts'
   import { flushMonacoDisposals } from '@renderer/features/prompt-editor/monacoDisposalQueue'
-  import { createLibraryTab, pruneTabViews, type LibraryTab } from '@shared/domain/ui-state/TabSession'
+  import { createLibraryTab, pruneTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
   import {
     USER_PERSISTENCE_ID,
     type WorkTab
@@ -358,6 +358,7 @@
     const tab = workTabs.find((candidate) => candidate.id === session.selectedTabId)
     selectedWorkTabId = tab?.id ?? null
     activeScreen = tab ? 'work-tab' : session.selectedTabId in screens ? session.selectedTabId as ScreenId : 'home'
+    tab?.mode.history.restoreFocus()
     if (screens[activeScreen].devOnly && !isDevMode) activeScreen = 'home'
     if (selectedMockupId && !hasMockup(selectedMockupId)) selectedMockupId = null
     // Let restored components mount before autosaving their locations.
@@ -483,7 +484,7 @@
     if (!isStartupRestoring && !restoringSession) windowControls.setOpenCollections(openCollectionIds)
   })
 
-  // Side effect: persist each tab's locations and search once restoration completes.
+  // Side effect: persist each tab's history, locations and search once restoration completes.
   $effect(() => {
     if (startupRestorePhase !== 'ready' || restoringSession) return
     saveTabSession()
@@ -501,8 +502,7 @@
     const noteIds = new SvelteSet(noteQuery.data.filter((note) => note.kind === 'attached').map((note) => note.id))
     for (const { mode } of workTabs) {
       untrack(() => {
-        pruneTabViews(mode.record, collections, noteIds)
-        mode.history.prune(historyLocations, noteIds)
+        pruneTab(mode.record, collections, noteIds, historyLocations)
         if (!mode.collectionId) mode.navigation.clear()
       })
     }

@@ -2,7 +2,8 @@
   import { collectionItemLabel, getCollectionContentKind } from '@shared/domain/prompt-collection/PromptCollection'
   import { Notebook, Repeat } from '@lucide/svelte'
   import { onMount, tick, untrack } from 'svelte'
-  import { inputSelection, type EditorFocus } from '@renderer/app/WorkTabHistory.svelte.ts'
+  import { inputSelection } from '@renderer/app/WorkTabHistory.svelte.ts'
+  import type { EditorFocus } from '@shared/domain/ui-state/TabHistory'
   import AttachedNoteButton from './AttachedNoteButton.svelte'
   import AttachedNoteSection from './AttachedNoteSection.svelte'
   import { ATTACHED_NOTE_HEADER_HEIGHT_PX, getAttachedNoteSectionHeight, getNoteSizingWithPrompt, getPromptSizingWithNote, type AttachedNoteLayout } from './attachedNoteSizing'
@@ -354,7 +355,7 @@
 
   /** Field changes update the visit without changing the tree's selection. */
   const visitEditor = (focus?: EditorFocus): void => {
-    tab?.history.visit({ kind: layout === 'screen' ? 'single' : 'prompt', promptId, focus })
+    tab?.history.visit({ kind: layout === 'screen' ? 'single' : 'prompt', promptId, ...(focus && { focus }) })
   }
 
   /** Edits and toolbar activations also hold the tree selection until manual scrolling. */
@@ -368,8 +369,9 @@
     /** Keep all selections in their original direction, including multiple cursors. */
     const remember = (): void => {
       if (findContext?.focusRequests.pending) return
-      /** Snapshot only the selection for this visit, leaving folding and layout to the tab. */
-      const selections = editor.getSelections()!
+      /** Copy the four directed endpoints out of Monaco's Selection instances for persistence. */
+      const selections = editor.getSelections()!.map(({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn }) =>
+        ({ selectionStartLineNumber, selectionStartColumn, positionLineNumber, positionColumn }))
       visitEditor(noteId ? { field: 'note', noteId, selections } : { field: 'body', selections })
     }
     editor.onDidFocusEditorText(remember)

@@ -166,11 +166,17 @@ export const seedTabSession = async (
     selectedTabId: session.tabCollectionId ? tabId : session.selectedTabId ?? 'home', tabIds: session.tabCollectionId ? [tabId] : []
   })
   if (session.tabCollectionId) {
+    /** A seeded collection starts with its saved status and viewport as its only visit. */
+    const view = session.collections[session.tabCollectionId]
+    /** Partial fixtures default to the Active group. */
+    const mode = view.selectedMode ?? 'active'
     await seedLibraryState(electronApp, libraryId, 'tab-user', tabId, {
       collectionId: session.tabCollectionId, openPromptId: null, search: '',
+      history: { index: 0, entries: [{ kind: 'collection', collectionId: session.tabCollectionId, mode }] },
       views: Object.fromEntries(views.map(([id, view]) => [id, view.user]))
     })
     await seedLibraryState(electronApp, libraryId, 'tab-machine', tabId, {
+      history: [{ scrollTop: view.scrollTopByMode?.[mode] ?? 0 }],
       scrollTop: 0, views: Object.fromEntries(views.map(([id, view]) => [id, view.machine]))
     }, 'machine-specific')
   }
