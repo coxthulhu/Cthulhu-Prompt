@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.48
+
+### New Features
+
+- **Drag Tabs Between Windows** - You can now move a tab to another window or give it a window of its own.
+  - Drag the tab onto another window's title bar and drop it where the blue line appears.
+  - Drop the tab on the desktop to open it in a separate window, even on another monitor.
+  - The tab keeps its scroll position, text selection, and navigation history.
+
+### Feature Updates
+
+- Each tab keeps its Back and Forward history when you reopen a library.
+- When you reopen a library, the active tab restores your cursor or text selection in the field you were editing.
+
+### Bug Fixes & Technical Changes
+
+- The app uses Koffi to detect which window is under the pointer during a tab drag.
+
 ## 0.0.47
 
 ### New Features
