@@ -1,4 +1,4 @@
+import process from 'node:process'
 import { runWindows } from './runWindows.mjs'
 
-// Format the checkout with the project's Windows npm installation.
-runWindows('npm', 'run', 'format')
+runWindows('node_modules/.bin/prettier.cmd', '--plugin', 'prettier-plugin-svelte', '--write', '.', ...process.argv.slice(2))

@@ -91,7 +91,7 @@ export function createPlaywrightTestSuite(options: PlaywrightTestOptions = {}) {
       let electronProcess: ReturnType<ElectronApplication['process']>
       /** The runner supplies one identifier shared by all launches in this invocation. */
       const runId = process.env.PLAYWRIGHT_RUN_ID
-      if (!runId) throw new Error('Run Playwright through npm run test:playwright')
+      if (!runId) throw new Error('Run Playwright through npm run playwright')
       /** Capture the real profile before the test can close Electron itself. */
       let profilePath: string | undefined
 

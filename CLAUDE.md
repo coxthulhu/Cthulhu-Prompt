@@ -7,7 +7,7 @@
 - `sandbox_permissions="require_escalated"` → set `dangerouslyDisableSandbox: true` on the Bash call. Use it for the development commands listed in `AGENTS.md`, for Git commands that write to `.git`, and for Git commands that contact a remote.
 - `fork_turns: "none"` → do not use the `fork` subagent type. Use a fresh subagent and give it the context it needs in the prompt.
 - "Commentary channel" → your next message to the user.
-- Use the same `node scripts/...` commands in Windows and WSL. Give them a 300000 ms timeout, or 600000 ms for performance tests.
+- Use the `npm run` commands in `AGENTS.md` in both Windows and WSL. Give them a 300000 ms timeout, or 600000 ms for performance tests.
 - If Git needs interactive auth, suggest that the user run the command with the `!` prefix.
 - Never schedule wakeups or timers (e.g., `ScheduleWakeup`) unless the user explicitly asks; subagents and background commands already notify on completion.
 

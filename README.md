@@ -50,7 +50,7 @@ Both the installed and portable versions store libraries in `%APPDATA%\CthulhuPr
 
 ### Build from Source
 
-Building requires Windows, Node.js 22.12.0 (see `.nvmrc`), and npm 11.19.0, which `package.json` requires.
+Building requires Windows, Node.js 22.12.0 (see `.nvmrc`), and npm 11.x starting at 11.19.0. Release builds use npm 11.19.0.
 
 ```
 npm ci

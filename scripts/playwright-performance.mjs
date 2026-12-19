@@ -1,4 +1,5 @@
-import { runTests } from './runWindows.mjs'
+import process from 'node:process'
+import { runWindows } from './runWindows.mjs'
 
 // Use the separate Windows runner for real-display performance scenarios.
-runTests('test:playwright-performance')
+runWindows('py', '-3', 'RunPlaywrightPerformance.py', ...process.argv.slice(2))

@@ -63,30 +63,30 @@ List only top-level screens and shared parts of the app shell. Describe each in 
 
 ## Development Scripts
 
-Run the same commands from the repository root in Windows PowerShell, Command Prompt, or WSL. The scripts run Windows tools from the repository root. WSL needs both `node` and Windows `node.exe` on its PATH.
+Run the same `npm run` commands from the repository root in Windows PowerShell, Command Prompt, or WSL. The scripts run Windows tools. WSL needs `npm`, `node`, and Windows `node.exe` on its PATH. Use `--` before arguments so npm forwards flags to the script.
 
-For Codex tool calls, use `sandbox_permissions="require_escalated"` and a 300000 ms timeout, or 600000 ms for performance tests. Start the command with `node scripts/...` and run it on its own without a shell wrapper, `timeout`, or command chaining.
+For Codex tool calls, use `sandbox_permissions="require_escalated"` and a 300000 ms timeout, or 600000 ms for performance tests. Run each `npm run` command on its own without a shell wrapper, `timeout`, or command chaining.
 
-- `node scripts/format.mjs` — Run Prettier across the repository with `npm run format` only when explicitly requested.
-- `node scripts/linttypecheck.mjs` — Run `npm run lint` followed by `npm run typecheck` if lint succeeds.
-- `node scripts/vitest.mjs [arguments...]` — Run `npm run test:vitest` and forward arguments to Vitest.
-- `node scripts/playwright.mjs [arguments...]` — Run `npm run test:playwright` and forward arguments to Playwright. See the examples and rules below.
-- `node scripts/playwright-performance.mjs [--no-profile] [--selector-stats] [--scenario name]...` — Run `npm run test:playwright-performance` only with explicit permission from the user. See the performance section below.
-- `node scripts/vscode.mjs [path [line [column]]]` — Open the repository, a file, or a specific file position in Windows VS Code. Relative paths resolve from the repository root. Use `node scripts/vscode.mjs --diff left-path right-path` to open two files in the VS Code diff editor.
+- `npm run format` — Run Prettier across the repository only when explicitly requested.
+- `npm run linttypecheck` — Run ESLint, then `npm run typecheck` if lint succeeds.
+- `npm run vitest [-- arguments...]` — Run Vitest.
+- `npm run playwright [-- arguments...]` — Run Playwright. See the examples and rules below.
+- `npm run playwright-performance [-- [--no-profile] [--selector-stats] [--scenario name]...]` — Run performance tests only with explicit permission from the user. See the performance section below.
+- `npm run vscode [-- path [line [column]]]` — Open the repository, a file, or a specific file position in Windows VS Code. Relative paths resolve from the repository root. Use `npm run vscode -- --diff left-path right-path` to open two files in the VS Code diff editor.
 
 ### Running Playwright (Windows)
 
-Use `node scripts/playwright.mjs` for regular Playwright runs. The Windows runner builds the test app in `out-test` and manages isolated Electron profiles. Keep the 300000 ms timeout.
+Use `npm run playwright` for regular Playwright runs. The Windows runner builds the test app in `out-test` and manages isolated Electron profiles. Keep the 300000 ms timeout.
 
 Never run multiple Playwright commands concurrently, including from subagents. Wait for the active run to finish before starting another because overlapping Electron workers can exhaust the Windows test environment and cause false startup or teardown timeouts.
 
 Avoid overriding the reporter unless you include the custom reporter, because the default config already uses the dot reporter plus the console/page error reporter. If you hit a Svelte hydration/runtime error, search for the exact message online. Typical variants:
 Console/page errors captured during Playwright runs are written to `temp/test-results/renderer-errors.txt` (plain text). If you override the reporter, include it explicitly (e.g., `--reporter=dot,./tests/helpers/RendererErrorReporter.ts`).
 
-- All tests — `node scripts/playwright.mjs`
-- Single file — `node scripts/playwright.mjs tests/playwright/TestInfrastructure.spec.ts`
-- Multiple files — `node scripts/playwright.mjs tests/playwright/PromptCollectionsMeasuredHeights.spec.ts tests/playwright/UserPersistence.spec.ts`
-- Single test with spaces — `node scripts/playwright.mjs tests/playwright/PromptCollectionsPromptManagement.spec.ts --grep "preserves prompt order after navigating away"`
+- All tests — `npm run playwright`
+- Single file — `npm run playwright -- tests/playwright/TestInfrastructure.spec.ts`
+- Multiple files — `npm run playwright -- tests/playwright/PromptCollectionsMeasuredHeights.spec.ts tests/playwright/UserPersistence.spec.ts`
+- Single test with spaces — `npm run playwright -- tests/playwright/PromptCollectionsPromptManagement.spec.ts --grep "preserves prompt order after navigating away"`
 
 ### Running Performance Tests (Windows)
 
@@ -141,7 +141,7 @@ describe('My Feature', () => {
 - Git commands that write to `.git` must use escalated permissions in the tool call, even when they do not contact a remote. This includes `git commit`, `git merge`, `git rebase`, `git cherry-pick`, `git stash`, `git tag`, and any retry after a `.git/index.lock` or read-only filesystem error.
 - For `git commit`, request escalation with a scoped persistent prefix rule for `["git", "commit"]` when available.
 - PRs: include summary, rationale, testing steps, and screenshots/GIFs for UI changes.
-- Checks must pass: `lint` + `typecheck` (run together), `test`. Keep PRs focused and reviewable.
+- Run `npm run linttypecheck`, `npm run vitest`, and the relevant Playwright tests. All checks must pass. Keep PRs focused and reviewable.
 
 ## Security & Configuration Tips
 

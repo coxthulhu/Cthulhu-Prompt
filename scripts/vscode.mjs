@@ -7,8 +7,8 @@ import { repoRoot, runWindows } from './runWindows.mjs'
 /** Show the supported forms when a location or diff is incomplete. */
 function usage(message = '') {
   if (message) process.stderr.write(`${message}\n`)
-  process.stderr.write('Usage: node scripts/vscode.mjs [path [line [column]]]\n')
-  process.stderr.write('       node scripts/vscode.mjs --diff left-path right-path\n')
+  process.stderr.write('Usage: npm run vscode [-- path [line [column]]]\n')
+  process.stderr.write('       npm run vscode -- --diff left-path right-path\n')
   process.exit(2)
 }
 

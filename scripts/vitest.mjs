@@ -1,4 +1,4 @@
-import { runTests } from './runWindows.mjs'
+import process from 'node:process'
+import { runWindows } from './runWindows.mjs'
 
-// Run Vitest against the project's Windows dependencies.
-runTests('test:vitest')
+runWindows('node_modules/.bin/vitest.cmd', 'run', 'tests/vitest', ...process.argv.slice(2))

@@ -10,7 +10,7 @@
   "devEngines": {
     "packageManager": {
       "name": "npm",
-      "version": "11.19.0",
+      "version": "^11.19.0",
       "onFail": "error"
     }
   },
@@ -19,18 +19,16 @@
   "author": "coxthulhu",
   "homepage": "https://github.com/coxthulhu/Cthulhu-Prompt",
   "scripts": {
-    "format": "prettier --plugin prettier-plugin-svelte --write .",
-    "lint": "eslint --cache .",
-    "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
-    "svelte-check": "svelte-check --tsconfig ./tsconfig.web.json",
-    "typecheck:tests": "tsc --noEmit -p tsconfig.test.json --composite false",
-    "typecheck": "npm run typecheck:node && npm run svelte-check && npm run typecheck:tests",
+    "format": "node scripts/format.mjs",
+    "linttypecheck": "node scripts/linttypecheck.mjs",
+    "vitest": "node scripts/vitest.mjs",
+    "playwright": "node scripts/playwright.mjs",
+    "playwright-performance": "node scripts/playwright-performance.mjs",
+    "vscode": "node scripts/vscode.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && svelte-check --tsconfig ./tsconfig.web.json && tsc --noEmit -p tsconfig.test.json --composite false",
     "dev": "cross-env DEV_ENVIRONMENT=DEV CHOKIDAR_USEPOLLING=1 CHOKIDAR_INTERVAL=200 electron-vite dev --watch",
     "build": "npm run typecheck && electron-vite build",
-    "postinstall": "patch-package && electron-builder install-app-deps && node scripts/verify-sqlite.mjs",
-    "test:vitest": "vitest run tests/vitest",
-    "test:playwright": "py -3 .\\RunPlaywrightCompact.py",
-    "test:playwright-performance": "py -3 .\\RunPlaywrightPerformance.py"
+    "postinstall": "patch-package && electron-builder install-app-deps && node scripts/verify-sqlite.mjs"
   },
   "dependencies": {
     "@codingame/monaco-vscode-all-language-default-extensions": "^37.1.0",

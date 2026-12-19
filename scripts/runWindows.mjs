@@ -5,7 +5,7 @@ import spawn from 'cross-spawn'
 /** Resolve commands and relative file paths from the checkout in either shell. */
 export const repoRoot = resolve(import.meta.dirname, '..')
 
-/** Let Windows Node handle npm.cmd and code.cmd so both shells get the same argument quoting. */
+/** Let Windows Node launch each tool so both shells get the same argument quoting. */
 export function runWindows(command, ...args) {
   /** Stream output directly to the agent, even when WSL starts a Windows process. */
   const options = { cwd: repoRoot, stdio: 'inherit' }
@@ -16,11 +16,6 @@ export function runWindows(command, ...args) {
 
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
-}
-
-/** Forward test files, filters and runner options past npm's own argument parser. */
-export function runTests(script) {
-  runWindows('npm', 'run', script, '--', ...process.argv.slice(2))
 }
 
 // Only the Windows process started by WSL receives the command as script arguments.
