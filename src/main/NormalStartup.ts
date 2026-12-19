@@ -1,6 +1,6 @@
 import { setupProjectMutationHandlers } from './Mutations/ProjectMutations'
 import { setupNoteMutationHandlers } from './Mutations/NoteMutations'
-import { app, BrowserWindow, dialog, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen, type IpcMainInvokeEvent, type Point, type Rectangle } from 'electron'
 import { logStartupFailure } from './logging'
 import { basename, join } from 'path'
 import { randomUUID } from 'node:crypto'
@@ -25,7 +25,8 @@ import { setupUiStateQueryHandlers } from './Queries/UiStateQuery'
 import { initializeDatabase } from './Persistence/sqlite/SqliteDataAccess'
 import { getMainWindow, registerWindowSession, windowIdFor, windowSessions } from './IpcFramework/WindowSessions'
 import { MAIN_WINDOW_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
-import { canOpenWindow, guardWindowClose, readWindowState, saveWindowsForUpdate, setupWindowLifecycle } from './WindowLifecycle'
+import { canOpenWindow, guardWindowClose, readWindowState, saveWindowsForUpdate, setupWindowLifecycle, transferTab } from './WindowLifecycle'
+import type { TabPreview } from '@shared/ipc/TabDrag'
 import { registerTabDrag } from './TabDrag'
 import { data } from './Data/Data'
 import { loadMissingWindowStates, windowStateData } from './Data/UiStateData'
@@ -141,7 +142,7 @@ function buildRuntimeConfig(windowId: string): RuntimeConfig {
 
 /** Keep normal bounds for Restore while placing the window on its last visible display. */
 const resolveWindowStartupState = (windowId: string, copy?: ReturnType<typeof readWindowState>) => {
-  /** A new window copies the live main window instead of a saved session. */
+  /** A new window uses the live source window's geometry. */
   const saved: WindowPersistence | undefined = copy ?? windowStateData.committedStore.getEntry(windowId)?.committed
   /** Fullscreen takes priority when both display modes were recorded. */
   const mode = { isFullScreen: !!saved?.isFullScreen, isMaximized: !saved?.isFullScreen && !!saved?.isMaximized }
@@ -179,6 +180,57 @@ const resolveWindowStartupState = (windowId: string, copy?: ReturnType<typeof re
   }
 }
 
+/** Apply normal bounds at the target monitor's scale before maximizing or entering fullscreen. */
+function placeWindow(
+  window: BrowserWindow, bounds: Electron.Size & Partial<Point>, isMaximized: boolean, isFullScreen: boolean
+): void {
+  if ('x' in bounds) {
+    window.setBounds(bounds)
+    /** At fractional scaling both edges can round outwards and enlarge the window on every restore. */
+    const actual = window.getNormalBounds()
+    if (actual.width !== bounds.width || actual.height !== bounds.height) {
+      window.setBounds({
+        ...bounds,
+        width: bounds.width - (actual.width - bounds.width),
+        height: bounds.height - (actual.height - bounds.height)
+      })
+    }
+  }
+  if (isFullScreen) window.setFullScreen(true)
+  else if (isMaximized) window.maximize()
+}
+
+/** Place the grabbed part of the tab under the cursor, keeping the window inside the monitor's work area. */
+function tearTab(source: BrowserWindow, { tab, windowOffset }: TabPreview, point: Point): void {
+  /** Capture the display and the source mode at release, before the session flush. */
+  const display = screen.getDisplayNearestPoint(point)
+  /** Exclude the taskbar from the restored rectangle. */
+  const area = display.workArea
+  /** Restore uses the normal size even when the source currently fills its display. */
+  const state = readWindowState(source)
+  /** Only shrink the copied rectangle when the destination has less room. */
+  const width = Math.max(WINDOW_MIN_WIDTH, Math.min(state.width, area.width))
+  /** Respect the same minimum height as a new library window. */
+  const height = Math.max(WINDOW_MIN_HEIGHT, Math.min(state.height, area.height))
+  /** Clamp screen coordinates in DIPs, including monitors with negative origins. */
+  const bounds = {
+    x: Math.max(area.x, Math.min(point.x - windowOffset.x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(point.y - windowOffset.y, area.y + area.height - height)),
+    width, height
+  }
+  void transferTab(source, tab.id, {
+    /** Start directly in the committed one-tab session. */
+    open: (id) => createWindow(id, { ...state, ...bounds, id, displayId: display.id }),
+    /** A single-tab secondary window can move without remounting the tab. */
+    move: () => {
+      if (state.isFullScreen) source.setFullScreen(false)
+      if (state.isMaximized) source.unmaximize()
+      placeWindow(source, bounds, state.isMaximized, state.isFullScreen)
+      source.focus()
+    }
+  })
+}
+
 /** Starts the application renderer with its own persistent session identity. */
 function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState>): void {
   /** The preload and main process use the same session ID. */
@@ -210,29 +262,12 @@ function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState
   })
 
   registerWindowSession(window, windowId)
-  registerTabDrag(window)
+  registerTabDrag(window, tearTab)
   guardWindowClose(window)
   configureRendererSecurity(window, rendererDirectory, developmentUrl)
   attachRendererLogging(window)
 
-  // Apply the normal bounds after Windows has picked the monitor's scale and before maximizing.
-  if ('x' in bounds) {
-    window.setBounds(bounds)
-    /** At fractional scaling both edges can round outwards and enlarge the window on every restore. */
-    const actual = window.getNormalBounds()
-    if (actual.width !== bounds.width || actual.height !== bounds.height) {
-      window.setBounds({
-        ...bounds,
-        width: bounds.width - (actual.width - bounds.width),
-        height: bounds.height - (actual.height - bounds.height)
-      })
-    }
-  }
-  if (isFullScreen) {
-    window.setFullScreen(true)
-  } else if (isMaximized) {
-    window.maximize()
-  }
+  placeWindow(window, bounds, isMaximized, isFullScreen)
 
   window.once('ready-to-show', () => {
     if (!copy && windowId !== MAIN_WINDOW_ID) {

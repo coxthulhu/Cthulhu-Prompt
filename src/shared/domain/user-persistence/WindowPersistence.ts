@@ -45,19 +45,19 @@ export const planForgetWindow: DomainPlanner<string, DomainEntityType> = (state,
   return changes
 }
 
-/** Main resolves both owners from the captured pointer and the native drop target. */
-type TransferTab = { sourceId: string; destinationId: string; tabId: string; index: number }
+/** An insertion index targets an existing window. A torn tab starts a new session. */
+type TransferTab = { sourceId: string; destinationId: string; tabId: string; index?: number }
 
 /** Move membership atomically while retaining the original tab record and its revision. */
 export const planTransferTab: DomainPlanner<TransferTab, DomainEntityType> = (
   state, { sourceId, destinationId, tabId, index }
 ) => {
-  /** Both windows have flushed their private sessions before planning. */
+  /** The source has flushed the selected tab's latest view before planning. */
   const source = state.get('libraryUiState', sourceId)
   /** A closing or switching destination cannot claim a tab. */
   const destination = state.get('libraryUiState', destinationId)
-  if (!source || !destination || source.libraryId !== destination.libraryId ||
-    source.selectedTabId !== tabId || !source.tabIds.includes(tabId) || index > destination.tabIds.length) {
+  if (!source || source.selectedTabId !== tabId || !source.tabIds.includes(tabId) ||
+    (index !== undefined && (!destination || source.libraryId !== destination.libraryId || index > destination.tabIds.length))) {
     return { status: 'conflict', reason: 'Tab session changed during drag', targets: [] }
   }
   /** An empty extra window must disappear from the saved layout in this same commit. */
@@ -71,7 +71,10 @@ export const planTransferTab: DomainPlanner<TransferTab, DomainEntityType> = (
           draft.selectedTabId = draft.tabIds[slot] ?? draft.tabIds[slot - 1] ?? 'home'
         }
       }]
-  changes.push({
+  changes.push(index === undefined ? {
+    type: 'insert', entityType: 'libraryUiState', id: destinationId,
+    data: { libraryId: source.libraryId, windowId: destinationId, tabIds: [tabId], selectedTabId: tabId }
+  } : {
     type: 'update', entityType: 'libraryUiState', id: destinationId, recipe: (draft) => {
       draft.tabIds.splice(index, 0, tabId)
       draft.selectedTabId = tabId

@@ -1,6 +1,15 @@
 import { expect, type ElectronApplication, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
 
+/** Press the tab body and cross the drag threshold before leaving the source window. */
+export const pressTab = async (page: Page, index: number): Promise<void> => {
+  /** Start over the title, clear of the close button. */
+  const box = (await page.getByTestId('work-tab').getByRole('tab').nth(index).boundingBox())!
+  await page.mouse.move(box.x + 40, 22)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 44, 22)
+}
+
 /** Open a real library window and wait for its private session to finish mounting. */
 export const openWindow = async (app: ElectronApplication, main: Page): Promise<Page> => {
   /** Listen before clicking so a fast launch cannot be missed. */

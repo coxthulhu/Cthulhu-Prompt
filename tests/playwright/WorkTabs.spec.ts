@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 import type { ElectronApplication } from 'playwright'
 import { moveOsCursor, type Point } from '../helpers/OsCursorHelpers'
 import { watchPreviewVisibility } from '../helpers/WindowHelpers'
+import { expectPointerCapture, recordPointerId } from '../helpers/PointerCaptureHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { resolvePaletteColors } from '../helpers/PaletteHelpers'
 import { runSqlQuery } from '../helpers/UserPersistenceHelpers'
@@ -546,6 +547,9 @@ describe('Work Tabs', () => {
     const x = Math.round(first.x + first.width + 40)
     /** The first floating pixel belongs to the source window's content. */
     const y = first.height + 40
+    /** Capture belongs to the strip throughout both drag modes. */
+    const strip = mainWindow.getByRole('tablist')
+    await recordPointerId(strip)
     await mainWindow.mouse.move(first.x + 40, first.height / 2)
     await mainWindow.mouse.down()
     await mainWindow.mouse.move(x, y - 1)
@@ -576,11 +580,16 @@ describe('Work Tabs', () => {
     await mainWindow.mouse.move(x, y - 1)
     await expect.poll(visible).toBe(false)
     await expectTabAt(mainWindow, 'Tab 2', first.x)
-    // Above the window, even a single pixel outside enters floating mode. Releasing cancels the reorder.
+    // Above the window, even a single pixel outside enters floating mode. Losing capture must cancel the tear.
     await moveOsCursor(electronApp, mainWindow, { x, y: -1 })
     await expect.poll(visible).toBe(true)
-    await mainWindow.mouse.up()
+    /** Flush capture loss outside the reorder band while the button is still down. */
+    const pointerId = await expectPointerCapture(strip)
+    await strip.evaluate((element, id) => element.releasePointerCapture(id), pointerId)
+    await moveOsCursor(electronApp, mainWindow, { x, y })
     await expect.poll(visible).toBe(false)
+    await mainWindow.mouse.up()
+    expect(electronApp.windows()).toHaveLength(2)
     await expectTabAt(mainWindow, 'Tab 1', first.x)
     await expectSelectedTab(mainWindow, 'Tab 1')
     await expect.poll(async () => {

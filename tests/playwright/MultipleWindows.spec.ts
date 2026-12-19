@@ -1,7 +1,9 @@
 import type { BrowserWindow, Rectangle } from 'electron'
+import type { Page } from 'playwright'
 import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createPlaywrightTestSuite, headlessElectronArgs } from '../helpers/PlaywrightTestFramework'
-import { nativeWindowState, openWindow } from '../helpers/WindowHelpers'
+import { nativeWindowState, openWindow, pressTab, watchPreviewVisibility } from '../helpers/WindowHelpers'
+import { moveOsCursor } from '../helpers/OsCursorHelpers'
 import { createLibraryWithCollections, setupLibraryScenario } from '../fixtures/LibraryFixtures'
 import { readLibraryState, readTabSession, seedLibraryState, seedTabSession, seedUserPersistence } from '../helpers/UserPersistenceHelpers'
 import { rows } from '../helpers/LibraryDatabaseHelpers'
@@ -25,6 +27,13 @@ describe('Library windows', () => {
     // Headless Windows ignores maximize. Use the real display containing the window at maximize time.
     await electronApp.evaluate(({ app, screen }) => {
       app.on('browser-window-created', (_, window) => {
+        /** Restore the real rectangle before moving a maximized window between displays. */
+        const normalBounds = window.getBounds.bind(window)
+        window.unmaximize = () => {
+          window.isMaximized = () => false
+          window.getBounds = normalBounds
+          window.emit('unmaximize')
+        }
         window.maximize = () => {
           /** Capture the monitor before replacing the displayed rectangle with its work area. */
           const display = screen.getDisplayMatching(window.getBounds())
@@ -34,6 +43,58 @@ describe('Library windows', () => {
         }
       })
     })
+  })
+
+  test('maximizes a torn tab on the release display and moves its single-tab window back intact', async ({
+    electronApp, testSetup
+  }) => {
+    /** Keep main restored so it cannot supply the secondary window's maximized state. */
+    const { mainWindow } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    /** Both virtual monitors are real Electron displays at 125% scaling. */
+    const [left, right] = await electronApp.evaluate(({ screen }) => screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x))
+    /** The secondary source has its own normal bounds and two tabs. */
+    const source = await openWindow(electronApp, mainWindow)
+    await (await electronApp.browserWindow(source)).evaluate((window: BrowserWindow) =>
+      window.setBounds({ x: 80, y: 100, width: 1120, height: 770 }))
+    /** Windows rounds the requested size at fractional display scales. */
+    const { width, height } = await nativeWindowState(electronApp, source)
+    await source.getByTestId('new-tab-button').click()
+    await source.getByTestId('new-tab-search-input').fill('travel')
+    await source.getByRole('button', { name: 'Maximize window', exact: true }).click()
+    await expect(source.getByRole('button', { name: 'Restore window' })).toBeVisible()
+    /** Both drags reuse the preview. Wait for it before observing the library window. */
+    const visible = await watchPreviewVisibility(electronApp)
+    /** Release near the lower right corner to force both normal coordinates inside the work area. */
+    const dragToCorner = async (page: Page, index: number, area: Rectangle): Promise<void> => {
+      /** Pointer capture keeps events relative to the source's content origin. */
+      const origin = await (await electronApp.browserWindow(page)).evaluate((window: BrowserWindow) => window.getContentBounds())
+      await pressTab(page, index)
+      await moveOsCursor(electronApp, page, { x: area.x + area.width - 4 - origin.x, y: area.y + area.height - 4 - origin.y })
+      await expect.poll(visible).toBe(true)
+    }
+    await dragToCorner(source, 1, right.workArea)
+    /** The new window should be maximized after placing its normal rectangle on the right monitor. */
+    const opened = electronApp.waitForEvent('window')
+    await source.mouse.up()
+    /** The original source should retain its first tab and stay on the left. */
+    const torn = await opened
+    await expect(torn.getByTestId('new-tab-search-input')).toHaveValue('travel')
+    await expect(source.getByTestId('new-tab-search-input')).toHaveValue('')
+    expect(await nativeWindowState(electronApp, source)).toMatchObject({ displayId: left.id, isMaximized: true })
+    /** Check both the visible display and where Restore would put the window. */
+    const placed = await nativeWindowState(electronApp, torn)
+    expect(placed).toMatchObject({ displayId: right.id, isMaximized: true })
+    expectBounds(placed, { x: right.workArea.x + right.workArea.width - width,
+      y: right.workArea.y + right.workArea.height - height, width, height })
+    /** A renderer-local marker detects a reload even if the tab state was restored. */
+    await torn.evaluate(() => { document.body.dataset.beforeMove = 'true' })
+    await dragToCorner(torn, 0, left.workArea)
+    await torn.mouse.up()
+    await expect.poll(() => nativeWindowState(electronApp, torn)).toMatchObject({ displayId: left.id, isMaximized: true })
+    await expect(torn.locator('body')).toHaveAttribute('data-before-move', 'true')
+    await expect(torn.getByTestId('new-tab-search-input')).toHaveValue('travel')
+    // Main, the two secondary windows and the hidden preview.
+    expect(electronApp.windows()).toHaveLength(4)
   })
 
   test('opens a single fresh tab at the main window and forgets the window on last-tab close', async ({ electronApp, testSetup }) => {

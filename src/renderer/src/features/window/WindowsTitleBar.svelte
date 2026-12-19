@@ -93,6 +93,8 @@
   const reorderBandPx = 40
   /** A foreign tab hovers over this insertion edge without taking up space. */
   let markerX = $state<number | null>(null)
+  /** The sidebar toggle is the only screen button retained in a secondary window. */
+  let sidebarButton: HTMLButtonElement
   /** Stationary tab strip that owns pointer capture while its tabs reorder. */
   let tabStripElement = $state<HTMLElement>()
   /** Dragged work tab and its horizontal offset from its current slot, or null while no tab is dragged. */
@@ -131,9 +133,13 @@
     const tabId = tab.id
     onSelectWorkTab(tabId)
     /** The full hit area spans the title bar. The pill is inset by 2px horizontally and 4px vertically. */
-    const { width: slotWidth, height, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const { left: slotLeft, width: slotWidth, height, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    /** Subtract the main window's extra buttons to locate the first tab in a secondary window. */
+    const firstTabX = tabStripElement!.getBoundingClientRect().left - sidebarButton.parentElement!.offsetWidth + sidebarButton.offsetWidth
+    /** Keep the pressed part of the tab under the pointer when placing the window. */
+    const windowOffset = { x: Math.round(firstTabX + event.clientX - slotLeft), y: Math.round(event.clientY) }
     /** Each native position update carries the measured dimensions of this tab. */
-    const preview = { tab, width: Math.round(slotWidth - 4), height: height - 8 }
+    const preview = { tab, width: Math.round(slotWidth - 4), height: height - 8, windowOffset }
     /** Leaving the bar cancels any intermediate swaps made while dragging diagonally. */
     const originalIndex = workTabs.findIndex((candidate: WorkTab) => candidate.id === tabId)
     /** Slot the tab occupies, updated as it snaps into new slots. */
@@ -353,6 +359,7 @@
       </button>
     {/each}
     <button
+      bind:this={sidebarButton}
       type="button"
       class="titlebar__screen cthulhuUiButtonHitArea"
       disabled={!hasSidebar}

@@ -3,8 +3,8 @@ import type { LibraryUiState } from '@shared/domain/ui-state/UiState'
 import type { WorkTab } from '@shared/domain/user-persistence/UserPersistence'
 import type { RevisionEnvelope } from './Revision'
 
-/** A floating tab's visible pill size, independent of the surrounding hit area. */
-export type TabPreview = { tab: WorkTab; width: number; height: number }
+/** A floating tab's visible pill size and grab point relative to a new secondary window. */
+export type TabPreview = { tab: WorkTab; width: number; height: number; windowOffset: { x: number; y: number } }
 
 /** Title bar and insertion edges measured in the destination renderer's CSS pixels. */
 export type TabStrip = { left: number; right: number; bottom: number; edges: number[] }

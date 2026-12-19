@@ -29,7 +29,7 @@ export const moveTabOver = async (
 ): Promise<void> => {
   /** Convert destination coordinates into the source renderer's coordinate space. */
   const local = await app.evaluate(({ app }, { source, destination, point, covered }) => {
-    /** An unregistered hit must prevent a drop even when the cursor is inside the title bar. */
+    /** An unrelated application hides the title bar underneath it from native hit testing. */
     app.emit('test-tab-window', covered ? -1 : destination.id)
     /** Captured events stay relative to the source content origin. */
     const from = source.getContentBounds()

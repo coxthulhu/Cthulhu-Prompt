@@ -33,13 +33,14 @@ const strips = new WeakMap<BrowserWindow, TabStrip>()
 const parseStrip = parseObject<TabStrip>({
   left: parseNumber, right: parseNumber, bottom: parseNumber, edges: parseArray(parseNumber)
 })
-/** Only the title, icon identity and measured size are needed to draw the tab. */
+/** The preview carries the grab point used to place a torn tab's window. */
 const parsePreview = parseObject<TabPreview>({
   tab: parseObject<WorkTab>({
     id: parseString, title: parseString,
     screen: (value) => WORK_TAB_SCREENS.find((kind) => kind === value) ?? null
   }),
-  width: parseNumber, height: parseNumber
+  width: parseNumber, height: parseNumber,
+  windowOffset: parseObject<Point>({ x: parseNumber, y: parseNumber })
 })
 
 /** The desktop supports one captured mouse drag across all library windows. */
@@ -84,15 +85,15 @@ const createOverlay = (preview: TabPreview): BrowserWindow => {
 const dropTarget = (source: BrowserWindow, point: Point) => {
   /** Never look through another application or the source window. */
   const window = desktop.windowAt(point)
-  if (!window || window === source || window.isDestroyed()) return
-  /** Modal, loading and unrelated windows have no eligible strip. */
+  if (!window || window.isDestroyed()) return 'tear' as const
+  /** A modal or loading window withdraws its slots but retains its 44px title bar. */
   const strip = strips.get(window)
-  if (!strip) return
   /** Convert from screen DIPs to the destination's title bar coordinates. */
   const bounds = window.getContentBounds()
   /** Horizontal pointer location in the receiving window. */
   const x = point.x - bounds.x
-  if (x < 0 || x >= bounds.width || point.y < bounds.y || point.y >= bounds.y + strip.bottom) return
+  if (x < 0 || x >= bounds.width || point.y < bounds.y || point.y >= bounds.y + (strip?.bottom ?? 44)) return 'tear' as const
+  if (window === source || !strip) return
   if (x <= strip.left) return { window, index: 0, x: strip.left }
   if (x >= strip.right) return { window, index: strip.edges.length - 1, x: strip.right }
   /** Skip clipped edges without scrolling or shifting the destination tabs. */
@@ -109,26 +110,27 @@ const dropTarget = (source: BrowserWindow, point: Point) => {
 
 /** Remove a previous window's line before drawing the next one. */
 const setMarker = (target?: ReturnType<typeof dropTarget>): void => {
+  if (target === 'tear') target = undefined
   if (marked && marked !== target?.window && !marked.isDestroyed()) marked.webContents.send('tab-marker', null)
   marked = target?.window
   if (target) target.window.webContents.send('tab-marker', target.x)
 }
 
-/** Hide both indicators immediately and recheck the topmost window at release. */
-const finishDrag = (source: BrowserWindow, drop: boolean): void => {
+/** Hide both indicators and release the captured tab exactly once. */
+const finishDrag = (source: BrowserWindow): TabPreview | undefined => {
   if (drag?.source !== source) return
-  /** A covered or invalid destination cancels without changing ownership. */
-  const target = drop ? dropTarget(source, screen.getCursorScreenPoint()) : undefined
   /** The source renderer may only transfer its own selected tab. */
-  const tabId = drag.preview.tab.id
+  const { preview } = drag
   drag = undefined
   overlay?.hide()
   setMarker()
-  if (target) void transferTab(source, target.window, tabId, target.index)
+  return preview
 }
 
 /** Bind drag messages to the registered window that sent them. */
-export const registerTabDrag = (window: BrowserWindow): void => {
+export const registerTabDrag = (
+  window: BrowserWindow, tearTab: (source: BrowserWindow, preview: TabPreview, point: Point) => void
+): void => {
   /** These listeners belong only to this window's web contents. */
   const { ipc } = window.webContents
   ipc.on('tab-strip', (_, value: unknown) => {
@@ -141,7 +143,8 @@ export const registerTabDrag = (window: BrowserWindow): void => {
   ipc.on('tab-drag-move', (_, value: unknown) => {
     /** Reapply both dimensions when a move crosses monitors with different scaling. */
     const preview = parsePreview(value)
-    if (!preview || !Number.isInteger(preview.width) || !Number.isInteger(preview.height) ||
+    if (!preview || !Number.isInteger(preview.windowOffset.x) || !Number.isInteger(preview.windowOffset.y) ||
+      !Number.isInteger(preview.width) || !Number.isInteger(preview.height) ||
       preview.width <= 0 || preview.width > 222 || preview.height <= 0 || preview.height > 44) return
     /** Read the actual desktop cursor even while the source holds pointer capture. */
     const point = screen.getCursorScreenPoint()
@@ -153,11 +156,21 @@ export const registerTabDrag = (window: BrowserWindow): void => {
     if (starting && !overlay.webContents.isLoadingMainFrame()) showPreview(overlay)
     setMarker(dropTarget(window, point))
   })
-  ipc.on('tab-drag-finish', (_, drop: unknown) => finishDrag(window, drop === true))
+  ipc.on('tab-drag-finish', (_, drop: unknown) => {
+    /** Cancellation and reentry into the source reorder band only dismiss the preview. */
+    const preview = finishDrag(window)
+    if (!preview || drop !== true) return
+    /** Resolve both the native hit and the destination monitor from the release point. */
+    const point = screen.getCursorScreenPoint()
+    /** A blocked title bar accepts neither a transfer nor a tear. */
+    const target = dropTarget(window, point)
+    if (target === 'tear') tearTab(window, preview, point)
+    else if (target) void transferTab(window, preview.tab.id, target)
+  })
   /** A reloading or closing renderer can no longer complete its captured drag. */
   const release = (): void => {
     strips.delete(window)
-    finishDrag(window, false)
+    finishDrag(window)
     if (marked === window) setMarker()
   }
   window.webContents.on('did-navigate', release)

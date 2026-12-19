@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron'
-import { moveOsCursor } from '../helpers/OsCursorHelpers'
+import { moveOsCursor, moveTabOver } from '../helpers/OsCursorHelpers'
 import { createPlaywrightTestSuite, headlessElectronArgs } from '../helpers/PlaywrightTestFramework'
 
 /** Drag from a 125% primary display to a 100% display and back. */
@@ -8,7 +8,7 @@ const { test, describe, expect } = createPlaywrightTestSuite({
 })
 
 describe('Work tab DPI scaling', () => {
-  test('keeps the floating pill the same size on the first move across each display boundary', async ({
+  test('keeps the floating pill the same size across displays and tears over the source content', async ({
     electronApp, testSetup
   }) => {
     /** A single tab starts at its full width on the primary display. */
@@ -49,8 +49,12 @@ describe('Work tab DPI scaling', () => {
     await overlay.evaluate((win: BrowserWindow) => win.setSize(220, 47))
     await expect.poll(() => preview.evaluate(() => [innerWidth, innerHeight])).toEqual([220, 47])
     await expectPill(1)
-    await moveOsCursor(electronApp, mainWindow, start)
+    await moveTabOver(electronApp, mainWindow, mainWindow, start)
     await expectPill(1.25)
+    /** The cursor is back over the source content, outside its reorder band. */
+    const torn = electronApp.waitForEvent('window')
     await mainWindow.mouse.up()
+    await expect((await torn).getByTestId('work-tab')).toHaveCount(1)
+    await expect(mainWindow.getByTestId('home-screen')).toBeVisible()
   })
 })

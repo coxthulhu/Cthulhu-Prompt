@@ -1,7 +1,9 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { compactGuid } from '@shared/utilities/compactGuid'
 import { MAIN_WINDOW_ID, planForgetWindow, planSaveWindowStates, planTransferTab } from '@shared/domain/user-persistence/WindowPersistence'
 import type { TabTransfer } from '@shared/ipc/TabDrag'
-import { getLibraryTabSnapshot } from './Data/UiStateData'
+import { getLibraryTabSnapshot, libraryUiStateData } from './Data/UiStateData'
 import { getMainWindow, windowIdFor, windowSessions } from './IpcFramework/WindowSessions'
 import { runMainDomainMutation } from './Mutations/DomainMutation'
 import { isUpdateInstalling, isUpdateRestarting } from './updates/AppUpdater'
@@ -76,16 +78,31 @@ export const closeLibraryWindows = (): Promise<void> => schedule(() => saveLayou
 /** The installer owns the final quit once every window has saved. */
 export const saveWindowsForUpdate = (): Promise<void> => schedule(() => saveLayout('update'))
 
-/** Serialize transfers with native closes and library switches, allowing both renderers to flush first. */
-export const transferTab = (source: BrowserWindow, destination: BrowserWindow, tabId: string, index: number): Promise<void> =>
+/** An existing insertion slot or the two ways to place a torn tab on the desktop. */
+type TabDestination = { window: BrowserWindow; index: number } | { open: (id: string) => void; move: () => void }
+
+/** Serialize transfers with native closes and library switches, flushing all participating renderers first. */
+export const transferTab = (source: BrowserWindow, tabId: string, target: TabDestination): Promise<void> =>
   schedule(async () => {
-    if (source.isDestroyed() || destination.isDestroyed() || !canOpenWindow()) return
+    /** A torn tab's new renderer will load its session directly after the commit. */
+    const destination = 'window' in target ? target.window : undefined
+    if (source.isDestroyed() || destination?.isDestroyed() || !canOpenWindow()) return
     /** The sending renderer cannot choose either session ID. */
     const sourceId = windowIdFor(source.webContents)
-    /** The native window under the cursor owns the insertion slot. */
-    const destinationId = windowIdFor(destination.webContents)
-    await Promise.all([requestSave(source), requestSave(destination)])
-    /** The saved tab stays in place until both membership changes commit. */
+    await Promise.all([requestSave(source), destination && requestSave(destination)])
+    if ('move' in target && sourceId !== MAIN_WINDOW_ID) {
+      /** Tearing the only tab leaves its window and renderer intact. */
+      const session = libraryUiStateData.committedStore.getEntry(sourceId)!.committed
+      if (session.tabIds.length === 1 && session.tabIds[0] === tabId) {
+        source.setEnabled(true)
+        target.move()
+        return
+      }
+    }
+    /** A new session owns the original tab before its renderer starts. */
+    const destinationId = destination ? windowIdFor(destination.webContents) : compactGuid(randomUUID())
+    /** Only an existing window needs an insertion index. */
+    const index = 'index' in target ? target.index : undefined
     const result = await runMainDomainMutation(planTransferTab, { sourceId, destinationId, tabId, index })
     if (!result.success) throw new Error(result.conflict ? 'Tab session changed during drag' : result.error)
     for (const session of result.payload.snapshots) {
@@ -95,14 +112,16 @@ export const transferTab = (source: BrowserWindow, destination: BrowserWindow, t
         await finishClose(source)
         continue
       }
-      /** Only the receiving renderer needs to hydrate the saved tab. */
+      /** Only an already mounted receiving renderer needs the tab sent over IPC. */
       const window = session.id === sourceId ? source : destination
+      if (!window) continue
       window.webContents.send('tab-transfer', {
         session, tabId, incoming: window === destination ? getLibraryTabSnapshot(tabId) : undefined
       } satisfies TabTransfer)
       window.setEnabled(true)
     }
-    destination.focus()
+    if ('open' in target) target.open(destinationId)
+    else target.window.focus()
   })
 
 /** An explicit close of an extra window also forgets its private SQLite records. */
