@@ -11,6 +11,10 @@
 - If Git needs interactive auth, suggest that the user run the command with the `!` prefix.
 - Never schedule wakeups or timers (e.g., `ScheduleWakeup`) unless the user explicitly asks; subagents and background commands already notify on completion.
 
+## Releases
+
+When asked to cut a release, patch an older release, or promote a prerelease to stable, read and follow the [release skill](.agents/skills/release/SKILL.md).
+
 ## Commits
 
 - Commit or push only when the user asks.
