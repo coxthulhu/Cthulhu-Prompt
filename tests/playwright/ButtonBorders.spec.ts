@@ -1,9 +1,51 @@
-import { resolvePaletteColor } from '../helpers/PaletteHelpers'
+import { resolvePaletteColor, resolvePaletteColors } from '../helpers/PaletteHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Button styling', () => {
+  test('keeps option card selection on the frame and header through hover and keyboard focus', async ({ testSetup }) => {
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.clickNavButton('Test Screen')
+    const [idle, divider, hover, hoverFill, selected, selectedFill, accent, accentFill, clear] =
+      await resolvePaletteColors(mainWindow.getByTestId('test-screen'), [
+        '--ui-neutral-normal-border', '--ui-neutral-muted-border', '--ui-neutral-emphasis-border',
+        '--ui-neutral-subtle-action-hover-fill', '--ui-neutral-focus-border', '--ui-neutral-action-hover-fill',
+        '--ui-accent-normal-border', '--ui-accent-action-fill', '--ui-ghost-surface'
+      ])
+
+    const choice = mainWindow.getByTestId('test-screen-option-card-tasks')
+    const choiceHeader = choice.locator('.cthulhuUiOptionCardFrameHeader')
+    await choice.hover()
+    await expect(choice).toHaveCSS('border-color', accent)
+    await expect(choiceHeader).toHaveCSS('border-bottom-color', accent)
+    await expect(choiceHeader).toHaveCSS('background-color', accentFill)
+
+    const current = mainWindow.getByTestId('test-screen-card-frame-tasks')
+    const next = mainWindow.getByTestId('test-screen-card-frame-workflows')
+    const header = next.locator('.cthulhuUiOptionCardFrameHeader')
+    await expect(next).toHaveCSS('border-color', idle)
+    await expect(header).toHaveCSS('border-bottom-color', divider)
+    await next.hover()
+    await expect(next).toHaveCSS('border-color', hover)
+    await expect(header).toHaveCSS('border-bottom-color', hover)
+    await expect(header).toHaveCSS('background-color', hoverFill)
+
+    await mainWindow.mouse.move(0, 0)
+    await current.press('Tab')
+    await expect(next).toBeFocused()
+    await expect(header).toHaveCSS('background-color', hoverFill)
+    await next.press('Enter')
+    await expect(current).not.toHaveAttribute('aria-current')
+    await expect(next).toHaveAttribute('aria-current', 'location')
+    await expect(next).toHaveCSS('border-color', selected)
+    await expect(header).toHaveCSS('border-bottom-color', selected)
+    await next.hover()
+    await expect(header).toHaveCSS('background-color', selectedFill)
+    await expect(next).toHaveCSS('background-color', clear)
+    await expect(choice).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('matches borders to button fills while preserving structural exceptions', async ({
     testSetup
   }) => {

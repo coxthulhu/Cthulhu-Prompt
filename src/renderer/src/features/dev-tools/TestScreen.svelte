@@ -4,6 +4,7 @@
     AlertCircle,
     Archive,
     Check,
+    ChevronRight,
     CircleCheckBig,
     ClipboardList,
     Clock,
@@ -63,6 +64,7 @@
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import SelectorButton from '@renderer/common/cthulhu-ui/selectors/SelectorButton.svelte'
+  import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
   import OptionCardSelector, {
     type OptionCardSelectorItem
   } from '@renderer/common/cthulhu-ui/selectors/OptionCardSelector.svelte'
@@ -233,6 +235,8 @@
   let selectedDetailedDropdownItem = $state(detailedDropdownItems[0]!)
   /** Interactive option card selection in the Selectors gallery. */
   let selectedOptionCardId = $state<'tasks' | 'workflows'>('tasks')
+  /** The compact navigation example changes location independently of the choice group. */
+  let currentCardId = $state<'tasks' | 'workflows'>('tasks')
   let testLoadingOverlayActive = $state(false)
   // Gallery controls update the shared progress bar's value and percentage together.
   let progressBarValue = $state(64)
@@ -736,6 +740,28 @@
                     selectedOptionCardId = id
                   }}
                 />
+              </div>
+
+              <div class="component-sample">
+                {@render componentLabel('OptionCardFrame: compact neutral navigation')}
+                <div class="component-sample-grid">
+                  {#each optionCardSelectorItems as item (item.id)}
+                    <OptionCardFrame
+                      label={item.label}
+                      icon={item.icon}
+                      size="compact"
+                      selectionVariant="neutral"
+                      aria-current={currentCardId === item.id ? 'location' : undefined}
+                      testId={`test-screen-card-frame-${item.id}`}
+                      onclick={() => { currentCardId = item.id }}
+                    >
+                      {#snippet trailing()}
+                        <ChevronRight size={16} aria-hidden="true" />
+                      {/snippet}
+                      <span class="px-2.5 py-2 text-xs leading-4.5 text-(--ui-secondary-text)">{item.bullets[0]}</span>
+                    </OptionCardFrame>
+                  {/each}
+                </div>
               </div>
             </div>
           </div>

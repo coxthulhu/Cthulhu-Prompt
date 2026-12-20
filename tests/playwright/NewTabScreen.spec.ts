@@ -417,7 +417,7 @@ describe('New Tab Screen', () => {
     await expect(taskOption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await expect(taskOption).toHaveCSS('border-top-color',
       await resolvePaletteColor(mainWindow.locator('body'), '--ui-accent-normal-border'))
-    await expect(taskOption.locator('.cthulhuUiOptionCardSelectorHeader')).toHaveCSS('background-color',
+    await expect(taskOption.locator('.cthulhuUiOptionCardFrameHeader')).toHaveCSS('background-color',
       await resolvePaletteColor(mainWindow.locator('body'), '--ui-accent-action-fill'))
     await expect(nameInput).toBeFocused()
 
