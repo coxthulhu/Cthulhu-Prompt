@@ -202,6 +202,19 @@ describe('Button styling', () => {
     await expect(compoundSeparator).toHaveCSS('border-left-color', neutralBorder)
     await expect(compoundSeparator).toHaveCSS('background-color', transparent)
 
+    // The standalone selector paints all four edges on the wrapper around its native button.
+    const selector = mainWindow.getByTestId('test-screen-neutral-simple-selector')
+    /** Standalone surface whose border must stay highlighted after the pointer leaves. */
+    const selectorSurface = selector.locator('..')
+    await selector.click()
+    /** Hovering a menu item lets the trigger's hover transition finish before checking its border. */
+    const selectorItem = mainWindow.getByRole('menu', { name: 'Select collection More Options' }).getByRole('menuitem').first()
+    await selectorItem.hover()
+    await expect(selectorItem).toHaveCSS('background-color', neutralFill)
+    await expect(selectorSurface).toHaveCSS('border-color', neutralHoverBorder)
+    await selectorItem.click()
+    await expect(selectorSurface).toHaveCSS('border-color', neutralBorder)
+
     const simpleDropdownTrigger = mainWindow.getByRole('button', {
       name: 'Task actions',
       exact: true

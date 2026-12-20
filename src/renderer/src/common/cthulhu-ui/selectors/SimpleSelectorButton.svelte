@@ -55,7 +55,7 @@
     {@const DropdownChevron = dropdown.open ? ChevronUp : ChevronDown}
     <span
       use:triggerAction
-      class={mergeClasses('cthulhuUiButtonBase cthulhuUiSimpleSelectorButton', className)}
+      class={mergeClasses('cthulhuUiButtonBase cthulhuUiButtonSurface cthulhuUiSimpleSelectorButton', className)}
       data-tone={selectedItem.tone ?? 'neutral'}
       data-open={dropdown.open ? 'true' : 'false'}
       data-disabled={disabled ? 'true' : 'false'}
@@ -104,17 +104,11 @@
 
 <style>
   .cthulhuUiSimpleSelectorButton {
-    --cthulhu-ui-simple-selector-border: var(--ui-neutral-normal-border);
     --cthulhu-ui-simple-selector-text: var(--ui-hoverable-text);
 
     align-items: stretch;
-    border: 1px solid var(--cthulhu-ui-simple-selector-border);
-    border-radius: var(--cthulhu-ui-radius-control);
     display: inline-grid;
     height: 36px;
-    transition:
-      background-color var(--ui-animation-duration-standard) ease,
-      border-color var(--ui-animation-duration-standard) ease;
     width: fit-content;
   }
 
@@ -126,13 +120,7 @@
     --cthulhu-ui-simple-selector-text: var(--ui-success-normal-text);
   }
 
-  .cthulhuUiSimpleSelectorButton:hover {
-    --cthulhu-ui-simple-selector-border: var(--ui-neutral-hover-border);
-
-    background: var(--ui-neutral-action-fill);
-  }
-
-  .cthulhuUiSimpleSelectorButton[data-tone='neutral']:hover {
+  .cthulhuUiSimpleSelectorButton[data-tone='neutral']:where(:hover, :has(:focus-visible), [data-open='true']) {
     --cthulhu-ui-simple-selector-text: var(--ui-normal-text);
   }
 
@@ -140,20 +128,10 @@
     background: var(--ui-neutral-action-hover-fill);
   }
 
-  .cthulhuUiSimpleSelectorButton[data-tone='neutral'][data-open='true'] {
-    --cthulhu-ui-simple-selector-text: var(--ui-normal-text);
-  }
-
   .cthulhuUiSimpleSelectorButton:has(:focus-visible) {
-    --cthulhu-ui-simple-selector-border: var(--ui-neutral-hover-border);
-
     background: var(--ui-neutral-action-fill);
     outline: var(--cthulhu-ui-focus-outline);
     outline-offset: 2px;
-  }
-
-  .cthulhuUiSimpleSelectorButton[data-tone='neutral']:has(:focus-visible) {
-    --cthulhu-ui-simple-selector-text: var(--ui-normal-text);
   }
 
   .cthulhuUiSimpleSelectorButtonValue {

@@ -200,7 +200,38 @@ for (const scale of [1, 1.25, 1.5, 2, 4]) {
             for (const divider of await dividers.all()) {
               await expect(divider).toHaveCSS('background-color', openFill)
             }
-            await mainWindow.keyboard.press('Escape')
+
+            // Each quick action temporarily takes over only its own shared edge.
+            await editor.getByTestId('prompt-backlog-button').hover()
+            await expect(dividers.first()).toHaveCSS('background-color', hoverFill)
+            await expect(dividers.last()).toHaveCSS('background-color', openFill)
+            await editor.getByTestId('prompt-complete-button').hover()
+            await expect(dividers.last()).toHaveCSS('border-left-color',
+              await resolvePaletteColor(editor, '--ui-success-muted-hover-border'))
+            await expect(dividers.last()).toHaveCSS('background-color',
+              await resolvePaletteColor(editor, '--ui-success-action-hover-fill'))
+            await expect(dividers.first()).toHaveCSS('border-left-color', hoverBorder)
+            await expect(dividers.first()).toHaveCSS('background-color', openFill)
+
+            // Moving into the menu restores the selector's full border without hovering the trigger.
+            await mainWindow.getByTestId('prompt-status-option-in-progress').hover()
+            await expect(segments.nth(index)).toHaveCSS('background-color', openFill)
+            await expect(segments.nth(index)).toHaveCSS('border-top-color', hoverBorder)
+            await expect(segments.nth(index)).toHaveCSS('border-bottom-color', hoverBorder)
+            for (const divider of await dividers.all()) {
+              await expect(divider).toHaveCSS('border-left-color', hoverBorder)
+              await expect(divider).toHaveCSS('background-color', openFill)
+            }
+
+            // An outside click dismisses the menu and leaves the selector unfocused.
+            await editor.getByTestId('prompt-title').click()
+            await expect(button).toHaveAttribute('aria-expanded', 'false')
+            await expect(segments.nth(index)).toHaveCSS('border-top-color', neutralBorder)
+            await expect(segments.nth(index)).toHaveCSS('border-bottom-color', neutralBorder)
+            for (const divider of await dividers.all()) {
+              await expect(divider).toHaveCSS('border-left-color', neutralBorder)
+              await expect(divider).toHaveCSS('background-color', transparent)
+            }
           }
 
           await mainWindow.mouse.move(0, 0)

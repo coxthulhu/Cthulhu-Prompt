@@ -27,11 +27,6 @@
   z-index: var(--z-raised);
 }
 
-/* Open icon menus retain the hovered segment's border instead of its idle active border. */
-.cthulhuUiSegmentedControl > .cthulhuUiIconButton:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) {
-  border-color: var(--cthulhu-ui-button-hover-border);
-}
-
 .cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider.cthulhuUiSeparator {
   /* Translucent border colors need the same underlying fill as the neighboring segment. */
   background-color: var(--ui-ghost-surface);
@@ -46,23 +41,25 @@
     border-color var(--ui-animation-duration-standard) ease;
 }
 
-/* Either neighboring segment can highlight the divider, including a selector's nested button. */
-.cthulhuUiSegmentedControl > :is(:hover, :focus-visible, :has(:focus-visible)) + .cthulhuUiSegmentedControlDivider,
-.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ :is(:hover, :focus-visible, [aria-expanded='true'])),
+/* Either neighboring segment keeps its shared edge highlighted while its menu is open. */
+.cthulhuUiSegmentedControl > :is(:hover, :focus-visible, :has(:focus-visible), [aria-expanded='true'], [data-open='true']) + .cthulhuUiSegmentedControlDivider,
+.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ :is(:hover, :focus-visible, [aria-expanded='true'], [data-open='true'])),
 .cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiSimpleSelectorButton :focus-visible) {
   background-color: var(--ui-neutral-action-fill);
   border-left-color: var(--ui-neutral-hover-border);
 }
 
 /* An open selector uses a stronger fill beneath the same translucent hover border. */
-.cthulhuUiSegmentedControl > .cthulhuUiSimpleSelectorButton[data-open='true']:hover + .cthulhuUiSegmentedControlDivider,
-.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiSimpleSelectorButton[data-open='true']:hover) {
+.cthulhuUiSegmentedControl > .cthulhuUiSimpleSelectorButton[data-open='true'] + .cthulhuUiSegmentedControlDivider,
+.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiSimpleSelectorButton[data-open='true']) {
   background-color: var(--ui-neutral-action-hover-fill);
 }
 
-/* The selector's keyboard-focus fill takes precedence over its open-menu fill. */
-.cthulhuUiSegmentedControl > .cthulhuUiSimpleSelectorButton[data-open='true']:has(:focus-visible) + .cthulhuUiSegmentedControlDivider,
-.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiSimpleSelectorButton[data-open='true'] :focus-visible) {
+/* Keyboard focus and quick-action hover take precedence over the open selector's fill. */
+.cthulhuUiSegmentedControl > .cthulhuUiIconButton:is(:hover, :focus-visible) + .cthulhuUiSegmentedControlDivider,
+.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiIconButton:is(:hover, :focus-visible)),
+.cthulhuUiSegmentedControl > .cthulhuUiSimpleSelectorButton:has(:focus-visible) + .cthulhuUiSegmentedControlDivider,
+.cthulhuUiSegmentedControl > .cthulhuUiSegmentedControlDivider:has(+ .cthulhuUiSimpleSelectorButton :focus-visible) {
   background-color: var(--ui-neutral-action-fill);
 }
 

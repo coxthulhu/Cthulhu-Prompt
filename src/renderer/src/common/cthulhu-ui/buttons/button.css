@@ -83,6 +83,12 @@
   border-color: var(--cthulhu-ui-button-hover-border);
 }
 
+/* Keep the hover border on both the selector wrapper and the split button's menu trigger. */
+.cthulhuUiSimpleSelectorButton:is(:has(:focus-visible), [data-open='true']),
+.cthulhuUiSegmentedControl > .cthulhuUiIconButton:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) {
+  border-color: var(--cthulhu-ui-button-hover-border);
+}
+
 .cthulhuUiButtonSurface[data-borderless='true'],
 .cthulhuUiButtonSurface[data-borderless='true']::before {
   border: 0;
