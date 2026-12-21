@@ -2,9 +2,11 @@
   import { onDestroy } from 'svelte'
   import {
     AlertCircle,
+    AlertTriangle,
     Archive,
     Check,
     ChevronRight,
+    CircleCheck,
     CircleCheckBig,
     ClipboardList,
     Clock,
@@ -42,7 +44,7 @@
   import CopyButton from '@renderer/common/cthulhu-ui/buttons/CopyButton.svelte'
   import CountDisplay from '@renderer/common/cthulhu-ui/layout/CountDisplay.svelte'
   import DraggableTitle from '@renderer/common/cthulhu-ui/layout/DraggableTitle.svelte'
-  import OpenIndicator from '@renderer/common/cthulhu-ui/layout/OpenIndicator.svelte'
+  import StatusIndicator from '@renderer/common/cthulhu-ui/layout/StatusIndicator.svelte'
   import DisplayRow from '@renderer/common/cthulhu-ui/layout/DisplayRow.svelte'
   import ErrorDialog from '@renderer/common/cthulhu-ui/dialogs/ErrorDialog.svelte'
   import Popup from '@renderer/common/cthulhu-ui/dialogs/Popup.svelte'
@@ -721,10 +723,14 @@
               </div>
 
               <div class="component-sample">
-                {@render componentLabel('OpenIndicator: default and large')}
-                <div class="stack">
-                  <OpenIndicator />
-                  <OpenIndicator size="large" />
+                {@render componentLabel('StatusIndicator')}
+                <div class="variant-controls" data-testid="test-screen-status-indicators">
+                  <StatusIndicator text="Open" tone="success" />
+                  <StatusIndicator text="Open" tone="success" size="large" />
+                  <StatusIndicator text="Pending" icon={Clock} />
+                  <StatusIndicator text="Detected" icon={CircleCheck} tone="success" size="large" />
+                  <StatusIndicator text="Needs attention" icon={AlertTriangle} tone="warning" size="large" />
+                  <StatusIndicator text="Unavailable" icon={AlertCircle} tone="danger" size="large" />
                 </div>
               </div>
 

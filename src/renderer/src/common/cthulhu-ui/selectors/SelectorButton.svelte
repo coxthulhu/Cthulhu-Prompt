@@ -6,7 +6,7 @@
   import '@renderer/common/cthulhu-ui/buttons/button.css'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
   import SeparatorDot from '@renderer/common/cthulhu-ui/layout/SeparatorDot.svelte'
-  import OpenIndicator from '@renderer/common/cthulhu-ui/layout/OpenIndicator.svelte'
+  import StatusIndicator from '@renderer/common/cthulhu-ui/layout/StatusIndicator.svelte'
 
   /** Row style: 'tile' is a bordered card for grids, such as the New Tab screen's collections. */
   export type SelectorButtonVariant = 'default' | 'tile'
@@ -86,7 +86,7 @@
     trailingDetailParts,
     open = false,
     openInTab = false,
-    openTitle,
+    openTitle = 'Open in another tab',
     selected = false,
     variant = 'default',
     size = 'default',
@@ -204,7 +204,7 @@
       {#if hasTrailingDetails}
         <span class="cthulhuUiSelectorButtonTrailingDetails">
           {#if openInTab}
-            <OpenIndicator {size} title={openTitle} class={trailingFirstLineClass} />
+            <StatusIndicator text="Open" tone="success" {size} title={openTitle} class={trailingFirstLineClass} />
           {/if}
           {#each resolvedTrailingDetailParts as detailPart, index (index)}
             <span
