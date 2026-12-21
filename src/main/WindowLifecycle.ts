@@ -17,8 +17,14 @@ export const readWindowState = (window: BrowserWindow) => ({
   isFullScreen: window.isFullScreen()
 })
 
-/** A group operation preserves the extra windows' private sessions. */
-let savingLayout = false
+/** Group saves can close a library, exit the app or hand off to the installer. */
+type LayoutSaveReason = 'quit' | 'library' | 'update'
+
+/** Switching libraries keeps the main window available for activation during the save. */
+let savingLayout: LayoutSaveReason | undefined
+
+/** Ignore Jump List requests once the application has begun exiting. */
+export const isShuttingDown = (): boolean => savingLayout === 'quit' || isUpdateRestarting()
 
 /** Prevent new windows during the final save or installer handoff. */
 export const canOpenWindow = (): boolean => !savingLayout && !isUpdateRestarting()
@@ -39,8 +45,8 @@ const requestSave = (window: BrowserWindow): Promise<void> =>
   })
 
 /** Save before destroying any windows, without holding the mutation queue while renderers flush. */
-const saveLayout = async (reason: 'quit' | 'library' | 'update'): Promise<void> => {
-  savingLayout = true
+const saveLayout = async (reason: LayoutSaveReason): Promise<void> => {
+  savingLayout = reason
   /** The library workflow already flushed the main renderer before asking to detach. */
   const windows = windowSessions().filter(({ id }) => reason !== 'library' || id !== MAIN_WINDOW_ID)
     .map(({ window }) => window)
@@ -54,7 +60,7 @@ const saveLayout = async (reason: 'quit' | 'library' | 'update'): Promise<void> 
       for (const window of windows.reverse()) await finishClose(window)
     }
   } finally {
-    savingLayout = false
+    savingLayout = undefined
   }
 }
 

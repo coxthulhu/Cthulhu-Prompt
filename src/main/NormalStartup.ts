@@ -5,7 +5,7 @@ import { logStartupFailure } from './logging'
 import { basename, join } from 'path'
 import { randomUUID } from 'node:crypto'
 import { compactGuid } from '@shared/utilities/compactGuid'
-import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { setupLibraryDialogHandlers } from './libraryDialog'
 import { createDefaultLibraryOnFirstLaunch } from './Library/createLibrary'
@@ -25,7 +25,9 @@ import { setupUiStateQueryHandlers } from './Queries/UiStateQuery'
 import { initializeDatabase } from './Persistence/sqlite/SqliteDataAccess'
 import { getMainWindow, registerWindowSession, windowIdFor, windowSessions } from './IpcFramework/WindowSessions'
 import { MAIN_WINDOW_ID, type WindowPersistence } from '@shared/domain/user-persistence/WindowPersistence'
-import { canOpenWindow, guardWindowClose, readWindowState, saveWindowsForUpdate, setupWindowLifecycle, transferTab } from './WindowLifecycle'
+import {
+  canOpenWindow, guardWindowClose, isShuttingDown, readWindowState, saveWindowsForUpdate, setupWindowLifecycle, transferTab
+} from './WindowLifecycle'
 import type { TabPreview } from '@shared/ipc/TabDrag'
 import { registerTabDrag } from './TabDrag'
 import { data } from './Data/Data'
@@ -38,7 +40,7 @@ import {
 import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import { planInitializeSystemSettingsDomainMutation } from '@shared/domain/settings/SystemSettingsDomainMutations'
 import { runMainDomainMutation } from './Mutations/DomainMutation'
-import { isDevEnvironment, isPlaywrightEnvironment } from './appEnvironment'
+import { getBuildMode, isDevEnvironment, isPlaywrightEnvironment } from './appEnvironment'
 import { systemSettingsData } from './Data/SystemSettingsData'
 import { attachRendererLogging } from './logging'
 import { configureRendererSecurity, getRendererDevelopmentUrl } from './rendererSecurity'
@@ -49,6 +51,26 @@ const WINDOW_DEFAULT_WIDTH = 1440
 const WINDOW_DEFAULT_HEIGHT = 900
 const WINDOW_MIN_WIDTH = 950
 const WINDOW_MIN_HEIGHT = 600
+/** Windows launches the installed executable with this argument for the Jump List task. */
+const NEW_WINDOW_ARGUMENT = '--new-window'
+
+/** Keep the installed Jump List separate from portable copies and the development executable. */
+function setupWindowsTaskbar(): void {
+  /** Windows associates saved tasks with this build's application identity. */
+  const mode = getBuildMode()
+  if (mode === 'development') return app.setAppUserModelId(process.execPath)
+  if (mode === 'portable') return app.setAppUserModelId('com.cthulhuprompt.portable')
+
+  app.setAppUserModelId('com.cthulhuprompt')
+  app.setUserTasks([{
+    title: 'Open New Window',
+    description: 'Open a new Cthulhu Prompt window',
+    program: process.execPath,
+    arguments: NEW_WINDOW_ARGUMENT,
+    iconPath: process.execPath,
+    iconIndex: 0
+  }])
+}
 
 function getWorkingDirectoryName(): string | null {
   try {
@@ -62,6 +84,13 @@ function getWorkingDirectoryName(): string | null {
 function encodeRuntimeConfigArg(config: RuntimeConfig): string {
   const payload = JSON.stringify(config)
   return `${RUNTIME_ARG_PREFIX}${Buffer.from(payload, 'utf8').toString('base64')}`
+}
+
+/** Both New Window commands start a fresh tab at the main window's live bounds. */
+function openLibraryWindow(mainWindow: BrowserWindow): boolean {
+  if (!canOpenWindow() || !data.library.committedStore.getAllEntries().length) return false
+  createWindow(compactGuid(randomUUID()), readWindowState(mainWindow))
+  return true
 }
 
 /** Route native commands to the requesting window and reserve layout changes for main. */
@@ -89,8 +118,7 @@ function setupWindowControlHandlers(): void {
   })
 
   ipcMain.handle('window-new', ({ sender }) => {
-    if (windowIdFor(sender) !== MAIN_WINDOW_ID || !canOpenWindow() || !data.library.committedStore.getAllEntries().length) return
-    createWindow(compactGuid(randomUUID()), readWindowState(getMainWindow()!))
+    if (windowIdFor(sender) === MAIN_WINDOW_ID) openLibraryWindow(getMainWindow()!)
   })
 
   ipcMain.handle('window-restore', async ({ sender }) => {
@@ -232,7 +260,7 @@ function tearTab(source: BrowserWindow, { tab, windowOffset }: TabPreview, point
 }
 
 /** Starts the application renderer with its own persistent session identity. */
-function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState>): void {
+function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState>): BrowserWindow {
   /** The preload and main process use the same session ID. */
   const runtimeConfig = buildRuntimeConfig(windowId)
   /** Resolve native position before applying maximized or fullscreen mode. */
@@ -294,13 +322,22 @@ function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState
   } else {
     window.loadFile(join(rendererDirectory, 'index.html'))
   }
+  return window
 }
 
-/** Focuses the existing window on a second launch. */
-function setupSecondInstanceHandler(): void {
-  app.on('second-instance', () => {
-    const mainWindow = getMainWindow()
-    if (!mainWindow) return
+/** Only a second launch can request an extra window, leaving cold starts to restore the saved session. */
+function setupSecondInstanceHandler(mainWindow: BrowserWindow): void {
+  /** The main title bar disables New Window throughout restoration and library switches. */
+  let newWindowEnabled = false
+  mainWindow.webContents.on('did-navigate', () => { newWindowEnabled = false })
+  mainWindow.webContents.ipc.on('window-new-enabled', (_, enabled: unknown) => {
+    newWindowEnabled = enabled === true
+  })
+  app.on('second-instance', (_, argv) => {
+    if (getBuildMode() === 'installed' && argv.includes(NEW_WINDOW_ARGUMENT)) {
+      if (isShuttingDown()) return
+      if (newWindowEnabled && openLibraryWindow(mainWindow)) return
+    }
 
     if (mainWindow.isMinimized()) {
       mainWindow.restore()
@@ -323,8 +360,7 @@ export function startupNormally(updateSource?: UpdateSource): void {
   // initialization and is ready to create browser windows.
   // Some APIs can only be used after this event occurs.
   app.whenReady().then(async () => {
-    // Set app user model id for windows
-    electronApp.setAppUserModelId('com.cthulhuprompt')
+    setupWindowsTaskbar()
 
     // Default open or close DevTools by F12 in development
     // and ignore CommandOrControl + R in production.
@@ -370,11 +406,12 @@ export function startupNormally(updateSource?: UpdateSource): void {
     setupPromptWorkflowMutationHandlers()
     setupCategoryMutationHandlers()
     setupWindowControlHandlers()
-    setupSecondInstanceHandler()
 
     await windowStateData.loadDataFromPersistence(MAIN_WINDOW_ID, {})
     setupAppUpdater(saveWindowsForUpdate, updateSource)
-    createWindow(MAIN_WINDOW_ID)
+    /** Only the main renderer controls when the task can join a library. */
+    const mainWindow = createWindow(MAIN_WINDOW_ID)
+    setupSecondInstanceHandler(mainWindow)
 
     app.on('activate', function () {
       // On macOS it's common to re-create a window in the app when the

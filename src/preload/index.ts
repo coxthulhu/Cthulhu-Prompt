@@ -85,6 +85,8 @@ const windowControls = {
   tabDrag,
   /** Opens a new independent window in the attached library. */
   newWindow: () => electronAPI.ipcRenderer.invoke('window-new'),
+  /** Forward the title bar's readiness while the library or session changes. */
+  setNewWindowEnabled: (enabled: boolean) => electronAPI.ipcRenderer.send('window-new-enabled', enabled),
   /** Restores saved windows once the main renderer has remembered the current library. */
   restoreWindows: () => electronAPI.ipcRenderer.invoke('window-restore'),
   /** Advertise only the IDs needed by the other windows' Open indicators. */

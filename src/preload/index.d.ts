@@ -9,6 +9,8 @@ interface WindowControls {
   tabDrag: TabDragApi
   /** Opens a fresh window for the attached library. */
   newWindow: () => Promise<void>
+  /** Keeps the Jump List action in sync with the main title bar. */
+  setNewWindowEnabled: (enabled: boolean) => void
   /** Reopens the other windows belonging to the active library. */
   restoreWindows: () => Promise<void>
   /** Reports only collection IDs for New Tab indicators. */

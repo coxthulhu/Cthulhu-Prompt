@@ -263,6 +263,11 @@
     return () => observer.disconnect()
   })
 
+  // Keep Jump List requests subject to the same library readiness as the New Window button.
+  $effect(() => {
+    if (isMainWindow) windowControls.setNewWindowEnabled(canOpenWindow)
+  })
+
   // Side effect: publish the measured slots on resize, scroll or membership changes. Modal windows cannot receive tabs.
   $effect(() => {
     if (!canOpenWindow || popupActivity.modalCount) {

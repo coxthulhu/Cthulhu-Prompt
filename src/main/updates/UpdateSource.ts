@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { CancellationToken, NsisUpdater } from 'electron-updater'
 import type { UpdateMode } from '@shared/runtime/AppUpdates'
-import { isDevEnvironment } from '../appEnvironment'
+import { getBuildMode } from '../appEnvironment'
 
 /** GitHub metadata needed for version comparison and a pinned installer download. */
 export type UpdateRelease = {
@@ -46,18 +46,12 @@ const fetchReleases = async <T>(suffix: string): Promise<T | null> => {
 export const createUpdateSource = (onError: (error: Error) => void): UpdateSource => {
   /** The running version remains available internally even when the UI says DEV BUILD. */
   const currentVersion = app.getVersion()
-  /** Portable executables publish these variables before launching Electron. */
-  const mode: UpdateMode = !app.isPackaged || isDevEnvironment()
-    ? 'development'
-    : process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR
-      ? 'portable'
-      : 'installed'
   /** A fresh updater on each attempt also resets failed installation state for retries. */
   let updater: NsisUpdater | undefined
   /** Each download owns a token that can be cancelled during ordinary application exit. */
   let cancellationToken: CancellationToken | undefined
   return {
-    mode,
+    mode: getBuildMode(),
     currentVersion,
     releases: async () => {
       /** Anonymous listings exclude drafts; the newest 100 releases include every candidate update. */
