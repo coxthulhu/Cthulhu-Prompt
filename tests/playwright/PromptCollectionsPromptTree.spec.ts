@@ -335,57 +335,79 @@ describe('Prompt collection prompt tree', () => {
     await expect(mainWindow.locator('[data-testid="prompt-tree-collection"]')).toHaveCount(0)
     await expect(collectionOverviewButton).not.toHaveAttribute('data-active', 'true')
     await expect(collectionOverviewButton).toHaveCSS('border-top-style', 'none')
-    const collectionOverviewButtonBox = await collectionOverviewButton.boundingBox()
-    const collectionRootIconBox = await collectionOverviewButton.locator('svg').boundingBox()
-    expect(collectionOverviewButtonBox?.width).toBe(36)
-    expect(collectionOverviewButtonBox?.height).toBe(36)
-    expect(collectionRootIconBox?.width).toBe(20)
-    expect(collectionRootIconBox?.height).toBe(20)
-    expect(
-      await mainWindow
-        .locator('.sidebarButtonBarActions .cthulhuUiIconButton')
-        .evaluateAll((buttons) =>
-          buttons.every((button) => {
-            const buttonBox = button.getBoundingClientRect()
-            const iconBox = button.querySelector('svg')?.getBoundingClientRect()
-            return (
-              buttonBox.width === 36 &&
-              buttonBox.height === 36 &&
-              iconBox?.width === 20 &&
-              iconBox.height === 20
-            )
-          })
-        )
-    ).toBe(true)
-    expect(
-      await mainWindow
-        .locator('.sidebarButtonBarActions .cthulhuUiIconButton')
-        .evaluateAll((buttons) =>
-          buttons.every((button) => button.getAttribute('data-borderless') === 'true')
-        )
-    ).toBe(true)
-    expect(
-      await mainWindow
-        .locator('.sidebarButtonBarActions .cthulhuUiIconButton')
-        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-testid')))
-    ).toEqual([
+    /** Measure the visible buttons separately from their full-height pointer targets. */
+    const buttonBar = await mainWindow.getByTestId('sidebar-button-bar').evaluate((bar) => {
+      /** The bar edges include the space above and below the visible buttons. */
+      const bounds = bar.getBoundingClientRect()
+      /** All actions in display order, including the dropdown trigger. */
+      const buttons = [...bar.querySelectorAll('button')]
+      /** Start of the first target. */
+      const { left } = buttons[0]!.getBoundingClientRect()
+      /** End of the last target. */
+      const { right } = buttons.at(-1)!.getBoundingClientRect()
+      /** Pixels that miss every button along the top and bottom of the group. */
+      const misses: number[][] = []
+      // Scan each pixel across the gaps between visible surfaces.
+      for (let x = Math.ceil(left); x < right; x++) {
+        // Sample both outer rows where the old vertical padding swallowed clicks.
+        for (const y of [bounds.top, bounds.bottom - 1]) {
+          /** Actual pointer target at this pixel. */
+          const hit = document.elementFromPoint(x, y)
+          if (!buttons.some((button) => button.contains(hit))) misses.push([x, y])
+        }
+      }
+      return {
+        misses,
+        centerOffset: (left + right - bounds.left - bounds.right) / 2,
+        buttons: buttons.map((button) => {
+          /** Native hitbox. */
+          const target = button.getBoundingClientRect()
+          /** Inset hover fill. */
+          const surface = getComputedStyle(button, '::before')
+          /** Left edge of the visible surface for measuring horizontal spacing. */
+          const surfaceLeft = target.left + parseFloat(surface.left)
+          /** Top edge of the visible surface for measuring vertical padding. */
+          const surfaceTop = target.top + parseFloat(surface.top)
+          /** Visible glyph. */
+          const icon = button.querySelector('svg')!.getBoundingClientRect()
+          return {
+            id: button.dataset.testid,
+            borderless: button.dataset.borderless,
+            target: [target.width, target.height],
+            surface: [surface.width, surface.height],
+            surfaceLeft,
+            topPadding: surfaceTop - bounds.top,
+            icon: [icon.width, icon.height],
+            iconLeft: icon.left - surfaceLeft,
+            iconTop: icon.top - surfaceTop
+          }
+        })
+      }
+    })
+    expect(buttonBar.misses).toEqual([])
+    expect(Math.abs(buttonBar.centerOffset)).toBeLessThanOrEqual(1)
+    expect(buttonBar.buttons.map((button) => button.id)).toEqual([
       'sidebar-collection-overview-button',
       'toggle-all-categories-button',
       'toggle-completed-prompts-button',
       'toggle-archived-prompts-button',
       'selected-prompt-collection-actions-button'
     ])
-    const promptSectionAlignment = await mainWindow
-      .locator('.sidebarButtonBar')
-      .evaluate((header) => {
-        const actions = header.querySelector<HTMLElement>('.sidebarButtonBarActions')
-        if (!actions) return null
-        const headerBox = header.getBoundingClientRect()
-        const actionsBox = actions.getBoundingClientRect()
-        return actionsBox.left + actionsBox.width / 2 - (headerBox.left + headerBox.width / 2)
-      })
-    expect(promptSectionAlignment).not.toBeNull()
-    expect(Math.abs(promptSectionAlignment!)).toBeLessThanOrEqual(1)
+    // Each action keeps its original appearance inside the larger target.
+    for (const [index, button] of buttonBar.buttons.entries()) {
+      expect(button.borderless).toBe('true')
+      expect(button.target).toEqual([38, 44])
+      expect(button.surface).toEqual(['36px', '36px'])
+      expect(Math.abs(button.topPadding - 4)).toBeLessThanOrEqual(1)
+      expect(button.icon).toEqual([20, 20])
+      expect(Math.abs(button.iconLeft - 8)).toBeLessThanOrEqual(1)
+      expect(Math.abs(button.iconTop - 8)).toBeLessThanOrEqual(1)
+      if (index > 0) {
+        /** The two visible surfaces still sit 2px apart. */
+        const gap = button.surfaceLeft - buttonBar.buttons[index - 1]!.surfaceLeft - 36
+        expect(Math.abs(gap - 2)).toBeLessThanOrEqual(1)
+      }
+    }
     await expect(mainWindow.locator('.cthulhuSidebarPromptSectionTitle')).toHaveCount(0)
     await mainWindow.locator('[data-testid="prompt-collection-completed-filter"]').click()
     await expect(collectionOverviewButton).not.toHaveAttribute('data-active', 'true')
@@ -429,7 +451,8 @@ describe('Prompt collection prompt tree', () => {
     await expect
       .poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR))
       .toBeGreaterThan(0)
-    await collectionOverviewButton.click()
+    // Click above the visible surface in the newly interactive top-left corner.
+    await collectionOverviewButton.click({ position: { x: 1, y: 1 } })
     await expect
       .poll(async () => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR))
       .toBe(0)

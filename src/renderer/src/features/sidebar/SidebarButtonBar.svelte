@@ -9,9 +9,7 @@
 </script>
 
 <div class="sidebarButtonBar" data-testid="sidebar-button-bar">
-  <div class="sidebarButtonBarActions">
-    {@render children?.()}
-  </div>
+  {@render children?.()}
 </div>
 
 <style>
@@ -21,13 +19,6 @@
     min-height: 40px;
     align-items: center;
     justify-content: center;
-    padding: 4px 8px;
-  }
-
-  .sidebarButtonBarActions {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 2px;
+    padding-inline: 8px;
   }
 </style>
