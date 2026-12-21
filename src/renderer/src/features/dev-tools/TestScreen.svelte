@@ -3,7 +3,9 @@
   import {
     AlertCircle,
     AlertTriangle,
+    AppWindow,
     Archive,
+    BookBookmark,
     Check,
     ChevronRight,
     CircleCheck,
@@ -11,22 +13,28 @@
     ClipboardList,
     Clock,
     Copy,
+    CopyPlus,
     Database,
     Download,
+    ExternalLink,
     FileText,
     Folder,
     Folders,
     HardDrive,
+    IterationCw,
     Layers,
+    ListRestart,
     ListTodo,
     Loader,
     MoreHorizontal,
     Pencil,
     Pin,
     Plus,
+    Repeat,
     Search,
     Settings,
     Sparkles,
+    SquarePlus,
     Trash2,
     X
   } from '@lucide/svelte'
@@ -79,6 +87,34 @@
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
   import WarningBox from '@renderer/common/cthulhu-ui/layout/WarningBox.svelte'
+  import WindowPlusIcon from '@renderer/common/icons/WindowPlusIcon.svelte'
+
+  /** Compare five Lucide icons and three custom designs for New Window. */
+  const newWindowIcons = [
+    { label: 'Plus', icon: Plus },
+    { label: 'AppWindow', icon: AppWindow },
+    { label: 'SquarePlus', icon: SquarePlus },
+    { label: 'CopyPlus', icon: CopyPlus },
+    { label: 'ExternalLink', icon: ExternalLink },
+    // A keeps the AppWindow title bar and centers the plus below it.
+    {
+      label: 'Custom A',
+      path: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M2 8h20 M6 4v4 M10 4v4 M9 14h6 M12 11v6'
+    },
+    // B opens the lower-right corner to make room for a larger plus.
+    {
+      label: 'Custom B',
+      path: 'M12 19H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6 M2 8h18 M14 18h8 M18 14v8'
+    },
+    { label: 'Custom C (current)', icon: WindowPlusIcon }
+  ]
+  /** Compare repeatable collection icons at several sizes and in the controls that use them. */
+  const collectionIcons = [
+    { label: 'Repeat', icon: Repeat, description: 'A rectangular loop suggests running the collection again.' },
+    { label: 'ListRestart', icon: ListRestart, description: 'A restart arrow pairs with a list like the one on the Active folder.' },
+    { label: 'IterationCw', icon: IterationCw, description: 'A clockwise arrow loops back on itself.' },
+    { label: 'BookBookmark', icon: BookBookmark, description: 'A bookmarked book suggests a saved favorite.' }
+  ]
 
   /** Stable identity for the Test Screen accordion demo. */
   const TEST_ACCORDION_PERSISTENCE_ID = 'test-screen-prompt-status'
@@ -299,6 +335,67 @@
     </header>
 
     <section class="component-grid">
+      <!-- Keep Icon Candidates as the permanent home for icon comparisons. -->
+      <div class="component-section col-span-full" data-testid="icon-candidates">
+        <CardSurface>
+          <div class="component-section-content">
+            {@render componentTitle(
+              'Icon Candidates',
+              'Do not delete this section. When the user requests icon candidates, replace the examples below.'
+            )}
+
+            {@render componentLabel('New Window icons · Title bar size (20px) above, enlarged preview (32px) below')}
+            <div class="grid grid-cols-2 gap-4 text-[var(--ui-secondary-icon-glyph)] sm:grid-cols-4 lg:grid-cols-8">
+              {#each newWindowIcons as { label, icon: Icon, path } (label)}
+                <div class="grid justify-items-center gap-3">
+                  {#each [20, 32] as size (size)}
+                    {#if Icon}
+                      <Icon {size} strokeWidth={1.5} aria-hidden="true" />
+                    {:else}
+                      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d={path} />
+                      </svg>
+                    {/if}
+                  {/each}
+                  {@render componentLabel(label)}
+                </div>
+              {/each}
+            </div>
+
+            {@render componentLabel('Repeatable collections · Icon buttons and New Tab tiles')}
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {#each collectionIcons as { label, icon: Icon, description } (label)}
+                <div class="grid min-w-0 grid-rows-[auto_1fr_auto_auto] gap-2 rounded-[var(--cthulhu-ui-radius-control)] border border-[var(--ui-neutral-muted-border)] p-3">
+                  <div class="flex items-center gap-2">
+                    <IconButton icon={Icon} {label} title={label} />
+                    <span class="sample-title text-sm">{label}</span>
+                  </div>
+                  <p class="component-title-description text-sm">{description}</p>
+                  <div class="flex items-end gap-3">
+                    {#each [14, 18, 24, 32] as size (size)}
+                      <div class="grid justify-items-center gap-1">
+                        <span class="icon-only-sample text-[var(--ui-hoverable-icon-glyph)]">
+                          <Icon {size} aria-hidden="true" />
+                        </span>
+                        <span class="component-title-description text-xs">{size}px</span>
+                      </div>
+                    {/each}
+                  </div>
+                  <SelectorButton
+                    variant="tile"
+                    icon={Icon}
+                    text="Daily Standup"
+                    detailParts={['5 Routines', 'Today']}
+                    chevron="navigate-on-hover"
+                  />
+                </div>
+              {/each}
+            </div>
+          </div>
+        </CardSurface>
+      </div>
+
       <div class="component-section">
         <CardSurface>
           <div class="component-section-content">

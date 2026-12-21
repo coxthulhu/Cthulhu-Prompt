@@ -7,6 +7,7 @@
   import { screens, type ScreenId } from '@renderer/app/screens'
   import '@renderer/common/cthulhu-ui/buttons/button.css'
   import { startPointerDrag } from '@renderer/common/drag-drop/pointerDrag'
+  import WindowPlusIcon from '@renderer/common/icons/WindowPlusIcon.svelte'
   import Scrollbar from '@renderer/common/scrollbar/Scrollbar.svelte'
   import { WHEEL_SCROLL_MULTIPLIER } from '@renderer/common/scrollTimings'
   import type { WorkTab } from '@shared/domain/user-persistence/UserPersistence'
@@ -386,7 +387,7 @@
         data-testid="new-window-button"
         onclick={() => void windowControls.newWindow()}
       >
-        <Plus size={20} strokeWidth={1.5} aria-hidden="true" />
+        <WindowPlusIcon size={20} strokeWidth={1.5} aria-hidden="true" />
       </button>
     {/if}
   </nav>
