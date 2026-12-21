@@ -12,7 +12,7 @@ import type { ConsoleMessage, Page } from 'playwright'
 import {
   createLibraryWithWorkflowCollections
 } from '../fixtures/LibraryFixtures'
-import { readPromptNavigationHighlightAnimation } from '../helpers/PromptNavigationHighlightHelpers'
+import { expectPromptNavigationHighlight } from '../helpers/PromptNavigationHighlightHelpers'
 import { typeInMonacoEditor } from '../helpers/MonacoHelpers'
 import { readLibraryCollectionOrder } from '../helpers/UserPersistenceHelpers'
 
@@ -107,20 +107,8 @@ describe('Prompt Collection Navigation (non-virtual)', () => {
     await expect(workflowEditor).toBeVisible()
     /** Workflow tree row uses the same direct-navigation animation path as prompts. */
     const workflowTreeRow = mainWindow.locator('[data-testid="prompt-tree-workflow-prompt-workflow-1"]')
-    /** Workflows use the same full-height editor rail highlight as prompts. */
-    const workflowHighlight = workflowEditor.locator('[data-testid="prompt-sidebar-highlight"]')
     await workflowTreeRow.click()
-    await expect(workflowHighlight).toHaveAttribute('data-navigation-highlight', 'true')
-    /** Workflow animation snapshot verifies the shared muted violet color and timing. */
-    const workflowAnimation = await readPromptNavigationHighlightAnimation(workflowHighlight)
-    expect(workflowAnimation).toEqual({
-      durationMs: 1000,
-      keyframeTimesMs: [0, 50, 550, 1000],
-      holdColor: workflowAnimation.accentColor,
-      accentColor: workflowAnimation.accentColor,
-      finalKeyframeColor: workflowAnimation.normalColor,
-      normalColor: workflowAnimation.normalColor
-    })
+    await expectPromptNavigationHighlight(mainWindow, 'workflow-1')
     await expect(workflowEditor.locator('[data-testid="prompt-move-up"]')).toHaveCount(0)
     await expect(workflowEditor.locator('[data-testid="prompt-drag-handle"]')).toBeVisible()
     await expect(workflowEditor.locator('[data-testid="prompt-move-down"]')).toHaveCount(0)

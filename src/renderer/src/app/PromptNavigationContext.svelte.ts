@@ -37,13 +37,13 @@ type PromptNavigationState = {
   contentOwnerId: string | null
   selectedRow: PromptNavigationRow | null
   selectionSource: PromptNavigationSource | null
-  /** Latest prompt-tree click that should highlight the matching editor sidebar rail. */
+  /** Latest tree or history navigation that should outline the matching editor card. */
   navigationHighlight: PromptNavigationHighlight | null
 }
 
 /** Replay identity for one prompt selected directly from the prompt tree. */
 export type PromptNavigationHighlight = {
-  /** Prompt or workflow selected by the tree click. */
+  /** Prompt, workflow, or standalone note selected in the collection. */
   promptId: string
   /** Generation changed on every click so an active prompt can replay its highlight. */
   generation: number
@@ -104,7 +104,7 @@ type SelectPromptNavigationResult = {
 }
 
 export type PromptNavigationContext = {
-  /** Apply the same selection, placement and rail highlight for clicks and history. */
+  /** Apply the same selection, placement and card outline for clicks and history. */
   revealTreeRow: (target: PromptNavigationTarget, fromHistory?: boolean) => void
   screenCollectionId: string | null
   contentOwnerId: string | null
@@ -198,7 +198,7 @@ export const createPromptNavigationContextValue = (
       if (navigationHighlightTimeoutId !== null) {
         window.clearTimeout(navigationHighlightTimeoutId)
       }
-      /** Next click generation restarts the matching sidebar animation. */
+      /** Next click generation restarts the matching card outline animation. */
       const navigationHighlightGeneration = (state.navigationHighlight?.generation ?? 0) + 1
       state.navigationHighlight = {
         promptId: navigationHighlightPromptId,

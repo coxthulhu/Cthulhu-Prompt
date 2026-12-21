@@ -17,7 +17,7 @@ import {
   waitForMonacoEditor
 } from '../helpers/MonacoHelpers'
 import { PromptStatus } from '@shared/domain/prompt/Prompt'
-import { readPromptNavigationHighlightAnimation } from '../helpers/PromptNavigationHighlightHelpers'
+import { expectPromptNavigationHighlight } from '../helpers/PromptNavigationHighlightHelpers'
 
 const { test, describe, expect } = createPlaywrightTestSuite()
 
@@ -240,6 +240,8 @@ describe('Prompt collection prompt tree', () => {
     await expect(prompt).toHaveCount(0)
     await mainWindow.locator(SIDEBAR_COLLECTION_OVERVIEW_BUTTON_SELECTOR).click()
     await mainWindow.keyboard.press('Alt+ArrowLeft')
+    // The restored outline must follow the indented card inside the reopened category.
+    await expectPromptNavigationHighlight(mainWindow, 'category-prompt')
     await expect(prompt).toHaveAttribute('aria-current', 'true')
     await expectRowToReachPromptCollectionPlacement(mainWindow, testHelpers, promptEditorSelector('category-prompt'))
     await mainWindow.keyboard.press('Alt+ArrowLeft')
@@ -249,15 +251,15 @@ describe('Prompt collection prompt tree', () => {
     await expect.poll(() => testHelpers.getElementScrollTop(PROMPT_COLLECTION_HOST_SELECTOR)).toBe(0)
   })
 
-  test('highlights the full editor rail on every prompt click while status accents stay steady', async ({
+  test('outlines the full editor card on every prompt click while status accents stay steady', async ({
     testSetup
   }) => {
-    /** Sample prompt exposes persistent status colors and all three rail controls. */
+    /** Sample prompt exposes persistent status colors and the drag handle. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'sample' }
     })
     await testHelpers.navigateToPromptCollections(SAMPLE_COLLECTION_NAME)
-    /** Tree selection triggers the editor rail animation. */
+    /** Tree selection triggers the card outline animation. */
     const promptTreeRow = mainWindow.locator(samplePromptTreeRowSelector)
     /** Editor card containing the rail and persistent title accent. */
     const editor = mainWindow.locator(promptEditorSelector(SAMPLE_PROMPT_ID))
@@ -272,50 +274,26 @@ describe('Prompt collection prompt tree', () => {
     const normalColors = await Promise.all(
       indicators.map((indicator) => indicator.evaluate((element) => getComputedStyle(element).backgroundColor))
     )
-    /** Single animated background behind the full-height drag handle. */
-    const highlight = editor.locator('[data-testid="prompt-sidebar-highlight"]')
+    /** Only the transient outline should remount on a repeated click. */
+    const highlight = mainWindow.getByTestId('prompt-navigation-highlight')
     await promptTreeRow.click()
-    await expect(highlight).toHaveAttribute('data-navigation-highlight', 'true')
-    /** Browser-observed animation verifies muted violet and all three requested timing phases. */
-    const animation = await readPromptNavigationHighlightAnimation(highlight)
-    expect(animation).toEqual({
-      durationMs: 1000,
-      keyframeTimesMs: [0, 50, 550, 1000],
-      holdColor: animation.accentColor,
-      accentColor: animation.accentColor,
-      finalKeyframeColor: animation.normalColor,
-      normalColor: animation.normalColor
-    })
+    await expectPromptNavigationHighlight(mainWindow, SAMPLE_PROMPT_ID)
     /** Accents retain their rendered colors and have no attached animation. */
     for (const [index, indicator] of indicators.entries()) {
       expect(await indicator.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(normalColors[index])
       expect(await indicator.evaluate((element) => element.getAnimations().length)).toBe(0)
     }
-    /** Background bounds cover the full-height drag handle. */
-    const highlightBounds = await highlight.boundingBox()
-    expect(highlightBounds).not.toBeNull()
-    /** Each control must fit inside the full-height highlight with a 1px border tolerance. */
-    for (const testId of ['prompt-drag-handle']) {
-      await expect(editor.locator(`[data-testid="${testId}"]`)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      /** Rendered control bounds verify the complete button area receives the wash. */
-      const bounds = await editor.locator(`[data-testid="${testId}"]`).boundingBox()
-      expect(bounds).not.toBeNull()
-      expect(bounds!.x).toBeGreaterThanOrEqual(highlightBounds!.x - 1)
-      expect(bounds!.y).toBeGreaterThanOrEqual(highlightBounds!.y - 1)
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(highlightBounds!.x + highlightBounds!.width + 1)
-      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(highlightBounds!.y + highlightBounds!.height + 1)
-    }
+    // The drag rail no longer animates behind the button.
+    expect(await editor.locator('.prompt-editor-sidebar').evaluate((rail) =>
+      rail.getAnimations({ subtree: true }).length
+    )).toBe(0)
     // Start a fresh pulse and mark its live layer immediately before a rapid repeat click.
     await promptTreeRow.click()
     await highlight.evaluate((element) => element.setAttribute('data-test-instance', 'original'))
     await promptTreeRow.click()
-    await expect(highlight).not.toHaveAttribute('data-test-instance', 'original')
-    await expect(highlight).toHaveAttribute('data-navigation-highlight', 'true')
-    /** A repeat click must attach a fresh animation even if the earlier pulse already ended. */
-    const replayAnimation = await readPromptNavigationHighlightAnimation(highlight)
-    expect(replayAnimation.durationMs).toBe(1000)
-    expect(replayAnimation.holdColor).toBe(replayAnimation.accentColor)
-    await expect(highlight).not.toHaveAttribute('data-navigation-highlight', 'true')
+    expect(await highlight.getAttribute('data-test-instance')).toBeNull()
+    await expectPromptNavigationHighlight(mainWindow, SAMPLE_PROMPT_ID)
+    await expect(highlight).toHaveCount(0)
   })
 
   test('renders categories and persists prompt tree expansion state', async ({

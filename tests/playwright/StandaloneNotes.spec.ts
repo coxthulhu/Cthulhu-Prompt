@@ -3,6 +3,7 @@ import { createPlaywrightTestSuite, type TestSetup } from '../helpers/Playwright
 import { createLibraryWithCollections, createLibraryWithWorkflowCollections } from '../fixtures/LibraryFixtures'
 import { getMonacoEditorText, isMonacoEditorFocused, setMonacoSelections, waitForMonacoEditor } from '../helpers/MonacoHelpers'
 import { getPromptEditorIds } from '../helpers/PromptCollectionHelpers'
+import { expectPromptNavigationHighlight } from '../helpers/PromptNavigationHighlightHelpers'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector, promptTreePromptSelector } from '../helpers/PromptCollectionSelectors'
 import { readOrder, readRecord } from '../helpers/LibraryDatabaseHelpers'
 
@@ -93,6 +94,9 @@ describe('Standalone notes', () => {
       await owner.getByTestId('attached-note-header').click()
       await expect(owner.getByTestId('attached-note-header')).toHaveAttribute('aria-expanded', 'true')
 
+      // The owner's outline includes the expanded attachment until it becomes a separate card.
+      await mainWindow.locator(promptTreePromptSelector('owner', kind === 'prompt' ? 'active' : 'workflow')).click()
+      await expectPromptNavigationHighlight(mainWindow, 'owner')
       await separateButton.click()
       await expect(owner.getByTestId('attached-note-header')).toHaveCount(0)
       await expect.poll(async () => (await getPromptEditorIds(mainWindow)).length).toBe(3)
@@ -120,6 +124,8 @@ describe('Standalone notes', () => {
       const treeRow = mainWindow.locator(promptTreePromptSelector(noteId, kind === 'prompt' ? 'active' : 'workflow'))
       await expect(treeRow).toHaveAttribute('aria-current', 'true')
       await expect(treeRow.locator('.prompt-tree-prompt-label')).toHaveCSS('font-style', 'italic')
+      await treeRow.click()
+      await expectPromptNavigationHighlight(mainWindow, noteId)
       await expect(mainWindow.getByTestId('prompt-collection-active-filter')).toContainText('Active 3')
       await expect(mainWindow.locator('[data-testid="sidebar-prompt-status-accordion-header-active"] .cthulhuUiAccordionCount')).toHaveText('3')
 

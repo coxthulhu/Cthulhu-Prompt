@@ -1,6 +1,7 @@
 <script lang="ts">
   import { collectionItemLabel } from '@shared/domain/prompt-collection/PromptCollection'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
+  import { getPromptNavigationContext } from '@renderer/app/PromptNavigationContext.svelte.ts'
   import { createAttachedNoteUiStateKey } from '@shared/domain/ui-state/AttachedNoteUiState'
   import { noteEditorMeasuredHeight } from '@renderer/data/UiState/cache/NoteEditorUiCache.svelte.ts'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
@@ -237,6 +238,8 @@
   }: PromptCollectionVirtualContentProps = $props()
 
   let scrollApi = $state<VirtualWindowScrollApi | null>(null)
+  /** Tree and history navigation identify the card to outline in this tab. */
+  const promptNavigation = getPromptNavigationContext()
   /** App-lifetime live queries, so mounting this component subscribes to nothing new. */
   const liveCollections = getLiveCollectionsContext()
   /** Stable subscriptions keep note edits and preferences reactive across every virtual row. */
@@ -427,7 +430,7 @@
       },
       hydrationPriorityEligible: true,
       midlineRowEligible: true,
-      overlayRow: {},
+      overlayRow: { snippet: promptEditorRowOverlay },
       dehydrateOnWidthResize: true,
       snippet: promptEditorRow
     },
@@ -878,6 +881,23 @@
   </PromptCollectionSectionRow>
 {/snippet}
 
+<!-- Replay only the outline so repeated navigation leaves the editor and its controls mounted. -->
+{#snippet promptEditorRowOverlay({ row, rowHeightPx }: PromptEditorRowProps)}
+  {#if promptNavigation.navigationHighlight?.promptId === row.promptId}
+    {#key promptNavigation.navigationHighlight.generation}
+      <!-- The zero-height wrapper preserves the origin of Monaco widgets in this overlay. -->
+      <div class="h-0" aria-hidden="true">
+        <div
+          class="prompt-navigation-highlight"
+          data-testid="prompt-navigation-highlight"
+          style:height={`${rowHeightPx}px`}
+          style:margin-inline={`${getPromptCollectionSectionContentOffsetPx(row.indentLevel)}px`}
+        ></div>
+      </div>
+    {/key}
+  {/if}
+{/snippet}
+
 {#snippet promptEditorRow({
   row,
   rowId,
@@ -985,6 +1005,27 @@
 />
 
 <style>
+  .prompt-navigation-highlight {
+    border-radius: var(--cthulhu-ui-radius-card);
+    outline: var(--cthulhu-ui-focus-outline);
+    outline-color: var(--ui-accent-strong-border);
+    outline-offset: 2px;
+    opacity: 0;
+    animation: prompt-navigation-highlight 1000ms linear;
+  }
+
+  /* Fade in for 50ms, hold for 500ms, then fade out for 450ms. */
+  @keyframes prompt-navigation-highlight {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    5%,
+    55% {
+      opacity: 1;
+    }
+  }
+
   .category-bottom-cap {
     border: 1px solid var(--ui-neutral-normal-border);
     border-radius: 0 0 8px 8px;

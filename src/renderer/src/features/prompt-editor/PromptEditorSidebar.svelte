@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
-  import { getPromptNavigationContext } from '@renderer/app/PromptNavigationContext.svelte.ts'
   import type { Action } from 'svelte/action'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import { GripVertical, type LucideIcon } from '@lucide/svelte'
@@ -37,15 +36,6 @@
     isDragEnabled?: boolean
     onPromptTreeDrop: (dropPayload: PromptHandleDropPayload | null) => void | Promise<void>
   } = $props()
-
-  /** Shared tree-click state identifies the editor rail to highlight. */
-  const promptNavigation = getPromptNavigationContext()
-  /** Replay only the background layer so rail controls retain their DOM and focus. */
-  const navigationHighlightGeneration = $derived(
-    promptNavigation.navigationHighlight?.promptId === promptId
-      ? promptNavigation.navigationHighlight.generation
-      : null
-  )
 
   const handleDragStart = (sourcePayload: PromptHandleDragPayload): void => {
     startPromptDrag(sourcePayload)
@@ -98,16 +88,6 @@
 </script>
 
 <div class="editor-card-rail prompt-editor-sidebar">
-  <!-- One background layer covers the full-height drag handle. -->
-  {#key navigationHighlightGeneration}
-    <span
-      class="prompt-editor-sidebar-highlight"
-      data-navigation-highlight={navigationHighlightGeneration === null ? undefined : 'true'}
-      data-navigation-highlight-generation={navigationHighlightGeneration ?? undefined}
-      data-testid="prompt-sidebar-highlight"
-      aria-hidden="true"
-    ></span>
-  {/key}
   <IconButton
     icon={GripVertical}
     label={`Drag ${contentLabel}`}
@@ -125,33 +105,7 @@
 </div>
 
 <style>
-  /* The muted violet wash sits behind the drag handle without intercepting input. */
-  .prompt-editor-sidebar-highlight {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: var(--ui-ghost-surface);
-  }
-
-  .prompt-editor-sidebar-highlight[data-navigation-highlight='true'] {
-    animation: prompt-editor-navigation-highlight 1000ms linear;
-  }
-
-  /* 50ms fade in, 500ms hold, then 450ms fade out. */
-  @keyframes prompt-editor-navigation-highlight {
-    0%,
-    100% {
-      background: var(--ui-ghost-surface);
-    }
-    5%,
-    55% {
-      background: var(--ui-accent-action-hover-fill);
-    }
-  }
-
   .prompt-editor-sidebar :global(.cthulhuUiIconButton[data-size='sidebar-rail']) {
-    position: relative;
-    z-index: var(--z-raised);
     /* Transparent borders preserve both separator space and rail sizing. */
     border-bottom-color: transparent;
     transition:
