@@ -19,9 +19,15 @@ export class UserPersistenceDataAccess {
 
   /** Supplies the default layout for a newly created window. */
   static readWindowUiState(id: string): WindowUiState {
+    /** Keep retired preferences out of the complete layout sent back over IPC. */
+    const defaults = createWindowUiState(id)
+    /** Current navigation choices, including an explicitly cleared selection. */
+    const { appSidebarExpanded, selectedTabId, selectedMockupId } = {
+      ...defaults,
+      ...LibraryStateDataAccess.read(null, 'window-user', id)
+    }
     return {
-      ...createWindowUiState(id),
-      ...LibraryStateDataAccess.read(null, 'window-user', id),
+      ...defaults, appSidebarExpanded, selectedTabId, selectedMockupId,
       ...LibraryStateDataAccess.read(null, 'window-machine', id)
     }
   }

@@ -65,7 +65,7 @@
     getPromptCollectionSectionContentWidthPx
   } from './promptCollectionSectionGutterMetrics'
   import { getCategoryEditorCollapsedRowHeightPx } from './categoryEditorSizing'
-  import { PROMPT_COLLECTION_MIDLINE_RATIO } from './promptCollectionScrollOffsets'
+  import { READING_MIDLINE_RATIO } from '@renderer/common/scrollPlacement'
   import {
     createDroppableStateRegistry,
     type DragFinishResult,
@@ -708,7 +708,7 @@
   bind:scrollApi
   bind:viewportMetrics
   {onScrollTopChange}
-  midlineRatio={PROMPT_COLLECTION_MIDLINE_RATIO}
+  midlineRatio={READING_MIDLINE_RATIO}
   onMidlineRowChange={(row) => {
     handleMidlineRowChange(row)
   }}

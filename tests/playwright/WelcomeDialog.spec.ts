@@ -154,7 +154,6 @@ describe('Welcome Dialog', () => {
       lastLibraryPath: join(profile, 'Libraries', 'welcome-existing.cthulhuprompt'),
       appSidebarWidthPx: 290,
       hasShownWelcome: 1,
-      settingsCollapsedSectionIds: [],
       settingsScrollTopPx: 0,
     })
     await welcome.getByRole('button', { name: 'Cancel', exact: true }).click()

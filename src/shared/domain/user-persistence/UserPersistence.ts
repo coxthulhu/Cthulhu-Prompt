@@ -24,7 +24,6 @@ export type WindowUiState = {
   id: string
   appSidebarWidthPx: number
   appSidebarExpanded: boolean
-  settingsCollapsedSectionIds: string[]
   settingsScrollTopPx: number
   singlePromptNoteFraction: number
   selectedTabId: string | null
@@ -36,7 +35,6 @@ export const createWindowUiState = (id: string): WindowUiState => ({
   id,
   appSidebarWidthPx: 275,
   appSidebarExpanded: true,
-  settingsCollapsedSectionIds: [],
   settingsScrollTopPx: 0,
   singlePromptNoteFraction: 0.3,
   selectedTabId: 'home',

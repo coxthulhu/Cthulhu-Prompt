@@ -1,7 +1,7 @@
 import type { PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 
-/** Namespace identifying one prompt status folder, the status-free workflow tree, or the settings tree. */
-export type PromptTreeTestIdGroup = `${PromptStatusFolderId}` | 'workflow' | 'settings'
+/** Namespace identifying one prompt status folder or the status-free workflow tree. */
+export type PromptTreeTestIdGroup = `${PromptStatusFolderId}` | 'workflow'
 
 /** Minimal display identity used by category selectors. */
 type PromptTreeCategoryIdentity = { displayName: string }

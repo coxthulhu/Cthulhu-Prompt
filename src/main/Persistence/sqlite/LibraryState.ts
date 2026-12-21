@@ -15,7 +15,7 @@ export enum StorageScope {
 export type LibraryStateData = {
   'application-user': { hasShownWelcome: boolean }
   'application-machine': { lastLibraryPath: string | null }
-  'window-user': Pick<WindowUiState, 'appSidebarExpanded' | 'selectedMockupId' | 'settingsCollapsedSectionIds' | 'selectedTabId'>
+  'window-user': Pick<WindowUiState, 'appSidebarExpanded' | 'selectedMockupId' | 'selectedTabId'>
   'window-machine': Pick<WindowUiState, 'appSidebarWidthPx' | 'settingsScrollTopPx' | 'singlePromptNoteFraction'>
   window: Omit<WindowPersistence, 'id'>
   'system-settings': SystemSettings

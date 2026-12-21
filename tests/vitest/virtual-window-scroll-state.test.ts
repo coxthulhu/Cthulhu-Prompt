@@ -4,6 +4,7 @@ import { compileModule } from 'svelte/compiler'
 import * as client from 'svelte/internal/client'
 import ts from 'typescript'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import * as scrollPlacement from '@renderer/common/scrollPlacement'
 import * as rowUtils from '@renderer/common/virtual-window/virtualWindowRowUtils'
 import type { VirtualRowState } from '@renderer/common/virtual-window/virtualWindowRows'
 import type { createVirtualWindowScrollState } from '@renderer/common/virtual-window/virtualWindowScrollState.svelte.ts'
@@ -22,6 +23,7 @@ const exports: { createVirtualWindowScrollState?: typeof createVirtualWindowScro
 // Execute the actual client-compiled module with its real runtime and row utilities.
 new Function('require', 'exports', executable)((id: string) => {
   if (id === 'svelte' || id === 'svelte/internal/client') return client
+  if (id === '@renderer/common/scrollPlacement') return scrollPlacement
   if (id === './virtualWindowRowUtils') return rowUtils
   throw new Error(`Unexpected scroll-state dependency: ${id}`)
 }, exports)

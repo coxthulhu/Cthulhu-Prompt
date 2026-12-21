@@ -11,7 +11,7 @@
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import SimpleSelectorButton from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButton.svelte'
-  import { ExternalLink, FlaskConical, Info, RefreshCcw, Settings, ShieldCheck, TextCursorInput, Type } from '@lucide/svelte'
+  import { ExternalLink, Info, RefreshCcw, Settings, Type } from '@lucide/svelte'
   import {
     flushSystemSettingsAutosaves,
     selectSystemSettingsClientStateRecord,
@@ -38,10 +38,15 @@
   import { tick } from 'svelte'
   import { getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { setSettingsScrollTopWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
-  import { PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX } from '@renderer/features/prompt-collections/promptCollectionScrollOffsets'
-  import { settingsTreeSections } from './settingsTreeSections'
-  import type { SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
-  import { getRuntimeConfig } from '@renderer/app/runtimeConfig'
+  import { getScrollTargetTopOffset, READING_MIDLINE_RATIO } from '@renderer/common/scrollPlacement'
+  import type { SettingsSectionId, SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
+  import {
+    appVersionLabel,
+    getNewPromptFocusItem,
+    getUpdateChannelItem,
+    newPromptFocusItems,
+    updateChannelItems
+  } from './settingsOptions'
   import {
     DEFAULT_SYSTEM_SETTINGS,
     MIN_ATTACHED_NOTE_RESERVED_LINES,
@@ -57,7 +62,7 @@
   } from '@shared/domain/settings/SystemSettings'
 
   let { sidebarModeData }: {
-    /** Settings sidebar mode state that drives tree highlights and scroll requests. */
+    /** Current section and scroll requests shared with the sidebar. */
     sidebarModeData: SettingsSidebarModeData
   } = $props()
 
@@ -72,108 +77,36 @@
   const defaultMaxLines = DEFAULT_SYSTEM_SETTINGS.promptEditorMaxLines
   const defaultMaxLinesInput = formatPromptEditorMaxLinesInput(defaultMaxLines)
   const defaultShowLineNumbers = DEFAULT_SYSTEM_SETTINGS.showLineNumbers
-  /** Available initial focus targets for newly created prompts and workflows. */
-  const newPromptFocusItems = [
-    {
-      id: 'title',
-      label: 'Title',
-      detail: 'Start in the title field',
-      icon: TextCursorInput,
-      testId: 'new-prompt-focus-option-title'
-    },
-    {
-      id: 'editor',
-      label: 'Editor',
-      detail: 'Start in the text editor',
-      icon: Type,
-      testId: 'new-prompt-focus-option-editor'
-    }
-  ]
-  /** Dropdown label reflecting the current settings form choice. */
-  const selectedNewPromptFocusItem = $derived(
-    newPromptFocusItems.find((item) => item.id === systemSettingsClientState.newPromptFocus)!
-  )
   /** Reset is available only when the choice differs from the default. */
   const isNewPromptFocusResetDisabled = $derived(
     systemSettingsClientState.newPromptFocus === DEFAULT_SYSTEM_SETTINGS.newPromptFocus
   )
-  /** Release types the auto-updater can follow. */
-  const updateChannelItems = [
-    {
-      id: 'stable',
-      label: 'Stable',
-      detail: 'Only receive stable releases',
-      icon: ShieldCheck,
-      testId: 'update-channel-option-stable'
-    },
-    {
-      id: 'prerelease',
-      label: 'Prerelease',
-      detail: 'Also receive early releases before they become stable',
-      icon: FlaskConical,
-      testId: 'update-channel-option-prerelease'
-    }
-  ]
-  /** Dropdown label reflecting the current update channel. */
-  const selectedUpdateChannelItem = $derived(
-    updateChannelItems.find((item) => item.id === systemSettingsClientState.updateChannel)!
-  )
   const githubIssuesUrl = 'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
-  const appVersionLabel = `v${getRuntimeConfig().appVersion}`
 
   let settingsScrollContainerElement: HTMLElement | null = $state(null)
   let settingsScrollContainerHeightPx = $state(0)
   /** Whether the persisted scroll offset has been applied after the bottom spacer was sized. */
   let isScrollRestored = $state(false)
-  /** Offset most recently applied by this screen, so its scroll event does not count as a user scroll. */
-  let programmaticScrollTopPx: number | null = null
-  /** Top padding for rows too tall to center, matching the prompt screen's center placement. */
-  const TALL_ROW_TOP_PADDING_PX = 100
 
-  /** Applies a clamped scroll offset that keeps the current tree highlight. */
-  const applyScrollTop = (scrollContainerElement: HTMLElement, scrollTopPx: number): void => {
-    const maxScrollTopPx = scrollContainerElement.scrollHeight - scrollContainerElement.clientHeight
-    const nextScrollTopPx = Math.round(Math.max(0, Math.min(scrollTopPx, maxScrollTopPx)))
-    if (Math.abs(scrollContainerElement.scrollTop - nextScrollTopPx) < 1) return
-    programmaticScrollTopPx = nextScrollTopPx
-    scrollContainerElement.scrollTop = nextScrollTopPx
+  /** Measures the complete section, including its heading. */
+  const getSectionRect = (id: SettingsSectionId): DOMRect =>
+    document.getElementById(`settings-section-${id}`)!.getBoundingClientRect()
+
+  /** Switch cards halfway across the gap so the nearest section stays selected. */
+  const updateCurrentSection = (container: HTMLElement): void => {
+    /** Reading line in the same window coordinates as the two section edges. */
+    const readingLinePx = container.getBoundingClientRect().top + container.clientHeight * READING_MIDLINE_RATIO
+    /** Boundary between the two sections, including any wrapped settings text. */
+    const boundaryPx = (getSectionRect('editor-layout').bottom + getSectionRect('about').top) / 2
+    sidebarModeData.currentSectionId = readingLinePx < boundaryPx ? 'editor-layout' : 'about'
   }
 
-  /** Centers a setting or places a section near the top. */
-  const scrollToTreeRow = (scrollContainerElement: HTMLElement, rowId: string): void => {
-    const section = settingsTreeSections.find((candidate) => candidate.id === rowId)
-    const targetTestId =
-      section?.targetTestId ??
-      settingsTreeSections.flatMap((candidate) => candidate.rows).find((row) => row.id === rowId)!
-        .targetTestId
-    const targetRect = scrollContainerElement
-      .querySelector(`[data-testid="${targetTestId}"]`)!
-      .getBoundingClientRect()
-    /** Target's top within the scrolled content. */
-    const targetTopPx =
-      targetRect.top -
-      scrollContainerElement.getBoundingClientRect().top +
-      scrollContainerElement.scrollTop
-    const viewportHeightPx = scrollContainerElement.clientHeight
-
-    applyScrollTop(
-      scrollContainerElement,
-      section
-        ? targetTopPx - PROMPT_COLLECTION_CATEGORY_TOP_OFFSET_PX
-        : targetRect.height + TALL_ROW_TOP_PADDING_PX > viewportHeightPx
-          ? targetTopPx - TALL_ROW_TOP_PADDING_PX
-          : targetTopPx + targetRect.height / 2 - viewportHeightPx / 2
-    )
-  }
-
-  /** Persists the offset and clears the tree highlight when the user scrolls. */
+  /** Keep selection and the saved position in sync for both card clicks and manual scrolling. */
   const handleScroll = (event: Event): void => {
-    const scrollTopPx = (event.currentTarget as HTMLElement).scrollTop
-    if (programmaticScrollTopPx === null || Math.abs(scrollTopPx - programmaticScrollTopPx) >= 1) {
-      sidebarModeData.selectedRowId = null
-    }
-    programmaticScrollTopPx = null
-    if (isScrollRestored) setSettingsScrollTopWithAutosave(scrollTopPx)
+    /** Settings viewport that moved. */
+    const container = event.currentTarget as HTMLElement
+    updateCurrentSection(container)
+    if (isScrollRestored) setSettingsScrollTopWithAutosave(container.scrollTop)
   }
 
   // Save immediately when an input loses focus to avoid delayed autosaves.
@@ -272,32 +205,26 @@
     }
   })
 
-  // Side effect: keep the dynamic bottom spacer sized to the settings scroll viewport.
+  // Size the bottom spacer and refresh the current section when the viewport changes.
   $effect(() => {
     const scrollContainerElement = settingsScrollContainerElement
     if (!scrollContainerElement) {
       return
     }
 
-    const updateScrollContainerHeight = () => {
-      settingsScrollContainerHeightPx = scrollContainerElement.getBoundingClientRect().height
-    }
-
-    updateScrollContainerHeight()
+    settingsScrollContainerHeightPx = scrollContainerElement.clientHeight
 
     // Side effect: restore the persisted offset once the bottom spacer reflects the measured height.
     void tick().then(() => {
       if (isScrollRestored) return
-      sidebarModeData.selectedRowId = null
-      applyScrollTop(
-        scrollContainerElement,
-        getWindowUiState().settingsScrollTopPx
-      )
+      scrollContainerElement.scrollTop = getWindowUiState().settingsScrollTopPx
+      updateCurrentSection(scrollContainerElement)
       isScrollRestored = true
     })
 
     const resizeObserver = new ResizeObserver(() => {
-      updateScrollContainerHeight()
+      settingsScrollContainerHeightPx = scrollContainerElement.clientHeight
+      updateCurrentSection(scrollContainerElement)
     })
 
     resizeObserver.observe(scrollContainerElement)
@@ -307,15 +234,19 @@
     }
   })
 
-  // Side effect: perform settings tree scroll requests once the persisted offset is restored.
+  // Place the requested section like a prompt once the saved scroll position is restored.
   $effect(() => {
+    /** Latest card activation, including repeated clicks on the same card. */
     const request = sidebarModeData.scrollRequests.pending
     const scrollContainerElement = settingsScrollContainerElement
     if (!request || !scrollContainerElement || !isScrollRestored) return
 
-    sidebarModeData.scrollRequests.consume(request, ({ rowId }) => {
-      if (rowId === null) applyScrollTop(scrollContainerElement, 0)
-      else scrollToTreeRow(scrollContainerElement, rowId)
+    sidebarModeData.scrollRequests.consume(request, (sectionId) => {
+      /** Current target bounds relative to the window. */
+      const section = getSectionRect(sectionId)
+      /** Desired inset below the toolbar, reduced for tall sections. */
+      const insetPx = getScrollTargetTopOffset(scrollContainerElement.clientHeight, section.height)
+      scrollContainerElement.scrollTop += section.top - scrollContainerElement.getBoundingClientRect().top - insetPx
     })
   })
 </script>
@@ -337,6 +268,7 @@
     />
 
     <Card
+      id="settings-section-editor-layout"
       data-testid="settings-section-editor-layout"
       label="Editor & Layout"
       icon={Type}
@@ -389,7 +321,7 @@
               class="settingsSelector"
               label="New prompt focus"
               items={newPromptFocusItems}
-              selectedItem={selectedNewPromptFocusItem}
+              selectedItem={getNewPromptFocusItem(systemSettingsClientState.newPromptFocus)}
               showIcon
               testId="new-prompt-focus-selector"
               onselect={(item) => updateNewPromptFocus(item.id as NewPromptFocus)}
@@ -543,6 +475,7 @@
     </Card>
 
     <Card
+      id="settings-section-about"
       data-testid="settings-section-about"
       label="About"
       icon={Info}
@@ -607,7 +540,7 @@
               class="settingsSelector"
               label="Update channel"
               items={updateChannelItems}
-              selectedItem={selectedUpdateChannelItem}
+              selectedItem={getUpdateChannelItem(systemSettingsClientState.updateChannel)}
               showIcon
               testId="update-channel-selector"
               onselect={(item) => updateUpdateChannel(item.id as UpdateChannel)}

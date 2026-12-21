@@ -94,7 +94,6 @@ export const seedUserPersistence = async (
   data: {
     lastLibraryPath: string | null
     appSidebarWidthPx?: number
-    settingsCollapsedSectionIds?: string[]
     settingsScrollTopPx?: number
     /** Selected work tab or title bar screen. */
     selectedTabId?: string | null
@@ -108,7 +107,6 @@ export const seedUserPersistence = async (
     settingsScrollTopPx: data.settingsScrollTopPx ?? 0
   }, 'machine-specific')
   await seedLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID, {
-    settingsCollapsedSectionIds: data.settingsCollapsedSectionIds ?? [],
     selectedTabId: data.selectedTabId ?? null
   })
 }
@@ -185,22 +183,19 @@ export const seedTabSession = async (
 /** Reassembles shared and main-window records for existing UI assertions. */
 export const readUserPersistence = async (electronApp: ElectronApplication): Promise<{
   lastLibraryPath: string | null; appSidebarWidthPx: number; hasShownWelcome: number
-  settingsCollapsedSectionIds: string[]; settingsScrollTopPx: number
+  settingsScrollTopPx: number
 }> => {
   /** Local path shared across the profile. */
   const profile = await readLibraryState<{ lastLibraryPath: string | null }>(electronApp, null, 'application-machine', null)
   /** Main-window geometry and scroll position. */
   const machine = await readLibraryState<{ appSidebarWidthPx: number; settingsScrollTopPx?: number }>(
     electronApp, null, 'window-machine', MAIN_WINDOW_ID)
-  /** Main-window settings section choices. */
-  const layout = await readLibraryState<{ settingsCollapsedSectionIds?: string[] }>(electronApp, null, 'window-user', MAIN_WINDOW_ID)
   /** Portable Welcome state, exposed numerically for existing assertions. */
   const user = await readLibraryState<{ hasShownWelcome: boolean }>(electronApp, null, 'application-user', null)
   return {
     lastLibraryPath: profile?.lastLibraryPath ?? null,
     appSidebarWidthPx: machine?.appSidebarWidthPx ?? 275,
     hasShownWelcome: user?.hasShownWelcome ? 1 : 0,
-    settingsCollapsedSectionIds: layout?.settingsCollapsedSectionIds ?? [],
     settingsScrollTopPx: machine?.settingsScrollTopPx ?? 0
   }
 }

@@ -1,48 +1,20 @@
-import type { Page } from '@playwright/test'
+import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { resolvePaletteColor } from '../helpers/PaletteHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
-import { readUserPersistence } from '../helpers/UserPersistenceHelpers'
+import { pauseEditorClock, waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
+import { readLibraryState, readUserPersistence, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 
+/** Exercise settings in the real application shell. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 
-/** Settings screen scroll container. */
-const SETTINGS_SCREEN_SELECTOR = '[data-testid="settings-screen"]'
-
-/** Returns a target's vertical position within the settings viewport. */
-const getSettingsTargetPosition = async (mainWindow: Page, targetTestId: string) =>
-  await mainWindow.evaluate(
-    ({ screenSelector, testId }) => {
-      const screen = document.querySelector<HTMLElement>(screenSelector)!
-      const screenRect = screen.getBoundingClientRect()
-      const targetRect = screen.querySelector(`[data-testid="${testId}"]`)!.getBoundingClientRect()
-      return {
-        /** Target top relative to the viewport top. */
-        topOffsetPx: targetRect.top - screenRect.top,
-        /** Target midpoint relative to the viewport midpoint. */
-        centerOffsetPx: targetRect.top + targetRect.height / 2 - (screenRect.top + screen.clientHeight / 2)
-      }
-    },
-    { screenSelector: SETTINGS_SCREEN_SELECTOR, testId: targetTestId }
-  )
-
-/** Reads the settings screen's DOM scroll offset. */
-const getSettingsScrollTop = async (mainWindow: Page): Promise<number> =>
-  await mainWindow
-    .locator(SETTINGS_SCREEN_SELECTOR)
-    .evaluate((element) => Math.round(element.scrollTop))
-
-/** Waits two frames so pending scroll events and mount-time restoration have been handled. */
-const waitForScrollHandling = async (mainWindow: Page): Promise<void> => {
-  await mainWindow.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  )
-}
-
 describe('Settings Sidebar', () => {
-  test('lists all settings, toggles every section and returns to the top from the button bar', async ({
+  test('summarizes both sections in two cards beneath the shared toolbar', async ({
     electronApp,
     testSetup
   }) => {
+    /** Exercise the narrowest supported sidebar. */
+    await seedLibraryState(electronApp, null, 'window-machine', MAIN_WINDOW_ID, { appSidebarWidthPx: 240 }, 'machine-specific')
+    /** Open Settings with the normal library toolbar available. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'minimal' }
     })
@@ -59,171 +31,153 @@ describe('Settings Sidebar', () => {
     await expect(mainWindow.getByTestId('settings-screen-title')).toHaveText('System Settings')
     await expect(mainWindow.getByTestId('sidebar-prompt-collection-selector-trigger')).toHaveCount(0)
 
-    // Settings controls begin directly below the shared toolbar.
-    const sidebarBox = (await mainWindow.getByTestId('app-sidebar').boundingBox())!
+    /** The sidebar contains just the two navigation buttons. */
+    const sidebar = mainWindow.getByTestId('app-sidebar')
+    await expect(sidebar.getByTestId('sidebar-button-bar')).toHaveCount(0)
+    await expect(sidebar.getByRole('button')).toHaveCount(2)
+    /** First card with the default editor values. */
+    const editor = sidebar.getByRole('button', { name: 'Editor & Layout' })
     /** The same bottom edge spans the sidebar and the settings page. */
     const toolbarBox = (await toolbar.boundingBox())!
-    expect(Math.abs(sidebarBox.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
-
-    const tree = mainWindow.getByTestId('settings-tree')
-    await test.step('List all sections and rows expanded with no selection', async () => {
-      await expect(tree.locator('[aria-expanded]')).toHaveText(['Editor & Layout', 'About'])
-      await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
-      await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveText([
-        'Font Size',
-        'New Prompt Focus',
-        'Minimum Line Count',
-        'Maximum Line Count',
-        'Attached Note Reserved Lines',
-        'Show Line Numbers',
-        'Report an Issue',
-        'Automatic Updates',
-        'Update Channel',
-        'Current Version'
-      ])
-      await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
-      await expect(tree.locator('[data-row-state="active"]')).toHaveCount(0)
-    })
-
-    // The bar holds Go to Top and then the section expansion toggle, the collection sidebar's first two buttons.
-    const goToTopButton = mainWindow.getByTestId('settings-sidebar-go-to-top-button')
-    const toggleAllButton = mainWindow.getByTestId('settings-sidebar-toggle-all-sections-button')
-    expect(
-      await mainWindow
-        .getByTestId('sidebar-button-bar')
-        .locator('.cthulhuUiIconButton')
-        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-testid')))
-    ).toEqual(['settings-sidebar-go-to-top-button', 'settings-sidebar-toggle-all-sections-button'])
-    await expect(goToTopButton.locator('svg')).toContainClass('lucide-arrow-up-to-line')
-    // A full-width separator closes the bar, as the first accordion header's top border does in the collection sidebar.
-    const buttonBarBox = (await mainWindow.getByTestId('sidebar-button-bar').boundingBox())!
-    expect(Math.abs(buttonBarBox.y - sidebarBox.y)).toBeLessThanOrEqual(1)
-    const barSeparatorBox = (await mainWindow.getByTestId('settings-sidebar-button-bar-separator').boundingBox())!
-    expect(barSeparatorBox.x).toBe(sidebarBox.x)
-    expect(barSeparatorBox.width).toBe(sidebarBox.width)
-    expect(barSeparatorBox.height).toBe(1)
-    expect(Math.abs(barSeparatorBox.y - (buttonBarBox.y + buttonBarBox.height))).toBeLessThanOrEqual(1)
-
-    // With any section expanded the toggle collapses them all, then expands them all.
-    const aboutToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
-    await aboutToggle.click()
-    await expect(toggleAllButton).toHaveAttribute('aria-label', 'Collapse All Sections')
-    await expect(toggleAllButton.locator('svg')).toContainClass('lucide-chevrons-down-up')
-    await toggleAllButton.click()
-    await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(0)
-    await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveCount(0)
-    await expect(toggleAllButton).toHaveAttribute('aria-label', 'Expand All Sections')
-    await expect(toggleAllButton.locator('svg')).toContainClass('lucide-chevrons-up-down')
-    await expect
-      .poll(async () => (await readUserPersistence(electronApp)).settingsCollapsedSectionIds)
-      .toEqual(['editor-layout', 'about'])
-    await toggleAllButton.click()
-    await expect(tree.locator('[aria-expanded="true"]')).toHaveCount(2)
-    await expect(tree.locator('[data-testid^="settings-tree-row-"]')).toHaveCount(10)
-    await expect(toggleAllButton).toHaveAttribute('aria-label', 'Collapse All Sections')
-    await expect
-      .poll(async () => (await readUserPersistence(electronApp)).settingsCollapsedSectionIds)
-      .toEqual([])
-
-    // Go to Top scrolls the settings screen back to the top and clears the tree highlight.
-    const row = mainWindow.getByTestId('settings-tree-row-current-version')
-    await row.click()
-    await expect(row).toHaveAttribute('aria-current', 'true')
-    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBeGreaterThan(0)
-    await goToTopButton.click()
-    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBe(0)
-    await expect(tree.locator('[aria-current="true"]')).toHaveCount(0)
+    expect(Math.abs((await sidebar.boundingBox())!.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
+    await expect(editor).toHaveAttribute('aria-current', 'location')
+    await expect(editor.locator('.lucide-folder-open')).toBeVisible()
+    await expect(editor.locator('.summaryRow > span')).toHaveText([
+      'Font Size', '16 px', 'New Prompt Focus', 'Editor', 'Minimum Line Count', '2',
+      'Maximum Line Count', '35', 'Attached Note Reserved Lines', '10', 'Show Line Numbers', 'On'
+    ])
+    /** About includes the runtime version and the destination of the issue link. */
+    const about = sidebar.getByRole('button', { name: 'About' })
+    /** Compare with Electron independently of the settings page. */
+    const version = await electronApp.evaluate(({ app }) => app.getVersion())
+    await expect(about.locator('.lucide-folder')).toBeVisible()
+    await expect(about.locator('.summaryRow > span')).toHaveText([
+      'Report an Issue', 'GitHub', 'Automatic Updates', 'On', 'Update Channel', 'Stable',
+      'Current Version', `v${version}`
+    ])
+    expect(await sidebar.getByRole('navigation').evaluate((nav) => nav.scrollWidth - nav.clientWidth))
+      .toBeLessThanOrEqual(1)
   })
 
-  test('centers individual settings and opens sections at the section top offset', async ({
+  test('shows normalized edits before autosave and retains valid values during invalid input', async ({
     testSetup
   }) => {
-    const { mainWindow, testHelpers } = await testSetup.setupAndStart({
-      library: { scenario: 'minimal' }
-    })
+    /** The settings context is available without an open library. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.navigateToSettingsScreen()
+    /** Summary for the active editor preferences. */
+    const editor = mainWindow.getByTestId('settings-sidebar-editor-layout')
+    /** An unnormalized draft distinguishes immediate validation from blur and autosave. */
+    const font = mainWindow.getByTestId('font-size-input')
+    await pauseEditorClock(mainWindow)
+    await font.fill('019')
+    await expect(editor.getByText('19 px', { exact: true })).toBeVisible()
+    await expect(font).toHaveValue('019')
+    await mainWindow.clock.resume()
+    await font.blur()
+    await expect(font).toHaveValue('19')
 
-    await test.step('Center the setting and keep it highlighted until the user scrolls', async () => {
-      const row = mainWindow.getByTestId('settings-tree-row-automatic-updates')
-      await row.click()
-      await expect(row).toHaveAttribute('aria-current', 'true')
-      await expect
-        .poll(async () =>
-          Math.abs((await getSettingsTargetPosition(mainWindow, 'about-automatic-updates-row')).centerOffsetPx)
-        )
-        .toBeLessThanOrEqual(2)
-
-      // Programmatic scrolling must not clear the highlight; a user scroll must.
-      await waitForScrollHandling(mainWindow)
-      await expect(row).toHaveAttribute('aria-current', 'true')
-      await mainWindow.locator(SETTINGS_SCREEN_SELECTOR).hover()
-      await mainWindow.mouse.wheel(0, 100)
-      await expect(row).not.toHaveAttribute('aria-current', 'true')
-    })
-
-    await test.step('Open About from its context menu at the section offset', async () => {
-      const sectionToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
-      await sectionToggle.click({ button: 'right' })
-      await expect(mainWindow.getByTestId('prompt-tree-settings-category-settings-menu-item-About')).toHaveCount(0)
-      const openItem = mainWindow.getByTestId('prompt-tree-settings-category-open-menu-item-About')
-      await expect(openItem).toHaveText('Open Section')
-      await openItem.click()
-
-      await expect
-        .poll(async () =>
-          Math.abs((await getSettingsTargetPosition(mainWindow, 'settings-section-about')).topOffsetPx - 80)
-        )
-        .toBeLessThanOrEqual(2)
-      await waitForScrollHandling(mainWindow)
-      await expect(sectionToggle.locator('xpath=..')).toHaveAttribute('data-row-state', 'active')
-      await expect(sectionToggle).toHaveAttribute('aria-expanded', 'true')
-    })
+    // Both incomplete and out-of-range drafts should leave the valid value alone.
+    for (const draft of ['', '99']) {
+      await font.fill(draft)
+      await expect(font).toHaveAttribute('aria-invalid', 'true')
+      await expect(editor.getByText('19 px', { exact: true })).toBeVisible()
+    }
+    await font.fill('20')
+    await expect(editor.getByText('20 px', { exact: true })).toBeVisible()
+    /** A maximum of 14 leaves too little space for the default ten reserved note lines. */
+    const maximum = mainWindow.getByTestId('max-lines-input')
+    await maximum.fill('14')
+    await expect(maximum).toHaveAttribute('aria-invalid', 'true')
+    await expect(editor.getByText('35', { exact: true })).toBeVisible()
+    await maximum.fill('25')
+    await expect(editor.getByText('25', { exact: true })).toBeVisible()
+    await mainWindow.getByTestId('show-line-numbers-toggle').click()
+    await expect(editor.getByText('Off', { exact: true })).toBeVisible()
+    await mainWindow.getByTestId('update-channel-selector').click()
+    await mainWindow.getByTestId('update-channel-option-prerelease').click()
+    await expect(mainWindow.getByTestId('settings-sidebar-about')).toContainText('Prerelease')
   })
 
-  test('persists collapsed sections and scroll position across screen switches and restarts', async ({
+  test('places a whole section on the reading line and keeps a tall section heading visible', async ({
     electronApp,
     testSetup
   }) => {
-    const { mainWindow, testHelpers, librarySetupResult } = await testSetup.setupAndStart({
-      library: { scenario: 'minimal' }
-    })
-    expect(librarySetupResult!.libraryReady).toBe(true)
+    /** A wide viewport keeps About short enough for unrestricted midline placement. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 1000))
+    await expect.poll(() => mainWindow.evaluate(() => window.innerHeight)).toBe(1000)
     await testHelpers.navigateToSettingsScreen()
+    /** Clicking a summary value activates its entire card. */
+    const about = mainWindow.getByTestId('settings-sidebar-about')
+    await about.getByText('GitHub').click()
+    await expect(about).toHaveAttribute('aria-current', 'location')
+    /** Both sections remain mounted in the same viewport. */
+    const screen = mainWindow.getByTestId('settings-screen')
+    await expect.poll(() => screen.evaluate((host) => {
+      /** Midpoint of the entire About section, including its header. */
+      const section = host.querySelector('[data-testid="settings-section-about"]')!.getBoundingClientRect()
+      return Math.abs(section.top + section.height / 2 - host.getBoundingClientRect().top - host.clientHeight * 0.35)
+    })).toBeLessThanOrEqual(2)
 
-    const aboutToggle = mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-About')
-    const aboutRow = mainWindow.getByTestId('settings-tree-row-current-version')
-    await aboutToggle.click()
-    await expect(aboutRow).toHaveCount(0)
-    // The collapse saves while the settings screen stays open.
-    await expect
-      .poll(async () => (await readUserPersistence(electronApp)).settingsCollapsedSectionIds)
-      .toEqual(['about'])
-    await waitForScrollHandling(mainWindow)
-    await mainWindow.locator(SETTINGS_SCREEN_SELECTOR).evaluate((element) => {
-      element.scrollTop = 200
+    await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(950, 600))
+    await expect.poll(() => mainWindow.evaluate(() => window.innerHeight)).toBe(600)
+    /** Keyboard activation targets the taller section after resizing. */
+    const editor = mainWindow.getByTestId('settings-sidebar-editor-layout')
+    await editor.press('Enter')
+    await expect(editor).toHaveAttribute('aria-current', 'location')
+    await expect.poll(() => screen.evaluate((host) => {
+      /** The last controls extend below the viewport while the heading stays inset. */
+      const section = host.querySelector('[data-testid="settings-section-editor-layout"]')!.getBoundingClientRect()
+      return section.height > host.clientHeight
+        ? Math.abs(section.top - host.getBoundingClientRect().top - 20)
+        : Number.POSITIVE_INFINITY
+    })).toBeLessThanOrEqual(2)
+  })
+
+  test('tracks the nearest section during manual scrolling and restores the position on return and reload', async ({
+    electronApp,
+    testSetup
+  }) => {
+    // Previously saved collapse choices must not hide cards or prevent future layout saves.
+    await seedLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID, { settingsCollapsedSectionIds: ['about'] })
+    /** An existing library retains the selected fixed screen across reloads. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'minimal' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** Scroll independently of the sidebar buttons. */
+    const screen = mainWindow.getByTestId('settings-screen')
+    /** The only current card should switch at the midpoint of the gap. */
+    const current = mainWindow.getByTestId('app-sidebar').locator('[aria-current="location"]')
+    /** Scroll offset that puts the gap midpoint on the reading line. */
+    const boundary = await screen.evaluate((host) => {
+      /** Lower edge of the first section. */
+      const editor = host.querySelector('[data-testid="settings-section-editor-layout"]')!.getBoundingClientRect()
+      /** Upper edge of the second section. */
+      const about = host.querySelector('[data-testid="settings-section-about"]')!.getBoundingClientRect()
+      return Math.round(host.scrollTop + (editor.bottom + about.top) / 2 - host.getBoundingClientRect().top - host.clientHeight * 0.35)
     })
-    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBe(200)
+    await screen.evaluate((host, top) => { host.scrollTop = top }, boundary + 2)
+    await expect(current).toHaveAccessibleName('About')
+    await screen.evaluate((host, top) => { host.scrollTop = top }, boundary - 2)
+    await expect(current).toHaveAccessibleName('Editor & Layout')
+    await screen.evaluate((host, top) => { host.scrollTop = top }, boundary + 2)
+    await expect(current).toHaveAccessibleName('About')
+    await expect.poll(async () => (await readUserPersistence(electronApp)).settingsScrollTopPx).toBe(boundary + 2)
+    expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID))
+      .not.toHaveProperty('settingsCollapsedSectionIds')
 
+    /** Restoration must recover both the exact manual offset and its selected card. */
+    const expectRestored = async (): Promise<void> => {
+      await expect.poll(() => screen.evaluate((host) => Math.round(host.scrollTop))).toBe(boundary + 2)
+      await expect(current).toHaveAccessibleName('About')
+    }
     await testHelpers.navigateToHomeScreen()
-    expect(await testHelpers.isLibraryReady()).toBe(true)
     await testHelpers.navigateToSettingsScreen()
-    await expect(aboutToggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(aboutRow).toHaveCount(0)
-    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBe(200)
-
-    await expect
-      .poll(async () => {
-        const persisted = await readUserPersistence(electronApp)
-        return [persisted.settingsCollapsedSectionIds, persisted.settingsScrollTopPx]
-      })
-      .toEqual([['about'], 200])
+    await expectRestored()
+    await waitForRendererPersistence(mainWindow)
     await mainWindow.reload()
-    await expect(mainWindow.locator(SETTINGS_SCREEN_SELECTOR)).toBeVisible()
-    await expect(mainWindow.locator('[data-testid="startup-loading-overlay"]')).toHaveCount(0)
-    await expect(aboutToggle).toHaveAttribute('aria-expanded', 'false')
-    await expect(aboutRow).toHaveCount(0)
-    await expect(mainWindow.getByTestId('prompt-tree-settings-category-toggle-button-Editor&Layout'))
-      .toHaveAttribute('aria-expanded', 'true')
-    await expect.poll(async () => getSettingsScrollTop(mainWindow)).toBe(200)
+    await expect(screen).toBeVisible()
+    await expect(mainWindow.getByTestId('startup-loading-overlay')).toHaveCount(0)
+    await expectRestored()
   })
 })

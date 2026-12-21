@@ -1,8 +1,6 @@
 import { getContext, setContext } from 'svelte'
 import { createConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
-import { getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
-import { setSettingsCollapsedSectionIdsWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
 import { PROMPT_STATUS_FOLDER_REGISTRY, type PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createCollectionViewState, createLibraryTab, type LibraryTab } from '@shared/domain/ui-state/TabSession'
@@ -14,7 +12,6 @@ import { setAttachedNoteVisible } from '@renderer/data/Mutations/NoteMutations'
 import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
 import { captureRegisteredMonacoViewStates } from '@renderer/features/prompt-editor/MonacoViewStateRegistry'
 import type { ManageCategoriesDialogOpenOptions } from '@renderer/features/prompt-collections/ManageCategoriesDialog.svelte'
-import { settingsTreeSections } from '@renderer/features/settings/settingsTreeSections'
 
 /** Sidebar modes available beside fixed screens and library tabs. */
 export enum SidebarModeId {
@@ -238,44 +235,15 @@ export class CollectionSidebarModeData {
   }
 }
 
-/** Settings tree highlight, collapse state, and scroll requests shared with the settings screen. */
+/** Sections on the shared settings page, each with one sidebar card. */
+export type SettingsSectionId = 'editor-layout' | 'about'
+
+/** Connects settings navigation to the current reading position. */
 export class SettingsSidebarModeData {
-  /** Highlighted settings tree entry, set by a tree click and cleared by user scrolling. */
-  selectedRowId = $state<string | null>(null)
-  /** Collapsed sections, seeded from the window layout that this mode autosaves. */
-  collapsedSectionIds = $state([...getWindowUiState().settingsCollapsedSectionIds])
-  /** Settings screen scroll requests for one tree entry, or for the screen's top when the row is null. */
-  readonly scrollRequests = createConsumableRequestCoordinator<{ rowId: string | null }>()
-  /** Whether every section is collapsed, which turns the button bar's toggle into Expand All. */
-  readonly areAllSectionsCollapsed = $derived(
-    settingsTreeSections.every((section) => this.collapsedSectionIds.includes(section.id))
-  )
-
-  /** Expands or collapses one section and autosaves the collapsed section list. */
-  setSectionExpanded = (sectionId: string, isExpanded: boolean): void => {
-    this.collapsedSectionIds = isExpanded
-      ? this.collapsedSectionIds.filter((id) => id !== sectionId)
-      : [...this.collapsedSectionIds, sectionId]
-    setSettingsCollapsedSectionIdsWithAutosave(this.collapsedSectionIds)
-  }
-
-  /** Expands or collapses every section and autosaves the collapsed section list. */
-  setAllSectionsExpanded = (isExpanded: boolean): void => {
-    this.collapsedSectionIds = isExpanded ? [] : settingsTreeSections.map((section) => section.id)
-    setSettingsCollapsedSectionIdsWithAutosave(this.collapsedSectionIds)
-  }
-
-  /** Clears the tree highlight and scrolls the settings screen to its top. */
-  goToTop = (): void => {
-    this.selectedRowId = null
-    this.scrollRequests.request({ rowId: null })
-  }
-
-  /** Highlights a tree entry and scrolls the settings screen to it. */
-  selectRow = (rowId: string): void => {
-    this.selectedRowId = rowId
-    this.scrollRequests.request({ rowId })
-  }
+  /** The screen updates the current card on scroll, resize and restoration. */
+  currentSectionId = $state<SettingsSectionId>('editor-layout')
+  /** Clicking even the current card requests a fresh placement. */
+  readonly scrollRequests = createConsumableRequestCoordinator<SettingsSectionId>()
 }
 
 /** Sidebar identity and its owning navigation state. */

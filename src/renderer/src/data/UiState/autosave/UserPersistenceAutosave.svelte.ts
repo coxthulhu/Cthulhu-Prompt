@@ -12,10 +12,6 @@ export const setAppSidebarWidthWithAutosave = (width: number): void => {
   if (getWindowUiState().appSidebarWidthPx !== Math.round(width)) saveLayout({ appSidebarWidthPx: Math.round(width) })
 }
 
-/** Copy the reactive list before sending it over IPC. */
-export const setSettingsCollapsedSectionIdsWithAutosave = (ids: string[]): void =>
-  saveLayout({ settingsCollapsedSectionIds: [...ids] })
-
 /** Remembers this window's Settings viewport. */
 export const setSettingsScrollTopWithAutosave = (offset: number): void => {
   if (getWindowUiState().settingsScrollTopPx !== Math.round(offset)) saveLayout({ settingsScrollTopPx: Math.round(offset) })

@@ -22,9 +22,8 @@ export const parseWindowUiState = (value: unknown): WindowUiState | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   /** Layout fields supplied over IPC. */
   const record = value as Record<string, unknown>
-  return Object.keys(record).length === 8 && typeof record.id === 'string' &&
+  return Object.keys(record).length === 7 && typeof record.id === 'string' &&
     typeof record.appSidebarWidthPx === 'number' && typeof record.appSidebarExpanded === 'boolean' &&
-    Array.isArray(record.settingsCollapsedSectionIds) && record.settingsCollapsedSectionIds.every((id) => typeof id === 'string') &&
     typeof record.settingsScrollTopPx === 'number' && typeof record.singlePromptNoteFraction === 'number' &&
     (record.selectedMockupId === null || typeof record.selectedMockupId === 'string') &&
     (record.selectedTabId === null || typeof record.selectedTabId === 'string')

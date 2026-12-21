@@ -1,71 +1,99 @@
 <script lang="ts">
-  import { ArrowUpToLine, ChevronsDownUp, ChevronsUpDown } from '@lucide/svelte'
-  import PromptTreeCategoryRow from '@renderer/features/prompt-tree/PromptTreeCategoryRow.svelte'
-  import PromptTreePromptRow from '@renderer/features/prompt-tree/PromptTreePromptRow.svelte'
-  import SidebarButtonBar from '@renderer/features/sidebar/SidebarButtonBar.svelte'
-  import SidebarButtonBarButton from '@renderer/features/sidebar/SidebarButtonBarButton.svelte'
+  import { ChevronRight, Folder, FolderOpen } from '@lucide/svelte'
+  import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
+  import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
   import type { SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
-  import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
-  import { settingsTreeSections } from './settingsTreeSections'
+  import { appVersionLabel, getNewPromptFocusItem, getUpdateChannelItem } from './settingsOptions'
 
-  /** Settings tree and navigation controls below the shared toolbar. */
-  let { modeData }: {
-    /** Settings mode state shared with the settings screen. */
-    modeData: SettingsSidebarModeData
-  } = $props()
+  /** Section navigation and read-only summaries below the shared toolbar. */
+  let { modeData }: { modeData: SettingsSidebarModeData } = $props()
 
-  /** Label for the button that expands every section once all are collapsed, and collapses them otherwise. */
-  const sectionExpansionActionLabel = $derived(
-    modeData.areAllSectionsCollapsed ? 'Expand All Sections' : 'Collapse All Sections'
-  )
+  /** The same validated settings used by the editors, including valid edits awaiting autosave. */
+  const settings = getSystemSettingsContext()
+  /** Keep summary values in screen order as the applied settings change. */
+  const sections = $derived([
+    {
+      id: 'editor-layout',
+      label: 'Editor & Layout',
+      rows: [
+        ['Font Size', `${settings.promptFontSize} px`],
+        ['New Prompt Focus', getNewPromptFocusItem(settings.newPromptFocus).label],
+        ['Minimum Line Count', settings.promptEditorMinLines],
+        ['Maximum Line Count', settings.promptEditorMaxLines],
+        ['Attached Note Reserved Lines', settings.attachedNoteReservedLines],
+        ['Show Line Numbers', settings.showLineNumbers ? 'On' : 'Off']
+      ]
+    },
+    {
+      id: 'about',
+      label: 'About',
+      rows: [
+        ['Report an Issue', 'GitHub'],
+        ['Automatic Updates', settings.automaticUpdates ? 'On' : 'Off'],
+        ['Update Channel', getUpdateChannelItem(settings.updateChannel).label],
+        ['Current Version', appVersionLabel]
+      ]
+    }
+  ] as const)
 </script>
 
-<SidebarButtonBar>
-  <SidebarButtonBarButton
-    icon={ArrowUpToLine}
-    label="Go to Top"
-    testId="settings-sidebar-go-to-top-button"
-    onclick={modeData.goToTop}
-  />
-  <SidebarButtonBarButton
-    icon={modeData.areAllSectionsCollapsed ? ChevronsUpDown : ChevronsDownUp}
-    label={sectionExpansionActionLabel}
-    testId="settings-sidebar-toggle-all-sections-button"
-    onclick={() => modeData.setAllSectionsExpanded(modeData.areAllSectionsCollapsed)}
-  />
-</SidebarButtonBar>
-<!-- Stands in for the top border the collection sidebar's first accordion header draws beneath its button bar. -->
-<Separator data-testid="settings-sidebar-button-bar-separator" />
+<nav aria-label="Settings sections" class="flex min-h-0 flex-col gap-2 overflow-y-auto px-2 py-2.5">
+  {#each sections as section (section.id)}
+    <!-- The current section uses the open folder and neutral selection styling. -->
+    {@const current = modeData.currentSectionId === section.id}
+    <OptionCardFrame
+      label={section.label}
+      icon={current ? FolderOpen : Folder}
+      size="compact"
+      selectionVariant="neutral"
+      class="shrink-0 cursor-pointer"
+      testId={`settings-sidebar-${section.id}`}
+      aria-label={section.label}
+      aria-describedby={`settings-summary-${section.id}`}
+      aria-controls={`settings-section-${section.id}`}
+      aria-current={current ? 'location' : undefined}
+      onclick={() => modeData.scrollRequests.request(section.id)}
+    >
+      {#snippet trailing()}
+        <ChevronRight size={16} aria-hidden="true" />
+      {/snippet}
 
-<div class="sidebarPromptTree min-h-0 flex-1 overflow-y-auto pb-4" data-testid="settings-tree">
-  {#each settingsTreeSections as section (section.id)}
-    {@const isExpanded = !modeData.collapsedSectionIds.includes(section.id)}
-    <PromptTreeCategoryRow
-      testIdGroup="settings"
-      category={{ id: section.id, displayName: section.label }}
-      isActive={modeData.selectedRowId === section.id}
-      isDragging={false}
-      isPromptDragActive={false}
-      {isExpanded}
-      openLabel="Open Section"
-      onCategoryExpandedChange={modeData.setSectionExpanded}
-      onCategoryOpen={modeData.selectRow}
-    />
-    {#if isExpanded}
-      {#each section.rows as row, rowIndex (row.id)}
-        <PromptTreePromptRow
-          testId={`settings-tree-row-${row.id}`}
-          collectionId={section.id}
-          promptId={row.id}
-          promptTitle={row.label}
-          isActive={modeData.selectedRowId === row.id}
-          isDragging={false}
-          isPromptDragActive={false}
-          indentCount={1}
-          isLastRow={rowIndex === section.rows.length - 1}
-          onPromptSelect={(_sectionId, rowId) => modeData.selectRow(rowId)}
-        />
-      {/each}
-    {/if}
+      <span
+        id={`settings-summary-${section.id}`}
+        class="grid grid-cols-[minmax(0,1fr)_auto] px-2.5 py-2 text-xs leading-4.5"
+      >
+        {#each section.rows as [label, value] (label)}
+          <span class="summaryRow relative col-span-full grid grid-cols-subgrid items-center pl-[26px]">
+            <span class="text-[var(--ui-secondary-text)]">{label}</span>
+            <span class="pl-1.5 text-right text-[var(--ui-muted-text)] tabular-nums">{value}</span>
+          </span>
+        {/each}
+      </span>
+    </OptionCardFrame>
   {/each}
-</div>
+</nav>
+
+<style>
+  /* Each branch meets its label halfway down, including when the label wraps. */
+  .summaryRow::before,
+  .summaryRow::after {
+    content: '';
+    position: absolute;
+    left: 9px;
+  }
+
+  .summaryRow::before {
+    inset-block: 0;
+    border-left: 1px solid var(--ui-neutral-emphasis-border);
+  }
+
+  .summaryRow:last-child::before {
+    bottom: 50%;
+  }
+
+  .summaryRow::after {
+    top: 50%;
+    width: 10px;
+    border-top: 1px solid var(--ui-neutral-emphasis-border);
+  }
+</style>

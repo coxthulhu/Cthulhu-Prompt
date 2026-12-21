@@ -238,10 +238,10 @@ test('upgrades all version-one sessions atomically and preserves the main window
   await upgrade()
   expect(await rows(electronApp, 'SELECT version FROM schema_version')).toEqual([{ version: 4 }])
   expect(await readUserPersistence(electronApp)).toEqual({ hasShownWelcome: 1, lastLibraryPath: path,
-    appSidebarWidthPx: 352, settingsScrollTopPx: 123, settingsCollapsedSectionIds: ['editor'] })
+    appSidebarWidthPx: 352, settingsScrollTopPx: 123 })
   expect(await readLibraryState(electronApp, null, 'window', MAIN_WINDOW_ID)).toEqual(bounds)
-  expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID)).toMatchObject({
-    appSidebarExpanded: false, selectedTabId: 'settings'
+  expect(await readLibraryState(electronApp, null, 'window-user', MAIN_WINDOW_ID)).toEqual({
+    appSidebarExpanded: false, selectedTabId: 'settings', selectedMockupId: null
   })
   expect(await readLibraryState(electronApp, null, 'window-machine', MAIN_WINDOW_ID)).toMatchObject({ singlePromptNoteFraction: 0.43 })
   /** The selected tab, machine geometry and portable choices must all refer to the same new GUID. */

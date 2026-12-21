@@ -1,4 +1,5 @@
 import { untrack } from 'svelte'
+import { getScrollTargetTopOffset } from '@renderer/common/scrollPlacement'
 import { computeAnchoredScrollTop, findIndexAtOffset } from './virtualWindowRowUtils'
 import type { VirtualRowState, VirtualWindowResizeAnchor } from './virtualWindowRows'
 import type {
@@ -103,7 +104,14 @@ export const createVirtualWindowScrollState = <TRow extends { kind: string }>(
     if (tracked && scrollAnchorMode === 'center' && viewportHeight > 0) {
       const row = rowStates.find((candidate) => candidate.id === tracked.rowId)
       if (row) {
-        return clampScrollTop(getTrackedRowScrollTop(row, viewportHeight, tracked.placement))
+        /** Recalculate the inset as the tracked row finishes measuring. */
+        const topOffsetPx = getScrollTargetTopOffset(
+          viewportHeight,
+          row.height,
+          options.getMidlineRatio(),
+          tracked.placement.type === 'vertical-bias' ? tracked.placement.verticalBiasPx : undefined
+        )
+        return clampScrollTop(row.offset - topOffsetPx)
       }
     }
     if (resizeAnchor && resizingRow) {
@@ -276,33 +284,6 @@ export const createVirtualWindowScrollState = <TRow extends { kind: string }>(
     return () => {
       if (pendingMeasurement === request) pendingMeasurement = null
     }
-  }
-
-  /** Smallest top offset, as a fraction of the viewport height, that midline centering leaves above a row; taller rows ease into symmetric centering. */
-  const MIDLINE_MINIMUM_TOP_RATIO = 0.1
-  /** Minimum viewport-top offset retained by every tracked placement. */
-  const MINIMUM_TRACKED_ROW_TOP_OFFSET_PX = 20
-
-  /** Resolves the scroll top for the tracked row's current measured height. */
-  const getTrackedRowScrollTop = (
-    row: VirtualRowState<TRow>,
-    viewportHeight: number,
-    placement: TrackedRowScrollPlacement
-  ): number => {
-    /** Top offset that centers the complete row in the viewport. */
-    const symmetricTopPx = (viewportHeight - row.height) / 2
-    /** Requested top offset: the fixed bias, or midline centering held at its minimum top ratio. */
-    const preferredTopPx = placement.type === 'vertical-bias'
-      ? placement.verticalBiasPx
-      : Math.max(
-          viewportHeight * options.getMidlineRatio() - row.height / 2,
-          viewportHeight * MIDLINE_MINIMUM_TOP_RATIO
-        )
-    // Rows too tall for the requested offset center symmetrically, then pin 20px from the top.
-    return row.offset - Math.max(
-      MINIMUM_TRACKED_ROW_TOP_OFFSET_PX,
-      Math.min(preferredTopPx, symmetricTopPx)
-    )
   }
 
   /** Starts the one active tracked-row placement. */

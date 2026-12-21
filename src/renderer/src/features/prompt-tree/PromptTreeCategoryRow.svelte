@@ -27,7 +27,7 @@
   type Props = {
     /** Status or workflow namespace used by this reusable row. */
     testIdGroup?: import('./promptTreeTestIds').PromptTreeTestIdGroup
-    /** Category, or another folder-like group such as a settings section. */
+    /** Category identity and display name for this row. */
     category: Pick<Category, 'id' | 'displayName'>
     isActive: boolean
     isDragging: boolean
@@ -49,8 +49,6 @@
     categoryDragOptions?: CategoryRowDragOptions
     onCategoryExpandedChange: (categoryId: string, isExpanded: boolean) => void
     onCategoryOpen: (categoryId: string) => void
-    /** Context-menu label for the open action. */
-    openLabel?: string
     /** Adds the category settings action to the context menu when supplied. */
     onCategorySettingsOpen?: (categoryId: string) => void
     /** Creates a prompt or workflow at the start of this category when supplied. */
@@ -76,7 +74,6 @@
     categoryDragOptions,
     onCategoryExpandedChange,
     onCategoryOpen,
-    openLabel = 'Open Category',
     onCategorySettingsOpen,
     onCategoryAddToTop
   }: Props = $props()
@@ -127,7 +124,7 @@
   const dropdownItems = $derived.by((): DropdownPopupItem[] => [
     {
       id: 'open-category',
-      label: openLabel,
+      label: 'Open Category',
       icon: ArrowRight,
       testId: categoryOpenMenuItemTestId(category, testIdGroup)
     },

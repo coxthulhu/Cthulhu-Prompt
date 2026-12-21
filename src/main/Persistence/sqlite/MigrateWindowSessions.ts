@@ -81,10 +81,10 @@ export const migrateWindowSessions = (db: Database.Database): void => {
     ...JSON.parse(String(read.get(null, 'application-machine') ?? '{}'))
   }
   /** Preserve both portable and machine-specific choices under the main window. */
-  const { appSidebarExpanded, settingsCollapsedSectionIds, selectedTabId, selectedMockupId,
+  const { appSidebarExpanded, selectedTabId, selectedMockupId,
     appSidebarWidthPx, settingsScrollTopPx, singlePromptNoteFraction } = preferences
   writeLibraryState(db, null, 'window-user', MAIN_WINDOW_ID, {
-    appSidebarExpanded, settingsCollapsedSectionIds, selectedTabId, selectedMockupId
+    appSidebarExpanded, selectedTabId, selectedMockupId
   })
   writeLibraryState(db, null, 'window-machine', MAIN_WINDOW_ID, {
     appSidebarWidthPx, settingsScrollTopPx, singlePromptNoteFraction
