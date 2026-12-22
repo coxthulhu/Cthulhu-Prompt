@@ -195,7 +195,7 @@
   const dialogSubtitle = $derived(
     mode === 'copy-with-workflow'
       ? `Click a workflow to set it and copy this ${itemLabel}.`
-      : `Choose one workflow, or use the ${itemLabel} exactly as written. Double-click an option to set it and copy the ${itemLabel}.`
+      : `Choose one workflow, or use the ${itemLabel} exactly as written.`
   )
   // Shared row control switches from single-choice markers to copy glyphs in Copy with Workflow.
   const selectionControl = $derived(mode === 'copy-with-workflow' ? 'copy' : 'radio')
@@ -426,7 +426,6 @@
       />
     {/if}
   {/snippet}
-  <!-- Picker rows suppress native text highlighting during double-click selection. -->
   <div class="prompt-workflow-selection-body select-none" data-mode={mode}>
     <div class="prompt-workflow-no-workflow-panel">
       <button
@@ -436,7 +435,6 @@
         aria-pressed={mode === 'set-workflow' ? isNoWorkflowActive : undefined}
         data-testid="prompt-workflow-option-none"
         onclick={handleNoWorkflowSelect}
-        ondblclick={mode === 'set-workflow' ? () => handleSelectAndCopy(null) : undefined}
       >
         <IconCell icon={Ban} variant="standard" class="prompt-workflow-no-workflow-icon" />
         <span class="prompt-workflow-no-workflow-copy">
@@ -525,9 +523,6 @@
       isLastRow={row.isLastRow}
       {selectionControl}
       onPromptSelect={(_collectionId, workflowId) => handleWorkflowSelect(workflowId)}
-      onPromptDoubleClick={mode === 'set-workflow'
-        ? (_collectionId, workflowId) => handleSelectAndCopy(workflowId)
-        : undefined}
     />
   </div>
 {/snippet}

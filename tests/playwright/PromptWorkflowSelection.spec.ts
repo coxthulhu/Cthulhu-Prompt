@@ -234,7 +234,7 @@ describe('Workflow selection', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('[data-testid="dialog-header-icon"]')).toBeVisible()
     await expect(dialog.locator('[data-testid="dialog-subtitle"]')).toHaveText(
-      'Choose one workflow, or use the task exactly as written. Double-click an option to set it and copy the task.'
+      'Choose one workflow, or use the task exactly as written.'
     )
     expect(Math.abs((await dialog.locator('.cthulhuUiPopupSurface').boundingBox())!.width - 580)).toBeLessThanOrEqual(2)
     const firstBaseCollectionHeader = dialog.locator('.prompt-workflow-base-collection-header').first()
@@ -679,7 +679,6 @@ describe('Workflow selection', () => {
     await expect(copyWithWorkflowButton).toBeVisible()
   })
 
-  // The footer copy action applies the staged choice exactly like double-clicking it.
   test('selects the staged workflow and copies from the footer action', async ({
     electronApp,
     testSetup
@@ -719,53 +718,35 @@ describe('Workflow selection', () => {
     }
   })
 
-  // Real double-clicks verify copying and text selection before the selector unmounts.
-  test('double-clicks workflow and no-workflow rows to select and copy without highlighting text', async ({
+  test('double-clicking a workflow or No workflow only stages the choice', async ({
     electronApp,
     testSetup
   }) => {
     testSetup.setLibraryFixtures(createWorkflowSelectionLibrary())
     testSetup.selectLibraryFixture(LIBRARY_PATH)
-    /** Editor and selector share the persisted prompt used for every choice. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({
       library: { scenario: 'none' }
     })
     expect((await testHelpers.setupLibraryViaUI()).libraryReady).toBe(true)
     await testHelpers.navigateToPromptCollections('Prompts')
     await stubClipboard(mainWindow)
-    /** Existing selection is deliberately different from the double-clicked choice. */
+    await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
+    const original = await readRecord(electronApp, 'prompt', 'select-workflow-prompt')
     const promptEditor = mainWindow.locator(promptEditorSelector('select-workflow-prompt'))
-    /** Normal selector retains single-click staging before the double-click shortcut. */
+    await promptEditor.getByTestId('prompt-workflow-button').click()
     const dialog = mainWindow.getByRole('dialog', { name: 'Set Workflow', exact: true })
 
-    // Root, categorized, and explicit no-workflow rows must all copy their own choice.
-    for (const choice of [
-      { option: 'prompt-tree-workflow-prompt-workflow-first', label: '.prompt-tree-prompt-label', output: 'First root Choose a workflow..', workflows: [{ id: 'workflow-first' }] },
-      { option: 'prompt-tree-workflow-prompt-workflow-category', label: '.prompt-tree-prompt-label', output: 'Category Choose a workflow..', workflows: [{ id: 'workflow-category' }] },
-      { option: 'prompt-workflow-option-none', label: 'strong', output: 'Choose a workflow.', workflows: null }
+    for (const option of [
+      'prompt-tree-workflow-prompt-workflow-first',
+      'prompt-tree-workflow-prompt-workflow-category',
+      'prompt-workflow-option-none'
     ]) {
-      await mainWindow.evaluate(() => navigator.clipboard.writeText('Keep clipboard'))
-      await promptEditor.getByTestId('prompt-workflow-button').click()
-      await dialog.getByTestId('prompt-tree-workflow-prompt-workflow-second').click()
+      const row = dialog.getByTestId(option)
+      await row.dblclick()
       await expect(dialog).toBeVisible()
+      await expect(row).toHaveAttribute('aria-pressed', 'true')
       expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
-      /** Row label receives the native double-click, where text highlighting would occur. */
-      const label = dialog.getByTestId(choice.option).locator(choice.label)
-      await label.evaluate((element) => {
-        window.getSelection()!.removeAllRanges()
-        ;(window as any).__workflowDoubleClickSelection = undefined
-        // Capture before the row handler closes the dialog and removes its selected text.
-        element.addEventListener('dblclick', () => {
-          ;(window as any).__workflowDoubleClickSelection = window.getSelection()!.toString()
-        }, { capture: true, once: true })
-      })
-      // Click inside the first word, including the full-width No workflow label.
-      await label.dblclick({ position: { x: 6, y: 8 } })
-      await expect(dialog).toBeHidden()
-      expect(await mainWindow.evaluate(() => (window as any).__workflowDoubleClickSelection)).toBe('')
-      await expect.poll(() => readClipboardText(mainWindow)).toBe(choice.output)
-      await expect.poll(async () => (await readRecord(electronApp, 'prompt', 'select-workflow-prompt')))
-        .toMatchObject({ workflows: choice.workflows, status: 'InProgress' })
+      expect(await readRecord(electronApp, 'prompt', 'select-workflow-prompt')).toEqual(original)
     }
   })
 

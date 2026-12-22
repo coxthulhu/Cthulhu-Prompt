@@ -44,7 +44,8 @@ describe('Routine collections', () => {
     /** Select-and-copy must apply the workflow without reopening the archived routine. */
     const workflow = (await findRecord(electronApp, 'promptWorkflow', 'title', 'Example: Simple Workflow'))!
     await editor.getByTestId('prompt-workflow-button').click()
-    await mainWindow.getByTestId(`prompt-tree-workflow-prompt-${workflow.id}`).dblclick()
+    await mainWindow.getByTestId(`prompt-tree-workflow-prompt-${workflow.id}`).click()
+    await mainWindow.getByTestId('prompt-workflow-confirm-and-copy-button').click()
     /** Both copy paths should yield the same wrapped text. */
     const wrapped = workflow.workflowText.replace('[[PROMPT_TEXT]]', routine.promptText)
     await expect.poll(() => readClipboardText(mainWindow)).toBe(wrapped)

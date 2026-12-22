@@ -32,8 +32,8 @@ const createCopyLibrary = (status: PromptStatus) => {
 describe('Prompt copy confirmation', () => {
   // Exercise every non-active status because each owns a different physical status folder.
   for (const status of [PromptStatus.Backlog, PromptStatus.Completed, PromptStatus.Archived]) {
-    for (const selectionMode of ['quick', 'double-click'] as const) {
-      const actions = selectionMode === 'quick' ? 'direct and quick copy' : 'double-click copy'
+    for (const selectionMode of ['quick', 'staged'] as const) {
+      const actions = selectionMode === 'quick' ? 'direct and quick copy' : 'Set Workflow and Copy'
       test(`${status} confirms ${actions} before moving tasks to In Progress`, async ({ testSetup, electronApp }) => {
         testSetup.setLibraryFixtures(createCopyLibrary(status))
         testSetup.selectLibraryFixture(LIBRARY_PATH)
@@ -101,17 +101,22 @@ describe('Prompt copy confirmation', () => {
             const editor = mainWindow.locator(promptEditorSelector(choice.id))
             await expect(editor.getByTestId('prompt-workflow-button')).toBeVisible()
             await expect(editor.getByTestId('prompt-copy-button')).toHaveAttribute('aria-label', 'Copy without Workflow')
-            await editor.getByTestId(selectionMode === 'quick'
+            const openPicker = editor.getByTestId(selectionMode === 'quick'
               ? 'prompt-copy-with-workflow-button'
-              : 'prompt-workflow-button').click()
-            /** Picker appears before any copy confirmation. */
+              : 'prompt-workflow-button')
             const picker = mainWindow.getByRole('dialog', {
               name: selectionMode === 'quick' ? 'Copy with Workflow' : 'Set Workflow', exact: true
             })
-            await expect(picker).toBeVisible()
-            await expect(confirmation).toBeHidden()
-            if (selectionMode === 'quick') await picker.getByTestId(choice.option).click()
-            else await picker.getByTestId(choice.option).dblclick()
+            const requestCopy = async () => {
+              await openPicker.click()
+              await expect(picker).toBeVisible()
+              await expect(confirmation).toBeHidden()
+              await picker.getByTestId(choice.option).click()
+              if (selectionMode === 'staged') {
+                await picker.getByTestId('prompt-workflow-confirm-and-copy-button').click()
+              }
+            }
+            await requestCopy()
             await expect(picker).toBeHidden()
             await expect(confirmation).toBeVisible()
             expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
@@ -127,11 +132,7 @@ describe('Prompt copy confirmation', () => {
             await expect(editor.getByTestId('prompt-status-pill')).toHaveText(status)
             expect(await readClipboardText(mainWindow)).toBe('Keep clipboard')
             expect(await readRecord(electronApp, 'prompt', choice.id)).toEqual(original)
-            await editor.getByTestId(selectionMode === 'quick'
-              ? 'prompt-copy-with-workflow-button'
-              : 'prompt-workflow-button').click()
-            if (selectionMode === 'quick') await picker.getByTestId(choice.option).click()
-            else await picker.getByTestId(choice.option).dblclick()
+            await requestCopy()
             await confirmation.getByTestId('prompt-confirm-copy-button').click()
             await expect.poll(() => readClipboardText(mainWindow)).toBe(choice.output)
             await expect.poll(async () => (await readRecord(electronApp, 'prompt', choice.id)))
