@@ -68,6 +68,7 @@
   import SplitIconButton from '@renderer/common/cthulhu-ui/buttons/SplitIconButton.svelte'
   import ToolbarButton from '@renderer/common/cthulhu-ui/buttons/ToolbarButton.svelte'
   import InlineTextButton from '@renderer/common/cthulhu-ui/buttons/InlineTextButton.svelte'
+  import BlurredText from '@renderer/common/cthulhu-ui/buttons/BlurredText.svelte'
   import LinkButton from '@renderer/common/cthulhu-ui/buttons/LinkButton.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
@@ -249,6 +250,8 @@
   let folderInputValue = $state('')
   // Interactive gallery state demonstrates the controlled ToolbarButton toggle API.
   let toolbarButtonPressed = $state(true)
+  /** Swap sample addresses to demonstrate concealment when the value changes. */
+  let alternateEmail = $state(false)
   /** Live disabled state exercises updates without remounting the button samples. */
   let buttonSamplesDisabled = $state(true)
   /** Visible activation count exposes unintended callbacks from disabled controls. */
@@ -582,6 +585,24 @@
                   <InlineTextButton text="Muted" testId="test-screen-muted-inline-button" />
                   <InlineTextButton text="Secondary" baseVariant="secondary" />
                 </div>
+              </div>
+              <!-- A fictional email demonstrates BlurredText within a line of styled text. -->
+              <div class="component-sample">
+                {@render componentLabel('BlurredText')}
+                <p class="text-sm font-semibold">
+                  Email
+                  <BlurredText
+                    text={alternateEmail ? 'jo@example.org' : 'alex@example.com'}
+                    label="email address"
+                    testId="test-screen-blurred-email"
+                  />
+                </p>
+                <InlineTextButton
+                  text="Change email"
+                  class="justify-self-start"
+                  testId="test-screen-change-email"
+                  onclick={() => { alternateEmail = !alternateEmail }}
+                />
               </div>
               <div class="component-sample">
                 {@render componentLabel('SelectorButton')}
