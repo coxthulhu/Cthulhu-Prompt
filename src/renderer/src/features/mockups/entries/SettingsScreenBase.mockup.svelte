@@ -1,36 +1,30 @@
 <script lang="ts">
   import {
-    ArrowRight, ArrowUpToLine, ChevronsDownUp, ChevronsUpDown, ExternalLink, FlaskConical, Folder, Info, RefreshCcw,
-    Settings, ShieldCheck, TextCursorInput, Type
+    ArrowLeft, ArrowRight, ChevronRight, ExternalLink, FlaskConical, Folder, FolderOpen,
+    Info, RefreshCcw, Settings, ShieldCheck, TextCursorInput, Type
   } from '@lucide/svelte'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import LinkButton from '@renderer/common/cthulhu-ui/buttons/LinkButton.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
-  import DropdownPopupSimple from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupSimple.svelte'
   import ControlRow from '@renderer/common/cthulhu-ui/forms/ControlRow.svelte'
   import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import Card from '@renderer/common/cthulhu-ui/layout/Card.svelte'
   import DisplayRow from '@renderer/common/cthulhu-ui/layout/DisplayRow.svelte'
-  import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
-  import IndentGuideGutter from '@renderer/common/cthulhu-ui/layout/IndentGuideGutter.svelte'
   import PageHeader from '@renderer/common/cthulhu-ui/layout/PageHeader.svelte'
   import ResizeSash from '@renderer/common/cthulhu-ui/layout/ResizeSash.svelte'
-  import RotatingChevron from '@renderer/common/cthulhu-ui/layout/RotatingChevron.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
   import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
+  import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
   import SimpleSelectorButton, {
     type SimpleSelectorButtonItem
   } from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButton.svelte'
 
-  // Visual baseline of the System Settings Screen beside its Settings Sidebar, without the title bar. Controls, rows,
-  // and cards are composed from the shared cthulhu-ui components, as the live ones are. Feature components outside
-  // cthulhu-ui are recreated locally: the sidebar header and button bar, the settings tree rows, and the bottom spacer.
-  // The setting limits, validation messages, autosave, and tree scrolling are simulated with sample data. No preload,
-  // IPC, shell, domain, or feature imports; changes are discarded when the mockup unmounts.
+  // System Settings below the window title bar. The toolbar, sidebar, and form use only local
+  // sample data and shared UI controls. Leaving the preview discards edits and scroll position.
 
-  /** Editable settings form; numeric settings keep their raw text so invalid drafts stay visible. */
+  /** Numeric settings keep their raw text so invalid drafts stay visible. */
   type MockSettings = {
     fontSize: string
     minLines: string
@@ -55,9 +49,7 @@
     emptyError: string
   }
 
-  /** One settings tree entry and the test ID of the screen element it reveals. */
-  type SettingsTreeRow = { id: string; label: string; targetTestId: string }
-  type SettingsTreeSection = SettingsTreeRow & { rows: SettingsTreeRow[] }
+  type SectionId = 'editor-layout' | 'about'
 
   const defaultSettings: MockSettings = {
     fontSize: '16',
@@ -70,8 +62,7 @@
     updateChannel: 'stable'
   }
 
-  // Sample user: a few changed settings enable their Reset buttons, while the rest stay at their defaults. Use
-  // { ...defaultSettings } to preview a fresh install, or maxLines: '12' to preview both shared line limit errors.
+  // Mix custom and default values so both Reset button states are visible.
   const sampleSettings: MockSettings = {
     ...defaultSettings,
     fontSize: '18',
@@ -79,7 +70,7 @@
     newPromptFocus: 'title',
     updateChannel: 'prerelease'
   }
-  const appVersionLabel = 'v0.0.46'
+  const appVersionLabel = 'v0.0.48'
   const githubIssuesUrl = 'https://github.com/coxthulhu/Cthulhu-Prompt/issues'
 
   const numericSettings: Record<NumericSettingKey, NumericSetting> = {
@@ -108,44 +99,61 @@
   const AUTOSAVE_MS = 500
 
   const newPromptFocusItems: SimpleSelectorButtonItem[] = [
-    { id: 'title', label: 'Title', detail: 'Start in the title field', icon: TextCursorInput },
-    { id: 'editor', label: 'Editor', detail: 'Start in the text editor', icon: Type }
+    {
+      id: 'title', label: 'Title', detail: 'Start in the title field',
+      icon: TextCursorInput, testId: 'new-prompt-focus-option-title'
+    },
+    {
+      id: 'editor', label: 'Editor', detail: 'Start in the text editor',
+      icon: Type, testId: 'new-prompt-focus-option-editor'
+    }
   ]
   const updateChannelItems: SimpleSelectorButtonItem[] = [
-    { id: 'stable', label: 'Stable', detail: 'Only receive stable releases', icon: ShieldCheck },
+    {
+      id: 'stable', label: 'Stable', detail: 'Only receive stable releases',
+      icon: ShieldCheck, testId: 'update-channel-option-stable'
+    },
     {
       id: 'prerelease', label: 'Prerelease', detail: 'Also receive early releases before they become stable',
-      icon: FlaskConical
+      icon: FlaskConical, testId: 'update-channel-option-prerelease'
     }
   ]
 
-  /** Sidebar tree sections and rows, in screen order. */
-  const settingsTreeSections: SettingsTreeSection[] = [
+  const focusItem = (value: MockSettings['newPromptFocus']) =>
+    newPromptFocusItems.find((item) => item.id === value)!
+  const channelItem = (value: MockSettings['updateChannel']) =>
+    updateChannelItems.find((item) => item.id === value)!
+
+  // Keep the draft visible in the form while the sidebar shows the last valid settings.
+  let settings = $state.raw<MockSettings>(sampleSettings)
+  let appliedSettings = $state.raw<MockSettings>(sampleSettings)
+  let saveTimer: number | undefined
+
+  /** Rebuild the summaries in screen order when a valid edit is applied. */
+  const sections = $derived([
     {
-      id: 'editor-layout', label: 'Editor & Layout', targetTestId: 'settings-section-editor-layout',
+      id: 'editor-layout',
+      label: 'Editor & Layout',
       rows: [
-        { id: 'font-size', label: 'Font Size', targetTestId: 'editor-layout-font-size-row' },
-        { id: 'new-prompt-focus', label: 'New Prompt Focus', targetTestId: 'editor-layout-new-prompt-focus-row' },
-        { id: 'min-lines', label: 'Minimum Line Count', targetTestId: 'editor-layout-min-lines-row' },
-        { id: 'max-lines', label: 'Maximum Line Count', targetTestId: 'editor-layout-max-lines-row' },
-        { id: 'note-reserved-lines', label: 'Attached Note Reserved Lines', targetTestId: 'editor-layout-note-reserved-lines-row' },
-        { id: 'line-numbers', label: 'Show Line Numbers', targetTestId: 'editor-layout-line-numbers-row' }
+        [numericSettings.fontSize.label, `${appliedSettings.fontSize} px`],
+        ['New Prompt Focus', focusItem(appliedSettings.newPromptFocus).label],
+        [numericSettings.minLines.label, appliedSettings.minLines],
+        [numericSettings.maxLines.label, appliedSettings.maxLines],
+        [numericSettings.noteReservedLines.label, appliedSettings.noteReservedLines],
+        ['Show Line Numbers', appliedSettings.showLineNumbers ? 'On' : 'Off']
       ]
     },
     {
-      id: 'about', label: 'About', targetTestId: 'settings-section-about',
+      id: 'about',
+      label: 'About',
       rows: [
-        { id: 'report-issue', label: 'Report an Issue', targetTestId: 'about-issue-display-row' },
-        { id: 'automatic-updates', label: 'Automatic Updates', targetTestId: 'about-automatic-updates-row' },
-        { id: 'update-channel', label: 'Update Channel', targetTestId: 'about-update-channel-row' },
-        { id: 'current-version', label: 'Current Version', targetTestId: 'about-version-display-row' }
+        ['Report an Issue', 'GitHub'],
+        ['Automatic Updates', appliedSettings.automaticUpdates ? 'On' : 'Off'],
+        ['Update Channel', channelItem(appliedSettings.updateChannel).label],
+        ['Current Version', appVersionLabel]
       ]
     }
-  ]
-
-  // ---- Settings form ----
-  let settings = $state<MockSettings>({ ...sampleSettings })
-  let saveTimer: number | undefined
+  ] as const)
 
   /** Each numeric setting has its own range, and the editor maximum shares a line budget with the attached note. */
   const errors = $derived.by(() => {
@@ -169,113 +177,82 @@
     return result
   })
 
-  /** Saving a fully valid form rewrites its numbers without leading zeros; an invalid form keeps its drafts. */
+  /** On blur or after a pause, show the normalized values unless the draft is invalid. */
   const saveSettings = () => {
     window.clearTimeout(saveTimer)
-    if (Object.values(errors).some(Boolean)) return
-    for (const key of numericSettingKeys) settings[key] = String(Number(settings[key]))
+    if (!Object.values(errors).some(Boolean)) settings = appliedSettings
   }
 
-  const scheduleSave = () => {
+  /** Show valid edits in the sidebar immediately, keeping leading zeros in the input while typing. */
+  const updateSetting = <Key extends keyof MockSettings>(key: Key, value: MockSettings[Key], delayMs = 0) => {
+    settings = { ...settings, [key]: value }
     window.clearTimeout(saveTimer)
-    saveTimer = window.setTimeout(saveSettings, AUTOSAVE_MS)
+    if (Object.values(errors).some(Boolean)) return
+
+    const normalized = { ...settings }
+    for (const field of numericSettingKeys) normalized[field] = String(Number(settings[field]))
+    appliedSettings = normalized
+    if (delayMs) saveTimer = window.setTimeout(saveSettings, delayMs)
+    else settings = normalized
   }
 
-  const resetSetting = (key: keyof MockSettings) => {
-    Object.assign(settings, { [key]: defaultSettings[key] })
-  }
-
-  // Side effect cleanup: a discarded mockup must not finish a pending save.
+  // Discard a pending mock save when the preview closes.
   $effect(() => () => window.clearTimeout(saveTimer))
 
-  // ---- Settings screen scrolling ----
-  /** Top offset that a section opened from the tree scrolls to. */
-  const SECTION_TOP_OFFSET_PX = 80
-  /** Top padding for rows too tall to center. */
-  const TALL_ROW_TOP_PADDING_PX = 100
-
-  let screenElement = $state<HTMLElement | null>(null)
+  // Match the reading position used for both section navigation and manual scrolling.
+  const READING_MIDLINE_RATIO = 0.35
+  let screenElement: HTMLElement
   let screenHeight = $state(0)
-  /** Spacer that lets the last settings scroll up the screen: three quarters of its height, in 4px steps. */
+  let currentSectionId = $state<SectionId>('editor-layout')
+  /** Let the final section scroll up by three quarters of the viewport, rounded to 4px steps. */
   const bottomSpacerHeight = $derived(Math.ceil((screenHeight * 0.75) / 4) * 4)
-  /** Highlighted tree entry, set by a tree click and cleared when the user scrolls. */
-  let selectedRowId = $state<string | null>(null)
-  /** Offset most recently applied by the tree, so its scroll event does not count as a user scroll. */
-  let programmaticScrollTop: number | null = null
 
-  const applyScrollTop = (scrollTop: number) => {
-    const maxScrollTop = screenElement!.scrollHeight - screenElement!.clientHeight
-    const nextScrollTop = Math.round(Math.max(0, Math.min(scrollTop, maxScrollTop)))
-    if (Math.abs(screenElement!.scrollTop - nextScrollTop) < 1) return
-    programmaticScrollTop = nextScrollTop
-    screenElement!.scrollTop = nextScrollTop
+  const sectionRect = (id: SectionId) =>
+    screenElement.querySelector(`#settings-section-${id}`)!.getBoundingClientRect()
+
+  /** Switch cards when the midpoint of the gap crosses the reading line. */
+  const updateCurrentSection = () => {
+    const readingLine = screenElement.getBoundingClientRect().top + screenElement.clientHeight * READING_MIDLINE_RATIO
+    const boundary = (sectionRect('editor-layout').bottom + sectionRect('about').top) / 2
+    currentSectionId = readingLine < boundary ? 'editor-layout' : 'about'
   }
 
-  const handleScroll = () => {
-    if (programmaticScrollTop === null || Math.abs(screenElement!.scrollTop - programmaticScrollTop) >= 1) {
-      selectedRowId = null
-    }
-    programmaticScrollTop = null
+  /** Center short sections on the reading line and keep tall headings at least 20px from the top. */
+  const openSection = (id: SectionId) => {
+    const section = sectionRect(id)
+    const height = screenElement.clientHeight
+    const preferredInset = Math.max(height * READING_MIDLINE_RATIO - section.height / 2, height * 0.1)
+    const inset = Math.max(20, Math.min(preferredInset, (height - section.height) / 2))
+    screenElement.scrollTop += section.top - screenElement.getBoundingClientRect().top - inset
   }
 
-  const goToTop = () => {
-    selectedRowId = null
-    applyScrollTop(0)
-  }
-
-  /** Highlights a tree entry, then places a section near the top of the screen or centers a setting in it. */
-  const openTreeRow = (row: SettingsTreeRow, isSection: boolean) => {
-    selectedRowId = row.id
-    const targetRect = screenElement!.querySelector(`[data-testid="${row.targetTestId}"]`)!.getBoundingClientRect()
-    const targetTop = targetRect.top - screenElement!.getBoundingClientRect().top + screenElement!.scrollTop
-    const viewportHeight = screenElement!.clientHeight
-    if (isSection) applyScrollTop(targetTop - SECTION_TOP_OFFSET_PX)
-    else if (targetRect.height + TALL_ROW_TOP_PADDING_PX > viewportHeight) applyScrollTop(targetTop - TALL_ROW_TOP_PADDING_PX)
-    else applyScrollTop(targetTop + targetRect.height / 2 - viewportHeight / 2)
-  }
-
-  // ---- Settings Sidebar ----
-  let collapsedSectionIds = $state<string[]>([])
-  const areAllSectionsCollapsed = $derived(collapsedSectionIds.length === settingsTreeSections.length)
-  /** Expands every section once all are collapsed, and collapses them otherwise. */
-  const sectionExpansionLabel = $derived(areAllSectionsCollapsed ? 'Expand All Sections' : 'Collapse All Sections')
-
-  const toggleSection = (sectionId: string) => {
-    collapsedSectionIds = collapsedSectionIds.includes(sectionId)
-      ? collapsedSectionIds.filter((id) => id !== sectionId)
-      : [...collapsedSectionIds, sectionId]
-  }
-
-  /** Drops focus after a mouse click, so only keyboard focus keeps a tree row's focus styles. */
-  const blurAfterMouseClick = (event: MouseEvent) => {
-    if (event.detail !== 0) (event.currentTarget as HTMLElement).blur()
-  }
+  // Refresh the bottom spacer and active section when the preview or sidebar resizes.
+  $effect(() => {
+    const observer = new ResizeObserver(() => {
+      screenHeight = screenElement.clientHeight
+      updateCurrentSection()
+    })
+    observer.observe(screenElement)
+    return () => observer.disconnect()
+  })
 
   /** Sidebar width follows the live app's 275px default and 240–400px resize range. */
   let sidebarWidth = $state(275)
-  let isResizingSidebar = $state(false)
+  /** Keep the pointer origin until the sash releases capture or the drag is cancelled. */
+  let sidebarDrag = $state<{ pointerId: number; startX: number; startWidth: number } | null>(null)
 
-  // Side effect: capture the sash pointer and clamp the sidebar width until release.
   const startSidebarResize = (event: PointerEvent) => {
-    if (event.button !== 0) return
-    const sash = event.currentTarget as HTMLElement
-    const startX = event.clientX
-    const startWidth = sidebarWidth
-    const resize = (moveEvent: PointerEvent) => {
-      sidebarWidth = Math.min(400, Math.max(240, startWidth + moveEvent.clientX - startX))
-    }
-    const stop = () => {
-      isResizingSidebar = false
-      sash.removeEventListener('pointermove', resize)
-      sash.removeEventListener('pointerup', stop)
-      sash.removeEventListener('pointercancel', stop)
-    }
+    if (event.button !== 0 || sidebarDrag) return
     event.preventDefault()
+    const sash = event.currentTarget as HTMLElement
     sash.setPointerCapture(event.pointerId)
-    isResizingSidebar = true
-    sash.addEventListener('pointermove', resize)
-    sash.addEventListener('pointerup', stop)
-    sash.addEventListener('pointercancel', stop)
+    sidebarDrag = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth }
+  }
+
+  const resizeSidebar = (event: PointerEvent) => {
+    if (sidebarDrag?.pointerId !== event.pointerId) return
+    const width = sidebarDrag.startWidth + event.clientX - sidebarDrag.startX
+    sidebarWidth = Math.min(400, Math.max(240, width))
   }
 </script>
 
@@ -286,7 +263,7 @@
     text="Reset"
     appearance="outline"
     disabled={settings[key] === defaultSettings[key]}
-    onclick={() => resetSetting(key)}
+    onclick={() => updateSetting(key, defaultSettings[key])}
   />
 {/snippet}
 
@@ -298,7 +275,7 @@
       <FloatingValidationMessage message={errors[key]} textTestId={`${setting.id}-error`}>
         <NumericStepperInput
           data-testid={`${setting.id}-input`}
-          bind:value={settings[key]}
+          value={settings[key]}
           min={setting.min}
           max={setting.max}
           helperText={setting.unit}
@@ -306,7 +283,7 @@
           aria-invalid={errors[key] ? 'true' : undefined}
           decreaseLabel={`Decrease ${setting.label.toLowerCase()}`}
           increaseLabel={`Increase ${setting.label.toLowerCase()}`}
-          onvaluechange={scheduleSave}
+          onvaluechange={(value) => updateSetting(key, value, AUTOSAVE_MS)}
           onblur={saveSettings}
         />
       </FloatingValidationMessage>
@@ -317,135 +294,112 @@
   </ControlRow>
 {/snippet}
 
-<!-- Folder-like tree section: a click toggles its rows, and its context menu opens it on the screen. -->
-{#snippet treeSectionRow(section: SettingsTreeSection, isExpanded: boolean)}
-  <div class="base-tree-item">
-    <DropdownPopupSimple
-      label={`Category options for ${section.label}`}
-      items={[{ id: 'open', label: 'Open Section', icon: ArrowRight }]}
-      onselect={() => openTreeRow(section, true)}
-    >
-      {#snippet trigger(dropdown)}
-        <div
-          use:dropdown.triggerAction
-          role="group"
-          class="base-tree-row base-tree-section-row"
-          data-row-state={selectedRowId === section.id ? 'active' : 'idle'}
-          oncontextmenu={(event) => {
-            event.preventDefault()
-            if (event.button === 2) dropdown.openAt(event)
-          }}
-        >
-          <button
-            type="button"
-            class="base-tree-toggle-button"
-            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} category ${section.label}`}
-            aria-expanded={isExpanded}
-            onclick={(event) => {
-              toggleSection(section.id)
-              blurAfterMouseClick(event)
-            }}
-          >
-            <RotatingChevron expanded={isExpanded} size={24} iconSize={20} class="base-tree-chevron" />
-            <IconCell icon={Folder} iconClass="base-tree-section-icon" variant="small" />
-            <span class="min-w-0 truncate text-sm leading-5">{section.label}</span>
-          </button>
-        </div>
-      {/snippet}
-    </DropdownPopupSimple>
-  </div>
-{/snippet}
+<div class="base-app-body flex h-full min-h-0 flex-col overflow-clip font-sans" data-testid="base-settings-mockup">
+  <!-- Settings has no work-tab history, so both navigation buttons stay disabled. -->
+  <header class="base-toolbar flex h-9 shrink-0 items-center pl-1 pr-6 select-none" data-testid="app-toolbar">
+    <IconButton
+      icon={ArrowLeft}
+      iconSize={20}
+      label="Back"
+      title="Back (Alt + Left)"
+      size="compact"
+      hitWidth={36}
+      hitHeight="full"
+      borderless
+      disabled
+    />
+    <IconButton
+      icon={ArrowRight}
+      iconSize={20}
+      label="Forward"
+      title="Forward (Alt + Right)"
+      size="compact"
+      hitWidth={36}
+      hitHeight="full"
+      borderless
+      disabled
+    />
+    <nav aria-label="Breadcrumb" class="ml-9 flex min-w-0 items-center text-sm font-semibold">
+      <span class="flex shrink-0 items-center gap-2 text-[var(--ui-hoverable-text)]" data-testid="toolbar-settings">
+        <Settings size={16} aria-hidden="true" />
+        System Settings
+      </span>
+    </nav>
+  </header>
 
-<!-- Tree setting beneath its section's indent guide. -->
-{#snippet treeSettingRow(row: SettingsTreeRow, isLastRow: boolean)}
-  <div class="base-tree-item">
-    <button
-      type="button"
-      class="base-tree-row base-tree-setting-button"
-      data-row-state={selectedRowId === row.id ? 'active' : 'idle'}
-      data-testid={`settings-tree-row-${row.id}`}
-      aria-current={selectedRowId === row.id ? 'true' : undefined}
-      onclick={(event) => {
-        openTreeRow(row, false)
-        blurAfterMouseClick(event)
-      }}
-    >
-      <IndentGuideGutter
-        class="base-tree-gutter"
-        lineCount={1}
-        firstLineOffsetPx={8}
-        lineStepPx={12}
-        lineWidthPx={1}
-        lineTopInsetPx={-1}
-        lineBottomInsetPx={isLastRow ? 0 : -1}
-      />
-      <span class="min-w-0 truncate text-sm">{row.label}</span>
-    </button>
-  </div>
-{/snippet}
+  <div class="flex min-h-0 min-w-0 flex-1 overflow-x-clip" class:select-none={sidebarDrag}>
+    <div class="base-app-sidebar relative shrink-0" style:width={`${sidebarWidth}px`}>
+      <aside
+        class="flex h-full flex-col text-foreground/80 select-none"
+        data-testid="app-sidebar"
+        data-sidebar-mode="settings"
+      >
+        <nav aria-label="Settings sections" class="flex min-h-0 flex-col gap-2 overflow-y-auto px-2 py-2.5">
+          {#each sections as section (section.id)}
+            {@const current = currentSectionId === section.id}
+            <OptionCardFrame
+              label={section.label}
+              icon={current ? FolderOpen : Folder}
+              size="compact"
+              selectionVariant="neutral"
+              class="shrink-0 cursor-pointer"
+              testId={`settings-sidebar-${section.id}`}
+              aria-label={section.label}
+              aria-describedby={`settings-summary-${section.id}`}
+              aria-controls={`settings-section-${section.id}`}
+              aria-current={current ? 'location' : undefined}
+              onclick={() => openSection(section.id)}
+            >
+              {#snippet trailing()}
+                <ChevronRight size={16} aria-hidden="true" />
+              {/snippet}
 
-<div class="base-app-body font-sans" data-testid="base-settings-mockup">
-  <!-- Settings Sidebar: the title, the button bar, and the settings tree. -->
-  <aside class="base-app-sidebar" style:flex-basis={`${sidebarWidth}px`} data-testid="app-sidebar">
-    <header class="base-sidebar-header text-sm leading-4.5">
-      <Settings size={16} class="base-sidebar-title-icon" aria-hidden="true" />
-      <h2 class="min-w-0 truncate">System Settings</h2>
-    </header>
-    <Separator />
+              <span
+                id={`settings-summary-${section.id}`}
+                class="grid grid-cols-[minmax(0,1fr)_auto] px-2.5 py-2 text-xs leading-4.5"
+              >
+                {#each section.rows as [label, value] (label)}
+                  <span class="summaryRow relative col-span-full grid grid-cols-subgrid items-center pl-[26px]">
+                    <span class="text-[var(--ui-secondary-text)]">{label}</span>
+                    <span class="pl-1.5 text-right text-[var(--ui-muted-text)] tabular-nums">{value}</span>
+                  </span>
+                {/each}
+              </span>
+            </OptionCardFrame>
+          {/each}
+        </nav>
+      </aside>
 
-    <div class="base-sidebar-button-bar">
-      <IconButton icon={ArrowUpToLine} label="Go to Top" title="Go to Top" borderless baseVariant="dim" onclick={goToTop} />
-      <IconButton
-        icon={areAllSectionsCollapsed ? ChevronsUpDown : ChevronsDownUp}
-        label={sectionExpansionLabel}
-        title={sectionExpansionLabel}
-        borderless
-        baseVariant="dim"
-        onclick={() => {
-          collapsedSectionIds = areAllSectionsCollapsed ? [] : settingsTreeSections.map((section) => section.id)
+      <ResizeSash
+        orientation="vertical"
+        label="Resize sidebar"
+        isDragging={sidebarDrag !== null}
+        onpointerdown={startSidebarResize}
+        onpointermove={resizeSidebar}
+        onlostpointercapture={(event) => {
+          if (sidebarDrag?.pointerId === event.pointerId) sidebarDrag = null
         }}
       />
     </div>
-    <Separator />
 
-    <div class="base-settings-tree min-h-0 flex-1 overflow-y-auto pb-4" data-testid="settings-tree">
-      {#each settingsTreeSections as section (section.id)}
-        {@const isExpanded = !collapsedSectionIds.includes(section.id)}
-        {@render treeSectionRow(section, isExpanded)}
-        {#if isExpanded}
-          {#each section.rows as row, rowIndex (row.id)}
-            {@render treeSettingRow(row, rowIndex === section.rows.length - 1)}
-          {/each}
-        {/if}
-      {/each}
-    </div>
-
-    <ResizeSash
-      orientation="vertical"
-      label="Resize sidebar"
-      isDragging={isResizingSidebar}
-      onpointerdown={startSidebarResize}
-    />
-  </aside>
-
-  <!-- System Settings Screen: the page header, then one card per settings section. -->
-  <div class="base-main-surface">
     <main
       bind:this={screenElement}
-      bind:clientHeight={screenHeight}
-      class="flex min-w-0 flex-1 justify-center overflow-y-auto px-6 py-6"
+      class="base-main-surface flex min-h-0 min-w-0 flex-1 justify-center overflow-y-auto bg-background px-6 py-6"
       data-testid="settings-screen"
-      onscroll={handleScroll}
+      onscroll={updateCurrentSection}
     >
       <div class="flex w-full max-w-4xl flex-col gap-4 self-start">
         <PageHeader
           icon={Settings}
           title="System Settings"
           subtitle="System-wide settings stored locally on your machine."
+          titleTestId="settings-screen-title"
+          subtitleTestId="settings-screen-subtitle"
           class="mb-5"
         />
 
         <Card
+          id="settings-section-editor-layout"
           data-testid="settings-section-editor-layout"
           label="Editor & Layout"
           icon={Type}
@@ -464,10 +418,10 @@
                   class="base-settings-selector"
                   label="New prompt focus"
                   items={newPromptFocusItems}
-                  selectedItem={newPromptFocusItems.find((item) => item.id === settings.newPromptFocus)!}
+                  selectedItem={focusItem(settings.newPromptFocus)}
                   showIcon
                   testId="new-prompt-focus-selector"
-                  onselect={(item) => { settings.newPromptFocus = item.id as MockSettings['newPromptFocus'] }}
+                  onselect={(item) => updateSetting('newPromptFocus', item.id as MockSettings['newPromptFocus'])}
                 />
               {/snippet}
               {#snippet actions()}
@@ -490,7 +444,7 @@
                 <ToggleButton
                   testId="show-line-numbers-toggle"
                   pressed={settings.showLineNumbers}
-                  onclick={() => { settings.showLineNumbers = !settings.showLineNumbers }}
+                  onclick={() => updateSetting('showLineNumbers', !settings.showLineNumbers)}
                 />
               {/snippet}
               {#snippet actions()}
@@ -501,6 +455,7 @@
         </Card>
 
         <Card
+          id="settings-section-about"
           data-testid="settings-section-about"
           label="About"
           icon={Info}
@@ -534,7 +489,7 @@
                 <ToggleButton
                   testId="automatic-updates-toggle"
                   pressed={settings.automaticUpdates}
-                  onclick={() => { settings.automaticUpdates = !settings.automaticUpdates }}
+                  onclick={() => updateSetting('automaticUpdates', !settings.automaticUpdates)}
                 />
               {/snippet}
               {#snippet actions()}
@@ -552,10 +507,10 @@
                   class="base-settings-selector"
                   label="Update channel"
                   items={updateChannelItems}
-                  selectedItem={updateChannelItems.find((item) => item.id === settings.updateChannel)!}
+                  selectedItem={channelItem(settings.updateChannel)}
                   showIcon
                   testId="update-channel-selector"
-                  onselect={(item) => { settings.updateChannel = item.id as MockSettings['updateChannel'] }}
+                  onselect={(item) => updateSetting('updateChannel', item.id as MockSettings['updateChannel'])}
                 />
               {/snippet}
               {#snippet actions()}
@@ -582,172 +537,47 @@
 </div>
 
 <style>
-  /* ---- App body: chrome-colored sidebar beside the darker screen surface, as in AppShell ---- */
-
   .base-app-body {
-    display: flex;
-    height: 100%;
-    min-height: 640px;
     background: var(--app-chrome-surface);
     color: var(--foreground);
+    border-top: 1px solid var(--ui-neutral-hover-border);
+  }
+
+  .base-toolbar {
+    position: relative;
+    z-index: var(--z-chrome);
+    border-bottom: 1px solid var(--ui-neutral-muted-border);
   }
 
   .base-app-sidebar {
-    --base-sidebar-left-inset: 2px;
-
-    position: relative;
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    border-top: 1px solid var(--ui-neutral-hover-border);
     border-right: 1px solid var(--ui-neutral-hover-border);
-    user-select: none;
   }
 
-  /* The border stays outside the scroll container, so tree scroll offsets measure from the visible top. */
-  .base-main-surface {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    overflow: clip;
-    background: var(--background);
-    border-top: 1px solid var(--ui-neutral-hover-border);
+  /* Join each label halfway down the row, including labels that wrap in a narrow sidebar. */
+  .summaryRow::before,
+  .summaryRow::after {
+    content: '';
+    position: absolute;
+    left: 9px;
+  }
+
+  .summaryRow::before {
+    inset-block: 0;
+    border-left: 1px solid var(--ui-neutral-emphasis-border);
+  }
+
+  .summaryRow:last-child::before {
+    bottom: 50%;
+  }
+
+  .summaryRow::after {
+    top: 50%;
+    width: 10px;
+    border-top: 1px solid var(--ui-neutral-emphasis-border);
   }
 
   /* Match the selectors to their Reset buttons. */
   .base-main-surface :global(.base-settings-selector) {
     height: 40px;
-  }
-
-  /* ---- Sidebar header and button bar ---- */
-
-  .base-sidebar-header {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 8px;
-    min-height: 35px;
-    margin-left: var(--base-sidebar-left-inset);
-    padding: 0 4px 0 10px;
-    color: var(--ui-normal-text);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .base-sidebar-header :global(.base-sidebar-title-icon) {
-    flex: none;
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .base-sidebar-button-bar {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-height: 40px;
-    margin-left: var(--base-sidebar-left-inset);
-    padding: 4px 8px;
-  }
-
-  /* ---- Settings tree ---- */
-
-  .base-settings-tree {
-    margin-left: var(--base-sidebar-left-inset);
-  }
-
-  .base-tree-item {
-    width: 100%;
-    padding-block: 1px;
-  }
-
-  /* Section rows and setting buttons share row geometry, colors, and row-state feedback. */
-  .base-tree-row {
-    width: 100%;
-    height: 30px;
-    color: var(--ui-hoverable-text);
-    transition:
-      background-color var(--ui-animation-duration-fast) ease-out,
-      color var(--ui-animation-duration-fast) ease-out;
-  }
-
-  .base-tree-row:is(:hover, [data-row-state='active']) {
-    color: var(--ui-normal-text);
-  }
-
-  .base-tree-row:hover {
-    background-color: var(--ui-neutral-emphasis-surface);
-  }
-
-  /* The selected row keeps this brighter fill while hovered. */
-  .base-tree-row[data-row-state='active'] {
-    background-color: var(--ui-neutral-selection-surface);
-  }
-
-  .base-tree-section-row {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .base-tree-toggle-button {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    grid-template-columns: 24px 18px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 0 12px 0 6px;
-    text-align: left;
-  }
-
-  .base-tree-section-row :global(.base-tree-chevron) {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .base-tree-section-row:is(:hover, [data-row-state='active'], :focus-within) :global(.base-tree-chevron) {
-    color: var(--ui-normal-text);
-  }
-
-  .base-tree-section-row :global(.base-tree-section-icon) {
-    color: var(--ui-secondary-icon-glyph);
-    transition: color var(--ui-animation-duration-fast) ease-out;
-  }
-
-  .base-tree-section-row:is(:hover, [data-row-state='active']) :global(.base-tree-section-icon) {
-    color: var(--ui-hoverable-icon-glyph);
-  }
-
-  .base-tree-setting-button {
-    display: grid;
-    grid-template-columns: 17px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 0 22px 0 0;
-    text-align: left;
-  }
-
-  /* Rows sit 2px apart inside a clipped tree, so they draw the shared focus outline inside. */
-  :is(.base-tree-toggle-button, .base-tree-setting-button):focus-visible {
-    outline-offset: -2px;
-  }
-
-  /* The guide line shows while the tree is hovered or focused. */
-  .base-tree-setting-button :global(.base-tree-gutter) {
-    min-height: 30px;
-    margin-left: 5px;
-  }
-
-  .base-settings-tree :global(.base-tree-gutter [data-indent-guide-line]) {
-    opacity: 0;
-    transition: opacity var(--ui-animation-duration-standard) ease-out;
-  }
-
-  .base-settings-tree:is(:hover, :focus-within) :global(.base-tree-gutter [data-indent-guide-line]) {
-    opacity: 1;
   }
 </style>
