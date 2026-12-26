@@ -27,7 +27,7 @@
   /** Failed checks retain their retry action even when an older check found an update. */
   const showUpdate = $derived(state.hasUpdate && state.status !== 'checking' && state.status !== 'check-error')
   /** Non-installed distributions may inspect releases but never launch an installer. */
-  const disabled = $derived(busy || state.status === 'checking' || (showUpdate && state.mode !== 'installed'))
+  const disabled = $derived(showUpdate && state.mode !== 'installed')
   /** Progress messages remain visible at every stage. */
   const label = $derived({
     checking: 'Checking for updates…', current: 'No updates available', available: 'Update available',
@@ -90,7 +90,7 @@
       {#if state.mode === 'portable'}
         <p class="m-0 mb-2 text-sm leading-5">Portable copies cannot auto-update. Go to GitHub Releases and download the new version.</p>
       {/if}
-      <Button variant="accent" disabled={disabled} icon={RefreshCw}
+      <Button variant="accent" {disabled} busy={busy || state.status === 'checking'} icon={RefreshCw}
         text={state.status === 'ready' || restarting ? 'Update & Restart' : showUpdate ? 'Download Update' : 'Check for Updates'} testId="update-action"
         onclick={() => state.status === 'ready' ? oninstall() : showUpdate ? ondownload() : void window.appUpdates.check()}
         style="width:100%;max-width:none;justify-content:center;" />

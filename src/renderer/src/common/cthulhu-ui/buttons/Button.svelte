@@ -16,6 +16,8 @@
     appearance?: ButtonAppearance
     /** Prevents activation and applies the shared disabled appearance. */
     disabled?: boolean
+    /** Marks the button's async task as running: spins its leading icon and prevents another activation. */
+    busy?: boolean
     /** Removes the border while preserving the selected appearance. */
     borderless?: boolean
     class?: string
@@ -33,6 +35,7 @@
     variant = 'neutral',
     appearance = 'filled',
     disabled = false,
+    busy = false,
     borderless = false,
     class: className,
     iconClass,
@@ -56,13 +59,14 @@
   data-appearance={appearance}
   data-borderless={borderless ? 'true' : 'false'}
   data-testid={testId}
+  aria-busy={busy ? 'true' : undefined}
   {onclick}
-  {disabled}
+  disabled={disabled || busy}
   {...restProps}
 >
   <!-- Text action button for row-level commands; icons are optional. -->
   {#if Icon}
-    <Icon class={mergeClasses('cthulhuUiButtonIcon', iconClass)} size={16} aria-hidden="true" />
+    <Icon class={mergeClasses('cthulhuUiButtonIcon', busy && 'animate-spin', iconClass)} size={16} aria-hidden="true" />
   {/if}
   <span class="cthulhuUiButtonLabel">{text}</span>
   {#if EndIcon}

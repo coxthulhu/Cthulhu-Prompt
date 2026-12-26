@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { MAIN_WINDOW_ID } from '@shared/domain/user-persistence/WindowPersistence'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
@@ -11,6 +12,11 @@ import { setAutomaticUpdates, setUpdateChannel } from '../helpers/SettingsHelper
 
 /** Production updater UI and service run with controlled release/download/install boundaries. */
 const { test, describe, expect } = createPlaywrightTestSuite()
+
+/** The refresh icon spins only while the button's own check, download, or restart is running. */
+const expectRefreshIconSpinning = async (action: Locator, spinning: boolean): Promise<void> => {
+  await expect(action.locator('.cthulhuUiButtonIcon')).toHaveCSS('animation-name', spinning ? 'spin' : 'none')
+}
 
 // Release window guards after assertions so a failed test cannot strand a controlled download.
 test.afterEach(async ({ electronApp }) => {
@@ -127,6 +133,7 @@ describe('App updates', () => {
     await mainWindow.getByTestId('app-updates-button').click()
     await expect(popup).toBeVisible()
     await expect(popup.getByTestId('update-action')).toBeDisabled()
+    await expectRefreshIconSpinning(popup.getByTestId('update-action'), true)
     await expect(popup).toContainText('Checking for updates')
     await expect(popup.getByRole('progressbar')).toBeVisible()
     await expect.poll(() => popup.evaluate((element) => {
@@ -151,9 +158,11 @@ describe('App updates', () => {
     await expect(popup.getByTestId('update-latest-card')).toHaveAttribute('data-available', 'false')
     await popup.getByTestId('update-action').click()
     await expect(popup.getByTestId('update-action')).toBeDisabled()
+    await expectRefreshIconSpinning(popup.getByTestId('update-action'), true)
     expect((await controlUpdater(electronApp, { type: 'stats' })).checks).toBe(2)
     await controlUpdater(electronApp, { type: 'complete-check' })
     await expect(popup.getByTestId('update-action')).toBeEnabled()
+    await expectRefreshIconSpinning(popup.getByTestId('update-action'), false)
     // Presses inside the surface keep it open; a press anywhere else dismisses it.
     await popup.getByTestId('update-current-version').click()
     await expect(popup).toBeVisible()
@@ -190,8 +199,10 @@ describe('App updates', () => {
     await action.click()
     await expect.poll(async () => (await controlUpdater(electronApp, { type: 'stats' })).downloads).toBe(1)
     await expect(action).toBeDisabled()
+    await expectRefreshIconSpinning(action, true)
     await controlUpdater(electronApp, { type: 'complete-download' })
     await expect(action).toHaveText('Update & Restart')
+    await expectRefreshIconSpinning(action, false)
     expect((await controlUpdater(electronApp, { type: 'stats' })).installs).toBe(0)
   })
 
@@ -334,6 +345,7 @@ describe('App updates', () => {
       await expect(popup.getByTestId('update-latest-date')).toHaveText('—')
       await expect(popup.getByTestId('update-action')).toHaveText('Download Update')
       await expect(popup.getByTestId('update-action')).toBeDisabled()
+      await expectRefreshIconSpinning(popup.getByTestId('update-action'), false)
       if (mode === 'portable') await expect(popup).toContainText('Portable copies cannot auto-update.')
       await mainWindow.evaluate(() => window.appUpdates.download())
       expect((await controlUpdater(electronApp, { type: 'stats' })).downloads).toBe(0)
@@ -573,6 +585,7 @@ describe('App updates', () => {
       await peer.getByTestId('new-tab-search-input').fill('before restart')
       await popup.getByTestId('update-action').click()
       await expect(popup).toContainText('Restarting to install')
+      await expectRefreshIconSpinning(popup.getByTestId('update-action'), true)
       await expect(popup.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
       await electronApp.evaluate(({ BrowserWindow, app }) => {
         for (const window of BrowserWindow.getAllWindows()) window.close()

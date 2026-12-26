@@ -30,6 +30,7 @@
     Pencil,
     Pin,
     Plus,
+    RefreshCw,
     Repeat,
     Search,
     Settings,
@@ -459,6 +460,13 @@
                     text="Outline"
                     appearance="outline"
                     testId="test-screen-outline-button"
+                  />
+                  <Button
+                    icon={RefreshCw}
+                    text="Busy"
+                    appearance="outline"
+                    busy
+                    testId="test-screen-busy-button"
                   />
                 </div>
               </div>
