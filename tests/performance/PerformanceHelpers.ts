@@ -3,6 +3,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { CDPSession, Locator, Page } from 'playwright'
 import { MONACO_PLACEHOLDER_SELECTOR } from '../helpers/PromptCollectionSelectors'
+import type { RendererPowerPolicy } from './PerformanceWindow'
 
 /** Raw frame data from the first input until navigation is ready or the scrolling interval ends. */
 type FrameSample = {
@@ -49,6 +50,7 @@ export type MeasurementResult = Omit<FrameSample, 'elapsedMs'> & {
 export type RunResult = {
   run: string
   profiled: boolean
+  rendererPowerPolicy: RendererPowerPolicy
   transitions: MeasurementResult[]
 }
 
@@ -346,7 +348,9 @@ const formatSummary = (results: Record<string, RunResult[]>): string => ['# Perf
     /** One row per transition, matched by position across runs. */
     const rows = (measured[0]?.transitions ?? []).map((transition, index) => `| ${transition.label} | ${columns
       .map(([, key]) => percentile(measured.map((run) => run.transitions[index][key] as number), 0.5)).join(' | ')} |`)
-    return [`## ${scenario}`, '', `Median of ${measured.length} measured run(s); the profiling run is excluded.`, '',
+    return [`## ${scenario}`, '', `Median of ${measured.length} measured run(s). The profiling run is excluded.`, '',
+      'Renderer power policy before measurement', '',
+      ...runs.map((run) => `- ${run.run} — ${run.rendererPowerPolicy}`), '',
       `| Sample | ${columns.map(([title]) => title).join(' | ')} |`,
       `| --- | ${columns.map(() => '---:').join(' | ')} |`, ...rows].join('\n')
   })].join('\n\n') + '\n'

@@ -6,6 +6,8 @@ import { USER_PERSISTENCE_ID } from '@shared/domain/user-persistence/UserPersist
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { readLibraryState, runSqlQuery, readSystemSettings, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { checkFileExists } from '../helpers/PromptPersistenceTestHelpers'
+import { measureInForeground } from '../performance/PerformanceWindow'
+import type { BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,6 +15,25 @@ import { tmpdir } from 'node:os'
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Test Infrastructure', () => {
+  test('rejects a brief loss of window focus even when the window ends focused', async ({ electronApp, testSetup }) => {
+    const { mainWindow } = await testSetup.setupAndStart()
+    const nativeWindow = await electronApp.browserWindow(mainWindow)
+    const listenerCount = () => nativeWindow.evaluate((win: BrowserWindow) => win.listenerCount('blur'))
+    const initialCount = await listenerCount()
+
+    // Simulate a transient native blur without changing focus on the user's desktop.
+    await expect(measureInForeground(electronApp, mainWindow, async () => {
+      await nativeWindow.evaluate((win: BrowserWindow) => { win.emit('blur') })
+    })).rejects.toThrow('lost desktop focus')
+    expect(await nativeWindow.evaluate((win: BrowserWindow) => win.isFocused())).toBe(true)
+    expect(await listenerCount()).toBe(initialCount)
+
+    const result = await measureInForeground(electronApp, mainWindow, async () => ['sample'])
+    expect(result.transitions).toEqual(['sample'])
+    expect(['System managed', 'HighQoS', 'EcoQoS']).toContain(result.rendererPowerPolicy)
+    expect(await listenerCount()).toBe(initialCount)
+  })
+
   describe('Temporary Chromium profiles', () => {
     /** Profiles observed by this worker must disappear during test fixture teardown. */
     const profilePaths: string[] = []

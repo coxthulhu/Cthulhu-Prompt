@@ -7,6 +7,7 @@ import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 import { PROMPT_COLLECTION_HOST_SELECTOR, PROMPT_EDITOR_PREFIX_SELECTOR, promptEditorSelector } from '../helpers/PromptCollectionSelectors'
 import { getElementScrollTop } from '../helpers/VirtualWindowHelpers'
 import { seedWindowPersistence, seedLibraryState, splitSeededView } from '../helpers/UserPersistenceHelpers'
+import { measureInForeground } from './PerformanceWindow'
 import {
   installFrameTracker,
   isScenarioSelected,
@@ -196,16 +197,14 @@ for (const scenario of [HOME_COLLECTION_SWITCHING, PROMPT_COLLECTION_SCROLLING].
         await installFrameTracker(mainWindow)
         /** DevTools trace session, recorded only by the profiling run. */
         const tracing = run.profiled ? await startTracing(mainWindow) : null
-        // Let Home and the profiler's startup work settle before the first measured transition.
-        await mainWindow.waitForTimeout(1000)
-
-        /** Measurements in display order for this scenario's summary. */
-        const transitions = scenario === PROMPT_COLLECTION_SCROLLING
-          ? await measureScrollVariants(mainWindow, tabs)
-          : await measureSwitches(mainWindow, tabs)
+        /** A rejected run contributes neither a trace nor samples to the summary. */
+        const result = await measureInForeground(electronApp, mainWindow, () =>
+          scenario === PROMPT_COLLECTION_SCROLLING
+            ? measureScrollVariants(mainWindow, tabs)
+            : measureSwitches(mainWindow, tabs))
         if (tracing) await stopTracing(tracing, scenario)
 
-        saveRun(scenario, { run: run.name, profiled: run.profiled, transitions })
+        saveRun(scenario, { run: run.name, profiled: run.profiled, ...result })
       })
     }
   })
