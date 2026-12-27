@@ -204,7 +204,7 @@
     {
       id: 'claude',
       name: 'Claude',
-      cliName: 'Claude Code CLI',
+      cliName: 'Claude Code',
       logo: claudeLogo,
       logoWidth: 26,
       version: 'v2.1.204',
