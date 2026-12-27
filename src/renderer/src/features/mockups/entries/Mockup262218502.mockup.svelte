@@ -579,7 +579,7 @@
     aria-label={provider.name}
     data-testid={`llm-provider-${provider.id}`}
   >
-    <Row variant="card-header" class="p-4" label={provider.name} trailingLayout="grouped">
+    <Row variant="card-header" class="px-4 py-3.5" label={provider.name} trailingLayout="grouped">
       {#snippet leading()}
         <LogoCell src={provider.logo} logoWidth={provider.logoWidth} disabled={!state.enabled} />
       {/snippet}
