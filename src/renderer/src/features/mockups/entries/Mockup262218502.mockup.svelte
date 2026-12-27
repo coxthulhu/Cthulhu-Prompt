@@ -106,7 +106,6 @@
     autoDetected: boolean
     loggedIn: boolean
     task: ProviderTask | null
-    checkedLabel: string
     advanced: AdvancedOptions
   }
 
@@ -248,7 +247,6 @@
       autoDetected: true,
       loggedIn: true,
       task: null,
-      checkedLabel: 'Checked 4 minutes ago',
       advanced: {
         launchArguments: '--profile work',
         environment: [
@@ -263,7 +261,6 @@
       autoDetected: true,
       loggedIn: false,
       task: null,
-      checkedLabel: 'Checked 4 minutes ago',
       advanced: { launchArguments: '', environment: [] }
     },
     antigravity: {
@@ -272,7 +269,6 @@
       autoDetected: false,
       loggedIn: false,
       task: null,
-      checkedLabel: 'Checked 4 minutes ago',
       advanced: { launchArguments: '', environment: [] }
     }
   })
@@ -312,7 +308,7 @@
   /** Check the installation, login, and models together, then show everything the check found at once. */
   const checkProvider = (id: ProviderId, found: Partial<ProviderState> = {}) => {
     runTask(id, 'checking', () => {
-      Object.assign(providerStates[id], found, { checkedLabel: 'Checked just now' })
+      Object.assign(providerStates[id], found)
     })
   }
 
@@ -351,9 +347,7 @@
   /** Install the CLI, then continue straight to its login instructions. */
   const installAndLogIn = (provider: Provider) => {
     runTask(provider.id, 'installing', () => {
-      Object.assign(providerStates[provider.id], {
-        installation: 'detected', autoDetected: true, checkedLabel: 'Checked just now'
-      })
+      Object.assign(providerStates[provider.id], { installation: 'detected', autoDetected: true })
       if (!openDialog) showDialog('login', provider)
     })
   }
@@ -605,20 +599,20 @@
         />
       </span>
       <div class="min-w-[180px] flex-1">
-        <Title title={provider.name} variant="card" />
-        <div class="flex min-w-0 items-center gap-2 text-sm text-[var(--ui-muted-text)]" aria-live="polite">
-          {#if !state.enabled}
-            <StatusIndicator text="Disabled" size="large" />
-          {:else if checking}
-            {@render loadingStatus('Checking…')}
-          {:else if state.task === 'installing'}
-            {@render loadingStatus('Installing…')}
-          {:else}
-            <StatusIndicator text={status.label} tone={status.tone} icon={status.icon} size="large" />
-            <SeparatorDot />
-            <span class="min-w-0 truncate">{state.checkedLabel}</span>
-          {/if}
-        </div>
+        <TitleSubtitleStack>
+          <Title title={provider.name} variant="card" />
+          <div class="flex" aria-live="polite">
+            {#if !state.enabled}
+              <StatusIndicator text="Disabled" size="large" />
+            {:else if checking}
+              {@render loadingStatus('Checking…')}
+            {:else if state.task === 'installing'}
+              {@render loadingStatus('Installing…')}
+            {:else}
+              <StatusIndicator text={status.label} tone={status.tone} icon={status.icon} size="large" />
+            {/if}
+          </div>
+        </TitleSubtitleStack>
       </div>
 
       <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -763,13 +757,11 @@
         >
           {#snippet detailExtra()}
             {#if checking}
-              <span class="mt-1.5 flex h-[26px] items-center">{@render loadingStatus('Loading models…')}</span>
+              <span class="mt-1.5 flex h-6 items-center">{@render loadingStatus('Loading models…')}</span>
             {:else}
               <span class="mt-1.5 flex flex-wrap gap-1.5">
                 {#each provider.models as model (model)}
-                  <span
-                    class="rounded-[4px] border border-[var(--ui-neutral-normal-border)] bg-[var(--ui-neutral-normal-surface)] px-2 py-0.5 whitespace-nowrap text-[var(--ui-hoverable-text)]"
-                  >{model}</span>
+                  <ValuePill variant="code" text={model} />
                 {/each}
               </span>
             {/if}
@@ -1110,7 +1102,7 @@
     </div>
 
     <div class="min-w-0">
-      <div class="mb-2.5 flex items-center gap-3">
+      <div class="flex items-center gap-3">
         <TitleSubtitleStack>
           <Title title="Environment Variables" variant="small" />
           <Subtitle text="Override or add to your system's environment variables." />
@@ -1118,7 +1110,7 @@
         <Button icon={Plus} text="Add Variable" appearance="outline" onclick={addVariable} />
       </div>
       {#if advancedDraft.environment.length}
-        <div class="grid gap-2">
+        <div class="mt-2.5 grid gap-2">
           {#each advancedDraft.environment as variable, index (variable.id)}
             <div class="flex min-w-0 items-center gap-2">
               <TextInput
@@ -1149,12 +1141,6 @@
             </div>
           {/each}
         </div>
-      {:else}
-        <p
-          class="rounded-[var(--cthulhu-ui-radius-control)] border border-dashed border-[var(--ui-neutral-normal-border)] px-3.5 py-2.5 text-sm text-[var(--ui-muted-text)]"
-        >
-          No environment variables.
-        </p>
       {/if}
     </div>
   </div>
