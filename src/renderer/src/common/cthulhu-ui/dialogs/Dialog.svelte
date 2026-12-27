@@ -3,6 +3,7 @@
   import { tick, type Snippet } from 'svelte'
   import Button, { type ButtonVariant } from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import Popup from '@renderer/common/cthulhu-ui/dialogs/Popup.svelte'
+  import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
   import IconButton from '@renderer/common/cthulhu-ui/buttons/IconButton.svelte'
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
@@ -29,6 +30,9 @@
     /** Lets Enter in the dialog's only text field confirm; false makes the user reach the primary action. */
     submitOnEnter?: boolean
     cancelDisabled?: boolean
+    /** Why the last submission failed, shown above the primary action. Clear it on the next edit or attempt. */
+    submitError?: string | null
+    submitErrorTestId?: string
     submitTestId?: string
     cancelTestId?: string
     class?: string
@@ -61,6 +65,8 @@
     submitDisabled = false,
     submitOnEnter = true,
     cancelDisabled = false,
+    submitError = null,
+    submitErrorTestId,
     submitTestId,
     cancelTestId,
     class: className,
@@ -188,14 +194,16 @@
         {@render secondaryActions()}
       {/if}
       {#if showSubmitButton}
-        <Button
-          icon={submitIcon}
-          text={submitText}
-          disabled={submitDisabled}
-          variant={submitVariant}
-          testId={submitTestId}
-          onclick={submitDialog}
-        />
+        <FloatingValidationMessage message={submitError} placement="above-right" textTestId={submitErrorTestId}>
+          <Button
+            icon={submitIcon}
+            text={submitText}
+            disabled={submitDisabled}
+            variant={submitVariant}
+            testId={submitTestId}
+            onclick={submitDialog}
+          />
+        </FloatingValidationMessage>
       {/if}
     </div>
   {/snippet}
@@ -231,5 +239,10 @@
     justify-content: flex-end;
     min-width: 0;
     padding: 16px 16px 0;
+  }
+
+  /* The error's anchor keeps the primary action from shrinking, like the other footer buttons. */
+  .cthulhuUiDialogFooter > :global(.cthulhuUiFloatingValidationMessage) {
+    flex: none;
   }
 </style>

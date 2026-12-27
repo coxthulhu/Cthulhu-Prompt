@@ -18,7 +18,7 @@
 
 <div
   class={mergeClasses(
-    'cthulhuUiMessageRow inline-flex h-11 items-center gap-2 rounded-[var(--cthulhu-ui-radius-control)] px-3 text-sm',
+    'cthulhuUiMessageRow inline-flex min-h-11 items-center gap-2 rounded-[var(--cthulhu-ui-radius-control)] px-3 py-2.5 text-sm',
     className
   )}
   data-variant={variant}
@@ -26,13 +26,14 @@
   {...restProps}
 >
   <!-- Variant controls both the icon and the row palette. -->
-  <Icon class="cthulhuUiMessageRowIcon h-4 w-4" aria-hidden="true" />
+  <Icon class="cthulhuUiMessageRowIcon h-4 w-4 shrink-0" aria-hidden="true" />
   {text}
 </div>
 
 <style>
   .cthulhuUiMessageRow {
     color: var(--ui-normal-text);
+    overflow-wrap: anywhere;
   }
 
   .cthulhuUiMessageRowIcon {

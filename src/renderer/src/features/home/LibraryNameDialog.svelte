@@ -2,7 +2,6 @@
   import { untrack } from 'svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
-  import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import { prepareLibraryName, type LibraryListEntry } from '@shared/domain/library/Library'
@@ -71,6 +70,8 @@
   subtitle={mode === 'create' ? 'Choose a name for your new library.' : 'Choose a new name for this library.'}
   {submitText}
   {submitDisabled}
+  submitError={submissionError}
+  submitErrorTestId={mode + '-library-submit-error'}
   submitTestId={mode + '-library-submit-button'}
   submitVariant="accent"
   oncancel={onclose}
@@ -93,15 +94,6 @@
         submissionError = null
       }}
     />
-
-    {#if submissionError}
-      <MessageRow
-        text={submissionError}
-        variant="danger"
-        textTestId={mode + '-library-submit-error'}
-        class="w-full"
-      />
-    {/if}
 
     {#if mode === 'create'}
       <LabeledField

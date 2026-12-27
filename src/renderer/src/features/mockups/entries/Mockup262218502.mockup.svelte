@@ -643,19 +643,23 @@
     <Separator />
 
     <div inert={!state.enabled} style:opacity={state.enabled ? undefined : 0.5}>
-      {#snippet invalidCliError()}
-        <Subtitle text={`This file isn't ${provider.cliName}. Choose another location.`} variant="danger" />
-      {/snippet}
       <Row
         class="p-4"
         label={provider.cliName}
         labelNote={installed ? provider.version : undefined}
-        detail={cliPath ?? 'Not found on this computer.'}
-        detailVariant={cliPath ? 'path' : 'default'}
-        detailExtra={state.installation === 'invalid' ? invalidCliError : undefined}
         loadingText={checking ? 'Loading installation…' : undefined}
         trailingLayout="grouped"
       >
+        {#snippet detailExtra()}
+          <!-- The popover covers part of the account row, which is unavailable until the location is fixed. -->
+          <FloatingValidationMessage
+            message={state.enabled && state.installation === 'invalid'
+              ? `This file isn't ${provider.cliName}. Choose another location.`
+              : null}
+          >
+            <Subtitle text={cliPath ?? 'Not found on this computer.'} variant={cliPath ? 'path' : 'default'} />
+          </FloatingValidationMessage>
+        {/snippet}
         {#snippet trailing()}
           {#if state.installation === 'custom'}
             <Button

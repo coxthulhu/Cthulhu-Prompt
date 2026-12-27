@@ -84,7 +84,14 @@ describe('Managed library databases', () => {
     await runSqlStatement(electronApp, 'PRAGMA query_only = ON')
     try {
       await mainWindow.getByTestId('create-library-submit-button').click()
-      await expect(mainWindow.getByTestId('create-library-submit-error')).toContainText('readonly')
+      const submitError = mainWindow.getByTestId('create-library-submit-error')
+      await expect(submitError).toContainText('readonly')
+      /** The error floats just above the button that failed, aligned with its right edge. */
+      const errorBox = (await submitError.boundingBox())!
+      /** Button that anchors the error. */
+      const submitBox = (await mainWindow.getByTestId('create-library-submit-button').boundingBox())!
+      expect(Math.abs(submitBox.y - 2 - (errorBox.y + errorBox.height))).toBeLessThanOrEqual(1)
+      expect(Math.abs(submitBox.x + submitBox.width - (errorBox.x + errorBox.width))).toBeLessThanOrEqual(1)
       expect((await readdir(catalog)).sort()).toEqual(originalFiles)
       expect(await rows(electronApp, privateSql)).toEqual(originalState)
       expect(await rows(electronApp, projectsSql)).toEqual(originalProjects)

@@ -75,7 +75,6 @@
   import LinkButton from '@renderer/common/cthulhu-ui/buttons/LinkButton.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
   import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
@@ -994,7 +993,7 @@
                   {#snippet action()}
                     <Button icon={Plus} text="Add" appearance="outline" />
                   {/snippet}
-                  <Subtitle text="Subtitle: danger" variant="danger" />
+                  <TextInput aria-label="Member name sample" placeholder="Name..." />
                 </LabeledField>
               </div>
               <div class="component-sample">
@@ -1020,6 +1019,14 @@
                     placeholder="Invalid value"
                   />
                 </FloatingValidationMessage>
+              </div>
+              <div class="component-sample">
+                {@render componentLabel('FloatingValidationMessage: above-right')}
+                <div class="flex justify-end pt-12">
+                  <FloatingValidationMessage message="Failed to save. Please try again." placement="above-right">
+                    <Button text="Save Changes" variant="accent" />
+                  </FloatingValidationMessage>
+                </div>
               </div>
               <div class="component-sample">
                 {@render componentLabel('FolderInput')}

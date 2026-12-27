@@ -3,7 +3,6 @@
   import { tick, type Snippet } from 'svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import ManagementSelectorPanel, {
     type ManagementSelectorPanelItem
   } from '@renderer/common/cthulhu-ui/selectors/ManagementSelectorPanel.svelte'
@@ -98,6 +97,8 @@
   cancelText="Close"
   submitIcon={Check}
   submitDisabled={!canSubmit}
+  submitError={submissionError}
+  submitErrorTestId="management-dialog-error"
   cancelDisabled={isSubmitting}
   {submitTestId}
   {cancelTestId}
@@ -120,9 +121,6 @@
     />
 
     <div class="cthulhuUiManagementDialogEditor">
-      {#if submissionError}
-        <Subtitle text={submissionError} variant="danger" class="mb-3" data-testid="management-dialog-error" />
-      {/if}
       {@render children()}
     </div>
   </div>

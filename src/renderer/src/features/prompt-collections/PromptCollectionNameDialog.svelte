@@ -95,7 +95,7 @@
         : null
   )
   const errorMessage = $derived(
-    submissionError ?? (!isSubmitting && hasInteractedWithInput ? validationMessage : null)
+    !isSubmitting && hasInteractedWithInput ? validationMessage : null
   )
   const isValid = $derived(
     Boolean(
@@ -147,6 +147,8 @@
   submitText={isSubmitting ? submittingText : submitText}
   submitDisabled={!isValid || isSubmitting}
   cancelDisabled={isSubmitting}
+  submitError={submissionError}
+  submitErrorTestId="prompt-collection-submit-error"
   {submitTestId}
   submitVariant="accent"
   oncancel={handleCancel}
