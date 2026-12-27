@@ -14,12 +14,12 @@
     value: string
     errorMessage?: string | null
     errorTestId?: string
-    disabled: boolean
+    disabled?: boolean
     ref?: HTMLInputElement | null
     oninput?: () => void
   }
 
-  /** Field configuration and bound draft value supplied by the management editor. */
+  /** Field configuration and bound draft value supplied by the containing dialog. */
   let {
     id,
     title,
@@ -28,13 +28,13 @@
     value = $bindable(),
     errorMessage = null,
     errorTestId,
-    disabled,
+    disabled = false,
     ref = $bindable(null),
     oninput
   }: Props = $props()
 </script>
 
-<!-- Shared management-dialog text field; the input ID doubles as its test ID. -->
+<!-- Dialog text field with its title and help text above it; the input ID doubles as its test ID. -->
 <div>
   <TitleSubtitleStack class="mb-[7px]">
     <div class="flex items-center gap-1">

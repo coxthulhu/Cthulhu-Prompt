@@ -21,7 +21,7 @@
   import type { ManagementSelectorPanelItem } from '@renderer/common/cthulhu-ui/selectors/ManagementSelectorPanel.svelte'
   import ManagementMarkdownField from '../management/ManagementMarkdownField.svelte'
   import ManagementEditor from '../management/ManagementEditor.svelte'
-  import ManagementTextField from '../management/ManagementTextField.svelte'
+  import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
 
   /** Editable local copy of one existing or newly staged category. */
   type CategoryDraft = {
@@ -285,7 +285,7 @@
         disabled={isSubmitting}
         ondelete={deleteSelectedDraft}
       >
-        <ManagementTextField
+        <LabeledTextField
           id="manage-category-name-input"
           title="Category Name"
           help="Required. Names must be unique in this collection."
@@ -299,7 +299,7 @@
             selectedDraft.hasInteracted = true
           }}
         />
-        <ManagementTextField
+        <LabeledTextField
           id="manage-category-short-description-input"
           title="Short Description"
           help="A brief summary to help you recognize this category."

@@ -50,6 +50,7 @@
   import type { DropdownPopupMoreOptionsItem } from '@renderer/common/cthulhu-ui/dropdowns/DropdownPopupMoreOptions.svelte'
   import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import Card from '@renderer/common/cthulhu-ui/layout/Card.svelte'
+  import CardHeading from '@renderer/common/cthulhu-ui/layout/CardHeading.svelte'
   import CopyButton from '@renderer/common/cthulhu-ui/buttons/CopyButton.svelte'
   import CountDisplay from '@renderer/common/cthulhu-ui/layout/CountDisplay.svelte'
   import DraggableTitle from '@renderer/common/cthulhu-ui/layout/DraggableTitle.svelte'
@@ -61,6 +62,7 @@
   import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
   import FolderInput from '@renderer/common/cthulhu-ui/FolderInput.svelte'
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
+  import LogoCell from '@renderer/common/cthulhu-ui/layout/LogoCell.svelte'
   import IconButton, {
     type IconButtonBaseVariant,
     type IconButtonHoverVariant,
@@ -85,12 +87,14 @@
     type SimpleSelectorButtonItem
   } from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButton.svelte'
   import ControlRow from '@renderer/common/cthulhu-ui/forms/ControlRow.svelte'
+  import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
   import WarningBox from '@renderer/common/cthulhu-ui/layout/WarningBox.svelte'
   import WindowPlusIcon from '@renderer/common/icons/WindowPlusIcon.svelte'
+  import claudeLogo from '@renderer/assets/logos/claude.svg'
 
   /** Compare five Lucide icons and three custom designs for New Window. */
   const newWindowIcons = [
@@ -589,6 +593,13 @@
                 </div>
               </div>
               <div class="component-sample">
+                {@render componentLabel('LogoCell')}
+                <div class="variant-controls">
+                  <LogoCell src={claudeLogo} />
+                  <LogoCell src={claudeLogo} disabled />
+                </div>
+              </div>
+              <div class="component-sample">
                 {@render componentLabel('InlineTextButton')}
                 <div class="variant-controls">
                   <InlineTextButton text="Muted" testId="test-screen-muted-inline-button" />
@@ -643,8 +654,14 @@
           <div class="component-section-content">
             {@render componentTitle(
               'Card and rows',
-              'Card, display row, setting row, value pill and inline code value pill, and count display composition.'
+              'Card, card heading, display row, setting row, value pill and inline code value pill, and count display composition.'
             )}
+
+            <CardHeading
+              label="CardHeading: Grouped cards"
+              icon={Settings}
+              subtitle="Heads a group of separate cards"
+            />
 
             <Card label="Card: Library details">
               <div class="flex flex-wrap items-center gap-6 p-4">
@@ -940,6 +957,16 @@
                   bind:value={readonlyPathValue}
                   readonlyDisplay
                   aria-label="Readonly library path sample"
+                />
+              </div>
+              <div class="component-sample">
+                {@render componentLabel('LabeledTextField')}
+                <LabeledTextField
+                  id="test-screen-labeled-text-field"
+                  title="Library Name"
+                  help="Help text describes the field."
+                  required
+                  bind:value={libraryNameValue}
                 />
               </div>
               <div class="component-sample validation-sample">

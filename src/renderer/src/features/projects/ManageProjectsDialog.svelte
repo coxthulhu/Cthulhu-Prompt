@@ -12,7 +12,7 @@
   import { saveProjects } from '@renderer/data/Mutations/ProjectMutations'
   import ManagementMarkdownField from '../management/ManagementMarkdownField.svelte'
   import ManagementEditor from '../management/ManagementEditor.svelte'
-  import ManagementTextField from '../management/ManagementTextField.svelte'
+  import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
 
   /** Editable local copy of one existing or newly staged project. */
   type ProjectDraft = {
@@ -236,7 +236,7 @@
         disabled={isSubmitting}
         ondelete={deleteSelectedDraft}
       >
-        <ManagementTextField
+        <LabeledTextField
           id="manage-project-name-input"
           title="Project Name"
           help="Required. Names must be unique in this library."
@@ -250,7 +250,7 @@
             selectedDraft.nameInteracted = true
           }}
         />
-        <ManagementTextField
+        <LabeledTextField
           id="manage-project-short-description-input"
           title="Short Description"
           help="A brief summary to help you recognize this project."

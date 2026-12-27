@@ -17,12 +17,14 @@
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import ControlRow from '@renderer/common/cthulhu-ui/forms/ControlRow.svelte'
   import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
+  import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
   import Card from '@renderer/common/cthulhu-ui/layout/Card.svelte'
+  import CardHeading from '@renderer/common/cthulhu-ui/layout/CardHeading.svelte'
   import CardSurface from '@renderer/common/cthulhu-ui/layout/CardSurface.svelte'
   import DisplayRow from '@renderer/common/cthulhu-ui/layout/DisplayRow.svelte'
-  import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
+  import LogoCell from '@renderer/common/cthulhu-ui/layout/LogoCell.svelte'
   import PageHeader from '@renderer/common/cthulhu-ui/layout/PageHeader.svelte'
   import ResizeSash from '@renderer/common/cthulhu-ui/layout/ResizeSash.svelte'
   import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
@@ -588,16 +590,7 @@
       class="flex flex-wrap items-center gap-x-3 gap-y-3 p-4"
       style:background="var(--ui-neutral-subtle-action-hover-fill)"
     >
-      <span class="flex size-[34px] shrink-0 items-center justify-center overflow-hidden">
-        <img
-          src={provider.logo}
-          alt=""
-          class="max-w-none shrink-0"
-          style:width={`${provider.logoWidth}px`}
-          style:filter={state.enabled ? undefined : 'grayscale(1)'}
-          style:opacity={state.enabled ? undefined : 0.5}
-        />
-      </span>
+      <LogoCell src={provider.logo} logoWidth={provider.logoWidth} disabled={!state.enabled} />
       <div class="min-w-[180px] flex-1">
         <TitleSubtitleStack>
           <Title title={provider.name} variant="card" />
@@ -882,13 +875,11 @@
           aria-label="LLM Providers"
           class="min-w-0"
         >
-          <div class="mb-3 flex items-center gap-2.5">
-            <IconCell icon={Bot} />
-            <TitleSubtitleStack>
-              <Title title="LLM Providers" variant="card" />
-              <Subtitle text="Choose which language model providers Cthulhu Prompt can use." />
-            </TitleSubtitleStack>
-          </div>
+          <CardHeading
+            label="LLM Providers"
+            icon={Bot}
+            subtitle="Choose which language model providers Cthulhu Prompt can use."
+          />
           <div class="flex flex-col gap-3">
             {#each providers as provider (provider.id)}
               {@render providerCard(provider)}
@@ -1045,16 +1036,21 @@
   submitIcon={RefreshCw}
   onsubmit={confirmLogin}
 >
-  <div class="grid min-w-0 gap-3 px-1 py-4">
-    <p class="text-sm text-[var(--ui-secondary-text)]">
-      You need to log in to the CLI. Run this command in a terminal and follow the prompts, then check your login here.
-    </p>
+  <div class="min-w-0 px-4 py-4">
+    <TitleSubtitleStack class="mb-[7px]">
+      <Title title="Login Command" variant="small" />
+      <Subtitle
+        id="login-command-help"
+        text="Run this in a terminal and follow the prompts, then check your login here."
+      />
+    </TitleSubtitleStack>
     <div class="flex min-w-0 items-center gap-2">
       <TextInput
-        class="flex-1 font-mono font-normal"
+        class="flex-1"
         value={dialogProvider.loginCommand}
         readonlyDisplay
-        aria-label="Login command"
+        aria-label="Login Command"
+        aria-describedby="login-command-help"
       />
       <CopyButton text={dialogProvider.loginCommand} label="Copy command" />
       <Button icon={SquareTerminal} text="Open Terminal" />
@@ -1084,22 +1080,13 @@
   scrollBody
   onsubmit={saveAdvancedOptions}
 >
-  <div class="grid min-w-0 gap-6 px-1 py-4">
-    <div class="min-w-0">
-      <TitleSubtitleStack class="mb-[7px]">
-        <Title title="Launch Arguments" variant="small" />
-        <Subtitle id="launch-arguments-help" text="Separate arguments with spaces." />
-      </TitleSubtitleStack>
-      <TextInput
-        class="w-full font-mono font-normal"
-        bind:value={advancedDraft.launchArguments}
-        aria-label="Launch Arguments"
-        aria-describedby="launch-arguments-help"
-        placeholder="Arguments..."
-        autocomplete="off"
-        spellcheck="false"
-      />
-    </div>
+  <div class="grid min-w-0 gap-[17px] px-4 py-4">
+    <LabeledTextField
+      id="launch-arguments"
+      title="Launch Arguments"
+      help="Separate arguments with spaces."
+      bind:value={advancedDraft.launchArguments}
+    />
 
     <div class="min-w-0">
       <div class="flex items-center gap-3">
@@ -1110,11 +1097,11 @@
         <Button icon={Plus} text="Add Variable" appearance="outline" onclick={addVariable} />
       </div>
       {#if advancedDraft.environment.length}
-        <div class="mt-2.5 grid gap-2">
+        <div class="mt-[7px] grid gap-2">
           {#each advancedDraft.environment as variable, index (variable.id)}
             <div class="flex min-w-0 items-center gap-2">
               <TextInput
-                class="w-[240px] font-mono font-normal"
+                class="w-[240px]"
                 bind:value={variable.name}
                 aria-label={`Variable ${index + 1} name`}
                 placeholder="Name..."
@@ -1122,7 +1109,7 @@
                 spellcheck="false"
               />
               <TextInput
-                class="flex-1 font-mono font-normal"
+                class="flex-1"
                 bind:value={variable.value}
                 aria-label={`Variable ${index + 1} value`}
                 placeholder="Value..."
@@ -1131,8 +1118,6 @@
               />
               <IconButton
                 icon={Trash2}
-                iconSize={16}
-                size="large"
                 label={`Remove ${variable.name || `variable ${index + 1}`}`}
                 title="Remove"
                 hoverVariant="danger"
