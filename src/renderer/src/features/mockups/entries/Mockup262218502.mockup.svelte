@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     ArrowLeft, ArrowRight, Bot, Check, ChevronRight, CircleAlert, CircleCheck, CircleX, Download, ExternalLink,
-    FlaskConical, Folder, FolderOpen, Info, KeyRound, LoaderCircle, LogIn, LogOut, Plus, RefreshCcw, RefreshCw,
+    FlaskConical, Folder, FolderOpen, Info, KeyRound, LogIn, LogOut, Plus, RefreshCcw, RefreshCw,
     Settings, ShieldCheck, SlidersHorizontal, SquareTerminal, TextCursorInput, Trash2, Type, type LucideIcon
   } from '@lucide/svelte'
   import claudeLogo from '@renderer/assets/logos/claude.svg'
@@ -35,6 +35,7 @@
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
   import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
   import SimpleSelectorButton, {
     type SimpleSelectorButtonItem
@@ -96,7 +97,7 @@
 
   type AdvancedOptions = { launchArguments: string; environment: EnvironmentVariable[] }
 
-  type ProviderTask = 'checking' | 'installing' | 'loading-models'
+  type ProviderTask = 'checking' | 'installing'
 
   type ProviderState = {
     enabled: boolean
@@ -279,6 +280,10 @@
   const isInstalled = (state: ProviderState): boolean =>
     state.installation === 'detected' || state.installation === 'custom'
 
+  /** File in use or rejected, or null when no CLI was found. */
+  const getCliPath = ({ id, detectedPath, customPath, invalidPath }: Provider): string | null =>
+    ({ detected: detectedPath, custom: customPath, invalid: invalidPath, missing: null })[providerStates[id].installation]
+
   const getStatusId = (state: ProviderState): ProviderStatusId => {
     if (state.installation === 'missing') return 'missing'
     if (state.installation === 'invalid') return 'errored'
@@ -286,7 +291,7 @@
   }
 
   /** Simulated time for each background step. */
-  const taskDurationMs: Record<ProviderTask, number> = { checking: 900, installing: 1800, 'loading-models': 900 }
+  const taskDurationMs: Record<ProviderTask, number> = { checking: 900, installing: 1800 }
   const taskTimers: Partial<Record<ProviderId, number>> = {}
 
   const stopTask = (id: ProviderId) => {
@@ -304,11 +309,10 @@
     }, taskDurationMs[task])
   }
 
-  /** Check the installation and login, apply what the check found, then load models if the provider is ready. */
+  /** Check the installation, login, and models together, then show everything the check found at once. */
   const checkProvider = (id: ProviderId, found: Partial<ProviderState> = {}) => {
     runTask(id, 'checking', () => {
       Object.assign(providerStates[id], found, { checkedLabel: 'Checked just now' })
-      if (getStatusId(providerStates[id]) === 'ready') runTask(id, 'loading-models')
     })
   }
 
@@ -567,12 +571,19 @@
   </ControlRow>
 {/snippet}
 
-<!-- One provider's setup, from its CLI to its account and models. Turning it off dims and blocks everything below the header. -->
+<!-- Spinner and label shown in place of a value that is still loading. -->
+{#snippet loadingStatus(text: string)}
+  <StatusIndicator {text} size="large" icon={Spinner} />
+{/snippet}
+
+<!-- One provider's setup, from its CLI to its account and models. A check sets every row to loading until it finishes. Turning it off dims and blocks everything below the header. -->
 {#snippet providerCard(provider: Provider)}
   {@const state = providerStates[provider.id]}
   {@const statusId = getStatusId(state)}
   {@const status = providerStatuses[statusId]}
   {@const installed = isInstalled(state)}
+  {@const cliPath = getCliPath(provider)}
+  {@const checking = state.task === 'checking'}
   <CardSurface
     class="overflow-hidden"
     role="group"
@@ -598,10 +609,10 @@
         <div class="flex min-w-0 items-center gap-2 text-sm text-[var(--ui-muted-text)]" aria-live="polite">
           {#if !state.enabled}
             <StatusIndicator text="Disabled" size="large" />
-          {:else if state.task === 'checking'}
-            <StatusIndicator text="Checking…" size="large" icon={LoaderCircle} iconClass="animate-spin" />
+          {:else if checking}
+            {@render loadingStatus('Checking…')}
           {:else if state.task === 'installing'}
-            <StatusIndicator text="Installing…" size="large" icon={LoaderCircle} iconClass="animate-spin" />
+            {@render loadingStatus('Installing…')}
           {:else}
             <StatusIndicator text={status.label} tone={status.tone} icon={status.icon} size="large" />
             <SeparatorDot />
@@ -613,7 +624,7 @@
       <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
         {#if state.enabled}
           {#if state.task === 'installing'}
-            <Button icon={LoaderCircle} text="Installing…" variant="accent" busy />
+            <Button icon={Spinner} text="Installing…" variant="accent" busy />
           {:else if statusId === 'missing'}
             <Button
               icon={Download}
@@ -644,7 +655,7 @@
           icon={RefreshCw}
           text="Refresh"
           appearance="outline"
-          busy={state.task === 'checking' || state.task === 'loading-models'}
+          busy={checking}
           disabled={!state.enabled || state.task === 'installing'}
           aria-label={`Refresh ${provider.name}`}
           onclick={() => checkProvider(provider.id)}
@@ -659,32 +670,30 @@
     <Separator />
 
     <div inert={!state.enabled} style:opacity={state.enabled ? undefined : 0.45}>
-      <Row class="p-4" label={provider.cliName} trailingLayout="grouped">
-        {#snippet labelAction()}
-          {#if installed}
-            <span class="shrink-0 text-sm text-[var(--ui-muted-text)] tabular-nums">{provider.version}</span>
-          {/if}
-        {/snippet}
-        {#snippet detailExtra()}
-          {#if state.installation === 'missing'}
-            <Subtitle text="Not found on this computer." />
-          {:else if state.installation === 'invalid'}
-            <span class="block font-mono">{provider.invalidPath}</span>
-            <span class="block text-[var(--ui-danger-icon-glyph)]">
-              This file isn't {provider.cliName}. Choose another location.
-            </span>
-          {:else}
-            <span class="block font-mono">
-              {state.installation === 'custom' ? provider.customPath : provider.detectedPath}
-            </span>
-          {/if}
-        {/snippet}
+      {#snippet cliLoading()}
+        <span class="flex">{@render loadingStatus('Loading installation…')}</span>
+      {/snippet}
+      {#snippet invalidCliError()}
+        <span class="text-[var(--ui-danger-icon-glyph)]">
+          This file isn't {provider.cliName}. Choose another location.
+        </span>
+      {/snippet}
+      <Row
+        class="p-4"
+        label={provider.cliName}
+        labelNote={installed && !checking ? provider.version : undefined}
+        detail={checking ? undefined : (cliPath ?? 'Not found on this computer.')}
+        detailVariant={cliPath ? 'path' : 'default'}
+        detailExtra={checking ? cliLoading : state.installation === 'invalid' ? invalidCliError : undefined}
+        trailingLayout="grouped"
+      >
         {#snippet trailing()}
           {#if state.installation === 'custom'}
             <Button
               icon={RefreshCcw}
               text="Reset"
               appearance="outline"
+              disabled={checking}
               aria-label={`Reset ${provider.cliName} location`}
               onclick={() => resetCliLocation(provider.id)}
             />
@@ -693,6 +702,7 @@
             icon={FolderOpen}
             text="Browse"
             appearance="outline"
+            disabled={checking}
             aria-label={`Browse for ${provider.cliName}`}
             onclick={() => browseForCli(provider.id)}
           />
@@ -709,7 +719,9 @@
 
       <Row class="p-4" label="Account" trailingLayout="grouped">
         {#snippet detailExtra()}
-          {#if !installed}
+          {#if checking}
+            <span class="flex">{@render loadingStatus('Loading account…')}</span>
+          {:else if !installed}
             <Subtitle text={`Unavailable until ${provider.cliName} is found.`} />
           {:else if state.loggedIn}
             <span class="flex flex-wrap items-center gap-x-2">
@@ -727,6 +739,7 @@
               icon={LogOut}
               text="Log Out"
               appearance="outline"
+              disabled={checking}
               onclick={() => showDialog('logout', provider)}
             />
           {:else}
@@ -734,7 +747,7 @@
               icon={LogIn}
               text="Log In"
               appearance="outline"
-              disabled={!installed}
+              disabled={!installed || checking}
               onclick={() => showDialog('login', provider)}
             />
           {/if}
@@ -743,17 +756,14 @@
 
       {#if statusId === 'ready'}
         <Separator />
-        <Row class="p-4" label="Available Models">
-          {#snippet labelAction()}
-            {#if state.task !== 'loading-models'}
-              <span class="text-sm text-[var(--ui-muted-text)] tabular-nums">{provider.models.length}</span>
-            {/if}
-          {/snippet}
+        <Row
+          class="p-4"
+          label="Available Models"
+          labelNote={checking ? undefined : String(provider.models.length)}
+        >
           {#snippet detailExtra()}
-            {#if state.task === 'loading-models'}
-              <span class="mt-1.5 flex h-[26px] items-center">
-                <StatusIndicator text="Loading models…" size="large" icon={LoaderCircle} iconClass="animate-spin" />
-              </span>
+            {#if checking}
+              <span class="mt-1.5 flex h-[26px] items-center">{@render loadingStatus('Loading models…')}</span>
             {:else}
               <span class="mt-1.5 flex flex-wrap gap-1.5">
                 {#each provider.models as model (model)}
