@@ -63,6 +63,22 @@ describe('Shared button behavior', () => {
     }
   })
 
+  test('spins the icon of busy buttons and blocks activation', async ({ testSetup }) => {
+    /** Busy gallery samples keep their own refresh icon instead of showing the loading spinner. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.clickNavButton('Test Screen')
+    for (const testId of ['test-screen-busy-button', 'test-screen-busy-icon-button']) {
+      const button = mainWindow.getByTestId(testId)
+      await expect(button).toBeDisabled()
+      await expect(button).toHaveAttribute('aria-busy', 'true')
+      await expect(button.locator('.lucide-refresh-cw')).toHaveCSS('animation-name', 'spin')
+    }
+    // Idle buttons keep a still icon.
+    const idle = mainWindow.getByRole('button', { name: 'normal neutral default', exact: true })
+    await expect(idle).not.toHaveAttribute('aria-busy')
+    await expect(idle.locator('svg')).toHaveCSS('animation-name', 'none')
+  })
+
   test('disables activation and tab access, then restores buttons and links reactively', async ({ testSetup }) => {
     /** Live props are changed through the gallery rather than modifying the DOM under test. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader } from '@lucide/svelte'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
 
   let {
@@ -20,7 +20,7 @@
   class={mergeClasses('cthulhuUiLoadingOverlay flex items-center justify-center', positionClass)}
 >
   <div class="cthulhuUiLoadingOverlayContent flex flex-col items-center gap-3">
-    <Loader class="cthulhuUiLoadingOverlayIcon size-6 animate-spin" />
+    <Spinner size={24} class="cthulhuUiLoadingOverlayIcon" />
     <p class="text-sm font-semibold">{message}</p>
   </div>
 </div>

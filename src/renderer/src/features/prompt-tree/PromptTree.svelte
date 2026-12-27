@@ -4,7 +4,8 @@
   import { getPromptLocation } from '@renderer/data/Mutations/PromptLocationMutations'
   import { emptyItemsLabel } from '@renderer/common/emptyStateText'
   import { getLiveCollectionsContext } from '@renderer/app/liveCollectionsContext'
-  import { Loader, Notebook, type LucideIcon } from '@lucide/svelte'
+  import { Notebook, type LucideIcon } from '@lucide/svelte'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import {
     createDroppableStateRegistry,
     type DroppableAllowedEdges,
@@ -805,7 +806,7 @@
 <div class="sidebarPromptTree flex min-h-0 flex-1 flex-col">
   {#if collectionListState === 'loading'}
     <div class="sidebarPromptTreeStatus flex items-center gap-2 px-2 text-sm">
-      <Loader class="size-4 animate-spin" />
+      <Spinner />
       Loading collections...
     </div>
   {:else if collectionListState === 'empty'}

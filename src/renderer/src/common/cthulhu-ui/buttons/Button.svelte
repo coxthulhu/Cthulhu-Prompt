@@ -2,6 +2,7 @@
   import type { LucideIcon } from '@lucide/svelte'
   import type { Action } from 'svelte/action'
   import type { HTMLButtonAttributes } from 'svelte/elements'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
   import '@renderer/common/cthulhu-ui/buttons/button.css'
 
@@ -65,8 +66,10 @@
   {...restProps}
 >
   <!-- Text action button for row-level commands; icons are optional. -->
-  {#if Icon}
-    <Icon class={mergeClasses('cthulhuUiButtonIcon', busy && 'animate-spin', iconClass)} size={16} aria-hidden="true" />
+  {#if Icon && busy}
+    <Spinner icon={Icon} class={mergeClasses('cthulhuUiButtonIcon', iconClass)} size={16} aria-hidden="true" />
+  {:else if Icon}
+    <Icon class={mergeClasses('cthulhuUiButtonIcon', iconClass)} size={16} aria-hidden="true" />
   {/if}
   <span class="cthulhuUiButtonLabel">{text}</span>
   {#if EndIcon}

@@ -2,6 +2,7 @@
   import type { LucideIcon } from '@lucide/svelte'
   import type { Action } from 'svelte/action'
   import '@renderer/common/cthulhu-ui/buttons/button.css'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
 
   export type IconButtonSize =
@@ -38,6 +39,8 @@
     testId?: string
     title?: string
     disabled?: boolean
+    /** Marks the button's async task as running: spins its icon and prevents another activation. */
+    busy?: boolean
     active?: boolean
     borderless?: boolean
     /** Lays the icon on a centered line of the inherited font, half a cap height above its baseline, so it lines up with adjacent centered text in that font at every display scale. */
@@ -78,6 +81,7 @@
     testId,
     title,
     disabled = false,
+    busy = false,
     active,
     borderless = false,
     textBaseline = false,
@@ -117,6 +121,7 @@
   aria-expanded={ariaExpanded}
   aria-current={ariaCurrent}
   aria-pressed={ariaPressed}
+  aria-busy={busy ? 'true' : undefined}
   data-size={size}
   data-appearance={appearance}
   data-base-variant={baseVariant}
@@ -129,12 +134,16 @@
   data-grab-cursor={grabCursor ? 'true' : undefined}
   {title}
   {tabindex}
-  {disabled}
+  disabled={disabled || busy}
   {onclick}
   {onmousedown}
 >
   <!-- Icon button for compact icon-only actions. -->
-  <Icon class={mergeClasses('cthulhuUiButtonIcon', iconClass)} size={iconSize} data-testid={iconTestId} aria-hidden="true" />
+  {#if busy}
+    <Spinner icon={Icon} class={mergeClasses('cthulhuUiButtonIcon', iconClass)} size={iconSize} data-testid={iconTestId} aria-hidden="true" />
+  {:else}
+    <Icon class={mergeClasses('cthulhuUiButtonIcon', iconClass)} size={iconSize} data-testid={iconTestId} aria-hidden="true" />
+  {/if}
 </button>
 
 <style>

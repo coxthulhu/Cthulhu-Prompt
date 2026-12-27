@@ -74,6 +74,7 @@
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import SelectorButton from '@renderer/common/cthulhu-ui/selectors/SelectorButton.svelte'
   import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
@@ -857,6 +858,17 @@
                   <StatusIndicator text="Detected" icon={CircleCheck} tone="success" size="large" />
                   <StatusIndicator text="Needs attention" icon={AlertTriangle} tone="warning" size="large" />
                   <StatusIndicator text="Unavailable" icon={AlertCircle} tone="danger" size="large" />
+                </div>
+              </div>
+
+              <div class="component-sample">
+                {@render componentLabel('Spinner')}
+                <div class="variant-controls" data-testid="test-screen-spinners">
+                  <Spinner />
+                  <Spinner size={24} />
+                  <Spinner icon={RefreshCw} />
+                  <IconButton icon={RefreshCw} label="Busy icon" busy testId="test-screen-busy-icon-button" />
+                  <StatusIndicator text="Loading..." icon={Spinner} size="large" />
                 </div>
               </div>
 
