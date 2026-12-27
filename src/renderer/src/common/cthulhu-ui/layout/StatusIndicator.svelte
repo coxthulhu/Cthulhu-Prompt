@@ -69,7 +69,7 @@
   }
 
   .cthulhuUiStatusIndicator[data-tone='danger'] {
-    --cthulhu-ui-status-color: var(--ui-danger-icon-glyph);
+    --cthulhu-ui-status-color: var(--ui-danger-normal-text);
   }
 
   .cthulhuUiStatusIndicator[data-variant='icon'] {

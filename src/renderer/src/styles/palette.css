@@ -89,6 +89,7 @@
   --ui-warning-icon-glyph: oklch(0.924 0.115 95.746);
 
   /* Danger */
+  --ui-danger-normal-text: oklch(0.704 0.191 22.216);
   --ui-danger-normal-surface: oklch(0.396 0.133 25.723 / 22%);
   /* Stronger danger tint for irreversible-action warnings, between the normal surface and the action fill. */
   --ui-danger-emphasis-surface: oklch(0.396 0.133 25.723 / 40%);

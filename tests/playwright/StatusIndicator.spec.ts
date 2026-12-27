@@ -38,7 +38,7 @@ describe('StatusIndicator', () => {
       '--ui-secondary-text',
       '--ui-success-normal-text',
       '--ui-warning-icon-glyph',
-      '--ui-danger-icon-glyph'
+      '--ui-danger-normal-text'
     ])
 
     // Each tile size keeps the Open label aligned with its first line.
