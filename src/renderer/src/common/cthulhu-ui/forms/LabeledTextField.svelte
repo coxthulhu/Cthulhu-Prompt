@@ -1,9 +1,7 @@
 <script lang="ts">
   import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
+  import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
-  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
 
   /** Labeled single-line draft field with optional required marker and validation. */
   type Props = {
@@ -37,16 +35,7 @@
 </script>
 
 <!-- Dialog text field with its title and help text above it; the input ID doubles as its test ID. -->
-<div>
-  <TitleSubtitleStack class="mb-[7px]">
-    <div class="flex items-center gap-1">
-      <Title {title} variant="small" />
-      {#if required}
-        <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
-      {/if}
-    </div>
-    <Subtitle id={`${id}-help`} text={help} />
-  </TitleSubtitleStack>
+<LabeledField {title} {help} helpId={`${id}-help`} {required}>
   <FloatingValidationMessage message={errorMessage} textTestId={errorTestId}>
     <TextInput
       bind:ref
@@ -62,4 +51,4 @@
       {oninput}
     />
   </FloatingValidationMessage>
-</div>
+</LabeledField>

@@ -17,6 +17,7 @@
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import ControlRow from '@renderer/common/cthulhu-ui/forms/ControlRow.svelte'
   import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
+  import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
@@ -34,8 +35,6 @@
     type StatusIndicatorTone
   } from '@renderer/common/cthulhu-ui/layout/StatusIndicator.svelte'
   import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
-  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
   import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
   import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
   import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
@@ -567,11 +566,6 @@
   </ControlRow>
 {/snippet}
 
-<!-- Spinner and label shown in place of a value that is still loading. -->
-{#snippet loadingStatus(text: string)}
-  <StatusIndicator {text} size="large" icon={Spinner} />
-{/snippet}
-
 <!-- One provider's setup, from its CLI to its account and models. A check sets every row to loading until it finishes. Turning it off dims and blocks everything below the header. -->
 {#snippet providerCard(provider: Provider)}
   {@const state = providerStates[provider.id]}
@@ -581,34 +575,26 @@
   {@const cliPath = getCliPath(provider)}
   {@const checking = state.task === 'checking'}
   <CardSurface
-    class="overflow-hidden"
     role="group"
     aria-label={provider.name}
     data-testid={`llm-provider-${provider.id}`}
   >
-    <div
-      class="flex flex-wrap items-center gap-x-3 gap-y-3 p-4"
-      style:background="var(--ui-neutral-subtle-action-hover-fill)"
-    >
-      <LogoCell src={provider.logo} logoWidth={provider.logoWidth} disabled={!state.enabled} />
-      <div class="min-w-[180px] flex-1">
-        <TitleSubtitleStack>
-          <Title title={provider.name} variant="card" />
-          <div class="flex" aria-live="polite">
-            {#if !state.enabled}
-              <StatusIndicator text="Disabled" size="large" />
-            {:else if checking}
-              {@render loadingStatus('Checking…')}
-            {:else if state.task === 'installing'}
-              {@render loadingStatus('Installing…')}
-            {:else}
-              <StatusIndicator text={status.label} tone={status.tone} icon={status.icon} size="large" />
-            {/if}
-          </div>
-        </TitleSubtitleStack>
-      </div>
-
-      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+    <Row variant="card-header" class="p-4" label={provider.name} trailingLayout="grouped">
+      {#snippet leading()}
+        <LogoCell src={provider.logo} logoWidth={provider.logoWidth} disabled={!state.enabled} />
+      {/snippet}
+      {#snippet detailExtra()}
+        <span class="flex" aria-live="polite">
+          {#if !state.enabled}
+            <StatusIndicator text="Disabled" size="large" />
+          {:else if state.task}
+            <StatusIndicator text={checking ? 'Checking…' : 'Installing…'} icon={Spinner} size="large" />
+          {:else}
+            <StatusIndicator text={status.label} tone={status.tone} icon={status.icon} size="large" />
+          {/if}
+        </span>
+      {/snippet}
+      {#snippet trailing()}
         {#if state.enabled}
           {#if state.task === 'installing'}
             <Button icon={Spinner} text="Installing…" variant="accent" busy />
@@ -652,26 +638,22 @@
           pressed={state.enabled}
           onclick={() => toggleProvider(provider.id)}
         />
-      </div>
-    </div>
+      {/snippet}
+    </Row>
     <Separator />
 
-    <div inert={!state.enabled} style:opacity={state.enabled ? undefined : 0.45}>
-      {#snippet cliLoading()}
-        <span class="flex">{@render loadingStatus('Loading installation…')}</span>
-      {/snippet}
+    <div inert={!state.enabled} style:opacity={state.enabled ? undefined : 0.5}>
       {#snippet invalidCliError()}
-        <span class="text-[var(--ui-danger-icon-glyph)]">
-          This file isn't {provider.cliName}. Choose another location.
-        </span>
+        <Subtitle text={`This file isn't ${provider.cliName}. Choose another location.`} variant="danger" />
       {/snippet}
       <Row
         class="p-4"
         label={provider.cliName}
-        labelNote={installed && !checking ? provider.version : undefined}
-        detail={checking ? undefined : (cliPath ?? 'Not found on this computer.')}
+        labelNote={installed ? provider.version : undefined}
+        detail={cliPath ?? 'Not found on this computer.'}
         detailVariant={cliPath ? 'path' : 'default'}
-        detailExtra={checking ? cliLoading : state.installation === 'invalid' ? invalidCliError : undefined}
+        detailExtra={state.installation === 'invalid' ? invalidCliError : undefined}
+        loadingText={checking ? 'Loading installation…' : undefined}
         trailingLayout="grouped"
       >
         {#snippet trailing()}
@@ -704,11 +686,14 @@
       </Row>
       <Separator />
 
-      <Row class="p-4" label="Account" trailingLayout="grouped">
+      <Row
+        class="p-4"
+        label="Account"
+        loadingText={checking ? 'Loading account…' : undefined}
+        trailingLayout="grouped"
+      >
         {#snippet detailExtra()}
-          {#if checking}
-            <span class="flex">{@render loadingStatus('Loading account…')}</span>
-          {:else if !installed}
+          {#if !installed}
             <Subtitle text={`Unavailable until ${provider.cliName} is found.`} />
           {:else if state.loggedIn}
             <span class="flex flex-wrap items-center gap-x-2">
@@ -746,18 +731,15 @@
         <Row
           class="p-4"
           label="Available Models"
-          labelNote={checking ? undefined : String(provider.models.length)}
+          labelNote={String(provider.models.length)}
+          loadingText={checking ? 'Loading models…' : undefined}
         >
           {#snippet detailExtra()}
-            {#if checking}
-              <span class="mt-1.5 flex h-6 items-center">{@render loadingStatus('Loading models…')}</span>
-            {:else}
-              <span class="mt-1.5 flex flex-wrap gap-1.5">
-                {#each provider.models as model (model)}
-                  <ValuePill variant="code" text={model} />
-                {/each}
-              </span>
-            {/if}
+            <span class="mt-1.5 flex flex-wrap gap-1.5">
+              {#each provider.models as model (model)}
+                <ValuePill variant="code" text={model} />
+              {/each}
+            </span>
           {/snippet}
         </Row>
       {/if}
@@ -855,7 +837,7 @@
 
     <main
       bind:this={screenElement}
-      class="base-main-surface flex min-h-0 min-w-0 flex-1 justify-center overflow-y-auto bg-background px-6 py-6"
+      class="flex min-h-0 min-w-0 flex-1 justify-center overflow-y-auto bg-background px-6 py-6"
       data-testid="settings-screen"
       onscroll={updateCurrentSection}
     >
@@ -904,7 +886,7 @@
             >
               {#snippet control()}
                 <SimpleSelectorButton
-                  class="base-settings-selector"
+                  size="large"
                   label="New prompt focus"
                   items={newPromptFocusItems}
                   selectedItem={focusItem(settings.newPromptFocus)}
@@ -993,7 +975,7 @@
             >
               {#snippet control()}
                 <SimpleSelectorButton
-                  class="base-settings-selector"
+                  size="large"
                   label="Update channel"
                   items={updateChannelItems}
                   selectedItem={channelItem(settings.updateChannel)}
@@ -1036,14 +1018,12 @@
   submitIcon={RefreshCw}
   onsubmit={confirmLogin}
 >
-  <div class="min-w-0 px-4 py-4">
-    <TitleSubtitleStack class="mb-[7px]">
-      <Title title="Login Command" variant="small" />
-      <Subtitle
-        id="login-command-help"
-        text="Run this in a terminal and follow the prompts, then check your login here."
-      />
-    </TitleSubtitleStack>
+  <LabeledField
+    class="px-4 py-4"
+    title="Login Command"
+    help="Run this in a terminal and follow the prompts, then check your login here."
+    helpId="login-command-help"
+  >
     <div class="flex min-w-0 items-center gap-2">
       <TextInput
         class="flex-1"
@@ -1055,7 +1035,7 @@
       <CopyButton text={dialogProvider.loginCommand} label="Copy command" />
       <Button icon={SquareTerminal} text="Open Terminal" />
     </div>
-  </div>
+  </LabeledField>
 </Dialog>
 
 <ConfirmationDialog
@@ -1089,16 +1069,12 @@
       placeholder="Arguments..."
     />
 
-    <div class="min-w-0">
-      <div class="flex items-center gap-3">
-        <TitleSubtitleStack>
-          <Title title="Environment Variables" variant="small" />
-          <Subtitle text="Override or add to your system's environment variables." />
-        </TitleSubtitleStack>
+    <LabeledField title="Environment Variables" help="Override or add to your system's environment variables.">
+      {#snippet action()}
         <Button icon={Plus} text="Add Variable" appearance="outline" onclick={addVariable} />
-      </div>
+      {/snippet}
       {#if advancedDraft.environment.length}
-        <div class="mt-[7px] grid gap-2">
+        <div class="grid gap-2">
           {#each advancedDraft.environment as variable, index (variable.id)}
             <div class="flex min-w-0 items-center gap-2">
               <TextInput
@@ -1128,7 +1104,7 @@
           {/each}
         </div>
       {/if}
-    </div>
+    </LabeledField>
   </div>
 </Dialog>
 
@@ -1170,10 +1146,5 @@
     top: 50%;
     width: 10px;
     border-top: 1px solid var(--ui-neutral-emphasis-border);
-  }
-
-  /* Match the selectors to their Reset buttons. */
-  .base-main-surface :global(.base-settings-selector) {
-    height: 40px;
   }
 </style>

@@ -2,8 +2,11 @@
   import type { HTMLAttributes } from 'svelte/elements'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
 
-  /** 'path' sets a file path in monospace on one line, cut off with an ellipsis and shown in full on hover. */
-  export type SubtitleVariant = 'default' | 'path'
+  /**
+   * 'path' sets a file path in monospace on one line, cut off with an ellipsis and shown in full on hover.
+   * 'danger' colors an error message.
+   */
+  export type SubtitleVariant = 'default' | 'path' | 'danger'
 
   type Props = HTMLAttributes<HTMLSpanElement> & {
     text: string
@@ -34,6 +37,10 @@
 
   .cthulhuUiSubtitle[data-variant='path'] {
     color: var(--ui-secondary-text);
+  }
+
+  .cthulhuUiSubtitle[data-variant='danger'] {
+    color: var(--ui-danger-icon-glyph);
   }
 
   .cthulhuUiSubtitle[data-wrap='true'] {

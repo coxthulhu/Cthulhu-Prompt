@@ -1,9 +1,7 @@
 <script lang="ts">
   import { createManagementDraftModelUri } from '@renderer/common/Monaco'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
-  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import AutoSizingMonacoEditor from '../prompt-editor/AutoSizingMonacoEditor.svelte'
 
   /** Fixed-height Monaco field for a management dialog's Markdown draft. */
@@ -49,11 +47,7 @@
 </script>
 
 <!-- Shared Markdown editor for projects and categories. -->
-<div>
-  <TitleSubtitleStack class="mb-[7px]">
-    <Title {title} variant="small" />
-    <Subtitle text={help} />
-  </TitleSubtitleStack>
+<LabeledField {title} {help}>
   <div
     bind:this={editorHost}
     class="cthulhuManagementMarkdownEditor overflow-hidden rounded-[var(--cthulhu-ui-radius-control)] border bg-[var(--ui-editor-content-surface)]"
@@ -77,7 +71,7 @@
       />
     {/if}
   </div>
-</div>
+</LabeledField>
 
 <style>
   .cthulhuManagementMarkdownEditor {

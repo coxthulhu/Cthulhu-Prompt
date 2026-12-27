@@ -3,9 +3,7 @@
   import OptionCardSelector, {
     type OptionCardSelectorItem
   } from '@renderer/common/cthulhu-ui/selectors/OptionCardSelector.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
-  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import { getLibrarySelectionContext } from '@renderer/app/LibrarySelectionContext'
   import { createPromptCollection } from '@renderer/data/Mutations/PromptCollectionMutations'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
@@ -121,14 +119,12 @@
   onsubmit={handleCreateCollection}
 >
   {#snippet trailingFields()}
-    <div data-testid="create-prompt-collection-type-field">
-      <TitleSubtitleStack class="mb-[7px]">
-        <Title title="Collection Type" variant="small" />
-        <Subtitle
-          id="create-prompt-collection-type-help"
-          text="Choose what the collection holds. The type can't be changed later."
-        />
-      </TitleSubtitleStack>
+    <LabeledField
+      title="Collection Type"
+      help="Choose what the collection holds. The type can't be changed later."
+      helpId="create-prompt-collection-type-help"
+      data-testid="create-prompt-collection-type-field"
+    >
       <OptionCardSelector
         label="Collection Type"
         items={collectionTypeOptions}
@@ -137,7 +133,7 @@
         testId="create-prompt-collection-type-selector"
         onselect={(nextKind) => (kind = nextKind)}
       />
-    </div>
+    </LabeledField>
   {/snippet}
 </PromptCollectionNameDialog>
 

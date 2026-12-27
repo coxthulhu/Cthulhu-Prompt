@@ -5,6 +5,8 @@
   import '@renderer/common/cthulhu-ui/buttons/button.css'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
 
+  export type SimpleSelectorButtonSize = 'default' | 'large'
+
   export type SimpleSelectorButtonTone = 'neutral' | 'warning' | 'success'
 
   export type SimpleSelectorButtonItem = DropdownPopupMoreOptionsItem & {
@@ -17,6 +19,8 @@
     label: string
     items: SimpleSelectorButtonItem[]
     selectedItem: SimpleSelectorButtonItem
+    /** 'large' matches the height of an adjacent Button. */
+    size?: SimpleSelectorButtonSize
     class?: string
     disabled?: boolean
     showIcon?: boolean
@@ -30,6 +34,7 @@
     label,
     items,
     selectedItem,
+    size = 'default',
     class: className,
     disabled = false,
     showIcon = false,
@@ -56,6 +61,7 @@
     <span
       use:triggerAction
       class={mergeClasses('cthulhuUiButtonBase cthulhuUiButtonSurface cthulhuUiSimpleSelectorButton', className)}
+      data-size={size}
       data-tone={selectedItem.tone ?? 'neutral'}
       data-open={dropdown.open ? 'true' : 'false'}
       data-disabled={disabled ? 'true' : 'false'}
@@ -110,6 +116,10 @@
     display: inline-grid;
     height: 36px;
     width: fit-content;
+  }
+
+  .cthulhuUiSimpleSelectorButton[data-size='large'] {
+    height: 40px;
   }
 
   .cthulhuUiSimpleSelectorButton[data-tone='warning'] {

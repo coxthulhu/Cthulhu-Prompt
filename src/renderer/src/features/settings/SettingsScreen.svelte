@@ -318,7 +318,7 @@
         >
           {#snippet control()}
             <SimpleSelectorButton
-              class="settingsSelector"
+              size="large"
               label="New prompt focus"
               items={newPromptFocusItems}
               selectedItem={getNewPromptFocusItem(systemSettingsClientState.newPromptFocus)}
@@ -537,7 +537,7 @@
         >
           {#snippet control()}
             <SimpleSelectorButton
-              class="settingsSelector"
+              size="large"
               label="Update channel"
               items={updateChannelItems}
               selectedItem={getUpdateChannelItem(systemSettingsClientState.updateChannel)}
@@ -575,10 +575,3 @@
     <BottomSpacer scrollContainerHeightPx={settingsScrollContainerHeightPx} />
   </div>
 </section>
-
-<style>
-  /* Match settings selectors to their Reset buttons without resizing other selectors. */
-  section :global(.settingsSelector) {
-    height: 40px;
-  }
-</style>

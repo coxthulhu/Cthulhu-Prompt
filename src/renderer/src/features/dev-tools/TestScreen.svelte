@@ -74,6 +74,8 @@
   import BlurredText from '@renderer/common/cthulhu-ui/buttons/BlurredText.svelte'
   import LinkButton from '@renderer/common/cthulhu-ui/buttons/LinkButton.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
+  import Row from '@renderer/common/cthulhu-ui/layout/Row.svelte'
+  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import LoadingOverlay from '@renderer/common/cthulhu-ui/loading/LoadingOverlay.svelte'
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
   import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
@@ -87,6 +89,7 @@
     type SimpleSelectorButtonItem
   } from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButton.svelte'
   import ControlRow from '@renderer/common/cthulhu-ui/forms/ControlRow.svelte'
+  import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
@@ -663,6 +666,18 @@
               subtitle="Heads a group of separate cards"
             />
 
+            <CardSurface>
+              <Row variant="card-header" class="p-4" label="Row: card-header" detail="Tinted strip with a logo">
+                {#snippet leading()}
+                  <LogoCell src={claudeLogo} />
+                {/snippet}
+                {#snippet trailing()}
+                  <Button text="Action" appearance="outline" />
+                {/snippet}
+              </Row>
+              <Row class="p-4" label="Row: loading" detail="Hidden until it loads" loadingText="Loading details..." />
+            </CardSurface>
+
             <Card label="Card: Library details">
               <div class="flex flex-wrap items-center gap-6 p-4">
                 <CountDisplay icon={FileText} count={24} label="Prompts" />
@@ -779,6 +794,20 @@
                   selectedItem={selectedDetailedDropdownItem}
                   showIcon
                   testId="test-screen-neutral-simple-selector"
+                  onselect={(item) => {
+                    selectedDetailedDropdownItem = item
+                  }}
+                />
+              </div>
+
+              <div class="component-sample">
+                {@render componentLabel('SimpleSelectorButton: large')}
+                <SimpleSelectorButton
+                  label="Large collection selector"
+                  items={detailedDropdownItems}
+                  selectedItem={selectedDetailedDropdownItem}
+                  size="large"
+                  showIcon
                   onselect={(item) => {
                     selectedDetailedDropdownItem = item
                   }}
@@ -958,6 +987,15 @@
                   readonlyDisplay
                   aria-label="Readonly library path sample"
                 />
+              </div>
+              <div class="component-sample">
+                {@render componentLabel('LabeledField')}
+                <LabeledField title="Members" help="Help text describes the control below.">
+                  {#snippet action()}
+                    <Button icon={Plus} text="Add" appearance="outline" />
+                  {/snippet}
+                  <Subtitle text="Subtitle: danger" variant="danger" />
+                </LabeledField>
               </div>
               <div class="component-sample">
                 {@render componentLabel('LabeledTextField')}

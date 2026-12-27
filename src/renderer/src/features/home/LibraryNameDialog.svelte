@@ -3,9 +3,7 @@
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
   import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
-  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import LabeledField from '@renderer/common/cthulhu-ui/forms/LabeledField.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import { prepareLibraryName, type LibraryListEntry } from '@shared/domain/library/Library'
   import { FolderPlus, Pencil } from '@lucide/svelte'
@@ -106,13 +104,11 @@
     {/if}
 
     {#if mode === 'create'}
-      <div data-testid="create-library-examples-row">
-        <TitleSubtitleStack class="mb-[7px]">
-          <Title title="Add Examples" variant="small" />
-          <Subtitle
-            text="Include example prompts in the starter collections."
-          />
-        </TitleSubtitleStack>
+      <LabeledField
+        title="Add Examples"
+        help="Include example prompts in the starter collections."
+        data-testid="create-library-examples-row"
+      >
         <ToggleButton
           testId="create-library-examples-toggle"
           pressed={includeExamples}
@@ -121,7 +117,7 @@
             includeExamples = !includeExamples
           }}
         />
-      </div>
+      </LabeledField>
     {/if}
   </div>
 </Dialog>

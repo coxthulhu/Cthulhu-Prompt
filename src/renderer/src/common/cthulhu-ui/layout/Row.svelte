@@ -3,21 +3,28 @@
   import type { LucideIcon } from '@lucide/svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
+  import StatusIndicator from '@renderer/common/cthulhu-ui/layout/StatusIndicator.svelte'
   import Subtitle, { type SubtitleVariant } from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
+  import Title, { type TitleVariant } from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import Spinner from '@renderer/common/cthulhu-ui/loading/Spinner.svelte'
 
   export type RowTrailingLayout = 'single' | 'grouped'
 
   type Props = {
-    variant?: 'default' | 'dialog-heading' | 'library'
+    /** 'card-header' is the tinted strip across the top of a card surface. */
+    variant?: 'default' | 'card-header' | 'dialog-heading' | 'library'
     icon?: LucideIcon
+    /** Shown in place of the icon, such as a LogoCell. */
+    leading?: Snippet
     label: string
     detail?: string
     /** Use 'path' when the detail is a file path. */
     detailVariant?: SubtitleVariant
     wrapDetail?: boolean
     detailExtra?: Snippet
+    /** Shown with a spinner in place of the label note and details, which keep their space until they load. */
+    loadingText?: string
     /** Short muted text, such as a version or count, that follows the label on its baseline. */
     labelNote?: string
     /** Inline action, such as a rename pencil, that follows the label and its note on their baseline. */
@@ -37,11 +44,13 @@
   let {
     variant = 'default',
     icon: Icon,
+    leading,
     label,
     detail,
     detailVariant = 'default',
     wrapDetail = false,
     detailExtra,
+    loadingText,
     labelNote,
     labelAction,
     trailing,
@@ -55,6 +64,13 @@
     labelTestId,
     testId
   }: Props = $props()
+
+  const titleVariants: Record<NonNullable<Props['variant']>, TitleVariant> = {
+    default: 'row',
+    'card-header': 'card',
+    'dialog-heading': 'dialog',
+    library: 'library'
+  }
 </script>
 
 <div
@@ -64,7 +80,9 @@
   data-trailing-layout={trailingLayout}
   data-testid={testId}
 >
-  {#if Icon}
+  {#if leading}
+    {@render leading()}
+  {:else if Icon}
     <IconCell
       icon={Icon}
       {iconClass}
@@ -76,24 +94,13 @@
   {#snippet rowTitle()}
     <Title
       title={label}
-      variant={variant === 'library' ? 'library' : variant === 'dialog-heading' ? 'dialog' : 'row'}
+      variant={titleVariants[variant]}
       tooltip={labelTitle}
       data-testid={labelTestId}
     />
   {/snippet}
 
-  <TitleSubtitleStack>
-    {#if labelNote || labelAction}
-      <div class="cthulhuUiRowLabelLine">
-        {@render rowTitle()}
-        {#if labelNote}
-          <span class="cthulhuUiRowLabelNote text-sm tabular-nums">{labelNote}</span>
-        {/if}
-        {@render labelAction?.()}
-      </div>
-    {:else}
-      {@render rowTitle()}
-    {/if}
+  {#snippet details()}
     {#if detail}
       <Subtitle
         text={detail}
@@ -107,6 +114,30 @@
       <span class="cthulhuUiRowDetailExtra text-sm">
         {@render detailExtra()}
       </span>
+    {/if}
+  {/snippet}
+
+  <TitleSubtitleStack>
+    {#if (labelNote && !loadingText) || labelAction}
+      <div class="cthulhuUiRowLabelLine">
+        {@render rowTitle()}
+        {#if labelNote && !loadingText}
+          <span class="cthulhuUiRowLabelNote text-sm tabular-nums">{labelNote}</span>
+        {/if}
+        {@render labelAction?.()}
+      </div>
+    {:else}
+      {@render rowTitle()}
+    {/if}
+    {#if loadingText}
+      <div class="cthulhuUiRowLoading">
+        <StatusIndicator text={loadingText} size="large" icon={Spinner} />
+        <TitleSubtitleStack class="cthulhuUiRowLoadingDetails">
+          {@render details()}
+        </TitleSubtitleStack>
+      </div>
+    {:else}
+      {@render details()}
     {/if}
   </TitleSubtitleStack>
 
@@ -134,6 +165,26 @@
     align-self: flex-start;
   }
 
+  /* The top corners fit inside the card surface's 1px border. */
+  .cthulhuUiRow[data-variant='card-header'] {
+    background: var(--ui-neutral-subtle-action-hover-fill);
+    border-radius: calc(var(--cthulhu-ui-radius-card) - 1px) calc(var(--cthulhu-ui-radius-card) - 1px) 0 0;
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+
+  /* Move the trailing controls to their own line before the title gets narrower than this. */
+  .cthulhuUiRow[data-variant='card-header'] > :global(.cthulhuUiTitleSubtitleStack) {
+    flex-basis: 0;
+    min-width: 180px;
+  }
+
+  .cthulhuUiRow[data-variant='card-header'] .cthulhuUiRowTrailing {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+
   .cthulhuUiRowLabelLine {
     /* Matches PageHeader's title action placement so the action follows a truncating label. */
     align-items: baseline;
@@ -155,6 +206,21 @@
     font-weight: var(--font-weight-normal);
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+
+  /* The hidden details hold the row's height, so it stays put when they appear. */
+  .cthulhuUiRowLoading {
+    align-items: center;
+    display: grid;
+    min-width: 0;
+  }
+
+  .cthulhuUiRowLoading > :global(*) {
+    grid-area: 1 / 1;
+  }
+
+  .cthulhuUiRowLoading > :global(.cthulhuUiRowLoadingDetails) {
+    visibility: hidden;
   }
 
   .cthulhuUiRowTrailing {
