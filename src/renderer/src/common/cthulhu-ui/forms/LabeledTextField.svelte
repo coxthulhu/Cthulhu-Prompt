@@ -12,6 +12,7 @@
     help: string
     required?: boolean
     value: string
+    placeholder?: string
     errorMessage?: string | null
     errorTestId?: string
     disabled?: boolean
@@ -26,6 +27,7 @@
     help,
     required = false,
     value = $bindable(),
+    placeholder,
     errorMessage = null,
     errorTestId,
     disabled = false,
@@ -52,6 +54,7 @@
       class="w-full"
       data-testid={id}
       bind:value
+      {placeholder}
       aria-label={title}
       aria-invalid={errorMessage ? 'true' : undefined}
       aria-describedby={`${id}-help`}

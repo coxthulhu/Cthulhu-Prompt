@@ -1,11 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
-  import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
-  import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
-  import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
+  import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
   import { FolderPlus, type LucideIcon } from '@lucide/svelte'
   import type { PromptCollection } from '@shared/domain/prompt-collection/PromptCollection'
@@ -101,7 +97,6 @@
   const errorMessage = $derived(
     submissionError ?? (!isSubmitting && hasInteractedWithInput ? validationMessage : null)
   )
-  const inputHelpId = $derived(`${inputTestId}-help`)
   const isValid = $derived(
     Boolean(
       !validationMessage &&
@@ -159,30 +154,21 @@
 >
   <div class="cthulhuPromptCollectionNameDialogFields grid min-w-0 gap-[17px] px-4 py-4">
     <div data-testid="prompt-collection-name-field">
-      <TitleSubtitleStack class="mb-[7px]">
-        <div class="flex items-center gap-1">
-          <Title title={rowLabel} variant="small" />
-          <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
-        </div>
-        <Subtitle id={inputHelpId} text="Required. Names must be unique within this project." />
-      </TitleSubtitleStack>
-      <FloatingValidationMessage message={errorMessage} textTestId={errorTestId}>
-        <TextInput
-          id={inputTestId}
-          class="w-full"
-          data-testid={inputTestId}
-          placeholder="Name..."
-          bind:value={displayName}
-          aria-label={rowLabel}
-          aria-invalid={errorMessage ? 'true' : undefined}
-          aria-describedby={inputHelpId}
-          disabled={isSubmitting}
-          oninput={() => {
-            hasInteractedWithInput = true
-            submissionError = null
-          }}
-        />
-      </FloatingValidationMessage>
+      <LabeledTextField
+        id={inputTestId}
+        title={rowLabel}
+        help="Required. Names must be unique within this project."
+        required
+        bind:value={displayName}
+        placeholder="Name..."
+        {errorMessage}
+        {errorTestId}
+        disabled={isSubmitting}
+        oninput={() => {
+          hasInteractedWithInput = true
+          submissionError = null
+        }}
+      />
     </div>
     {@render trailingFields?.()}
   </div>

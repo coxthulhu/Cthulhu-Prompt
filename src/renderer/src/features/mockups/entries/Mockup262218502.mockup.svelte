@@ -1086,6 +1086,7 @@
       title="Launch Arguments"
       help="Separate arguments with spaces."
       bind:value={advancedDraft.launchArguments}
+      placeholder="Arguments..."
     />
 
     <div class="min-w-0">

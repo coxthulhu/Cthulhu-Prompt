@@ -1,10 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Dialog from '@renderer/common/cthulhu-ui/dialogs/Dialog.svelte'
-  import FloatingValidationMessage from '@renderer/common/cthulhu-ui/forms/FloatingValidationMessage.svelte'
+  import LabeledTextField from '@renderer/common/cthulhu-ui/forms/LabeledTextField.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
   import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
-  import TextInput from '@renderer/common/cthulhu-ui/forms/TextInput.svelte'
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
@@ -81,35 +80,21 @@
   onsubmit={saveLibraryName}
 >
   <div class="grid min-w-0 gap-[17px] overflow-visible px-4 py-4">
-    <div data-testid={mode + '-library-name-field'}>
-      <TitleSubtitleStack class="mb-[7px]">
-        <div class="flex items-center gap-1">
-          <Title title="Library Name" variant="small" />
-          <span class="text-sm leading-5 text-[var(--ui-muted-text)]">*</span>
-        </div>
-        <Subtitle id="library-name-help" text="This name is also used for the library file." />
-      </TitleSubtitleStack>
-      <FloatingValidationMessage
-        message={displayedLibraryNameError}
-        textTestId={mode + '-library-name-error'}
-      >
-        <TextInput
-          id="library-name-input"
-          class="w-full"
-          bind:value={libraryName}
-          aria-label="Library Name"
-          aria-describedby="library-name-help"
-          placeholder="Name..."
-          data-testid={mode + '-library-name-input'}
-          aria-invalid={displayedLibraryNameError ? 'true' : undefined}
-          disabled={isLibraryLoading}
-          oninput={() => {
-            hasInteractedWithName = true
-            submissionError = null
-          }}
-        />
-      </FloatingValidationMessage>
-    </div>
+    <LabeledTextField
+      id={mode + '-library-name-input'}
+      title="Library Name"
+      help="This name is also used for the library file."
+      required
+      bind:value={libraryName}
+      placeholder="Name..."
+      errorMessage={displayedLibraryNameError}
+      errorTestId={mode + '-library-name-error'}
+      disabled={isLibraryLoading}
+      oninput={() => {
+        hasInteractedWithName = true
+        submissionError = null
+      }}
+    />
 
     {#if submissionError}
       <MessageRow
