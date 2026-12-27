@@ -3,7 +3,7 @@
   import type { LucideIcon } from '@lucide/svelte'
   import { mergeClasses } from '@renderer/common/cthulhu-ui/mergeClasses'
   import IconCell from '@renderer/common/cthulhu-ui/layout/IconCell.svelte'
-  import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
+  import Subtitle, { type SubtitleVariant } from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import Title from '@renderer/common/cthulhu-ui/layout/Title.svelte'
   import TitleSubtitleStack from '@renderer/common/cthulhu-ui/layout/TitleSubtitleStack.svelte'
 
@@ -14,9 +14,13 @@
     icon?: LucideIcon
     label: string
     detail?: string
+    /** Use 'path' when the detail is a file path. */
+    detailVariant?: SubtitleVariant
     wrapDetail?: boolean
     detailExtra?: Snippet
-    /** Inline action, such as a rename pencil, that follows the label on its baseline. */
+    /** Short muted text, such as a version or count, that follows the label on its baseline. */
+    labelNote?: string
+    /** Inline action, such as a rename pencil, that follows the label and its note on their baseline. */
     labelAction?: Snippet
     trailing?: Snippet
     trailingLayout?: RowTrailingLayout
@@ -35,8 +39,10 @@
     icon: Icon,
     label,
     detail,
+    detailVariant = 'default',
     wrapDetail = false,
     detailExtra,
+    labelNote,
     labelAction,
     trailing,
     trailingLayout = 'single',
@@ -77,16 +83,25 @@
   {/snippet}
 
   <TitleSubtitleStack>
-    {#if labelAction}
+    {#if labelNote || labelAction}
       <div class="cthulhuUiRowLabelLine">
         {@render rowTitle()}
-        {@render labelAction()}
+        {#if labelNote}
+          <span class="cthulhuUiRowLabelNote text-sm tabular-nums">{labelNote}</span>
+        {/if}
+        {@render labelAction?.()}
       </div>
     {:else}
       {@render rowTitle()}
     {/if}
     {#if detail}
-      <Subtitle text={detail} wrap={wrapDetail} title={detailTitle} data-testid={detailTestId} />
+      <Subtitle
+        text={detail}
+        variant={detailVariant}
+        wrap={wrapDetail}
+        title={detailTitle}
+        data-testid={detailTestId}
+      />
     {/if}
     {#if detailExtra}
       <span class="cthulhuUiRowDetailExtra text-sm">
@@ -125,6 +140,13 @@
     display: flex;
     gap: 11px;
     min-width: 0;
+  }
+
+  .cthulhuUiRowLabelNote {
+    color: var(--ui-muted-text);
+    flex: 0 0 auto;
+    font-weight: var(--font-weight-normal);
+    white-space: nowrap;
   }
 
   .cthulhuUiRowDetailExtra {

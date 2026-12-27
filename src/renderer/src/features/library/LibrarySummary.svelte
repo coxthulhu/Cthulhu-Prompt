@@ -25,7 +25,7 @@
   label={libraryName ?? 'No library open'}
   labelTitle={libraryName}
   detail={libraryPath ?? 'Open a library or create one to get started.'}
-  detailTitle={libraryPath ?? undefined}
+  detailVariant={libraryPath ? 'path' : 'default'}
   detailTestId={libraryPath ? pathTestId : undefined}
   class="p-4"
 >
