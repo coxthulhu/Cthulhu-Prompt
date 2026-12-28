@@ -4,6 +4,7 @@ import type { UserConfig } from 'electron-vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { appendImportMetaUrlOptimizeDepsPlugin } from './build/vite/appendImportMetaUrlOptimizeDepsPlugin'
+import { devWindowOrder } from './build/vite/devWindowOrder'
 import { findAvailablePort } from './build/vite/findAvailablePort'
 
 // Allow silencing build logs during Playwright runs.
@@ -16,7 +17,7 @@ export default defineConfig(async (): Promise<UserConfig> => ({
     // Reduce noisy build logs when desired (e.g., in CI/E2E runs).
     // Purpose: make Playwright output concise and avoid tool truncation.
     logLevel,
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), devWindowOrder()],
     resolve: {
       alias: {
         '@shared': resolve('src/shared')

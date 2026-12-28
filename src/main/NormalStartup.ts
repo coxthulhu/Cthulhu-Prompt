@@ -41,6 +41,7 @@ import { SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
 import { planInitializeSystemSettingsDomainMutation } from '@shared/domain/settings/SystemSettingsDomainMutations'
 import { runMainDomainMutation } from './Mutations/DomainMutation'
 import { getBuildMode, isDevEnvironment, isPlaywrightEnvironment } from './appEnvironment'
+import { setupDevWindowOrder } from './devWindowOrder'
 import { systemSettingsData } from './Data/SystemSettingsData'
 import { attachRendererLogging } from './logging'
 import { configureRendererSecurity, getRendererDevelopmentUrl } from './rendererSecurity'
@@ -55,6 +56,9 @@ const WINDOW_MIN_WIDTH = 950
 const WINDOW_MIN_HEIGHT = 600
 /** Windows launches the installed executable with this argument for the Jump List task. */
 const NEW_WINDOW_ARGUMENT = '--new-window'
+
+/** Only the initial library restore belongs to a watched main-process restart. */
+let restoreDevWindow: ReturnType<typeof setupDevWindowOrder>
 
 /** Keep the installed Jump List separate from portable copies and the development executable. */
 function setupWindowsTaskbar(): void {
@@ -271,13 +275,17 @@ function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState
   const rendererDirectory = join(__dirname, '../renderer')
   /** Development permits only the configured loopback Vite server. */
   const developmentUrl = getRendererDevelopmentUrl()
+  /** Explicit New Window and tab tears still open in front. */
+  const restoreOrder = !copy && restoreDevWindow
 
-  // Create the browser window.
+  // Start hidden so the saved layout can be applied before the first paint.
   const window = new BrowserWindow({
     ...bounds,
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     show: false,
+    // Maximizing can show a window before ready-to-show. Reveal it only after restoring its place.
+    ...(restoreOrder ? { focusable: false, opacity: 0 } : {}),
     backgroundColor: '#0a0a0a',
     autoHideMenuBar: true,
     title: 'Cthulhu Prompt',
@@ -300,7 +308,9 @@ function createWindow(windowId: string, copy?: ReturnType<typeof readWindowState
   placeWindow(window, bounds, isMaximized, isFullScreen)
 
   window.once('ready-to-show', () => {
-    if (!copy && windowId !== MAIN_WINDOW_ID) {
+    if (restoreOrder) {
+      restoreOrder(window, windowId)
+    } else if (!copy && windowId !== MAIN_WINDOW_ID) {
       window.showInactive()
       getMainWindow()?.focus()
     } else if (!copy && isDevEnvironment()) {
@@ -412,8 +422,13 @@ export function startupNormally(updateSource?: UpdateSource, providerRequest?: P
     await windowStateData.loadDataFromPersistence(MAIN_WINDOW_ID, {})
     await setupProviders(providerRequest)
     setupAppUpdater(saveWindowsForUpdate, updateSource)
+    if (isDevEnvironment()) restoreDevWindow = setupDevWindowOrder()
     /** Only the main renderer controls when the task can join a library. */
     const mainWindow = createWindow(MAIN_WINDOW_ID)
+    if (restoreDevWindow) {
+      // The main renderer signals readiness after requesting every saved window.
+      mainWindow.webContents.ipc.once('window-ready', () => { restoreDevWindow = undefined })
+    }
     setupSecondInstanceHandler(mainWindow)
 
     app.on('activate', function () {

@@ -196,6 +196,44 @@ describe('Library windows', () => {
     expect(await readLibraryState(electronApp, null, 'window', id)).toBeNull()
   })
 
+  test('avoids activating either window while restoring development window order', async ({ electronApp, testSetup }) => {
+    const path = '/libraries/dev-restart'
+    testSetup.setLibraryFixtures(createLibraryWithCollections(path, [
+      { folderName: 'Tasks', displayName: 'Tasks', promptCollectionId: 'tasks' }
+    ]))
+    const library = await testSetup.prepareLibraryFixture(path)
+    await seedUserPersistence(electronApp, { lastLibraryPath: library.path })
+    const peerId = '11111111111111111111111111111111'
+    await seedTabSession(electronApp, library.id, { collections: { tasks: {} }, tabCollectionId: 'tasks' }, peerId)
+
+    /** Headless Windows has no desktop stacking order. Observe Electron's activation requests directly. */
+    const requests = await electronApp.evaluateHandle(({ app }, order) => {
+      process.env.LOCALAPPDATA = app.getPath('userData')
+      process.env.DEV_ENVIRONMENT = 'DEV'
+      process.env.CTHULHU_WINDOW_ORDER = JSON.stringify(order)
+      const calls: { method: string; focusable: boolean }[] = []
+      app.on('browser-window-created', (_, window) => {
+        for (const method of ['focus', 'show', 'showInactive'] as const) {
+          const original = window[method].bind(window)
+          window[method] = () => {
+            calls.push({ method, focusable: window.isFocusable() })
+            original()
+          }
+        }
+      })
+      return calls
+    }, [peerId, MAIN_WINDOW_ID])
+    const { mainWindow } = await testSetup.setupAndStart()
+    const inactive = { method: 'showInactive', focusable: false }
+    await expect.poll(() => requests.jsonValue()).toEqual([inactive, inactive])
+    expect(await electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().every((window) => window.isFocusable() && window.getOpacity() === 1)
+    )).toBe(true)
+    /** The user's New Window command should still bring its window forward. */
+    await openWindow(electronApp, mainWindow)
+    await expect.poll(() => requests.jsonValue()).toEqual([inactive, inactive, { method: 'show', focusable: true }])
+  })
+
   test('restores two maximized windows on separate displays when the second normal Y is -26', async ({ electronApp, testSetup }) => {
     /** Both monitors must exist in Electron itself so a primary-only launch fails this regression. */
     const displays = await electronApp.evaluate(async ({ app, screen }) => {
