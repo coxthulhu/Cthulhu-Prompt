@@ -1,4 +1,5 @@
 import type { DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
+import { providerIds } from '@shared/runtime/Providers'
 import {
   ATTACHED_NOTE_LINE_RESERVE,
   DEFAULT_SYSTEM_SETTINGS,
@@ -28,8 +29,13 @@ export const parseSetSystemSettingsDomainCommand = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
+  /** Validate every toggle before accepting a complete settings replacement. */
+  const enabled = record.providerEnabled as SystemSettings['providerEnabled']
   if (
-    Object.keys(record).length !== 8 ||
+    Object.keys(record).length !== Object.keys(DEFAULT_SYSTEM_SETTINGS).length ||
+    !enabled || typeof enabled !== 'object' || Array.isArray(enabled) ||
+    Object.keys(enabled).length !== providerIds.length ||
+    providerIds.some((id) => typeof enabled[id] !== 'boolean') ||
     typeof record.promptFontSize !== 'number' ||
     !Number.isFinite(record.promptFontSize) ||
     typeof record.promptEditorMinLines !== 'number' ||
@@ -46,6 +52,7 @@ export const parseSetSystemSettingsDomainCommand = (
     return null
   }
   return {
+    providerEnabled: enabled,
     promptFontSize: record.promptFontSize,
     promptEditorMinLines: record.promptEditorMinLines,
     promptEditorMaxLines: record.promptEditorMaxLines,

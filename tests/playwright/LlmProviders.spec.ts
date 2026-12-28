@@ -1,10 +1,28 @@
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { ElectronApplication } from 'playwright'
+import type { TestProviderConfig } from '../../src/main/IntegrationTests/TestProviderRequest'
+import { controlUpdater } from '../helpers/AppUpdateHelpers'
+import { setAutomaticUpdates } from '../helpers/SettingsHelpers'
+import { readSystemSettings } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 
 /** Exercise the provider cards in System Settings without an open library. */
 const { test, describe, expect } = createPlaywrightTestSuite()
 
+/** Configure the vendor responses or inspect all requests since launch. */
+const releases = (app: ElectronApplication, changes: Partial<TestProviderConfig> = {}) =>
+  app.evaluate(({ app }, changes) => new Promise<string[]>((resolve) => {
+    app.emit('test-providers', changes, resolve)
+  }), changes)
+
+/** The test process can independently inspect the isolated Windows installation tree. */
+const providerRoot = async (app: ElectronApplication) =>
+  join(await app.evaluate(({ app }) => app.getPath('userData')), 'Providers')
+
 describe('LLM Providers', () => {
-  test('shows all three setup rows and allows only Advanced Options on each provider', async ({ testSetup }) => {
+  test('enables all three providers without installing and keeps login unavailable', async ({ testSetup, electronApp }) => {
     /** Settings must work before the user chooses a library. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.navigateToSettingsScreen()
@@ -19,19 +37,21 @@ describe('LLM Providers', () => {
       ['claude', 'Claude', 'Claude Code'],
       ['antigravity', 'Antigravity', 'Antigravity CLI']
     ]) {
-      /** The header status and all three subtitles remain visible when switched off. */
+      /** No CLI is installed in a new profile. */
       const card = section.getByTestId(`llm-provider-${id}`)
       await expect(card).toHaveAccessibleName(name)
       await expect(card.locator('.cthulhuUiTitle')).toHaveText([name, cliName, 'Account', 'Available Models'])
-      await expect(card.getByText('Coming soon', { exact: true }).filter({ visible: true })).toHaveCount(4)
-      /** The provider cannot be enabled before its integration is available. */
+      await expect(card.getByText('Coming soon', { exact: true })).toHaveCount(2)
+      await expect(card.getByText('Missing Installation')).toBeVisible()
+      /** Toggling availability must never start installation. */
       const toggle = card.getByTestId(`llm-provider-${id}-toggle`)
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await expect(card.getByRole('button', { name: 'Install', exact: true })).toHaveCount(2)
+      await expect(card.getByRole('button', { name: 'Log In' })).toBeDisabled()
+      await toggle.click()
       await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-      await expect(toggle).toBeDisabled()
-      // Distinguish the quick action from the separate installation and account actions.
-      for (const action of ['Install & Log In', `Refresh ${name}`, 'Install', 'Log In']) {
-        await expect(card.getByRole('button', { name: action, exact: true })).toBeDisabled()
-      }
+      await expect(card.getByTestId(`llm-provider-${id}-quick-action`)).toBeDisabled()
+      await expect(card.getByRole('button', { name: `Refresh ${name}` })).toBeDisabled()
       /** A real click catches an inert or blocked card body. */
       const advanced = card.getByRole('button', { name: 'Advanced Options' })
       await advanced.click()
@@ -41,7 +61,143 @@ describe('LLM Providers', () => {
       await expect(dialog.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
       await mainWindow.keyboard.press('Escape')
       await expect(advanced).toBeFocused()
+      await toggle.click()
+      await expect(card.getByText('Missing Installation')).toBeVisible()
     }
+    expect(await releases(electronApp)).toEqual([])
+  })
+
+  test('installs each Windows package, persists disabling and uninstalls only that provider', async ({ testSetup, electronApp }) => {
+    /** Real production installer receives synthetic release responses. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** Check files directly, including the helper shipped beside Codex. */
+    const root = await providerRoot(electronApp)
+    for (const [id, name, executable] of [
+      ['codex', 'Codex', 'bin/codex.exe'], ['claude', 'Claude', 'claude.exe'], ['antigravity', 'Antigravity', 'agy.exe']
+    ]) {
+      /** Exercise both the quick action and CLI row during first installation. */
+      const card = mainWindow.getByTestId(`llm-provider-${id}`)
+      /** The installation row owns the path, version and Uninstall button. */
+      const row = card.getByTestId(`llm-provider-${id}-cli`)
+      /** Provider-specific header action disappears after installation. */
+      const quick = card.getByTestId(`llm-provider-${id}-quick-action`)
+      await (id === 'claude' ? row.getByRole('button', { name: 'Install' }) : quick).click()
+      await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+      await expect(quick).toHaveCount(0)
+      await expect(row).toContainText('v1.0.0')
+      /** Check the exact executable path shown to the user. */
+      const path = join(root, name, '1.0.0', executable)
+      await expect(row.getByTitle(path)).toBeVisible()
+      expect(existsSync(path)).toBe(true)
+      expect(JSON.parse(await readFile(join(root, name, 'active.json'), 'utf8'))).toEqual({ version: '1.0.0' })
+    }
+    expect(existsSync(join(root, 'Codex', '1.0.0', 'codex-path', 'rg.exe'))).toBe(true)
+    /** Keep the installed path while disabled and verify a real settings save. */
+    const codex = mainWindow.getByTestId('llm-provider-codex')
+    await codex.getByTestId('llm-provider-codex-toggle').click()
+    await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.codex).toBe(false)
+    await mainWindow.reload()
+    await testHelpers.navigateToSettingsScreen()
+    await expect(codex.getByTestId('llm-provider-codex-toggle')).toHaveAttribute('aria-pressed', 'false')
+    await expect(codex).toContainText('v1.0.0')
+    await expect(codex.getByRole('button', { name: 'Refresh Codex' })).toBeDisabled()
+    await mkdir(join(root, 'Codex', '0.9.0'))
+    await codex.getByRole('button', { name: 'Uninstall' }).click()
+    await expect(codex.getByRole('button', { name: 'Uninstall' })).toHaveCount(0)
+    expect((await readdir(root)).sort()).toEqual(['Antigravity', 'Claude'])
+  })
+
+  test('offers updates at startup and preserves the old CLI through cancellation and checksum failure', async ({ testSetup, electronApp }) => {
+    /** Simulate restarting with a previously activated release. */
+    const root = join(await providerRoot(electronApp), 'Claude')
+    await mkdir(join(root, '0.9.0'), { recursive: true })
+    await writeFile(join(root, '0.9.0', 'claude.exe'), 'old')
+    await writeFile(join(root, 'active.json'), JSON.stringify({ version: '0.9.0' }))
+    /** Inspect the actual pointer before, during and after a replacement. */
+    const active = async () => JSON.parse(await readFile(join(root, 'active.json'), 'utf8')).version
+    /** The previous executable must remain available to a future session until activation. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** The shared summary tracks every stage even after navigating away. */
+    const summary = mainWindow.getByTestId('settings-sidebar-llm-providers')
+    /** Only Claude has an installation at startup. */
+    const card = mainWindow.getByTestId('llm-provider-claude')
+    /** Keep the destructive action separate from the primary action. */
+    const row = card.getByTestId('llm-provider-claude-cli')
+    await expect(summary).toContainText('Update Available')
+    await expect(row).toContainText('v0.9.0')
+    await expect(row).toContainText('Update available to v1.0.0')
+    await expect(row.locator('.cthulhuUiSeparatorDot')).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Uninstall' })).toBeEnabled()
+    await expect(card.getByRole('button', { name: 'Update', exact: true })).toHaveCount(2)
+    await expect(mainWindow.getByTestId('app-updates-popup')).toHaveCount(0)
+    expect((await releases(electronApp, { hold: true })).some((url) => url.endsWith('.exe'))).toBe(false)
+    await card.getByTestId('llm-provider-claude-quick-action').click()
+    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+    await expect(summary).toContainText('Downloading…')
+    await testHelpers.navigateToHomeScreen()
+    await testHelpers.navigateToSettingsScreen()
+    await expect(row).toContainText('1.0 MB / 2.0 MB')
+    await expect(row).not.toContainText('claude.exe')
+    expect(await active()).toBe('0.9.0')
+    await row.getByRole('button', { name: 'Cancel' }).click()
+    await expect(summary).toContainText('Update Available')
+    expect((await readdir(root)).sort()).toEqual(['0.9.0', 'active.json'])
+    expect(await active()).toBe('0.9.0')
+    await releases(electronApp, { hold: false, corrupt: true })
+    await row.getByRole('button', { name: 'Update' }).click()
+    await expect(row).toContainText('Installation failed')
+    expect(await active()).toBe('0.9.0')
+    expect(await readFile(join(root, '0.9.0', 'claude.exe'), 'utf8')).toBe('old')
+    // A newer release published before retry must win over the original offer.
+    await releases(electronApp, { version: '1.1.0', corrupt: false })
+    await row.getByRole('button', { name: 'Update' }).click()
+    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(row).toContainText('v1.1.0')
+    expect(await active()).toBe('1.1.0')
+    expect((await readdir(root)).sort()).toEqual(['1.1.0', 'active.json'])
+  })
+
+  test('shares automatic checks and permits manual checks while automatic updates are off', async ({ testSetup, electronApp }) => {
+    /** Install just one provider to detect unwanted checks of missing CLIs. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** The Google manifest is a single request per check. */
+    const card = mainWindow.getByTestId('llm-provider-antigravity')
+    await card.getByTestId('llm-provider-antigravity-quick-action').click()
+    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    // The provider schedule continues even during a slow app update check.
+    await controlUpdater(electronApp, { type: 'configure', config: { holdCheck: true } })
+    expect(await releases(electronApp, { version: '1.2.0' })).toHaveLength(2)
+    await controlUpdater(electronApp, { type: 'interval' })
+    await expect(card).toContainText('Update available to v1.2.0')
+    await releases(electronApp, { version: '1.2.1' })
+    await controlUpdater(electronApp, { type: 'interval' })
+    await expect(card).toContainText('Update available to v1.2.1')
+    await controlUpdater(electronApp, { type: 'configure', config: { holdCheck: false } })
+    await controlUpdater(electronApp, { type: 'complete-check' })
+    /** A skipped check must leave the provider idle before we change the upstream version. */
+    const stage = () => mainWindow.evaluate(async () => (await window.providers.getState()).antigravity.stage)
+    await card.getByTestId('llm-provider-antigravity-toggle').click()
+    await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.antigravity).toBe(false)
+    await controlUpdater(electronApp, { type: 'interval' })
+    expect(await stage()).toBeUndefined()
+    await setAutomaticUpdates(mainWindow, testHelpers, false)
+    await card.getByTestId('llm-provider-antigravity-toggle').click()
+    await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.antigravity).toBe(true)
+    await controlUpdater(electronApp, { type: 'interval' })
+    expect(await stage()).toBeUndefined()
+    expect(await releases(electronApp, { version: '1.3.0' })).toHaveLength(4)
+    await mainWindow.getByTestId('app-updates-button').click()
+    await mainWindow.getByTestId('update-action').click()
+    await expect(card).toContainText('Update available to v1.3.0')
+    await mainWindow.keyboard.press('Escape')
+    await releases(electronApp, { version: '0.9.0' })
+    await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
+    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0)
+    expect(await releases(electronApp)).toHaveLength(6)
   })
 
   test('allows temporary launch arguments and environment edits but discards them on close', async ({ testSetup }) => {

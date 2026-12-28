@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte'
+import type { ProviderStates } from '@shared/runtime/Providers'
 import { createConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
@@ -242,6 +243,8 @@ export type SettingsSectionId = (typeof settingsSectionIds)[number]
 
 /** Connects settings navigation to the current reading position. */
 export class SettingsSidebarModeData {
+  /** The cards and their sidebar summaries share the latest installation snapshot. */
+  providers = $state.raw<ProviderStates>()
   /** The screen updates the current card on scroll, resize and restoration. */
   currentSectionId = $state<SettingsSectionId>(settingsSectionIds[0])
   /** Clicking even the current card requests a fresh placement. */

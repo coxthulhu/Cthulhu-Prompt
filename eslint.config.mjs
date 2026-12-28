@@ -166,6 +166,7 @@ export default [
   },
   ...Object.entries({
     'NormalStartup.ts': ['initializeDatabase'],
+    'updates/Providers.ts': ['cleanProviderFiles', 'installProvider', 'readInstalledCli', 'uninstallProvider'],
     'libraryDialog.ts': ['listLibraryPickerEntries', 'listLibraries'],
     'Library/createLibrary.ts': ['emptyContents', 'listLibraryPaths', 'parseMarkdownFrontmatter', 'publishInitializedLibrary'],
     'Library/LibraryLoader.ts': ['attachLibrary', 'detachLibrary', 'contentKinds', 'readLibraryContent',

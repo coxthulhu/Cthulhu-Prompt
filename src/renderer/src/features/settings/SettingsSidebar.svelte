@@ -16,7 +16,9 @@
     {
       id: 'llm-providers',
       label: 'LLM Providers',
-      rows: llmProviders.map((provider) => [provider.name, getProviderStatus(provider).text] as const)
+      rows: llmProviders.map(({ id, name }) => [
+        name, getProviderStatus(settings.providerEnabled[id], modeData.providers?.[id]).text
+      ] as const)
     },
     {
       id: 'editor-layout',

@@ -1,4 +1,5 @@
 import type { AuthoritativeSnapshotQueryResult } from '@shared/ipc/AuthoritativeSnapshot'
+import type { ProviderId } from '@shared/runtime/Providers'
 
 /** Field focused after creating a prompt or workflow. */
 export type NewPromptFocus = 'title' | 'editor'
@@ -7,6 +8,8 @@ export type NewPromptFocus = 'title' | 'editor'
 export type UpdateChannel = 'stable' | 'prerelease'
 
 export interface SystemSettings {
+  /** Availability is a user preference independent of each machine's installation. */
+  providerEnabled: Record<ProviderId, boolean>
   promptFontSize: number
   promptEditorMinLines: number
   promptEditorMaxLines: number
@@ -38,6 +41,7 @@ export const MAX_ATTACHED_NOTE_RESERVED_LINES = 20
 /** Minimum main-editor capacity remaining beyond the note's reserved lines. */
 export const ATTACHED_NOTE_LINE_RESERVE = 5
 export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = Object.freeze({
+  providerEnabled: Object.freeze({ codex: true, claude: true, antigravity: true }),
   promptFontSize: 16,
   promptEditorMinLines: 2,
   promptEditorMaxLines: 35,
@@ -81,7 +85,14 @@ const resolveShowLineNumbers = (value: unknown, fallback: boolean): boolean => {
 }
 
 export const normalizeSystemSettings = (payload: Record<string, unknown>): SystemSettings => {
+  /** Profiles created before a provider was added start with that provider enabled. */
+  const enabled = payload.providerEnabled as Partial<SystemSettings['providerEnabled']> | undefined
   return {
+    providerEnabled: {
+      codex: enabled?.codex !== false,
+      claude: enabled?.claude !== false,
+      antigravity: enabled?.antigravity !== false
+    },
     promptFontSize: resolvePromptFontSize(
       payload.promptFontSize,
       DEFAULT_SYSTEM_SETTINGS.promptFontSize

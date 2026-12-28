@@ -3,6 +3,7 @@ import { contextBridge } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { compactGuid } from '@shared/utilities/compactGuid'
 import type { AppUpdatesApi, AppUpdateState } from '@shared/runtime/AppUpdates'
+import type { ProvidersApi, ProviderStates } from '@shared/runtime/Providers'
 import type { TabDragApi, TabTransfer } from '@shared/ipc/TabDrag'
 import {
   DEFAULT_RUNTIME_CONFIG,
@@ -34,6 +35,17 @@ const appUpdates: AppUpdatesApi = {
     /** Electron's event object stays inside preload. */
     const listener = (_event: unknown, state: AppUpdateState): void => callback(state)
     return electronAPI.ipcRenderer.on('app-updates-changed', listener)
+  }
+}
+
+/** Only provider identifiers and named operations cross into main. */
+const providers: ProvidersApi = {
+  getState: () => electronAPI.ipcRenderer.invoke('providers-state'),
+  run: (id, action) => electronAPI.ipcRenderer.invoke('providers-run', id, action),
+  onChange: (callback) => {
+    /** Keep Electron event objects inside preload. */
+    const listener = (_event: unknown, states: ProviderStates): void => callback(states)
+    return electronAPI.ipcRenderer.on('providers-changed', listener)
   }
 }
 
@@ -134,6 +146,7 @@ if (process.contextIsolated) {
     contextBridge.exposeInMainWorld('windowControls', windowControls)
     contextBridge.exposeInMainWorld('rendererLogging', rendererLogging)
     contextBridge.exposeInMainWorld('appUpdates', appUpdates)
+    contextBridge.exposeInMainWorld('providers', providers)
   } catch (error) {
     console.error(error)
   }
@@ -150,4 +163,6 @@ if (process.contextIsolated) {
   window.rendererLogging = rendererLogging
   // @ts-expect-error (define in dts)
   window.appUpdates = appUpdates
+  // @ts-expect-error (define in dts)
+  window.providers = providers
 }

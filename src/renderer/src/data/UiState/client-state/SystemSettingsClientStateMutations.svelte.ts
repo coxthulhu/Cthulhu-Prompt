@@ -1,4 +1,5 @@
 import type { NewPromptFocus, SystemSettings, UpdateChannel } from '@shared/domain/settings/SystemSettings'
+import type { ProviderId } from '@shared/runtime/Providers'
 import {
   SYSTEM_SETTINGS_CLIENT_STATE_ID,
   type SystemSettingsClientStateRecord,
@@ -18,29 +19,19 @@ export const upsertSystemSettingsClientState = (settings: SystemSettings): void 
   if (!existingRecord) {
     systemSettingsClientStateCollection.insert({
       id: SYSTEM_SETTINGS_CLIENT_STATE_ID,
-      promptFontSizeInput: nextFormData.promptFontSizeInput,
-      promptEditorMinLinesInput: nextFormData.promptEditorMinLinesInput,
-      promptEditorMaxLinesInput: nextFormData.promptEditorMaxLinesInput,
-      attachedNoteReservedLinesInput: nextFormData.attachedNoteReservedLinesInput,
-      showLineNumbers: nextFormData.showLineNumbers,
-      newPromptFocus: nextFormData.newPromptFocus,
-      automaticUpdates: nextFormData.automaticUpdates,
-      updateChannel: nextFormData.updateChannel
+      ...nextFormData
     })
     return
   }
 
   systemSettingsClientStateCollection.update(SYSTEM_SETTINGS_CLIENT_STATE_ID, (clientState) => {
-    clientState.promptFontSizeInput = nextFormData.promptFontSizeInput
-    clientState.promptEditorMinLinesInput = nextFormData.promptEditorMinLinesInput
-    clientState.promptEditorMaxLinesInput = nextFormData.promptEditorMaxLinesInput
-    clientState.attachedNoteReservedLinesInput = nextFormData.attachedNoteReservedLinesInput
-    clientState.showLineNumbers = nextFormData.showLineNumbers
-    clientState.newPromptFocus = nextFormData.newPromptFocus
-    clientState.automaticUpdates = nextFormData.automaticUpdates
-    clientState.updateChannel = nextFormData.updateChannel
+    Object.assign(clientState, nextFormData)
   })
 }
+
+/** Change one provider without affecting the other toggles or installing a CLI. */
+export const setProviderEnabled = (id: ProviderId, enabled: boolean): void =>
+  mutateSystemSettingsClientStateWithAutosave((settings) => { settings.providerEnabled[id] = enabled })
 
 /** Editable system-settings field stored in renderer-session client state. */
 type SystemSettingsClientStateField = Exclude<keyof SystemSettingsClientStateRecord, 'id'>

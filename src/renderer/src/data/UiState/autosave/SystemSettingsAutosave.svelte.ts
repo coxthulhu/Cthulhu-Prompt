@@ -69,6 +69,7 @@ const readValidatedSystemSettings = (
   }
 
   return {
+    providerEnabled: clientState.providerEnabled,
     promptFontSize: normalizePromptFontSizeInput(clientState.promptFontSizeInput).rounded,
     promptEditorMinLines: normalizePromptEditorMinLinesInput(clientState.promptEditorMinLinesInput)
       .rounded,
@@ -116,15 +117,7 @@ export const mutateSystemSettingsClientStateWithAutosave = (
         systemSettingsClientStateCollection.update(
           SYSTEM_SETTINGS_CLIENT_STATE_ID,
           (nextClientState) => {
-            const nextFormData = toSystemSettingsFormData(validatedSettings)
-            nextClientState.promptFontSizeInput = nextFormData.promptFontSizeInput
-            nextClientState.promptEditorMinLinesInput = nextFormData.promptEditorMinLinesInput
-            nextClientState.promptEditorMaxLinesInput = nextFormData.promptEditorMaxLinesInput
-            nextClientState.attachedNoteReservedLinesInput = nextFormData.attachedNoteReservedLinesInput
-            nextClientState.showLineNumbers = nextFormData.showLineNumbers
-            nextClientState.newPromptFocus = nextFormData.newPromptFocus
-            nextClientState.automaticUpdates = nextFormData.automaticUpdates
-            nextClientState.updateChannel = nextFormData.updateChannel
+            Object.assign(nextClientState, toSystemSettingsFormData(validatedSettings))
           }
         )
       })

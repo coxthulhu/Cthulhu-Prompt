@@ -92,6 +92,10 @@
     q.from({ settings: systemSettingsCollection }).findOne()
   ) as { data: SystemSettings }
   const systemSettings: SystemSettingsContext = {
+    /** Keep provider cards and sidebar summaries on the same validated settings. */
+    get providerEnabled() {
+      return systemSettingsQuery.data.providerEnabled
+    },
     get promptFontSize() {
       return systemSettingsQuery.data.promptFontSize
     },
@@ -205,6 +209,16 @@
   )
   /** Shared sidebar modes, created once so each mode's data survives screen switches. */
   const sidebarModes = createSidebarModes()
+  // Follow installations across screen changes, including a reload during a download.
+  $effect(() => {
+    if (!isMainWindow) return
+    /** Subscribe first so a progress event takes precedence over the initial snapshot. */
+    const settings = sidebarModes[SidebarModeId.Settings].data
+    /** A later change makes the initial query redundant. */
+    const unsubscribe = window.providers.onChange((states) => { settings.providers = states })
+    void window.providers.getState().then((states) => { settings.providers ??= states })
+    return unsubscribe
+  })
   /** Sidebar mode displayed beside the active screen; a work tab shows its collection mode only while a collection is open. */
   const activeSidebarMode = $derived.by((): SidebarMode | null => {
     const modeId = screens[activeScreen].sidebarMode

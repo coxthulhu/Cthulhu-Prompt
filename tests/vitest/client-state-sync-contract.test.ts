@@ -57,6 +57,7 @@ const createPromptSummary = (overrides: Partial<PromptSummaryData> = {}): Prompt
 
 /** Creates authoritative settings for client-state hydration tests. */
 const createSystemSettings = (overrides: Partial<SystemSettings> = {}): SystemSettings => ({
+  providerEnabled: { codex: true, claude: true, antigravity: true },
   promptFontSize: 16,
   promptEditorMinLines: 2,
   promptEditorMaxLines: 30,

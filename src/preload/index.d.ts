@@ -2,6 +2,7 @@ import { ElectronAPI } from '@electron-toolkit/preload'
 import type { RuntimeConfig } from '@shared/runtime/runtimeConfig'
 import type { RendererErrorReport } from '@shared/ipc/RendererErrorReport'
 import type { AppUpdatesApi } from '@shared/runtime/AppUpdates'
+import type { ProvidersApi } from '@shared/runtime/Providers'
 import type { TabDragApi, TabPreview } from '@shared/ipc/TabDrag'
 
 interface WindowControls {
@@ -47,5 +48,7 @@ declare global {
     onTabPreview: (callback: (preview: TabPreview) => void) => void
     rendererLogging: RendererLogging
     appUpdates: AppUpdatesApi
+    /** Private CLI installation and update actions. */
+    providers: ProvidersApi
   }
 }

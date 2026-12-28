@@ -275,6 +275,7 @@ describe('domain mutation command validation', () => {
   it('accepts complete finite system-settings commands', () => {
     /** Valid complete system-settings replacement command. */
     const command = {
+      providerEnabled: { codex: true, claude: true, antigravity: true },
       promptFontSize: 18,
       promptEditorMinLines: 3,
       promptEditorMaxLines: 30,
@@ -287,6 +288,8 @@ describe('domain mutation command validation', () => {
       updateChannel: 'stable'
     }
     expect(parseSetSystemSettingsDomainCommand(command)).toEqual(command)
+    expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: { codex: false } })).toBeNull()
+    expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: { ...command.providerEnabled, claude: 1 } })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, promptFontSize: NaN })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, legacy: true })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, newPromptFocus: 'title' })).toEqual({

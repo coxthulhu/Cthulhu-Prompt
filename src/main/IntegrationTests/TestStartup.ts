@@ -13,6 +13,7 @@ import { isPlaywrightEnvironment } from '../appEnvironment'
 import { initializeDatabase, initializeSchema, SqliteDataAccess } from '../Persistence/sqlite/SqliteDataAccess'
 import { initializePersistentLogging } from '../logging'
 import { createTestAppUpdater } from './TestAppUpdater'
+import { createTestProviderRequest } from './TestProviderRequest'
 
 interface TestFixtures {
   fileDialogResults?: string[]
@@ -234,6 +235,8 @@ export function setupTestStartupListener(): void {
   setFs(filesystem)
   /** Every Playwright launch replaces release fetching and installer execution before startup. */
   const updateSource = createTestAppUpdater()
+  /** No Playwright run can fetch an actual provider release. */
+  const providerRequest = createTestProviderRequest()
   // Side effect: Playwright cannot move the OS cursor, so reading it fails until a test simulates the cursor with its
   // own screen.getCursorScreenPoint. The screen module is only usable once the app is ready.
   void app.whenReady().then(() => {
@@ -386,7 +389,7 @@ export function setupTestStartupListener(): void {
         appRef._testStartupStarted = true
         // Side effect: defer startup to avoid tearing down the current evaluate context.
         setImmediate(() => {
-          startupNormally(updateSource)
+          startupNormally(updateSource, providerRequest)
         })
       }
 

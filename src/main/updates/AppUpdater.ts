@@ -4,6 +4,7 @@ import { gt, valid } from 'semver'
 import type { AppUpdateState } from '@shared/runtime/AppUpdates'
 import { createUpdateSource, type UpdateRelease, type UpdateSource } from './UpdateSource'
 import { getRequiredSystemSettingsEntry } from '../Data/SystemSettingsData'
+import { checkProviderUpdates } from './Providers'
 
 /** Single process-wide snapshot survives renderer reloads and window navigation. */
 let state: AppUpdateState
@@ -57,8 +58,10 @@ const prereleasesEnabled = (): boolean =>
 
 /** Checks the selected channel; only enabled automatic checks start downloading new updates. */
 const check = async (automatic: boolean): Promise<void> => {
-  if (automatic && !automaticUpdatesEnabled()) return
-  if (state.status === 'checking' || state.status === 'downloading' || isUpdateRestarting()) return
+  if ((automatic && !automaticUpdatesEnabled()) || isUpdateRestarting()) return
+  // A slow app download must not suppress another provider's scheduled check.
+  checkProviderUpdates(automatic)
+  if (state.status === 'checking' || state.status === 'downloading') return
   /** A failed background check must preserve an existing ready update or manual retry. */
   const previousStatus = state.status
   publish({ status: 'checking' })

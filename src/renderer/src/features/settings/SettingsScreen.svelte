@@ -289,7 +289,7 @@
       />
       <div class="flex flex-col gap-3">
         {#each llmProviders as provider (provider.id)}
-          <LlmProviderCard {provider} />
+          <LlmProviderCard {provider} installation={sidebarModeData.providers?.[provider.id]} />
         {/each}
       </div>
     </section>
@@ -533,7 +533,7 @@
         <ControlRow
           testId="about-automatic-updates-row"
           label="Automatic Updates"
-          detail="Automatically check for and download updates."
+          detail="Automatically download app updates and check for updates to enabled, installed providers."
         >
           {#snippet control()}
             <ToggleButton
@@ -560,7 +560,7 @@
         <ControlRow
           testId="about-update-channel-row"
           label="Update Channel"
-          detail="Choose which releases updates are checked against."
+          detail="Choose which Cthulhu Prompt releases to check for."
         >
           {#snippet control()}
             <SimpleSelectorButton

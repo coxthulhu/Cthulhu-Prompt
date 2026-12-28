@@ -41,12 +41,12 @@ describe('Settings Sidebar', () => {
     /** The same bottom edge spans the sidebar and the settings page. */
     const toolbarBox = (await toolbar.boundingBox())!
     expect(Math.abs((await sidebar.boundingBox())!.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
-    /** The first section summarizes availability even when provider controls are disabled. */
+    /** Enabled providers without a managed CLI all report the missing installation. */
     const providers = sidebar.getByRole('button', { name: 'LLM Providers' })
     await expect(providers).toHaveAttribute('aria-current', 'location')
     await expect(providers.locator('.lucide-folder-open')).toBeVisible()
     await expect(providers.locator('.summaryRow > span')).toHaveText([
-      'Codex', 'Coming soon', 'Claude', 'Coming soon', 'Antigravity', 'Coming soon'
+      'Codex', 'Missing Installation', 'Claude', 'Missing Installation', 'Antigravity', 'Missing Installation'
     ])
     /** The second card retains the default editor values. */
     const editor = sidebar.getByRole('button', { name: 'Editor & Layout' })

@@ -688,6 +688,7 @@ describe('renderer domain mutation framework', () => {
     })
     systemSettingsClientStateCollection.insert({
       id: SYSTEM_SETTINGS_CLIENT_STATE_ID,
+      providerEnabled: DEFAULT_SYSTEM_SETTINGS.providerEnabled,
       promptFontSizeInput: '16',
       promptEditorMinLinesInput: '2',
       promptEditorMaxLinesInput: '35',
@@ -740,6 +741,7 @@ describe('renderer domain mutation framework', () => {
       expect.objectContaining({
         payload: {
           command: {
+            providerEnabled: DEFAULT_SYSTEM_SETTINGS.providerEnabled,
             promptFontSize: 20,
             promptEditorMinLines: 2,
             promptEditorMaxLines: 35,

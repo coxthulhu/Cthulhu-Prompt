@@ -45,6 +45,8 @@ import { systemSettingsData } from './Data/SystemSettingsData'
 import { attachRendererLogging } from './logging'
 import { configureRendererSecurity, getRendererDevelopmentUrl } from './rendererSecurity'
 import { setupAppUpdater } from './updates/AppUpdater'
+import { setupProviders } from './updates/Providers'
+import type { ProviderRequest } from './updates/ProviderReleases'
 import type { UpdateSource } from './updates/UpdateSource'
 
 const WINDOW_DEFAULT_WIDTH = 1440
@@ -355,7 +357,7 @@ function handleStartupFailure(error: unknown): void {
   app.exit(1)
 }
 
-export function startupNormally(updateSource?: UpdateSource): void {
+export function startupNormally(updateSource?: UpdateSource, providerRequest?: ProviderRequest): void {
   // This method will be called when Electron has finished
   // initialization and is ready to create browser windows.
   // Some APIs can only be used after this event occurs.
@@ -408,6 +410,7 @@ export function startupNormally(updateSource?: UpdateSource): void {
     setupWindowControlHandlers()
 
     await windowStateData.loadDataFromPersistence(MAIN_WINDOW_ID, {})
+    await setupProviders(providerRequest)
     setupAppUpdater(saveWindowsForUpdate, updateSource)
     /** Only the main renderer controls when the task can join a library. */
     const mainWindow = createWindow(MAIN_WINDOW_ID)
