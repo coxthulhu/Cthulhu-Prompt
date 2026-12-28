@@ -235,13 +235,15 @@ export class CollectionSidebarModeData {
   }
 }
 
-/** Sections on the shared settings page, each with one sidebar card. */
-export type SettingsSectionId = 'editor-layout' | 'about'
+/** Settings sections in reading order, starting with the default sidebar selection. */
+export const settingsSectionIds = ['llm-providers', 'editor-layout', 'about'] as const
+/** Each section on the shared settings page has one sidebar card. */
+export type SettingsSectionId = (typeof settingsSectionIds)[number]
 
 /** Connects settings navigation to the current reading position. */
 export class SettingsSidebarModeData {
   /** The screen updates the current card on scroll, resize and restoration. */
-  currentSectionId = $state<SettingsSectionId>('editor-layout')
+  currentSectionId = $state<SettingsSectionId>(settingsSectionIds[0])
   /** Clicking even the current card requests a fresh placement. */
   readonly scrollRequests = createConsumableRequestCoordinator<SettingsSectionId>()
 }

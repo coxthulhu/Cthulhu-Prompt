@@ -8,7 +8,7 @@ import { readLibraryState, readUserPersistence, seedLibraryState } from '../help
 const { test, describe, expect } = createPlaywrightTestSuite()
 
 describe('Settings Sidebar', () => {
-  test('summarizes both sections in two cards beneath the shared toolbar', async ({
+  test('summarizes all three sections beneath the shared toolbar with LLM Providers selected first', async ({
     electronApp,
     testSetup
   }) => {
@@ -31,17 +31,26 @@ describe('Settings Sidebar', () => {
     await expect(mainWindow.getByTestId('settings-screen-title')).toHaveText('System Settings')
     await expect(mainWindow.getByTestId('sidebar-prompt-collection-selector-trigger')).toHaveCount(0)
 
-    /** The sidebar contains just the two navigation buttons. */
+    /** One navigation button per settings section. */
     const sidebar = mainWindow.getByTestId('app-sidebar')
     await expect(sidebar.getByTestId('sidebar-button-bar')).toHaveCount(0)
-    await expect(sidebar.getByRole('button')).toHaveCount(2)
-    /** First card with the default editor values. */
-    const editor = sidebar.getByRole('button', { name: 'Editor & Layout' })
+    await expect(sidebar.getByRole('button')).toHaveCount(3)
+    await expect(sidebar.locator('.cthulhuUiOptionCardFrameHeader')).toHaveText([
+      'LLM Providers', 'Editor & Layout', 'About'
+    ])
     /** The same bottom edge spans the sidebar and the settings page. */
     const toolbarBox = (await toolbar.boundingBox())!
     expect(Math.abs((await sidebar.boundingBox())!.y - toolbarBox.y - toolbarBox.height)).toBeLessThanOrEqual(1)
-    await expect(editor).toHaveAttribute('aria-current', 'location')
-    await expect(editor.locator('.lucide-folder-open')).toBeVisible()
+    /** The first section summarizes availability even when provider controls are disabled. */
+    const providers = sidebar.getByRole('button', { name: 'LLM Providers' })
+    await expect(providers).toHaveAttribute('aria-current', 'location')
+    await expect(providers.locator('.lucide-folder-open')).toBeVisible()
+    await expect(providers.locator('.summaryRow > span')).toHaveText([
+      'Codex', 'Coming soon', 'Claude', 'Coming soon', 'Antigravity', 'Coming soon'
+    ])
+    /** The second card retains the default editor values. */
+    const editor = sidebar.getByRole('button', { name: 'Editor & Layout' })
+    await expect(editor.locator('.lucide-folder')).toBeVisible()
     await expect(editor.locator('.summaryRow > span')).toHaveText([
       'Font Size', '16 px', 'New Prompt Focus', 'Editor', 'Minimum Line Count', '2',
       'Maximum Line Count', '35', 'Attached Note Reserved Lines', '10', 'Show Line Numbers', 'On'
@@ -112,7 +121,7 @@ describe('Settings Sidebar', () => {
     const about = mainWindow.getByTestId('settings-sidebar-about')
     await about.getByText('GitHub').click()
     await expect(about).toHaveAttribute('aria-current', 'location')
-    /** Both sections remain mounted in the same viewport. */
+    /** All sections remain mounted in the same viewport. */
     const screen = mainWindow.getByTestId('settings-screen')
     await expect.poll(() => screen.evaluate((host) => {
       /** Midpoint of the entire About section, including its header. */
@@ -133,6 +142,12 @@ describe('Settings Sidebar', () => {
         ? Math.abs(section.top - host.getBoundingClientRect().top - 20)
         : Number.POSITIVE_INFINITY
     })).toBeLessThanOrEqual(2)
+
+    /** Returning to the first section should reveal its first card. */
+    const providers = mainWindow.getByTestId('settings-sidebar-llm-providers')
+    await providers.click()
+    await expect(providers).toHaveAttribute('aria-current', 'location')
+    await expect(screen.getByTestId('llm-provider-codex')).toBeInViewport()
   })
 
   test('tracks the nearest section during manual scrolling and restores the position on return and reload', async ({
@@ -150,9 +165,9 @@ describe('Settings Sidebar', () => {
     const current = mainWindow.getByTestId('app-sidebar').locator('[aria-current="location"]')
     /** Scroll offset that puts the gap midpoint on the reading line. */
     const boundary = await screen.evaluate((host) => {
-      /** Lower edge of the first section. */
+      /** Lower edge of Editor & Layout. */
       const editor = host.querySelector('[data-testid="settings-section-editor-layout"]')!.getBoundingClientRect()
-      /** Upper edge of the second section. */
+      /** Upper edge of About. */
       const about = host.querySelector('[data-testid="settings-section-about"]')!.getBoundingClientRect()
       return Math.round(host.scrollTop + (editor.bottom + about.top) / 2 - host.getBoundingClientRect().top - host.clientHeight * 0.35)
     })

@@ -3,6 +3,7 @@
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
   import OptionCardFrame from '@renderer/common/cthulhu-ui/selectors/OptionCardFrame.svelte'
   import type { SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
+  import { getProviderStatus, llmProviders } from './llmProviders'
   import { appVersionLabel, getNewPromptFocusItem, getUpdateChannelItem } from './settingsOptions'
 
   /** Section navigation and read-only summaries below the shared toolbar. */
@@ -12,6 +13,11 @@
   const settings = getSystemSettingsContext()
   /** Keep summary values in screen order as the applied settings change. */
   const sections = $derived([
+    {
+      id: 'llm-providers',
+      label: 'LLM Providers',
+      rows: llmProviders.map((provider) => [provider.name, getProviderStatus(provider).text] as const)
+    },
     {
       id: 'editor-layout',
       label: 'Editor & Layout',

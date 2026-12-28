@@ -2,6 +2,7 @@
   import PageHeader from '@renderer/common/cthulhu-ui/layout/PageHeader.svelte'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import Card from '@renderer/common/cthulhu-ui/layout/Card.svelte'
+  import CardHeading from '@renderer/common/cthulhu-ui/layout/CardHeading.svelte'
   import DisplayRow from '@renderer/common/cthulhu-ui/layout/DisplayRow.svelte'
   import LinkButton from '@renderer/common/cthulhu-ui/buttons/LinkButton.svelte'
   import Separator from '@renderer/common/cthulhu-ui/layout/Separator.svelte'
@@ -11,7 +12,7 @@
   import NumericStepperInput from '@renderer/common/cthulhu-ui/forms/NumericStepperInput.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
   import SimpleSelectorButton from '@renderer/common/cthulhu-ui/selectors/SimpleSelectorButton.svelte'
-  import { ExternalLink, Info, RefreshCcw, Settings, Type } from '@lucide/svelte'
+  import { Bot, ExternalLink, Info, RefreshCcw, Settings, Type } from '@lucide/svelte'
   import {
     flushSystemSettingsAutosaves,
     selectSystemSettingsClientStateRecord,
@@ -39,7 +40,9 @@
   import { getWindowUiState } from '@renderer/data/Collections/LibraryUiStateCollection'
   import { setSettingsScrollTopWithAutosave } from '@renderer/data/UiState/autosave/UserPersistenceAutosave.svelte.ts'
   import { getScrollTargetTopOffset, READING_MIDLINE_RATIO } from '@renderer/common/scrollPlacement'
-  import type { SettingsSectionId, SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
+  import { settingsSectionIds, type SettingsSectionId, type SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte.ts'
+  import LlmProviderCard from './LlmProviderCard.svelte'
+  import { llmProviders } from './llmProviders'
   import {
     appVersionLabel,
     getNewPromptFocusItem,
@@ -96,9 +99,15 @@
   const updateCurrentSection = (container: HTMLElement): void => {
     /** Reading line in the same window coordinates as the two section edges. */
     const readingLinePx = container.getBoundingClientRect().top + container.clientHeight * READING_MIDLINE_RATIO
-    /** Boundary between the two sections, including any wrapped settings text. */
-    const boundaryPx = (getSectionRect('editor-layout').bottom + getSectionRect('about').top) / 2
-    sidebarModeData.currentSectionId = readingLinePx < boundaryPx ? 'editor-layout' : 'about'
+    /** Advance through adjacent sections until the next gap is below the reading line. */
+    let current: SettingsSectionId = settingsSectionIds[0]
+    for (const next of settingsSectionIds.slice(1)) {
+      /** Halfway between the measured edges, including any wrapped rows. */
+      const boundaryPx = (getSectionRect(current).bottom + getSectionRect(next).top) / 2
+      if (readingLinePx < boundaryPx) break
+      current = next
+    }
+    sidebarModeData.currentSectionId = current
   }
 
   /** Keep selection and the saved position in sync for both card clicks and manual scrolling. */
@@ -266,6 +275,24 @@
       subtitleTestId="settings-screen-subtitle"
       class="mb-5"
     />
+
+    <section
+      id="settings-section-llm-providers"
+      data-testid="settings-section-llm-providers"
+      aria-label="LLM Providers"
+      class="min-w-0"
+    >
+      <CardHeading
+        label="LLM Providers"
+        icon={Bot}
+        subtitle="Choose which language model providers Cthulhu Prompt can use."
+      />
+      <div class="flex flex-col gap-3">
+        {#each llmProviders as provider (provider.id)}
+          <LlmProviderCard {provider} />
+        {/each}
+      </div>
+    </section>
 
     <Card
       id="settings-section-editor-layout"
