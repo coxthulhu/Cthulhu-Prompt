@@ -1,5 +1,6 @@
 import { valid } from 'semver'
-import type { ProviderId } from '@shared/runtime/Providers'
+import { providerNames, type ProviderId } from '@shared/runtime/Providers'
+import { ProviderError } from './ProviderErrors'
 
 /** Playwright supplies offline metadata and byte streams at this boundary. */
 export type ProviderRequest = (url: string, options: { signal: AbortSignal }) => Promise<Response>
@@ -22,18 +23,30 @@ export const isReleaseVersion = (version: unknown): version is string =>
 
 /** Resolve the latest public Windows build independently of the application's release channel. */
 export async function latestProviderRelease(id: ProviderId, request: ProviderRequest): Promise<ProviderRelease> {
+  /** Only request releases for Windows targets the installer understands. */
+  const provider = providerNames[id]
+  if (process.arch !== 'x64' && process.arch !== 'arm64') {
+    throw new ProviderError(`${provider} is unavailable for this Windows architecture.`)
+  }
   /** Bound metadata lookups separately from the much larger binary transfers. */
   const signal = AbortSignal.timeout(30000)
-  /** Require successful responses before interpreting vendor metadata. */
-  const get = async (url: string): Promise<Response> => {
-    /** Vendor release information for the selected Windows architecture. */
-    const response = await request(url, { signal })
-    if (!response.ok) throw new Error(`Release check failed (HTTP ${response.status}).`)
-    return response
+  /** Read the complete response before parsing so network errors stay distinct from bad metadata. */
+  const get = async (url: string): Promise<string> => {
+    try {
+      /** Vendor release information for the selected Windows architecture. */
+      const response = await request(url, { signal })
+      if (!response.ok) throw new ProviderError(`The ${provider} release server returned HTTP ${response.status}. Try again later.`)
+      return await response.text()
+    } catch (cause) {
+      if (cause instanceof ProviderError) throw cause
+      throw new ProviderError(signal.aborted
+        ? `The ${provider} release check timed out. Try again.`
+        : `Could not check for the latest ${provider} release. Check your internet connection and try again.`, { cause })
+    }
   }
   if (id === 'codex') {
     /** GitHub's latest release excludes prereleases and includes each asset's SHA-256 digest. */
-    const release = await (await get('https://api.github.com/repos/openai/codex/releases/latest')).json() as {
+    const release = JSON.parse(await get('https://api.github.com/repos/openai/codex/releases/latest')) as {
       tag_name: string
       assets: { name: string; digest: string; size: number }[]
     }
@@ -53,10 +66,10 @@ export async function latestProviderRelease(id: ProviderId, request: ProviderReq
     /** Anthropic's native installer uses the same release feed before setting up a global launcher. */
     const base = 'https://downloads.claude.ai/claude-code-releases'
     /** The latest channel publishes normal releases immediately. */
-    const version = (await (await get(`${base}/latest`)).text()).trim()
+    const version = (await get(`${base}/latest`)).trim()
     if (isReleaseVersion(version)) {
       /** The platform checksum covers the standalone executable. */
-      const manifest = await (await get(`${base}/${version}/manifest.json`)).json() as {
+      const manifest = JSON.parse(await get(`${base}/${version}/manifest.json`)) as {
         version: string
         platforms: Record<string, { checksum: string; size: number }>
       }
@@ -72,9 +85,9 @@ export async function latestProviderRelease(id: ProviderId, request: ProviderReq
     /** Google's updater names x64 differently in the manifest and binary URLs. */
     const target = process.arch === 'arm64' ? 'windows_arm64' : 'windows_amd64'
     /** Google's Windows release is a single executable with a SHA-512 digest. */
-    const { version, url, sha512 } = await (await get(
+    const { version, url, sha512 } = JSON.parse(await get(
       `https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/${target}.json`
-    )).json() as { version: string; url: string; sha512: string }
+    )) as { version: string; url: string; sha512: string }
     /** Accept only Google's matching version, build number and Windows file. */
     const prefix = `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-`
     /** The ARM folder is abbreviated while the file name uses arm64. */
@@ -84,5 +97,5 @@ export async function latestProviderRelease(id: ProviderId, request: ProviderReq
       return { version, url, algorithm: 'sha512', checksum: sha512.toLowerCase() }
     }
   }
-  throw new Error('Could not verify the latest Windows release.')
+  throw new ProviderError(`Could not verify the latest ${provider} release. Try again later.`)
 }

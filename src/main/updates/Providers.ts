@@ -6,13 +6,14 @@ import {
 import { getRequiredSystemSettingsEntry } from '../Data/SystemSettingsData'
 import { getMainWindow } from '../IpcFramework/WindowSessions'
 import { cleanProviderFiles, installProvider, readInstalledCli, uninstallProvider } from '../Persistence/ProviderFiles'
+import { providerErrorMessage } from './ProviderErrors'
 import { latestProviderRelease, type ProviderRequest } from './ProviderReleases'
 
 /** One operation per provider, independent of Settings navigation and the app updater. */
 const states: ProviderStates = { codex: {}, claude: {}, antigravity: {} }
 /** Cancellation affects only the selected download. */
 const downloads = new Map<ProviderId, AbortController>()
-/** Playwright substitutes only the external HTTP requests. */
+/** Playwright supplies offline metadata and synthetic Windows downloads. */
 let request: ProviderRequest
 
 /** Send complete snapshots so a newly mounted Settings screen can join at any stage. */
@@ -69,11 +70,14 @@ async function run(id: ProviderId, action: ProviderAction, automatic = false): P
       return
     }
     console.error(`Provider ${id} ${action} failed`, error)
-    /** Scheduled network failures leave a working installation and any previous offer alone. */
-    const message = action === 'refresh' ? 'Unable to check for updates. Try refreshing again.'
-      : action === 'uninstall' ? 'Could not uninstall. Close any running processes and try again.'
-      : 'Installation failed. Check your connection and available disk space, then try again.'
-    publish(id, automatic ? current : { ...current, error: message })
+    // Scheduled failures leave a working installation and any previous offer alone.
+    if (automatic) {
+      publish(id, current)
+      return
+    }
+    /** The previous pointer remains active until the last step of an update succeeds. */
+    const reassurance = action === 'install' && current.cli ? ' Your previous installation is unchanged.' : ''
+    publish(id, { ...current, error: providerErrorMessage(id, states[id].stage, error) + reassurance })
   } finally {
     downloads.delete(id)
   }

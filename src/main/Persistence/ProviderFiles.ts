@@ -4,10 +4,13 @@ import { createWriteStream } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { app } from 'electron'
 import { providerNames, type InstalledCli, type ProviderId, type ProviderState } from '@shared/runtime/Providers'
 import { getBuildMode, isPlaywrightEnvironment } from '../appEnvironment'
+import { ProviderError } from '../updates/ProviderErrors'
+import { verifyProvider } from '../updates/ProviderLauncher'
 import { codexTarget, isReleaseVersion, type ProviderRelease, type ProviderRequest } from '../updates/ProviderReleases'
 
 /** Each CLI's executable relative to its version directory. */
@@ -49,7 +52,10 @@ export async function cleanProviderFiles(id: ProviderId, active?: string): Promi
   /** Restrict cleanup to known installation directories. */
   const root = directory(id)
   try {
-    for (const name of await readdir(root)) {
+    /** Refresh the pointer after an install attempt, even if another copy activated a version. */
+    const files = await readdir(root)
+    active ??= (await readInstalledCli(id))?.version
+    for (const name of files) {
       if (name === '.install' || (active && name !== active && isReleaseVersion(name))) await remove(join(root, name))
     }
   } catch (error) {
@@ -68,18 +74,33 @@ async function extractCodex(archive: string, destination: string, version: strin
   const types = (await tar(['-tvzf', archive])).stdout.trim().split(/\r?\n/)
   if (entries.length !== types.length || types.some((line) => !/^[-d]/.test(line)) ||
     entries.some((name) => /[:\\]/.test(name) || name.replace(/\/$/, '').split('/').some((part) => !part || part === '..' || part === '.'))) {
-    throw new Error('The Codex package contains an invalid entry.')
+    throw new ProviderError('The Codex package contains unsafe files. Installation was stopped.')
   }
   await tar(['-xzf', archive, '-C', destination])
   /** The package manifest identifies the release and its native entry point. */
   const manifest = JSON.parse(await readFile(join(destination, 'codex-package.json'), 'utf8'))
   if (manifest.version !== version || manifest.target !== codexTarget || manifest.entrypoint !== executables.codex) {
-    throw new Error('The Codex package does not match the requested release.')
+    throw new ProviderError('The Codex package does not match the requested release.')
   }
   for (const name of [executables.codex, 'bin/codex-code-mode-host.exe', 'codex-path/rg.exe']) {
     /** Missing helpers leave the CLI unable to perform agent work. */
     const file = await stat(join(destination, name))
-    if (!file.isFile() || !file.size) throw new Error('The Codex package is incomplete.')
+    if (!file.isFile() || !file.size) throw new ProviderError('The Codex package is missing required files. Try again.')
+  }
+}
+
+/** Windows can briefly retain an executable handle after the version check exits. */
+async function moveVerifiedFiles(payload: string, destination: string): Promise<void> {
+  // Allow up to one second for a temporary Windows lock to clear.
+  for (let retries = 0; ; retries++) {
+    try {
+      return await rename(payload, destination)
+    } catch (error) {
+      /** Fail immediately for errors unrelated to a file lock. */
+      const code = (error as NodeJS.ErrnoException).code
+      if (retries === 10 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw error
+      await delay(100)
+    }
   }
 }
 
@@ -88,6 +109,8 @@ export async function installProvider(
   id: ProviderId, release: ProviderRelease, request: ProviderRequest, cancel: AbortSignal,
   report: (progress: ProviderState) => void
 ): Promise<InstalledCli> {
+  /** Name the affected CLI in download errors. */
+  const name = providerNames[id]
   /** Only one operation at a time can own this provider's staging directory. */
   const root = directory(id)
   /** The staging directory also holds the temporary active pointer. */
@@ -99,12 +122,13 @@ export async function installProvider(
   /** Limit stalled downloads while retaining explicit user cancellation. */
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(45 * 60 * 1000)])
   await remove(staging)
-  await mkdir(payload, { recursive: true })
   try {
+    await mkdir(payload, { recursive: true })
     report({ stage: 'Downloading', transferred: 0, total: release.size })
     /** The release URL comes exclusively from verified vendor metadata. */
     const response = await request(release.url, { signal })
-    if (!response.ok || !response.body) throw new Error(`Download failed (HTTP ${response.status}).`)
+    if (!response.ok) throw new ProviderError(`The ${name} download server returned HTTP ${response.status}. Try again later.`)
+    if (!response.body) throw new ProviderError(`The ${name} download was empty. Try again.`)
     /** Google supplies the size in the HTTP response. */
     const total = release.size ?? Number(response.headers.get('content-length'))
     /** Hash while streaming so even large releases need no second pass. */
@@ -117,6 +141,7 @@ export async function installProvider(
     async function* chunks() {
       for await (const chunk of response.body!) {
         transferred += chunk.byteLength
+        if (total && transferred > total) throw new ProviderError(`The ${name} download was larger than expected. Try again.`)
         hash.update(chunk)
         if (Date.now() - lastReport >= 100 || transferred === total) {
           report({ stage: 'Downloading', transferred, total })
@@ -127,25 +152,29 @@ export async function installProvider(
     }
     await pipeline(chunks(), createWriteStream(download), { signal })
     cancel.throwIfAborted()
-    report({ stage: 'Verifying' })
-    if (!transferred || (total && transferred !== total) || hash.digest('hex') !== release.checksum) {
-      throw new Error('The download failed its integrity check. Try again.')
+    if (!transferred || (total && transferred !== total)) {
+      throw new ProviderError(`The ${name} download was incomplete. Try again.`)
+    }
+    if (hash.digest('hex') !== release.checksum) {
+      throw new ProviderError(`The ${name} download failed its integrity check. Try again.`)
     }
     if (id === 'codex') {
       report({ stage: 'Extracting' })
       await extractCodex(download, payload, release.version)
     }
+    report({ stage: 'Verifying' })
+    await verifyProvider(id, join(payload, executables[id]), release.version, cancel)
     report({ stage: 'Installing' })
     /** A previous interruption may have left an unpublished version behind. */
     const destination = join(root, release.version)
     await remove(destination)
-    await rename(payload, destination)
+    await moveVerifiedFiles(payload, destination)
     /** Renaming the completed file keeps the old pointer intact until publication succeeds. */
     const pointer = join(staging, 'active.json')
     await writeFile(pointer, JSON.stringify({ version: release.version }))
     await rename(pointer, join(root, 'active.json'))
     return { version: release.version, path: join(destination, executables[id]) }
   } finally {
-    await cleanProviderFiles(id, (await readInstalledCli(id))?.version)
+    await cleanProviderFiles(id)
   }
 }

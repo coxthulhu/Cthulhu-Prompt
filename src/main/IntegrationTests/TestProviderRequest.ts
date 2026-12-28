@@ -1,14 +1,31 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import type { EventEmitter } from 'node:events'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { app } from 'electron'
+import { setProviderExecutor } from '../updates/ProviderLauncher'
 import type { ProviderRequest } from '../updates/ProviderReleases'
 
-/** Simulate releases and partial or corrupted transfers without replacing installation logic. */
-export type TestProviderConfig = { version: string; hold: boolean; corrupt: boolean }
+/** Simulate release, download and CLI responses without replacing installation logic. */
+export type TestProviderConfig = {
+  version: string
+  hold: boolean
+  holdVerification: boolean
+  failure?: 'corrupt' | 'exit' | 'timeout' | 'release' | 'download' | null
+  output?: string | null
+}
+
+/** Capture only the update controls from the child environment. */
+export type TestProviderLaunch = {
+  path: string
+  args: string[]
+  timeout?: number
+  windowsHide?: boolean
+  DISABLE_AUTOUPDATER?: string
+  AGY_CLI_DISABLE_AUTO_UPDATE?: string
+}
 
 /** A small genuine Windows tar archive exercises the production extraction path. */
 async function codexPackage(version: string, target: string): Promise<Buffer> {
@@ -24,22 +41,44 @@ async function codexPackage(version: string, target: string): Promise<Buffer> {
   return readFile(join(cwd, 'fixture.tar.gz'))
 }
 
-/** Replace provider HTTP only, keeping all on-disk operations in Playwright's temporary profile. */
+/** Replace HTTP and process execution, keeping all real files in Playwright's temporary profile. */
 export function createTestProviderRequest(): ProviderRequest {
   /** The test can advance the upstream version between update checks. */
-  const config: TestProviderConfig = { version: '1.0.0', hold: false, corrupt: false }
+  const config: TestProviderConfig = { version: '1.0.0', hold: false, holdVerification: false }
   /** Observe which vendors were contacted and whether the app requested a binary. */
   const requests: string[] = []
-  ;(app as EventEmitter).on('test-providers', (changes: Partial<TestProviderConfig>, reply: (urls: string[]) => void) => {
+  /** Capture the launcher's final arguments before simulating the Windows process. */
+  const launches: TestProviderLaunch[] = []
+  /** Use Electron's event emitter for test-only commands. */
+  const events: EventEmitter = app
+  events.on('test-provider-launches', (reply: (calls: TestProviderLaunch[]) => void) => reply(launches))
+  events.on('test-providers', (changes: Partial<TestProviderConfig>, reply: (urls: string[]) => void) => {
     Object.assign(config, changes)
+    if (changes.holdVerification === false) events.emit('finish-verification')
     reply(requests)
+  })
+  setProviderExecutor(async (path, args, { env, timeout, windowsHide }) => {
+    await access(path)
+    launches.push({
+      path, args, timeout, windowsHide,
+      DISABLE_AUTOUPDATER: env?.DISABLE_AUTOUPDATER,
+      AGY_CLI_DISABLE_AUTO_UPDATE: env?.AGY_CLI_DISABLE_AUTO_UPDATE
+    })
+    if (config.holdVerification) await new Promise<void>((resolve) => events.once('finish-verification', resolve))
+    if (config.failure === 'timeout') throw Object.assign(new Error('Timed out'), { killed: true })
+    if (config.failure === 'exit') throw Object.assign(new Error('Private CLI output'), { code: 1 })
+    /** Mirror each vendor's version string, including Windows line endings. */
+    const version = basename(path) === 'codex.exe' ? `codex-cli ${config.version}`
+      : basename(path) === 'claude.exe' ? `${config.version} (Claude Code)` : config.version
+    return { stdout: config.output ?? `${version}\r\n` }
   })
   /** Generate the archive only when Codex is requested. */
   let archive: Buffer
   return async (url, { signal }) => {
     requests.push(url)
     /** Match each vendor's published Windows metadata format. */
-    const { version, hold, corrupt } = config
+    const { version, hold, failure } = config
+    if (failure === 'release') throw new TypeError('Network unavailable')
     /** Match the Windows architecture of the test process. */
     const arm = process.arch === 'arm64'
     /** The official Codex asset includes the Rust target triple. */
@@ -70,7 +109,8 @@ export function createTestProviderRequest(): ProviderRequest {
     if (![agy, `${claude}/win32-${process.arch}/claude.exe`, `https://github.com/openai/codex/releases/download/rust-v${version}/${name}`].includes(url)) {
       throw new Error(`Unexpected provider request ${url}`)
     }
-    if (corrupt) bytes[0] ^= 1
+    if (failure === 'download') return new Response(null, { status: 503 })
+    if (failure === 'corrupt') bytes[0] ^= 1
     return new Response(new ReadableStream({
       /** A held transfer stays pending until the real Cancel action aborts it. */
       start(controller) {

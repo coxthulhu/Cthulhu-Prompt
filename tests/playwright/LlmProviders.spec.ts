@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ElectronApplication } from 'playwright'
-import type { TestProviderConfig } from '../../src/main/IntegrationTests/TestProviderRequest'
+import type { TestProviderConfig, TestProviderLaunch } from '../../src/main/IntegrationTests/TestProviderRequest'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { setAutomaticUpdates } from '../helpers/SettingsHelpers'
 import { readSystemSettings } from '../helpers/UserPersistenceHelpers'
@@ -16,6 +16,10 @@ const releases = (app: ElectronApplication, changes: Partial<TestProviderConfig>
   app.evaluate(({ app }, changes) => new Promise<string[]>((resolve) => {
     app.emit('test-providers', changes, resolve)
   }), changes)
+
+/** Inspect the exact commands sent to the CLI executor. */
+const launches = (app: ElectronApplication) =>
+  app.evaluate(({ app }) => new Promise<TestProviderLaunch[]>((resolve) => app.emit('test-provider-launches', resolve)))
 
 /** The test process can independently inspect the isolated Windows installation tree. */
 const providerRoot = async (app: ElectronApplication) =>
@@ -91,7 +95,16 @@ describe('LLM Providers', () => {
       await expect(row.getByTitle(path)).toBeVisible()
       expect(existsSync(path)).toBe(true)
       expect(JSON.parse(await readFile(join(root, name, 'active.json'), 'utf8'))).toEqual({ version: '1.0.0' })
+      /** Check the staged file and mandatory update controls for each CLI. */
+      const launch = (await launches(electronApp)).at(-1)
+      expect(launch).toMatchObject({
+        path: join(root, name, '.install', 'payload', executable), windowsHide: true, timeout: 30000,
+        args: id === 'codex' ? ['-c', 'check_for_update_on_startup=false', '--version'] : ['--version']
+      })
+      if (id === 'claude') expect(launch?.DISABLE_AUTOUPDATER).toBe('1')
+      if (id === 'antigravity') expect(launch?.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
     }
+    expect(await launches(electronApp)).toHaveLength(3)
     expect(existsSync(join(root, 'Codex', '1.0.0', 'codex-path', 'rg.exe'))).toBe(true)
     /** Keep the installed path while disabled and verify a real settings save. */
     const codex = mainWindow.getByTestId('llm-provider-codex')
@@ -108,7 +121,7 @@ describe('LLM Providers', () => {
     expect((await readdir(root)).sort()).toEqual(['Antigravity', 'Claude'])
   })
 
-  test('offers updates at startup and preserves the old CLI through cancellation and checksum failure', async ({ testSetup, electronApp }) => {
+  test('preserves the old CLI through cancellation, checksum failure and a wrong version', async ({ testSetup, electronApp }) => {
     /** Simulate restarting with a previously activated release. */
     const root = join(await providerRoot(electronApp), 'Claude')
     await mkdir(join(root, '0.9.0'), { recursive: true })
@@ -145,18 +158,54 @@ describe('LLM Providers', () => {
     await expect(summary).toContainText('Update Available')
     expect((await readdir(root)).sort()).toEqual(['0.9.0', 'active.json'])
     expect(await active()).toBe('0.9.0')
-    await releases(electronApp, { hold: false, corrupt: true })
+    await releases(electronApp, { hold: false, failure: 'corrupt' })
     await row.getByRole('button', { name: 'Update' }).click()
-    await expect(row).toContainText('Installation failed')
+    await expect(row).toContainText('The Claude download failed its integrity check. Try again. Your previous installation is unchanged.')
+    expect(await active()).toBe('0.9.0')
+    // Startup, cancellation and an untrusted download must never execute a CLI.
+    expect(await launches(electronApp)).toEqual([])
+    await releases(electronApp, { failure: null, holdVerification: true, output: '11.0.0 (Claude Code)' })
+    await row.getByRole('button', { name: 'Update' }).click()
+    await expect(summary).toContainText('Verifying…')
+    expect(await active()).toBe('0.9.0')
+    expect(existsSync(join(root, '1.0.0'))).toBe(false)
+    await releases(electronApp, { holdVerification: false })
+    await expect(row).toContainText('Expected Claude v1.0.0, but the downloaded executable reported v11.0.0. Your previous installation is unchanged.')
+    expect((await readdir(root)).sort()).toEqual(['0.9.0', 'active.json'])
     expect(await active()).toBe('0.9.0')
     expect(await readFile(join(root, '0.9.0', 'claude.exe'), 'utf8')).toBe('old')
     // A newer release published before retry must win over the original offer.
-    await releases(electronApp, { version: '1.1.0', corrupt: false })
+    await releases(electronApp, { version: '1.1.0', output: null })
     await row.getByRole('button', { name: 'Update' }).click()
     await expect(card.getByText('Installed', { exact: true })).toBeVisible()
     await expect(row).toContainText('v1.1.0')
     expect(await active()).toBe('1.1.0')
     expect((await readdir(root)).sort()).toEqual(['1.1.0', 'active.json'])
+  })
+
+  test('keeps a failed first installation unpublished and allows a retry', async ({ testSetup, electronApp }) => {
+    /** Use a single-file release to isolate transfer and launch failures from archive extraction. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** A failed attempt must leave neither an active pointer nor staged files. */
+    const root = join(await providerRoot(electronApp), 'Antigravity')
+    /** Retry each failure from the same card. */
+    const row = mainWindow.getByTestId('llm-provider-antigravity-cli')
+    for (const [failure, message] of [
+      ['download', 'The Antigravity download server returned HTTP 503. Try again later.'],
+      ['exit', 'The downloaded Antigravity executable could not start.'],
+      ['timeout', 'Antigravity took too long to start. Try again.'],
+      [null, 'Could not determine the downloaded Antigravity version.']
+    ] as const) {
+      await releases(electronApp, { failure, output: 'Private CLI output 1.0.0' })
+      await row.getByRole('button', { name: 'Install' }).click()
+      await expect(row.locator('.cthulhuUiMessageRow')).toHaveText(message)
+      expect(await readdir(root)).toEqual([])
+    }
+    await releases(electronApp, { output: 'v1.0.0' })
+    await row.getByRole('button', { name: 'Install' }).click()
+    await expect(row.getByRole('button', { name: 'Uninstall' })).toBeVisible()
+    await expect(row.locator('.cthulhuUiMessageRow')).toHaveCount(0)
   })
 
   test('shares automatic checks and permits manual checks while automatic updates are off', async ({ testSetup, electronApp }) => {
@@ -179,6 +228,13 @@ describe('LLM Providers', () => {
     await controlUpdater(electronApp, { type: 'complete-check' })
     /** A skipped check must leave the provider idle before we change the upstream version. */
     const stage = () => mainWindow.evaluate(async () => (await window.providers.getState()).antigravity.stage)
+    // A failed scheduled check must preserve the last offer without showing an error.
+    await releases(electronApp, { failure: 'release' })
+    await controlUpdater(electronApp, { type: 'interval' })
+    await expect.poll(() => releases(electronApp)).toHaveLength(5)
+    await expect.poll(stage).toBeUndefined()
+    await expect(card).toContainText('Update available to v1.2.1')
+    await expect(card.locator('.cthulhuUiMessageRow')).toHaveCount(0)
     await card.getByTestId('llm-provider-antigravity-toggle').click()
     await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.antigravity).toBe(false)
     await controlUpdater(electronApp, { type: 'interval' })
@@ -188,7 +244,7 @@ describe('LLM Providers', () => {
     await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.antigravity).toBe(true)
     await controlUpdater(electronApp, { type: 'interval' })
     expect(await stage()).toBeUndefined()
-    expect(await releases(electronApp, { version: '1.3.0' })).toHaveLength(4)
+    expect(await releases(electronApp, { version: '1.3.0', failure: null })).toHaveLength(5)
     await mainWindow.getByTestId('app-updates-button').click()
     await mainWindow.getByTestId('update-action').click()
     await expect(card).toContainText('Update available to v1.3.0')
@@ -197,7 +253,17 @@ describe('LLM Providers', () => {
     await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
     await expect(card.getByText('Installed', { exact: true })).toBeVisible()
     await expect(card.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0)
-    expect(await releases(electronApp)).toHaveLength(6)
+    expect(await releases(electronApp)).toHaveLength(7)
+    await releases(electronApp, { failure: 'release' })
+    await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
+    await expect(card).toContainText('Could not check for the latest Antigravity release. Check your internet connection and try again.')
+    // Wait for a fresh result so a pending refresh cannot hide a stale error.
+    await releases(electronApp, { version: '1.4.0', failure: null })
+    await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
+    await expect(card).toContainText('Update available to v1.4.0')
+    await expect(card.locator('.cthulhuUiMessageRow')).toHaveCount(0)
+    // The initial install is the only action here that should start the CLI.
+    expect(await launches(electronApp)).toHaveLength(1)
   })
 
   test('allows temporary launch arguments and environment edits but discards them on close', async ({ testSetup }) => {
