@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -15,6 +15,16 @@ import { codexTarget, isReleaseVersion, type ProviderRelease, type ProviderReque
 
 /** Each CLI's executable relative to its version directory. */
 const executables = { codex: 'bin/codex.exe', claude: 'claude.exe', antigravity: 'agy.exe' }
+
+/** Playwright can simulate low space without filling the Windows system drive. */
+export const systemDrive = {
+  /** Count only the space available to the current Windows user. */
+  async availableBytes(): Promise<number> {
+    /** Available blocks and bytes per block on the system volume. */
+    const { bavail, bsize } = await statfs(`${process.env.SystemDrive}\\`)
+    return bavail * bsize
+  }
+}
 
 /** Never share the user's managed downloads with development or isolated Electron tests. */
 function directory(id: ProviderId): string {
@@ -109,8 +119,17 @@ export async function installProvider(
   id: ProviderId, release: ProviderRelease, request: ProviderRequest, cancel: AbortSignal,
   report: (progress: ProviderState) => void
 ): Promise<InstalledCli> {
-  /** Name the affected CLI in download errors. */
+  /** Name the affected CLI in installation errors. */
   const name = providerNames[id]
+  /** Minimum free space for both initial installations and updates. */
+  const minimumGB = 2
+  /** Check before touching staging files or requesting a binary. */
+  const available = await systemDrive.availableBytes().catch((cause) => {
+    throw new ProviderError('Could not check free space on the Windows system drive. Try again.', { cause })
+  })
+  if (available < minimumGB * 1024 ** 3) {
+    throw new ProviderError(`Installing ${name} requires at least ${minimumGB} GB of free space on the Windows system drive. Free up space and try again.`)
+  }
   /** Only one operation at a time can own this provider's staging directory. */
   const root = directory(id)
   /** The staging directory also holds the temporary active pointer. */

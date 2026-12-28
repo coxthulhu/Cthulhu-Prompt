@@ -5,12 +5,15 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { app } from 'electron'
+import { systemDrive } from '../Persistence/ProviderFiles'
 import { setProviderExecutor } from '../updates/ProviderLauncher'
 import type { ProviderRequest } from '../updates/ProviderReleases'
 
 /** Simulate release, download and CLI responses without replacing installation logic. */
 export type TestProviderConfig = {
   version: string
+  /** A null reading simulates Windows failing to report free space. */
+  availableBytes: number | null
   hold: boolean
   holdVerification: boolean
   failure?: 'corrupt' | 'exit' | 'timeout' | 'release' | 'download' | null
@@ -41,10 +44,15 @@ async function codexPackage(version: string, target: string): Promise<Buffer> {
   return readFile(join(cwd, 'fixture.tar.gz'))
 }
 
-/** Replace HTTP and process execution, keeping all real files in Playwright's temporary profile. */
+/** Simulate disk space, HTTP and process execution while keeping real files in the test profile. */
 export function createTestProviderRequest(): ProviderRequest {
   /** The test can advance the upstream version between update checks. */
-  const config: TestProviderConfig = { version: '1.0.0', hold: false, holdVerification: false }
+  const config: TestProviderConfig = { version: '1.0.0', availableBytes: 2 * 1024 ** 3, hold: false, holdVerification: false }
+  // Each attempt reads the latest amount, independent of the test machine's disk usage.
+  systemDrive.availableBytes = async () => {
+    if (config.availableBytes === null) throw new Error('Disk space unavailable')
+    return config.availableBytes
+  }
   /** Observe which vendors were contacted and whether the app requested a binary. */
   const requests: string[] = []
   /** Capture the launcher's final arguments before simulating the Windows process. */

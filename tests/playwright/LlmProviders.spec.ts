@@ -183,6 +183,39 @@ describe('LLM Providers', () => {
     expect((await readdir(root)).sort()).toEqual(['1.1.0', 'active.json'])
   })
 
+  test('requires 2 GB free before downloading an install or update', async ({ testSetup, electronApp }) => {
+    /** Antigravity only requests a manifest before the space check. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** Check the provider folder directly to catch any premature staging. */
+    const root = join(await providerRoot(electronApp), 'Antigravity')
+    /** A single action covers first installs and later updates. */
+    const card = mainWindow.getByTestId('llm-provider-antigravity')
+    /** The header action follows the current installation state. */
+    const action = card.getByTestId('llm-provider-antigravity-quick-action')
+    /** Exercise both sides of the exact minimum. */
+    const minimum = 2 * 1024 ** 3
+    await releases(electronApp, { availableBytes: null })
+    await action.click()
+    await expect(card).toContainText('Could not check free space on the Windows system drive.')
+    await releases(electronApp, { availableBytes: minimum - 1 })
+    await action.click()
+    await expect(card).toContainText('Installing Antigravity requires at least 2 GB of free space on the Windows system drive.')
+    expect(existsSync(root)).toBe(false)
+    expect((await releases(electronApp)).some((url) => url.endsWith('.exe'))).toBe(false)
+
+    await releases(electronApp, { availableBytes: minimum })
+    await action.click()
+    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await releases(electronApp, { version: '1.1.0', availableBytes: minimum - 1 })
+    await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
+    await expect(card).toContainText('Update available to v1.1.0')
+    await action.click()
+    await expect(card).toContainText('Free up space and try again. Your previous installation is unchanged.')
+    expect((await releases(electronApp)).filter((url) => url.endsWith('.exe'))).toHaveLength(1)
+    expect(JSON.parse(await readFile(join(root, 'active.json'), 'utf8'))).toEqual({ version: '1.0.0' })
+  })
+
   test('keeps a failed first installation unpublished and allows a retry', async ({ testSetup, electronApp }) => {
     /** Use a single-file release to isolate transfer and launch failures from archive extraction. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
