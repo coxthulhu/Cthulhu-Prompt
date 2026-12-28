@@ -1,5 +1,6 @@
 import type { AuthoritativeSnapshotQueryResult } from '@shared/ipc/AuthoritativeSnapshot'
 import type { ProviderId } from '@shared/runtime/Providers'
+import { isProviderLaunchOptions, type ProviderLaunchOptions } from './ProviderLaunchOptions'
 
 /** Field focused after creating a prompt or workflow. */
 export type NewPromptFocus = 'title' | 'editor'
@@ -10,6 +11,8 @@ export type UpdateChannel = 'stable' | 'prerelease'
 export interface SystemSettings {
   /** Availability is a user preference independent of each machine's installation. */
   providerEnabled: Record<ProviderId, boolean>
+  /** Launch preferences survive disabling or uninstalling a provider. */
+  providerLaunchOptions: Record<ProviderId, ProviderLaunchOptions>
   promptFontSize: number
   promptEditorMinLines: number
   promptEditorMaxLines: number
@@ -42,6 +45,11 @@ export const MAX_ATTACHED_NOTE_RESERVED_LINES = 20
 export const ATTACHED_NOTE_LINE_RESERVE = 5
 export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = Object.freeze({
   providerEnabled: Object.freeze({ codex: true, claude: true, antigravity: true }),
+  providerLaunchOptions: {
+    codex: { launchArguments: '', environment: [] },
+    claude: { launchArguments: '', environment: [] },
+    antigravity: { launchArguments: '', environment: [] }
+  },
   promptFontSize: 16,
   promptEditorMinLines: 2,
   promptEditorMaxLines: 35,
@@ -87,11 +95,24 @@ const resolveShowLineNumbers = (value: unknown, fallback: boolean): boolean => {
 export const normalizeSystemSettings = (payload: Record<string, unknown>): SystemSettings => {
   /** Profiles created before a provider was added start with that provider enabled. */
   const enabled = payload.providerEnabled as Partial<SystemSettings['providerEnabled']> | undefined
+  /** Restore each provider independently so a missing or invalid entry affects only that CLI. */
+  const options = payload.providerLaunchOptions as Partial<SystemSettings['providerLaunchOptions']> | undefined
+  /** Older profiles start with no custom arguments or overrides. */
+  const launchOptions = (id: ProviderId) => {
+    /** Validate the selected entry before using it in a launch. */
+    const saved = options?.[id]
+    return isProviderLaunchOptions(id, saved) ? saved : DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions[id]
+  }
   return {
     providerEnabled: {
       codex: enabled?.codex !== false,
       claude: enabled?.claude !== false,
       antigravity: enabled?.antigravity !== false
+    },
+    providerLaunchOptions: {
+      codex: launchOptions('codex'),
+      claude: launchOptions('claude'),
+      antigravity: launchOptions('antigravity')
     },
     promptFontSize: resolvePromptFontSize(
       payload.promptFontSize,

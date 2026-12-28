@@ -669,6 +669,7 @@ describe('shared domain mutation planners', () => {
     /** Loaded singleton settings receiving a paced replacement. */
     const settings = {
       providerEnabled: { codex: true, claude: true, antigravity: true },
+      providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
       promptFontSize: 16,
       promptEditorMinLines: 2,
       promptEditorMaxLines: 35,
@@ -685,6 +686,7 @@ describe('shared domain mutation planners', () => {
       createDomainState({ systemSettings: [settings] }),
       {
         providerEnabled: { ...settings.providerEnabled, codex: false },
+        providerLaunchOptions: settings.providerLaunchOptions,
         promptFontSize: 100,
         promptEditorMinLines: 3,
         promptEditorMaxLines: 30,
@@ -702,6 +704,7 @@ describe('shared domain mutation planners', () => {
     expect(settingsPlan).toHaveLength(1)
     expect(produce(settings, getUpdateRecipe<'systemSettings'>(settingsPlan[0]!))).toEqual({
       providerEnabled: { ...settings.providerEnabled, codex: false },
+      providerLaunchOptions: settings.providerLaunchOptions,
       promptFontSize: 32,
       promptEditorMinLines: 3,
       promptEditorMaxLines: 30,

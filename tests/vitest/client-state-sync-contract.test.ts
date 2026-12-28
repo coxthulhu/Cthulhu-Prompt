@@ -1,5 +1,5 @@
 import { PromptStatus, type PromptFull, type PromptSummaryData } from '@shared/domain/prompt/Prompt'
-import type { SystemSettings } from '@shared/domain/settings/SystemSettings'
+import { DEFAULT_SYSTEM_SETTINGS, type SystemSettings } from '@shared/domain/settings/SystemSettings'
 import { afterEach, describe, expect, it } from 'vitest'
 import { promptClientStateCollection } from '@renderer/data/Collections/PromptClientStateCollection'
 import {
@@ -58,6 +58,7 @@ const createPromptSummary = (overrides: Partial<PromptSummaryData> = {}): Prompt
 /** Creates authoritative settings for client-state hydration tests. */
 const createSystemSettings = (overrides: Partial<SystemSettings> = {}): SystemSettings => ({
   providerEnabled: { codex: true, claude: true, antigravity: true },
+  providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
   promptFontSize: 16,
   promptEditorMinLines: 2,
   promptEditorMaxLines: 30,

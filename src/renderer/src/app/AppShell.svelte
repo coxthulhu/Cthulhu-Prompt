@@ -96,6 +96,10 @@
     get providerEnabled() {
       return systemSettingsQuery.data.providerEnabled
     },
+    /** Advanced Options opens with the latest preferences for the selected provider. */
+    get providerLaunchOptions() {
+      return systemSettingsQuery.data.providerLaunchOptions
+    },
     get promptFontSize() {
       return systemSettingsQuery.data.promptFontSize
     },

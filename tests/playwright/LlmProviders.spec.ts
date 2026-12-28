@@ -2,10 +2,12 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ElectronApplication } from 'playwright'
+import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
+import type { ProviderId } from '@shared/runtime/Providers'
 import type { TestProviderConfig, TestProviderLaunch } from '../../src/main/IntegrationTests/TestProviderRequest'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { setAutomaticUpdates } from '../helpers/SettingsHelpers'
-import { readSystemSettings } from '../helpers/UserPersistenceHelpers'
+import { readSystemSettings, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
 
 /** Exercise the provider cards in System Settings without an open library. */
@@ -20,6 +22,12 @@ const releases = (app: ElectronApplication, changes: Partial<TestProviderConfig>
 /** Inspect the exact commands sent to the CLI executor. */
 const launches = (app: ElectronApplication) =>
   app.evaluate(({ app }) => new Promise<TestProviderLaunch[]>((resolve) => app.emit('test-provider-launches', resolve)))
+
+/** Run the installed CLI through the launcher's default options and inspect the simulated process. */
+const launchInstalled = (app: ElectronApplication, id: ProviderId) =>
+  app.evaluate(({ app }, id) => new Promise<TestProviderLaunch>((resolve, reject) => {
+    app.emit('test-launch-provider', id, resolve, reject)
+  }), id)
 
 /** The test process can independently inspect the isolated Windows installation tree. */
 const providerRoot = async (app: ElectronApplication) =>
@@ -61,7 +69,10 @@ describe('LLM Providers', () => {
       await advanced.click()
       /** Each card opens its own provider's options. */
       const dialog = mainWindow.getByRole('dialog', { name: `${name} Advanced Options` })
-      await expect(dialog.getByTestId('dialog-subtitle')).toHaveText(`Used each time Cthulhu Prompt starts ${cliName}.`)
+      await expect(dialog.getByTestId('dialog-subtitle')).toHaveText(
+        `Used when starting ${cliName}, except during installation and update verification.`
+      )
+      await expect(dialog).toContainText('stored unencrypted')
       await expect(dialog.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
       await mainWindow.keyboard.press('Escape')
       await expect(advanced).toBeFocused()
@@ -72,6 +83,12 @@ describe('LLM Providers', () => {
   })
 
   test('installs each Windows package, persists disabling and uninstalls only that provider', async ({ testSetup, electronApp }) => {
+    /** Different saved profiles catch leakage between providers and into verification. */
+    const providerLaunchOptions = Object.fromEntries(['codex', 'claude', 'antigravity'].map((id) => [id, {
+      launchArguments: `--profile "${id} work"`,
+      environment: [{ name: 'CTHULHU_TEST_LAUNCH_PROFILE', value: id }]
+    }]))
+    await seedLibraryState(electronApp, null, 'system-settings', null, { ...DEFAULT_SYSTEM_SETTINGS, providerLaunchOptions })
     /** Real production installer receives synthetic release responses. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.navigateToSettingsScreen()
@@ -79,7 +96,7 @@ describe('LLM Providers', () => {
     const root = await providerRoot(electronApp)
     for (const [id, name, executable] of [
       ['codex', 'Codex', 'bin/codex.exe'], ['claude', 'Claude', 'claude.exe'], ['antigravity', 'Antigravity', 'agy.exe']
-    ]) {
+    ] as const) {
       /** Exercise both the quick action and CLI row during first installation. */
       const card = mainWindow.getByTestId(`llm-provider-${id}`)
       /** The installation row owns the path, version and Uninstall button. */
@@ -101,10 +118,20 @@ describe('LLM Providers', () => {
         path: join(root, name, '.install', 'payload', executable), windowsHide: true, timeout: 30000,
         args: id === 'codex' ? ['-c', 'check_for_update_on_startup=false', '--version'] : ['--version']
       })
-      if (id === 'claude') expect(launch?.DISABLE_AUTOUPDATER).toBe('1')
-      if (id === 'antigravity') expect(launch?.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
+      expect(launch?.variables).toEqual({})
+      /** Only ordinary launches receive custom arguments followed by the caller's command. */
+      const installed = await launchInstalled(electronApp, id)
+      expect(installed.path).toBe(path)
+      expect(installed.variables).toEqual({ CTHULHU_TEST_LAUNCH_PROFILE: id })
+      expect(installed.args).toEqual([
+        ...(id === 'codex' ? ['-c', 'check_for_update_on_startup=false'] : []), '--profile', `${id} work`, '--help'
+      ])
+      for (const call of [launch, installed]) {
+        if (id === 'claude') expect(call?.DISABLE_AUTOUPDATER).toBe('1')
+        if (id === 'antigravity') expect(call?.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
+      }
     }
-    expect(await launches(electronApp)).toHaveLength(3)
+    expect(await launches(electronApp)).toHaveLength(6)
     expect(existsSync(join(root, 'Codex', '1.0.0', 'codex-path', 'rg.exe'))).toBe(true)
     /** Keep the installed path while disabled and verify a real settings save. */
     const codex = mainWindow.getByTestId('llm-provider-codex')
@@ -119,6 +146,7 @@ describe('LLM Providers', () => {
     await codex.getByRole('button', { name: 'Uninstall' }).click()
     await expect(codex.getByRole('button', { name: 'Uninstall' })).toHaveCount(0)
     expect((await readdir(root)).sort()).toEqual(['Antigravity', 'Claude'])
+    expect((await readSystemSettings(electronApp)).providerLaunchOptions).toEqual(providerLaunchOptions)
   })
 
   test('preserves the old CLI through cancellation, checksum failure and a wrong version', async ({ testSetup, electronApp }) => {
@@ -299,7 +327,7 @@ describe('LLM Providers', () => {
     expect(await launches(electronApp)).toHaveLength(1)
   })
 
-  test('allows temporary launch arguments and environment edits but discards them on close', async ({ testSetup }) => {
+  test('discards unsaved arguments and environment edits on Cancel', async ({ testSetup }) => {
     /** The same provider is reopened to detect a retained draft. */
     const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
     await testHelpers.navigateToSettingsScreen()
@@ -324,11 +352,126 @@ describe('LLM Providers', () => {
     await expect(dialog.getByLabel('Variable 1 name')).toHaveValue('EXAMPLE')
     await expect(dialog.getByLabel('Variable 1 value')).toHaveValue('local')
     await expect(args).toHaveValue('--profile work')
-    await expect(dialog.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toHaveCount(0)
     await advanced.click()
     await expect(args).toHaveValue('')
     await expect(dialog.getByRole('textbox')).toHaveCount(1)
+  })
+
+  test('saves advanced options for the next launch and excludes them from update verification', async ({ testSetup, electronApp }) => {
+    /** A known inherited variable exposes duplicate Windows names and accidental changes to main. */
+    await electronApp.evaluate(() => { process.env.CTHULHU_TEST_LAUNCH_PARENT = 'inherited' })
+    /** Saving and clearing Antigravity must leave existing Codex settings intact. */
+    const codex = { launchArguments: '--profile work', environment: [{ name: 'EXAMPLE', value: 'local' }] }
+    /** Compare both writes with the original settings from disk. */
+    const original = { ...DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions, codex }
+    await seedLibraryState(electronApp, null, 'system-settings', null, { ...DEFAULT_SYSTEM_SETTINGS, providerLaunchOptions: original })
+    /** Install before editing so the next ordinary launch must read the newly saved preferences. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** Use the single-file package for a quick install and replacement. */
+    const card = mainWindow.getByTestId('llm-provider-antigravity')
+    await card.getByTestId('llm-provider-antigravity-quick-action').click()
+    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    /** Reuse these controls to check restoration and clearing after a reload. */
+    const advanced = card.getByRole('button', { name: 'Advanced Options' })
+    await advanced.click()
+    /** Scope every edit to this provider. */
+    const dialog = mainWindow.getByRole('dialog', { name: 'Antigravity Advanced Options' })
+    /** A doubled trailing backslash ends the path and a single one escapes a literal quote. */
+    const launchArguments = String.raw`--path="C:\My Projects\work\\"  --label "" "a \"quoted\" value"`
+    await dialog.getByTestId('launch-arguments').fill(launchArguments)
+    await dialog.getByRole('button', { name: 'Add Variable' }).click()
+    await dialog.getByLabel('Variable 1 name').fill('  cthulhu_test_launch_parent  ')
+    await dialog.getByLabel('Variable 1 value').fill('  local  ')
+    await dialog.getByRole('button', { name: 'Add Variable' }).click()
+    await dialog.getByLabel('Variable 2 name').fill('CTHULHU_TEST_LAUNCH_EMPTY')
+    /** A successful save must commit both fields before closing. */
+    const save = dialog.getByRole('button', { name: 'Save Changes' })
+    await save.click()
+    await expect(dialog).toHaveCount(0)
+    expect((await readSystemSettings(electronApp)).providerLaunchOptions).toEqual({
+      ...original,
+      antigravity: {
+        launchArguments,
+        environment: [{ name: 'cthulhu_test_launch_parent', value: '  local  ' }, { name: 'CTHULHU_TEST_LAUNCH_EMPTY', value: '' }]
+      }
+    })
+    /** The child should see one value for the inherited name, with no changes to main. */
+    const launch = await launchInstalled(electronApp, 'antigravity')
+    expect(launch.args).toEqual(['--path=C:\\My Projects\\work\\', '--label', '', 'a "quoted" value', '--help'])
+    expect(launch.variables).toEqual({ cthulhu_test_launch_parent: '  local  ', CTHULHU_TEST_LAUNCH_EMPTY: '' })
+    expect(await electronApp.evaluate(() => process.env.CTHULHU_TEST_LAUNCH_PARENT)).toBe('inherited')
+
+    await releases(electronApp, { version: '1.1.0' })
+    await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
+    await card.getByTestId('llm-provider-antigravity-quick-action').click()
+    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    /** Verification still inherits the system environment and forces managed updates. */
+    const verification = (await launches(electronApp)).at(-1)!
+    expect(verification.args).toEqual(['--version'])
+    expect(verification.variables).toEqual({ CTHULHU_TEST_LAUNCH_PARENT: 'inherited' })
+    expect(verification.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
+
+    await mainWindow.reload()
+    await testHelpers.navigateToSettingsScreen()
+    await advanced.click()
+    await expect(dialog.getByTestId('launch-arguments')).toHaveValue(launchArguments)
+    await expect(dialog.getByLabel('Variable 1 value')).toHaveValue('  local  ')
+    await expect(save).toBeDisabled()
+    await dialog.getByTestId('launch-arguments').fill('')
+    await dialog.getByRole('button', { name: 'Remove cthulhu_test_launch_parent' }).click()
+    await dialog.getByRole('button', { name: 'Remove CTHULHU_TEST_LAUNCH_EMPTY' }).click()
+    await save.click()
+    await expect(dialog).toHaveCount(0)
+    expect((await readSystemSettings(electronApp)).providerLaunchOptions).toEqual(original)
+    /** Clearing saved options restores the unmodified caller arguments and inherited value. */
+    const cleared = await launchInstalled(electronApp, 'antigravity')
+    expect(cleared.args).toEqual(['--help'])
+    expect(cleared.variables).toEqual({ CTHULHU_TEST_LAUNCH_PARENT: 'inherited' })
+  })
+
+  test('rejects invalid arguments, conflicting update controls and duplicate Windows variables', async ({ testSetup }) => {
+    /** Validation must work even before a CLI is installed. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** All three dialogs share the same controls and validation presentation. */
+    const dialog = mainWindow.getByRole('dialog')
+    /** Check the explanation as well as the disabled action for each invalid draft. */
+    const expectError = async (message: string) => {
+      await expect(dialog.getByRole('alert')).toContainText(message)
+      await expect(dialog.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    }
+    await mainWindow.getByTestId('llm-provider-codex').getByRole('button', { name: 'Advanced Options' }).click()
+    /** Both separate and attached Codex configuration values can override the update setting. */
+    const args = dialog.getByTestId('launch-arguments')
+    await args.fill('--profile "work')
+    await expectError('double quote')
+    for (const override of ['-c "check_for_update_on_startup = true"', '--config=check_for_update_on_startup=true']) {
+      await args.fill(override)
+      await expectError('check_for_update_on_startup')
+    }
+    await args.fill('-c model=test')
+    await dialog.getByRole('button', { name: 'Add Variable' }).click()
+    await expectError('Enter a name')
+    await dialog.getByLabel('Variable 1 name').fill('BAD=NAME')
+    await expectError('cannot contain =')
+    await dialog.getByLabel('Variable 1 name').fill('EXAMPLE')
+    await dialog.getByRole('button', { name: 'Add Variable' }).click()
+    await dialog.getByLabel('Variable 2 name').fill(' example ')
+    await expectError('must be unique')
+    await dialog.getByLabel('Variable 2 name').fill('OTHER')
+    await expect(dialog.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    await mainWindow.keyboard.press('Escape')
+    for (const [id, name] of [['claude', 'DISABLE_AUTOUPDATER'], ['antigravity', 'AGY_CLI_DISABLE_AUTO_UPDATE']]) {
+      await mainWindow.getByTestId(`llm-provider-${id}`).getByRole('button', { name: 'Advanced Options' }).click()
+      await dialog.getByRole('button', { name: 'Add Variable' }).click()
+      await dialog.getByLabel('Variable 1 name').fill(name.toLowerCase())
+      await dialog.getByLabel('Variable 1 value').fill('0')
+      await expectError(name)
+      await mainWindow.keyboard.press('Escape')
+    }
   })
 })

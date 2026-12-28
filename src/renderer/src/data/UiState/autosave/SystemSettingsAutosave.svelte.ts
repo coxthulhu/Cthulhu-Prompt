@@ -70,6 +70,8 @@ const readValidatedSystemSettings = (
 
   return {
     providerEnabled: clientState.providerEnabled,
+    // Provider dialogs save independently of the autosaved settings form.
+    providerLaunchOptions: systemSettingsCollection.get(SYSTEM_SETTINGS_ID)!.providerLaunchOptions,
     promptFontSize: normalizePromptFontSizeInput(clientState.promptFontSizeInput).rounded,
     promptEditorMinLines: normalizePromptEditorMinLinesInput(clientState.promptEditorMinLinesInput)
       .rounded,

@@ -1,5 +1,6 @@
 import type { DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
 import { providerIds } from '@shared/runtime/Providers'
+import { isProviderLaunchOptions } from './ProviderLaunchOptions'
 import {
   ATTACHED_NOTE_LINE_RESERVE,
   DEFAULT_SYSTEM_SETTINGS,
@@ -31,11 +32,16 @@ export const parseSetSystemSettingsDomainCommand = (
   const record = value as Record<string, unknown>
   /** Validate every toggle before accepting a complete settings replacement. */
   const enabled = record.providerEnabled as SystemSettings['providerEnabled']
+  /** Each provider must supply a complete, validated set of launch preferences. */
+  const options = record.providerLaunchOptions as SystemSettings['providerLaunchOptions']
   if (
     Object.keys(record).length !== Object.keys(DEFAULT_SYSTEM_SETTINGS).length ||
     !enabled || typeof enabled !== 'object' || Array.isArray(enabled) ||
     Object.keys(enabled).length !== providerIds.length ||
     providerIds.some((id) => typeof enabled[id] !== 'boolean') ||
+    !options || typeof options !== 'object' || Array.isArray(options) ||
+    Object.keys(options).length !== providerIds.length ||
+    providerIds.some((id) => !isProviderLaunchOptions(id, options[id])) ||
     typeof record.promptFontSize !== 'number' ||
     !Number.isFinite(record.promptFontSize) ||
     typeof record.promptEditorMinLines !== 'number' ||
@@ -53,6 +59,7 @@ export const parseSetSystemSettingsDomainCommand = (
   }
   return {
     providerEnabled: enabled,
+    providerLaunchOptions: options,
     promptFontSize: record.promptFontSize,
     promptEditorMinLines: record.promptEditorMinLines,
     promptEditorMaxLines: record.promptEditorMaxLines,

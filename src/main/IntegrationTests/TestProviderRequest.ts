@@ -5,8 +5,9 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { app } from 'electron'
-import { systemDrive } from '../Persistence/ProviderFiles'
-import { setProviderExecutor } from '../updates/ProviderLauncher'
+import type { ProviderId } from '@shared/runtime/Providers'
+import { readInstalledCli, systemDrive } from '../Persistence/ProviderFiles'
+import { launchProvider, setProviderExecutor } from '../updates/ProviderLauncher'
 import type { ProviderRequest } from '../updates/ProviderReleases'
 
 /** Simulate release, download and CLI responses without replacing installation logic. */
@@ -20,12 +21,13 @@ export type TestProviderConfig = {
   output?: string | null
 }
 
-/** Capture only the update controls from the child environment. */
+/** Capture only the update controls and specially named test variables from the child environment. */
 export type TestProviderLaunch = {
   path: string
   args: string[]
   timeout?: number
   windowsHide?: boolean
+  variables: Record<string, string | undefined>
   DISABLE_AUTOUPDATER?: string
   AGY_CLI_DISABLE_AUTO_UPDATE?: string
 }
@@ -60,6 +62,17 @@ export function createTestProviderRequest(): ProviderRequest {
   /** Use Electron's event emitter for test-only commands. */
   const events: EventEmitter = app
   events.on('test-provider-launches', (reply: (calls: TestProviderLaunch[]) => void) => reply(launches))
+  // Exercise an ordinary launch through the managed path without exposing a renderer command.
+  events.on('test-launch-provider', async (id: ProviderId, reply: (call: TestProviderLaunch) => void, fail: (error: unknown) => void) => {
+    try {
+      /** Use the activated installation, just as a future CLI operation would. */
+      const cli = await readInstalledCli(id)
+      await launchProvider(id, cli!.path, ['--help'])
+      reply(launches.at(-1)!)
+    } catch (error) {
+      fail(error)
+    }
+  })
   events.on('test-providers', (changes: Partial<TestProviderConfig>, reply: (urls: string[]) => void) => {
     Object.assign(config, changes)
     if (changes.holdVerification === false) events.emit('finish-verification')
@@ -69,6 +82,7 @@ export function createTestProviderRequest(): ProviderRequest {
     await access(path)
     launches.push({
       path, args, timeout, windowsHide,
+      variables: Object.fromEntries(Object.entries(env!).filter(([name]) => name.toUpperCase().startsWith('CTHULHU_TEST_LAUNCH_'))),
       DISABLE_AUTOUPDATER: env?.DISABLE_AUTOUPDATER,
       AGY_CLI_DISABLE_AUTO_UPDATE: env?.AGY_CLI_DISABLE_AUTO_UPDATE
     })

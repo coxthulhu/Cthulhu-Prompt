@@ -23,6 +23,7 @@ import {
 import { parseSetPromptLocationDomainCommand } from '@shared/domain/prompt/PromptDomainMutations'
 import { PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { parseSetSystemSettingsDomainCommand } from '@shared/domain/settings/SystemSettingsDomainMutations'
+import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
 
 describe('domain mutation command validation', () => {
   it('accepts a collection rename command and rejects legacy payload fields', () => {
@@ -276,6 +277,7 @@ describe('domain mutation command validation', () => {
     /** Valid complete system-settings replacement command. */
     const command = {
       providerEnabled: { codex: true, claude: true, antigravity: true },
+      providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
       promptFontSize: 18,
       promptEditorMinLines: 3,
       promptEditorMaxLines: 30,
@@ -290,6 +292,17 @@ describe('domain mutation command validation', () => {
     expect(parseSetSystemSettingsDomainCommand(command)).toEqual(command)
     expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: { codex: false } })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: { ...command.providerEnabled, claude: 1 } })).toBeNull()
+    // Invalid or extra nested fields must never reach the launcher through settings IPC.
+    for (const codex of [
+      { launchArguments: 1, environment: [] },
+      { launchArguments: '--config=check_for_update_on_startup=true', environment: [] },
+      { launchArguments: '', environment: [{ name: 'X', value: 1 }] },
+      { launchArguments: '', environment: [{ name: 'X', value: '', extra: true }] }
+    ]) {
+      expect(parseSetSystemSettingsDomainCommand({
+        ...command, providerLaunchOptions: { ...command.providerLaunchOptions, codex }
+      })).toBeNull()
+    }
     expect(parseSetSystemSettingsDomainCommand({ ...command, promptFontSize: NaN })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, legacy: true })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, newPromptFocus: 'title' })).toEqual({

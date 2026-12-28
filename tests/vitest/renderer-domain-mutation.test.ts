@@ -742,6 +742,7 @@ describe('renderer domain mutation framework', () => {
         payload: {
           command: {
             providerEnabled: DEFAULT_SYSTEM_SETTINGS.providerEnabled,
+            providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
             promptFontSize: 20,
             promptEditorMinLines: 2,
             promptEditorMaxLines: 35,
