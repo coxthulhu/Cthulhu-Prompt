@@ -33,6 +33,8 @@ export const getProviderStatus = (enabled: boolean, installation?: ProviderState
   if (!enabled) return { text: 'Disabled' }
   if (!installation) return { text: 'Checking…', icon: Spinner }
   if (!installation.cli) return { text: 'Missing Installation', tone: 'warning', icon: CircleAlert }
+  if (installation.account === undefined) return { text: 'Authentication Error', tone: 'danger', icon: CircleAlert }
+  if (!installation.account) return { text: 'Login Required', tone: 'warning', icon: CircleAlert }
   if (installation.update) return { text: 'Update Available', tone: 'warning', icon: Download }
-  return { text: 'Installed', tone: 'success', icon: CircleCheck }
+  return { text: 'Logged In', tone: 'success', icon: CircleCheck }
 }

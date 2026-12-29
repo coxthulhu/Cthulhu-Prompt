@@ -49,6 +49,7 @@
     try {
       await saveProviderLaunchOptions(provider.id, options)
       onclose()
+      void window.providers.run(provider.id, 'checkAccount')
     } catch {
       saveError = 'Could not save advanced options. Try again.'
       saving = false

@@ -57,10 +57,10 @@ const prereleasesEnabled = (): boolean =>
   getRequiredSystemSettingsEntry().committed.updateChannel === 'prerelease'
 
 /** Checks the selected channel; only enabled automatic checks start downloading new updates. */
-const check = async (automatic: boolean): Promise<void> => {
+const check = async (automatic: boolean, startup = false): Promise<void> => {
   if ((automatic && !automaticUpdatesEnabled()) || isUpdateRestarting()) return
   // A slow app download must not suppress another provider's scheduled check.
-  checkProviderUpdates(automatic)
+  if (!startup) checkProviderUpdates(automatic)
   if (state.status === 'checking' || state.status === 'downloading') return
   /** A failed background check must preserve an existing ready update or manual retry. */
   const previousStatus = state.status
@@ -152,5 +152,6 @@ export const setupAppUpdater = (saveWindows: () => Promise<void>, substitute?: U
     clearInterval(interval)
     clearTimeout(restartTimer)
   })
-  void check(true)
+  // setupProviders already started the initial provider checks independently of this preference.
+  void check(true, true)
 }

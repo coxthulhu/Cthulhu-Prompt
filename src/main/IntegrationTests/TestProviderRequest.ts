@@ -1,13 +1,15 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import type { EventEmitter } from 'node:events'
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { accessSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { promisify } from 'node:util'
 import { app } from 'electron'
 import type { ProviderId } from '@shared/runtime/Providers'
 import { readInstalledCli, systemDrive } from '../Persistence/ProviderFiles'
-import { launchProvider, setProviderExecutor } from '../updates/ProviderLauncher'
+import { runProvider, setProviderExecutor, type ProviderProcess } from '../updates/ProviderLauncher'
 import type { ProviderRequest } from '../updates/ProviderReleases'
 
 /** Simulate release, download and CLI responses without replacing installation logic. */
@@ -16,9 +18,13 @@ export type TestProviderConfig = {
   /** A null reading simulates Windows failing to report free space. */
   availableBytes: number | null
   hold: boolean
+  holdRelease?: boolean
   holdVerification: boolean
   failure?: 'corrupt' | 'exit' | 'timeout' | 'release' | 'download' | null
   output?: string | null
+  /** Existing CLI accounts are independent of the downloaded executable. */
+  accounts: Partial<Record<ProviderId, 'signedIn' | 'signedOut' | 'error' | 'external'>>
+  completeCodex?: boolean
 }
 
 /** Capture only the update controls and specially named test variables from the child environment. */
@@ -30,6 +36,107 @@ export type TestProviderLaunch = {
   variables: Record<string, string | undefined>
   DISABLE_AUTOUPDATER?: string
   AGY_CLI_DISABLE_AUTO_UPDATE?: string
+  browserSuppressed?: boolean
+  requests?: string[]
+  stopped?: boolean
+}
+
+/** Simulate Windows pipes while exercising the real provider protocols, response parsing and cancellation. */
+function testProcess(call: TestProviderLaunch, config: TestProviderConfig, events: EventEmitter): ProviderProcess {
+  /** The executable, including any specific version picked by the launcher, must really exist. */
+  accessSync(call.path)
+  /** Match the executable independently of user-supplied launch arguments. */
+  const id = basename(call.path) === 'codex.exe' ? 'codex' : basename(call.path) === 'claude.exe' ? 'claude' : 'antigravity'
+  /** Most installation tests simulate existing CLI credentials. */
+  const account = config.accounts[id] ?? 'signedIn'
+  /** Allow output to be split across chunks and emitted before or after stdin. */
+  const stdout = new PassThrough()
+  /** Antigravity may print prompts on stderr. */
+  const stderr = new PassThrough()
+  /** Tests control both interactive completion and stalled verification. */
+  const exit = Promise.withResolvers<number | null>()
+  /** End both pipes before delivering the Windows exit code. */
+  const finish = (code: number | null, output = '') => {
+    stdout.end(output)
+    stderr.end()
+    exit.resolve(code)
+  }
+  /** Append a single Codex server response or notification. */
+  const send = (message: object) => stdout.write(JSON.stringify(message) + '\r\n')
+  /** Only the pending browser flow receives the simulated callback. */
+  const complete = () => {
+    config.accounts.codex = 'signedIn'
+    send({ method: 'account/login/completed', params: { loginId: 'active', success: true } })
+  }
+  /** Test only the CLI commands that were actually requested. */
+  const command = call.args.at(-1)
+  if (command === '--version') {
+    /** Mirror each vendor's version string, including Windows line endings. */
+    const version = id === 'codex' ? `codex-cli ${config.version}`
+      : id === 'claude' ? `${config.version} (Claude Code)` : config.version
+    /** Verification can be paused independently of account discovery. */
+    const verify = () => finish(config.failure === 'timeout' ? null : config.failure === 'exit' ? 1 : 0,
+      config.output ?? `${version}\r\n`)
+    if (config.holdVerification) events.once('finish-verification', verify)
+    else verify()
+  } else if (command === '--help') finish(0)
+  else if (command === 'logout') {
+    config.accounts[id] = 'signedOut'
+    finish(0)
+  } else if (command === '--json' || command === '--status') {
+    /** CLI status distinguishes rejected checks from a genuine missing login. */
+    const signedOut = account === 'signedOut'
+    if (account === 'error') finish(2, 'Private CLI diagnostic')
+    else if (id === 'claude') finish(signedOut ? 1 : 0, JSON.stringify(signedOut
+      ? { loggedIn: false, authMethod: 'none' }
+      : account === 'external' ? { loggedIn: true, authMethod: 'api_key', apiKeySource: 'ANTHROPIC_API_KEY' }
+        : { loggedIn: true, authMethod: 'claude.ai', email: 'claude@example.com', subscriptionType: 'max' }))
+    else if (account === 'external') finish(0, 'Signed in (Gemini API key).')
+    else finish(signedOut ? 1 : 0, signedOut ? 'Not signed in.' : 'Signed in as agy@example.com (Google OAuth).')
+  } else if (id === 'claude') {
+    stdout.write('Visit https://claude.')
+    stdout.write('ai/oauth/authorize?state=abc\r\nPaste code: ')
+  } else if (id === 'antigravity') {
+    stderr.write('https://accounts.google.com/o/oauth2/auth?state=active&response_type=code&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback\r\n')
+  }
+  return {
+    stdout, stderr, exit: exit.promise,
+    stop: () => {
+      call.stopped = true
+      events.off('complete-codex', complete)
+      finish(null)
+    },
+    write: (line) => {
+      if (id !== 'codex') {
+        if (line !== 'good-code' && line !== 'https://antigravity.google/oauth-callback?state=active&code=good-code') {
+          finish(1, 'Private CLI diagnostic')
+          return
+        }
+        config.accounts[id] = 'signedIn'
+        finish(0)
+        return
+      }
+      /** Record protocol choices without keeping any pasted codes. */
+      const request = JSON.parse(line)
+      ;(call.requests ??= []).push(request.method)
+      if (request.method === 'initialized' || request.method === 'account/login/cancel') return
+      if (request.method === 'account/login/start' && request.params.type === 'chatgpt') {
+        events.once('complete-codex', complete)
+        send({ id: request.id, result: { type: 'chatgpt', loginId: 'active', authUrl: 'https://auth.openai.com/oauth/authorize?state=abc' } })
+        send({ method: 'account/login/completed', params: { loginId: 'unrelated', success: false } })
+      } else if (request.method === 'account/read') {
+        if (account === 'error') {
+          send({ id: request.id, error: { code: -32603, message: 'Private CLI diagnostic' } })
+          return
+        }
+        send({ id: request.id, result: { requiresOpenaiAuth: true, account: account === 'signedOut' ? null
+          : account === 'external' ? { type: 'apiKey' } : { type: 'chatgpt', email: 'codex@example.com', planType: 'plus' } } })
+      } else {
+        if (request.method === 'account/logout') config.accounts.codex = 'signedOut'
+        send({ id: request.id, result: {} })
+      }
+    }
+  }
 }
 
 /** A small genuine Windows tar archive exercises the production extraction path. */
@@ -49,7 +156,7 @@ async function codexPackage(version: string, target: string): Promise<Buffer> {
 /** Simulate disk space, HTTP and process execution while keeping real files in the test profile. */
 export function createTestProviderRequest(): ProviderRequest {
   /** The test can advance the upstream version between update checks. */
-  const config: TestProviderConfig = { version: '1.0.0', availableBytes: 2 * 1024 ** 3, hold: false, holdVerification: false }
+  const config: TestProviderConfig = { version: '1.0.0', availableBytes: 2 * 1024 ** 3, hold: false, holdVerification: false, accounts: {} }
   // Each attempt reads the latest amount, independent of the test machine's disk usage.
   systemDrive.availableBytes = async () => {
     if (config.availableBytes === null) throw new Error('Disk space unavailable')
@@ -67,7 +174,7 @@ export function createTestProviderRequest(): ProviderRequest {
     try {
       /** Use the activated installation, just as a future CLI operation would. */
       const cli = await readInstalledCli(id)
-      await launchProvider(id, cli!.path, ['--help'])
+      await runProvider(id, cli!.path, ['--help'])
       reply(launches.at(-1)!)
     } catch (error) {
       fail(error)
@@ -75,29 +182,28 @@ export function createTestProviderRequest(): ProviderRequest {
   })
   events.on('test-providers', (changes: Partial<TestProviderConfig>, reply: (urls: string[]) => void) => {
     Object.assign(config, changes)
+    if (changes.completeCodex) events.emit('complete-codex')
+    if (changes.holdRelease === false) events.emit('finish-release')
     if (changes.holdVerification === false) events.emit('finish-verification')
     reply(requests)
   })
-  setProviderExecutor(async (path, args, { env, timeout, windowsHide }) => {
-    await access(path)
-    launches.push({
+  setProviderExecutor((path, args, { env, timeout, windowsHide }) => {
+    /** Capture only selected launch settings without exposing any inherited credentials. */
+    const call: TestProviderLaunch = {
       path, args, timeout, windowsHide,
       variables: Object.fromEntries(Object.entries(env!).filter(([name]) => name.toUpperCase().startsWith('CTHULHU_TEST_LAUNCH_'))),
+      browserSuppressed: env?.BROWSER === 'true',
       DISABLE_AUTOUPDATER: env?.DISABLE_AUTOUPDATER,
       AGY_CLI_DISABLE_AUTO_UPDATE: env?.AGY_CLI_DISABLE_AUTO_UPDATE
-    })
-    if (config.holdVerification) await new Promise<void>((resolve) => events.once('finish-verification', resolve))
-    if (config.failure === 'timeout') throw Object.assign(new Error('Timed out'), { killed: true })
-    if (config.failure === 'exit') throw Object.assign(new Error('Private CLI output'), { code: 1 })
-    /** Mirror each vendor's version string, including Windows line endings. */
-    const version = basename(path) === 'codex.exe' ? `codex-cli ${config.version}`
-      : basename(path) === 'claude.exe' ? `${config.version} (Claude Code)` : config.version
-    return { stdout: config.output ?? `${version}\r\n` }
+    }
+    launches.push(call)
+    return testProcess(call, config, events)
   })
   /** Generate the archive only when Codex is requested. */
   let archive: Buffer
   return async (url, { signal }) => {
     requests.push(url)
+    if (config.holdRelease) await new Promise<void>((resolve) => events.once('finish-release', resolve))
     /** Match each vendor's published Windows metadata format. */
     const { version, hold, failure } = config
     if (failure === 'release') throw new TypeError('Network unavailable')

@@ -48,7 +48,7 @@ declare global {
     onTabPreview: (callback: (preview: TabPreview) => void) => void
     rendererLogging: RendererLogging
     appUpdates: AppUpdatesApi
-    /** Private CLI installation and update actions. */
+    /** Managed CLI installation and account actions. */
     providers: ProvidersApi
   }
 }

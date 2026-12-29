@@ -38,10 +38,10 @@ const appUpdates: AppUpdatesApi = {
   }
 }
 
-/** Only provider identifiers and named operations cross into main. */
+/** Only the active sign-in can receive a method choice or pasted response. */
 const providers: ProvidersApi = {
   getState: () => electronAPI.ipcRenderer.invoke('providers-state'),
-  run: (id, action) => electronAPI.ipcRenderer.invoke('providers-run', id, action),
+  run: (id, action, response) => electronAPI.ipcRenderer.invoke('providers-run', id, action, response),
   onChange: (callback) => {
     /** Keep Electron event objects inside preload. */
     const listener = (_event: unknown, states: ProviderStates): void => callback(states)

@@ -10,11 +10,26 @@ export const providerIds = Object.keys(providerNames) as ProviderId[]
 /** A completed installation always points at a specific version's executable. */
 export type InstalledCli = { version: string; path: string }
 
+/** Only display metadata leaves the CLI. An external credential cannot be removed by logging out. */
+export type ProviderAccount = { name?: string; plan?: string; logoutDisabled?: string }
+
+/** The active dialog never includes the user's pasted response. */
+export type ProviderLogin = {
+  phase: 'method' | 'starting' | 'waiting' | 'verifying'
+  url?: string
+  error?: string
+}
+
 /** Main publishes the current operation and the last successfully activated version together. */
 export type ProviderState = {
   cli?: InstalledCli
   update?: string
   stage?: 'Checking' | 'Downloading' | 'Verifying' | 'Extracting' | 'Installing' | 'Uninstalling'
+    | 'Checking Account' | 'Logging In' | 'Logging Out'
+  /** Null means the CLI confirmed it is signed out. Undefined means no reliable result yet. */
+  account?: ProviderAccount | null
+  authError?: string
+  login?: ProviderLogin
   transferred?: number
   total?: number
   error?: string
@@ -24,14 +39,16 @@ export type ProviderState = {
 export type ProviderStates = Record<ProviderId, ProviderState>
 
 /** Install always resolves the latest release, including when updating an existing CLI. */
-export const providerActions = ['refresh', 'install', 'cancel', 'uninstall'] as const
+export const providerActions = [
+  'refresh', 'install', 'installAndLogin', 'cancel', 'uninstall', 'checkAccount', 'login', 'submit', 'logout'
+] as const
 
-/** Renderer commands never supply a path, URL or version. */
+/** Renderer commands never select an executable or a browser destination. */
 export type ProviderAction = (typeof providerActions)[number]
 
 /** The settings card and sidebar observe the same main-process operations. */
 export type ProvidersApi = {
   getState: () => Promise<ProviderStates>
   onChange: (callback: (states: ProviderStates) => void) => () => void
-  run: (id: ProviderId, action: ProviderAction) => Promise<void>
+  run: (id: ProviderId, action: ProviderAction, response?: string) => Promise<void>
 }

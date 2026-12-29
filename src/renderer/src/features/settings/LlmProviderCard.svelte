@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Download, LogIn, RefreshCw, SlidersHorizontal, Trash2, X } from '@lucide/svelte'
+  import { Download, LogIn, LogOut, RefreshCw, SlidersHorizontal, Trash2, X } from '@lucide/svelte'
   import type { ProviderState } from '@shared/runtime/Providers'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
   import { flushSystemSettingsAutosaves } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte'
   import { setProviderEnabled } from '@renderer/data/UiState/client-state/SystemSettingsClientStateMutations.svelte'
+  import BlurredText from '@renderer/common/cthulhu-ui/buttons/BlurredText.svelte'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
+  import ConfirmationDialog from '@renderer/common/cthulhu-ui/dialogs/ConfirmationDialog.svelte'
   import CardSurface from '@renderer/common/cthulhu-ui/layout/CardSurface.svelte'
   import LogoCell from '@renderer/common/cthulhu-ui/layout/LogoCell.svelte'
   import MessageRow from '@renderer/common/cthulhu-ui/layout/MessageRow.svelte'
@@ -17,9 +19,10 @@
   import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
   import LlmAdvancedOptionsDialog from './LlmAdvancedOptionsDialog.svelte'
+  import LlmProviderLoginDialog from './LlmProviderLoginDialog.svelte'
   import { getProviderStatus, type LlmProvider } from './llmProviders'
 
-  /** One provider's managed installation and future account and model controls. */
+  /** One provider's managed installation and account controls. */
   let { provider, installation }: { provider: LlmProvider; installation?: ProviderState } = $props()
   /** The shared preference survives removing the installation. */
   const settings = getSystemSettingsContext()
@@ -31,8 +34,14 @@
   const stage = $derived(installation?.stage)
   /** Only one action at a time may modify the installation. */
   const busy = $derived(!installation || !!stage)
-  /** Match the quick action to the CLI row without promoting Uninstall. */
+  /** The CLI row still allows installation or update without starting sign-in. */
   const action = $derived(!cli ? 'Install' : installation?.update ? 'Update' : undefined)
+  /** Do not display stale account information while a provider is disabled. */
+  const account = $derived(enabled ? installation?.account : undefined)
+  /** Login takes precedence over updates in the header only. */
+  const quick = $derived(!cli ? 'Install and Login' : account === null ? 'Login' : account && installation?.update ? 'Update' : undefined)
+  /** Confirm shared credential removal separately from uninstalling the CLI. */
+  let confirmLogout = $state(false)
   /** Reflect the stage in the header while progress takes the place of the path. */
   const status = $derived(getProviderStatus(enabled, installation))
   /** Mount a fresh draft each time Advanced Options opens. */
@@ -40,8 +49,11 @@
 
   /** Commit provider availability immediately so subsequent checks see the selection. */
   const toggle = () => runIpcBestEffort(async () => {
-    setProviderEnabled(provider.id, !enabled)
+    /** Refresh only after the new preference reaches main. */
+    const enabling = !enabled
+    setProviderEnabled(provider.id, enabling)
     await flushSystemSettingsAutosaves()
+    if (enabling && cli) await window.providers.run(provider.id, 'refresh')
   })
 
   /** Use the same units and precision as the application updater. */
@@ -60,9 +72,10 @@
       </span>
     {/snippet}
     {#snippet trailing()}
-      {#if action}
-        <Button icon={Download} text={action} variant="accent" disabled={!enabled || busy}
-          testId={`llm-provider-${provider.id}-quick-action`} onclick={() => window.providers.run(provider.id, 'install')} />
+      {#if quick}
+        <Button icon={quick === 'Login' ? LogIn : Download} text={quick} variant="accent" disabled={!enabled || busy}
+          testId={`llm-provider-${provider.id}-quick-action`}
+          onclick={() => window.providers.run(provider.id, !cli ? 'installAndLogin' : account ? 'install' : 'login')} />
       {/if}
       <Button
         icon={RefreshCw}
@@ -125,6 +138,7 @@
         icon={SlidersHorizontal}
         text="Advanced Options"
         appearance="outline"
+        disabled={busy}
         aria-haspopup="dialog"
         onclick={() => { showAdvancedOptions = true }}
       />
@@ -132,9 +146,34 @@
   </Row>
   <Separator />
 
-  <Row class="p-4" label="Account" detail="Coming soon">
+  <Row class="p-4" label="Account" testId={`llm-provider-${provider.id}-account`}>
+    {#snippet detailExtra()}
+      <span class="flex min-w-0 flex-wrap items-center gap-2">
+        {#if account}
+          {#if account.name}
+            <BlurredText text={account.name} label="account name" class="max-w-full overflow-hidden" />
+            <SeparatorDot />
+          {/if}
+          <Subtitle text={account.plan ?? 'Logged In'} />
+        {:else if !enabled || !cli || account === null}
+          <Subtitle text={!enabled ? 'Disabled' : !cli ? 'Install the CLI to check your account.' : 'Not logged in.'} />
+        {/if}
+      </span>
+      {#if account?.logoutDisabled}
+        <Subtitle text={account.logoutDisabled} wrap />
+      {/if}
+      {#if enabled && installation?.authError && !stage}
+        <MessageRow class="mt-2" role="alert" variant="danger" text={installation.authError} />
+      {/if}
+    {/snippet}
     {#snippet trailing()}
-      <Button icon={LogIn} text="Log In" appearance="outline" disabled />
+      {#if account}
+        <Button icon={LogOut} text="Log Out" appearance="outline" aria-haspopup="dialog"
+          disabled={busy || !!account.logoutDisabled} onclick={() => { confirmLogout = true }} />
+      {:else}
+        <Button icon={LogIn} text="Log In" appearance="outline" aria-haspopup="dialog"
+          disabled={busy || account !== null} onclick={() => window.providers.run(provider.id, 'login')} />
+      {/if}
     {/snippet}
   </Row>
   <Separator />
@@ -143,6 +182,22 @@
 
 {#if showAdvancedOptions}
   <LlmAdvancedOptionsDialog {provider} onclose={() => { showAdvancedOptions = false }} />
+{/if}
+{#if installation?.login}
+  <LlmProviderLoginDialog {provider} login={installation.login} />
+{/if}
+{#if confirmLogout}
+  <ConfirmationDialog
+    bind:open={confirmLogout}
+    icon={LogOut}
+    title={`Log Out of ${provider.name}?`}
+    description={`This may also log you out of other ${provider.cliName} installations that share this account.`}
+    confirmText="Log Out"
+    onconfirm={() => {
+      confirmLogout = false
+      void window.providers.run(provider.id, 'logout')
+    }}
+  />
 {/if}
 
 <style>

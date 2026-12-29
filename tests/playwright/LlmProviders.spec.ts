@@ -6,6 +6,7 @@ import { DEFAULT_SYSTEM_SETTINGS } from '@shared/domain/settings/SystemSettings'
 import type { ProviderId } from '@shared/runtime/Providers'
 import type { TestProviderConfig, TestProviderLaunch } from '../../src/main/IntegrationTests/TestProviderRequest'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
+import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
 import { setAutomaticUpdates } from '../helpers/SettingsHelpers'
 import { readSystemSettings, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
@@ -53,12 +54,13 @@ describe('LLM Providers', () => {
       const card = section.getByTestId(`llm-provider-${id}`)
       await expect(card).toHaveAccessibleName(name)
       await expect(card.locator('.cthulhuUiTitle')).toHaveText([name, cliName, 'Account', 'Available Models'])
-      await expect(card.getByText('Coming soon', { exact: true })).toHaveCount(2)
+      await expect(card.getByText('Coming soon', { exact: true })).toHaveCount(1)
       await expect(card.getByText('Missing Installation')).toBeVisible()
       /** Toggling availability must never start installation. */
       const toggle = card.getByTestId(`llm-provider-${id}-toggle`)
       await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-      await expect(card.getByRole('button', { name: 'Install', exact: true })).toHaveCount(2)
+      await expect(card.getByRole('button', { name: 'Install', exact: true })).toBeEnabled()
+      await expect(card.getByTestId(`llm-provider-${id}-quick-action`)).toHaveText('Install and Login')
       await expect(card.getByRole('button', { name: 'Log In' })).toBeDisabled()
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -104,7 +106,7 @@ describe('LLM Providers', () => {
       /** Provider-specific header action disappears after installation. */
       const quick = card.getByTestId(`llm-provider-${id}-quick-action`)
       await (id === 'claude' ? row.getByRole('button', { name: 'Install' }) : quick).click()
-      await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+      await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
       await expect(quick).toHaveCount(0)
       await expect(row).toContainText('v1.0.0')
       /** Check the exact executable path shown to the user. */
@@ -113,12 +115,26 @@ describe('LLM Providers', () => {
       expect(existsSync(path)).toBe(true)
       expect(JSON.parse(await readFile(join(root, name, 'active.json'), 'utf8'))).toEqual({ version: '1.0.0' })
       /** Check the staged file and mandatory update controls for each CLI. */
-      const launch = (await launches(electronApp)).at(-1)
+      const launch = (await launches(electronApp)).at(-2)
       expect(launch).toMatchObject({
         path: join(root, name, '.install', 'payload', executable), windowsHide: true, timeout: 30000,
         args: id === 'codex' ? ['-c', 'check_for_update_on_startup=false', '--version'] : ['--version']
       })
       expect(launch?.variables).toEqual({})
+      /** Existing sign-ins skip the dialog, including the shared Google account. */
+      const check = (await launches(electronApp)).at(-1)!
+      expect(check.path).toBe(path)
+      expect(check.variables).toEqual({ CTHULHU_TEST_LAUNCH_PROFILE: id })
+      expect(check.args).toContain(`${id} work`)
+      await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
+      /** The identity must stay out of the DOM until explicitly revealed. */
+      const identity = card.getByRole('button', { name: 'Show account name' })
+      await expect(identity).toHaveAttribute('aria-pressed', 'false')
+      expect(await card.innerHTML()).not.toContain('@example.com')
+      await identity.click()
+      await expect(identity).toHaveText(id === 'antigravity' ? 'agy@example.com' : `${id}@example.com`)
+      await expect(card.getByTestId(`llm-provider-${id}-account`)).toContainText(
+        id === 'codex' ? 'Plus' : id === 'claude' ? 'Max' : 'Logged In')
       /** Only ordinary launches receive custom arguments followed by the caller's command. */
       const installed = await launchInstalled(electronApp, id)
       expect(installed.path).toBe(path)
@@ -131,7 +147,7 @@ describe('LLM Providers', () => {
         if (id === 'antigravity') expect(call?.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
       }
     }
-    expect(await launches(electronApp)).toHaveLength(6)
+    expect(await launches(electronApp)).toHaveLength(9)
     expect(existsSync(join(root, 'Codex', '1.0.0', 'codex-path', 'rg.exe'))).toBe(true)
     /** Keep the installed path while disabled and verify a real settings save. */
     const codex = mainWindow.getByTestId('llm-provider-codex')
@@ -147,6 +163,188 @@ describe('LLM Providers', () => {
     await expect(codex.getByRole('button', { name: 'Uninstall' })).toHaveCount(0)
     expect((await readdir(root)).sort()).toEqual(['Antigravity', 'Claude'])
     expect((await readSystemSettings(electronApp)).providerLaunchOptions).toEqual(providerLaunchOptions)
+  })
+
+  test('offers a manual Codex browser link, cancels and waits for the matching callback', async ({ testSetup, electronApp }) => {
+    await releases(electronApp, { accounts: { codex: 'signedOut' } })
+    await electronApp.evaluate(({ app, shell }) => {
+      /** Observe the real Electron handoff without leaving the isolated test environment. */
+      const links: string[] = []
+      Object.assign(app, { links })
+      shell.openExternal = async (url) => { links.push(url) }
+    })
+    /** A list catches duplicate or automatic browser launches. */
+    const opened = () => electronApp.evaluate(({ app }) => (app as any).links)
+    /** All interaction goes through the settings card and the actual sign-in dialog. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await stubClipboard(mainWindow)
+    await testHelpers.navigateToSettingsScreen()
+    /** The same button becomes Login after the installation survives cancellation. */
+    const quick = mainWindow.getByTestId('llm-provider-codex-quick-action')
+    await quick.click()
+    /** A conflicting notification from another login must not close this dialog. */
+    const dialog = mainWindow.getByRole('dialog', { name: 'Log In to Codex' })
+    await expect(dialog.getByText(/Waiting for sign-in/)).toBeVisible()
+    await expect(dialog.getByRole('textbox')).toHaveCount(0)
+    await expect(dialog).not.toContainText(/device code|API key/i)
+    await dialog.getByRole('button', { name: 'Copy Sign-In Link' }).click()
+    /** Copy and open must use the exact same CLI-provided URL. */
+    const url = 'https://auth.openai.com/oauth/authorize?state=abc'
+    await expect.poll(() => readClipboardText(mainWindow)).toBe(url)
+    expect(await opened()).toEqual([])
+    await dialog.getByRole('link', { name: 'Open Sign-In Page' }).click()
+    await expect.poll(opened).toEqual([url])
+    await mainWindow.keyboard.press('Escape')
+    await expect(quick).toHaveText('Login')
+    await expect(quick).toBeEnabled()
+    expect((await launches(electronApp)).find((call) => call.requests?.includes('account/login/start'))).toMatchObject({
+      requests: ['initialize', 'initialized', 'account/login/start', 'account/login/cancel'], stopped: true
+    })
+    await quick.click()
+    await expect(dialog.getByText(/Waiting for sign-in/)).toBeVisible()
+    await releases(electronApp, { completeCodex: true })
+    await expect(dialog).toHaveCount(0)
+    await expect(mainWindow.getByTestId('llm-provider-codex-account')).toContainText('Plus')
+    await mainWindow.getByRole('button', { name: 'Log Out', exact: true }).click()
+    await mainWindow.getByRole('dialog').getByRole('button', { name: 'Log Out' }).click()
+    await expect(quick).toHaveText('Login')
+    expect((await launches(electronApp)).at(-2)?.requests).toContain('account/logout')
+    // A key inherited from the launcher cannot be removed by account/logout.
+    await electronApp.evaluate(() => { process.env.CODEX_API_KEY = 'fixture' })
+    await releases(electronApp, { accounts: { codex: 'external' } })
+    await mainWindow.getByRole('button', { name: 'Refresh Codex' }).click()
+    await expect(mainWindow.getByRole('button', { name: 'Log Out', exact: true })).toBeDisabled()
+    await expect(mainWindow.getByTestId('llm-provider-codex-account')).toContainText('managed externally')
+  })
+
+  test('keeps Claude installation separate, prioritizes login and supports all three methods', async ({ testSetup, electronApp }) => {
+    await releases(electronApp, { accounts: { claude: 'signedOut' } })
+    /** Install from the CLI row and then introduce a simultaneous update offer. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** The header and CLI actions intentionally diverge while signed out. */
+    const card = mainWindow.getByTestId('llm-provider-claude')
+    await card.getByTestId('llm-provider-claude-cli').getByRole('button', { name: 'Install' }).click()
+    await expect(card.getByText('Login Required')).toBeVisible()
+    await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
+    await releases(electronApp, { version: '1.1.0' })
+    await card.getByRole('button', { name: 'Refresh Claude' }).click()
+    await expect(card.getByRole('button', { name: 'Update', exact: true })).toHaveCount(1)
+    await expect(mainWindow.getByTestId('settings-sidebar-llm-providers')).toContainText('Login Required')
+    /** Re-open the same modal to ensure cancellation discards the previous choice and code. */
+    const dialog = mainWindow.getByRole('dialog', { name: 'Log In to Claude' })
+    for (const [label, flag] of [['', '--claudeai'], ['Anthropic Console', '--console'], ['Single Sign-On', '--sso']]) {
+      await card.getByRole('button', { name: 'Login', exact: true }).click()
+      /** The Claude subscription is always the initial choice. */
+      const selector = dialog.getByRole('button', { name: 'Login method: Claude Subscription' })
+      await expect(selector).toBeVisible()
+      if (label) {
+        await selector.click()
+        await mainWindow.getByRole('menuitem', { name: label }).click()
+      }
+      await dialog.getByRole('button', { name: 'Continue' }).click()
+      await expect(dialog.getByRole('link')).toHaveAttribute('href', 'https://claude.ai/oauth/authorize?state=abc')
+      expect((await launches(electronApp)).at(-1)).toMatchObject({ args: ['auth', 'login', flag], browserSuppressed: true })
+      if (!label) {
+        await dialog.getByRole('button', { name: 'Cancel' }).click()
+        await expect(card.getByText('Login Required')).toBeVisible()
+        expect((await launches(electronApp)).at(-2)?.stopped).toBe(true)
+      } else {
+        await dialog.getByRole('textbox').fill(flag === '--console' ? 'bad-code' : 'good-code')
+        await dialog.getByRole('button', { name: 'Submit Code' }).click()
+        if (flag === '--console') {
+          await expect(card.getByRole('alert')).toContainText('Could not finish signing in')
+          await expect(card).not.toContainText(/bad-code|Private CLI/)
+        }
+      }
+    }
+    await expect(card.getByText('Update Available', { exact: true })).toBeVisible()
+    await expect(card.getByTestId('llm-provider-claude-quick-action')).toHaveText('Update')
+    await expect(card.getByTestId('llm-provider-claude-account')).toContainText('Max')
+  })
+
+  test('checks Antigravity paste-back state and confirms shared logout', async ({ testSetup, electronApp }) => {
+    // The simulated OAuth account must be independent of Google Cloud credentials on the test machine.
+    await electronApp.evaluate(() => { delete process.env.AGY_ADC_AUTH })
+    await releases(electronApp, { accounts: { antigravity: 'signedOut' } })
+    /** Start a combined installation and login for a fresh Google account. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** The account row also supports starting a fresh login after logout. */
+    const card = mainWindow.getByTestId('llm-provider-antigravity')
+    await card.getByTestId('llm-provider-antigravity-quick-action').click()
+    /** Reject a response copied from another browser attempt. */
+    const dialog = mainWindow.getByRole('dialog', { name: 'Log In to Antigravity' })
+    await dialog.getByRole('textbox').fill('https://antigravity.google/oauth-callback?state=wrong&code=good-code')
+    expect((await launches(electronApp)).at(-1)?.args).toEqual(['login', '--no-browser'])
+    await dialog.getByRole('button', { name: 'Submit Code' }).click()
+    await expect(dialog).toContainText('Paste the code from this sign-in page')
+    await dialog.getByRole('textbox').fill('https://antigravity.google/oauth-callback?state=active&code=good-code')
+    await dialog.getByRole('textbox').press('Enter')
+    await expect(card.getByTestId('llm-provider-antigravity-account')).toContainText('Logged In')
+    await card.getByRole('button', { name: 'Log Out' }).click()
+    /** Dismissing the warning must leave the CLI login intact. */
+    const confirmation = mainWindow.getByRole('dialog', { name: 'Log Out of Antigravity?' })
+    await expect(confirmation).toContainText('other Antigravity CLI installations')
+    await confirmation.getByRole('button', { name: 'Cancel' }).click()
+    expect((await launches(electronApp)).some((call) => call.args.includes('logout'))).toBe(false)
+    await card.getByRole('button', { name: 'Log Out' }).click()
+    await confirmation.getByRole('button', { name: 'Log Out' }).click()
+    await expect(card.getByText('Login Required')).toBeVisible()
+    expect((await launches(electronApp)).at(-2)?.args).toEqual(['logout'])
+    await card.getByRole('button', { name: 'Log In', exact: true }).click()
+    await dialog.getByRole('textbox').fill('good-code')
+    await dialog.getByRole('button', { name: 'Submit Code' }).click()
+    await expect(card.getByRole('button', { name: 'Log Out' })).toBeEnabled()
+    await releases(electronApp, { accounts: { antigravity: 'external' } })
+    await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
+    await expect(card).toContainText('managed externally')
+    await expect(card.getByRole('button', { name: 'Log Out' })).toBeDisabled()
+  })
+
+  test('checks accounts without automatic updates, respects external login and recovers from status errors', async ({ testSetup, electronApp }) => {
+    /** Simulate a startup with a real active pointer and no release checks. */
+    const root = join(await providerRoot(electronApp), 'Claude')
+    await mkdir(join(root, '1.0.0'), { recursive: true })
+    await writeFile(join(root, '1.0.0', 'claude.exe'), 'installed')
+    await writeFile(join(root, 'active.json'), JSON.stringify({ version: '1.0.0' }))
+    await seedLibraryState(electronApp, null, 'system-settings', null, { ...DEFAULT_SYSTEM_SETTINGS, automaticUpdates: false })
+    await releases(electronApp, { accounts: { claude: 'error' } })
+    /** A failed check must not be treated as permission to replace a login. */
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    /** A saved override changes the CLI's effective account. */
+    const card = mainWindow.getByTestId('llm-provider-claude')
+    await expect(card.getByText('Authentication Error')).toBeVisible()
+    await expect(card.getByRole('alert')).toContainText('Could not check the Claude account')
+    expect(await launches(electronApp)).toMatchObject([{ args: ['auth', 'status', '--json'] }])
+    await expect(card.getByTestId('llm-provider-claude-quick-action')).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Log In' })).toBeDisabled()
+    await expect(card).not.toContainText('Private CLI')
+    expect(await releases(electronApp, { accounts: { claude: 'external' } })).toEqual([])
+    await card.getByRole('button', { name: 'Advanced Options' }).click()
+    /** The next status query needs the committed Windows environment. */
+    const options = mainWindow.getByRole('dialog')
+    await options.getByRole('button', { name: 'Add Variable' }).click()
+    await options.getByLabel('Variable 1 name').fill('CTHULHU_TEST_LAUNCH_ACCOUNT')
+    await options.getByLabel('Variable 1 value').fill('external')
+    await options.getByRole('button', { name: 'Save Changes' }).click()
+    await expect(card.getByRole('button', { name: 'Log Out' })).toBeDisabled()
+    await expect(card).toContainText('managed externally')
+    expect((await launches(electronApp)).at(-1)).toMatchObject({
+      args: ['auth', 'status', '--json'], variables: { CTHULHU_TEST_LAUNCH_ACCOUNT: 'external' }
+    })
+    await card.getByTestId('llm-provider-claude-toggle').click()
+    await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.claude).toBe(false)
+    await releases(electronApp, { accounts: { claude: 'signedOut' }, failure: 'release' })
+    await card.getByTestId('llm-provider-claude-toggle').click()
+    await expect(card.getByText('Login Required')).toBeVisible()
+    await expect(card).toContainText('Could not check for the latest Claude release')
+    // A CLI login completed outside the app between the refresh and the click.
+    await releases(electronApp, { accounts: { claude: 'signedIn' } })
+    await card.getByTestId('llm-provider-claude-quick-action').click()
+    await expect(card.getByRole('button', { name: 'Log Out' })).toBeEnabled()
+    await expect(mainWindow.getByRole('dialog')).toHaveCount(0)
   })
 
   test('preserves the old CLI through cancellation, checksum failure and a wrong version', async ({ testSetup, electronApp }) => {
@@ -190,8 +388,10 @@ describe('LLM Providers', () => {
     await row.getByRole('button', { name: 'Update' }).click()
     await expect(row).toContainText('The Claude download failed its integrity check. Try again. Your previous installation is unchanged.')
     expect(await active()).toBe('0.9.0')
-    // Startup, cancellation and an untrusted download must never execute a CLI.
-    expect(await launches(electronApp)).toEqual([])
+    // Only the previously activated CLI may run during startup, cancellation and a failed download.
+    expect(await launches(electronApp)).toMatchObject([
+      { path: join(root, '0.9.0', 'claude.exe'), args: ['auth', 'status', '--json'] }
+    ])
     await releases(electronApp, { failure: null, holdVerification: true, output: '11.0.0 (Claude Code)' })
     await row.getByRole('button', { name: 'Update' }).click()
     await expect(summary).toContainText('Verifying…')
@@ -205,7 +405,7 @@ describe('LLM Providers', () => {
     // A newer release published before retry must win over the original offer.
     await releases(electronApp, { version: '1.1.0', output: null })
     await row.getByRole('button', { name: 'Update' }).click()
-    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
     await expect(row).toContainText('v1.1.0')
     expect(await active()).toBe('1.1.0')
     expect((await readdir(root)).sort()).toEqual(['1.1.0', 'active.json'])
@@ -234,7 +434,7 @@ describe('LLM Providers', () => {
 
     await releases(electronApp, { availableBytes: minimum })
     await action.click()
-    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
     await releases(electronApp, { version: '1.1.0', availableBytes: minimum - 1 })
     await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
     await expect(card).toContainText('Update available to v1.1.0')
@@ -276,7 +476,7 @@ describe('LLM Providers', () => {
     /** The Google manifest is a single request per check. */
     const card = mainWindow.getByTestId('llm-provider-antigravity')
     await card.getByTestId('llm-provider-antigravity-quick-action').click()
-    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
     // The provider schedule continues even during a slow app update check.
     await controlUpdater(electronApp, { type: 'configure', config: { holdCheck: true } })
     expect(await releases(electronApp, { version: '1.2.0' })).toHaveLength(2)
@@ -301,20 +501,23 @@ describe('LLM Providers', () => {
     await controlUpdater(electronApp, { type: 'interval' })
     expect(await stage()).toBeUndefined()
     await setAutomaticUpdates(mainWindow, testHelpers, false)
+    expect(await launches(electronApp)).toHaveLength(2)
+    await releases(electronApp, { failure: null, version: '1.2.2' })
     await card.getByTestId('llm-provider-antigravity-toggle').click()
     await expect.poll(async () => (await readSystemSettings(electronApp)).providerEnabled.antigravity).toBe(true)
+    await expect(card).toContainText('Update available to v1.2.2')
     await controlUpdater(electronApp, { type: 'interval' })
     expect(await stage()).toBeUndefined()
-    expect(await releases(electronApp, { version: '1.3.0', failure: null })).toHaveLength(5)
+    expect(await releases(electronApp, { version: '1.3.0', failure: null })).toHaveLength(6)
     await mainWindow.getByTestId('app-updates-button').click()
     await mainWindow.getByTestId('update-action').click()
     await expect(card).toContainText('Update available to v1.3.0')
     await mainWindow.keyboard.press('Escape')
     await releases(electronApp, { version: '0.9.0' })
     await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
-    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
     await expect(card.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0)
-    expect(await releases(electronApp)).toHaveLength(7)
+    expect(await releases(electronApp)).toHaveLength(8)
     await releases(electronApp, { failure: 'release' })
     await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
     await expect(card).toContainText('Could not check for the latest Antigravity release. Check your internet connection and try again.')
@@ -323,8 +526,8 @@ describe('LLM Providers', () => {
     await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
     await expect(card).toContainText('Update available to v1.4.0')
     await expect(card.locator('.cthulhuUiMessageRow')).toHaveCount(0)
-    // The initial install is the only action here that should start the CLI.
-    expect(await launches(electronApp)).toHaveLength(1)
+    // Installation, re-enabling and three explicit card refreshes check authentication.
+    expect((await launches(electronApp)).filter((call) => call.args.includes('--status'))).toHaveLength(5)
   })
 
   test('discards unsaved arguments and environment edits on Cancel', async ({ testSetup }) => {
@@ -374,7 +577,7 @@ describe('LLM Providers', () => {
     /** Use the single-file package for a quick install and replacement. */
     const card = mainWindow.getByTestId('llm-provider-antigravity')
     await card.getByTestId('llm-provider-antigravity-quick-action').click()
-    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
     /** Reuse these controls to check restoration and clearing after a reload. */
     const advanced = card.getByRole('button', { name: 'Advanced Options' })
     await advanced.click()
@@ -388,10 +591,19 @@ describe('LLM Providers', () => {
     await dialog.getByLabel('Variable 1 value').fill('  local  ')
     await dialog.getByRole('button', { name: 'Add Variable' }).click()
     await dialog.getByLabel('Variable 2 name').fill('CTHULHU_TEST_LAUNCH_EMPTY')
+    // A scheduled release check can start while the user is editing Advanced Options.
+    await releases(electronApp, { holdRelease: true })
+    await controlUpdater(electronApp, { type: 'interval' })
+    await expect.poll(() => mainWindow.evaluate(async () => (await window.providers.getState()).antigravity.stage)).toBe('Checking')
     /** A successful save must commit both fields before closing. */
     const save = dialog.getByRole('button', { name: 'Save Changes' })
     await save.click()
     await expect(dialog).toHaveCount(0)
+    await releases(electronApp, { holdRelease: false })
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
+    expect((await launches(electronApp)).at(-1)).toMatchObject({
+      args: expect.arrayContaining(['login', '--status']), variables: { cthulhu_test_launch_parent: '  local  ' }
+    })
     expect((await readSystemSettings(electronApp)).providerLaunchOptions).toEqual({
       ...original,
       antigravity: {
@@ -408,12 +620,15 @@ describe('LLM Providers', () => {
     await releases(electronApp, { version: '1.1.0' })
     await card.getByRole('button', { name: 'Refresh Antigravity' }).click()
     await card.getByTestId('llm-provider-antigravity-quick-action').click()
-    await expect(card.getByText('Installed', { exact: true })).toBeVisible()
+    await expect(card.locator('.cthulhuUiStatusIndicator')).toHaveText('Logged In')
     /** Verification still inherits the system environment and forces managed updates. */
-    const verification = (await launches(electronApp)).at(-1)!
+    const verification = (await launches(electronApp)).at(-2)!
     expect(verification.args).toEqual(['--version'])
     expect(verification.variables).toEqual({ CTHULHU_TEST_LAUNCH_PARENT: 'inherited' })
     expect(verification.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
+    expect((await launches(electronApp)).at(-1)).toMatchObject({
+      args: [...launch.args.slice(0, -1), 'login', '--status'], variables: launch.variables
+    })
 
     await mainWindow.reload()
     await testHelpers.navigateToSettingsScreen()
