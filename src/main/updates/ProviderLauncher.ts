@@ -1,6 +1,8 @@
 import { spawn, type SpawnOptionsWithoutStdio } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import type { Readable } from 'node:stream'
 import { text } from 'node:stream/consumers'
+import { app } from 'electron'
 import { parseProviderArguments, providerUpdateVariables } from '@shared/domain/settings/ProviderLaunchOptions'
 import { providerNames, type ProviderId } from '@shared/runtime/Providers'
 import { getRequiredSystemSettingsEntry } from '../Data/SystemSettingsData'
@@ -53,7 +55,14 @@ export function launchProvider(
   if (includeAdvancedOptions) {
     /** Only validated settings reach the committed store. */
     const { launchArguments, environment } = getRequiredSystemSettingsEntry().committed.providerLaunchOptions[id]
-    args = [...parseProviderArguments(launchArguments)!, ...args]
+    const saved = parseProviderArguments(launchArguments)!
+    // Keep a single output format for agy model discovery, preserving the user's other arguments.
+    if (id === 'antigravity' && args.includes('--output-format')) {
+      for (let i = saved.length - 1; i >= 0; i--) {
+        if (/^--?output-format(?:=|$)/.test(saved[i])) saved.splice(i, saved[i].includes('=') ? 1 : 2)
+      }
+    }
+    args = [...saved, ...args]
     for (const { name, value } of environment) env.set(name.toUpperCase(), [name, value])
   }
   if (id === 'codex') {
@@ -80,6 +89,19 @@ export async function runProvider(...args: Parameters<typeof launchProvider>) {
   /** Wait for all output even when Windows reports process exit first. */
   const [stdout, stderr, code] = await Promise.all([text(child.stdout), text(child.stderr), child.exit])
   return { stdout, stderr, code, hasVariable: child.hasVariable }
+}
+
+/** Account and model requests share the same short-lived Codex app-server handshake. */
+export function launchCodex(path: string, timeout?: number) {
+  /** No thread or inference session is created. */
+  const child = launchProvider('codex', path, ['app-server'], { timeout })
+  child.stderr.resume()
+  /** Subscribe before writing so even an immediate response reaches the caller. */
+  const messages = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  /** Write one JSON-RPC message per line. */
+  const send = (method: string, id?: number, params?: object) => child.write(JSON.stringify({ method, id, params }))
+  send('initialize', 1, { clientInfo: { name: 'cthulhu_prompt', title: 'Cthulhu Prompt', version: app.getVersion() } })
+  return { ...child, messages, send }
 }
 
 /** Each CLI labels its version differently. Only accept a complete version response. */

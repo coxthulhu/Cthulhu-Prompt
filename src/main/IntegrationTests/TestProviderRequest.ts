@@ -24,6 +24,11 @@ export type TestProviderConfig = {
   output?: string | null
   /** Existing CLI accounts are independent of the downloaded executable. */
   accounts: Partial<Record<ProviderId, 'signedIn' | 'signedOut' | 'error' | 'external'>>
+  /** Pause Antigravity's two CLI checks independently of the release server. */
+  holdAccount?: boolean
+  holdModels?: boolean
+  /** Override the models command's stdout, or use null to simulate a failed process. */
+  antigravityModels?: string | null
   completeCodex?: boolean
 }
 
@@ -61,7 +66,7 @@ function testProcess(call: TestProviderLaunch, config: TestProviderConfig, event
     stderr.end()
     exit.resolve(code)
   }
-  /** Append a single Codex server response or notification. */
+  /** Append a single Codex or Claude response or notification. */
   const send = (message: object) => stdout.write(JSON.stringify(message) + '\r\n')
   /** Only the pending browser flow receives the simulated callback. */
   const complete = () => {
@@ -83,6 +88,24 @@ function testProcess(call: TestProviderLaunch, config: TestProviderConfig, event
   else if (command === 'logout') {
     config.accounts[id] = 'signedOut'
     finish(0)
+  } else if (id === 'antigravity' && command === 'models') {
+    /** agy emits structured model metadata only when requested before the subcommand. */
+    const list = () => {
+      if (config.antigravityModels === null || call.args.at(-3) !== '--output-format' || call.args.at(-2) !== 'json') {
+        return finish(1, 'Private CLI diagnostic')
+      }
+      finish(0, config.antigravityModels ?? JSON.stringify({
+        status: 'SUCCESS',
+        command: { name: 'models', data: { models: [
+          { id: 'gemini-4-neon-xhigh', label: 'Gemini Neon (XHigh)' },
+          { id: 'gemini-4-neon-low', label: 'Gemini Neon (Low)' },
+          { id: 'gemini-3.7-flash-high', label: 'Gemini 3.7 Flash (High)' },
+          { id: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' }
+        ] } }
+      }))
+    }
+    if (config.holdModels) events.once('finish-models', list)
+    else list()
   } else if (command === '--json' || command === '--status') {
     /** CLI status distinguishes rejected checks from a genuine missing login. */
     const signedOut = account === 'signedOut'
@@ -92,8 +115,13 @@ function testProcess(call: TestProviderLaunch, config: TestProviderConfig, event
       : account === 'external' ? { loggedIn: true, authMethod: 'api_key', apiKeySource: 'ANTHROPIC_API_KEY' }
         : { loggedIn: true, authMethod: 'claude.ai', email: 'claude@example.com', subscriptionType: 'max' }))
     else if (account === 'external') finish(0, 'Signed in (Gemini API key).')
-    else finish(signedOut ? 1 : 0, signedOut ? 'Not signed in.' : 'Signed in as agy@example.com (Google OAuth).')
-  } else if (id === 'claude') {
+    else {
+      /** Hold the response so the test can observe all three refreshing rows at once. */
+      const status = () => finish(signedOut ? 1 : 0, signedOut ? 'Not signed in.' : 'Signed in as agy@example.com (Google OAuth).')
+      if (config.holdAccount) events.once('finish-account', status)
+      else status()
+    }
+  } else if (id === 'claude' && !call.args.includes('--print')) {
     stdout.write('Visit https://claude.')
     stdout.write('ai/oauth/authorize?state=abc\r\nPaste code: ')
   } else if (id === 'antigravity') {
@@ -107,6 +135,19 @@ function testProcess(call: TestProviderLaunch, config: TestProviderConfig, event
       finish(null)
     },
     write: (line) => {
+      if (id === 'claude' && call.args.includes('--print')) {
+        /** The SDK handshake alone returns the catalog. A user prompt must never be sent. */
+        const request = JSON.parse(line)
+        if (request.type !== 'control_request' || request.request.subtype !== 'initialize') return finish(1)
+        send({ type: 'control_response', response: { request_id: request.request_id, subtype: 'success', response: { models: [
+          { value: 'default', resolvedModel: 'claude-opus-5-6', displayName: 'Default (recommended)' },
+          { value: 'opus[1m]', resolvedModel: 'claude-opus-5-6[1m]', displayName: 'Opus (1M context)' },
+          { value: 'claude-opus-5-6', displayName: 'Opus 5.6' },
+          { value: 'haiku', resolvedModel: 'claude-haiku-4-5-20251001', displayName: 'Haiku 4.5' },
+          { value: 'gateway-test', displayName: 'Gateway Test' }
+        ] } } })
+        return
+      }
       if (id !== 'codex') {
         if (line !== 'good-code' && line !== 'https://antigravity.google/oauth-callback?state=active&code=good-code') {
           finish(1, 'Private CLI diagnostic')
@@ -124,6 +165,17 @@ function testProcess(call: TestProviderLaunch, config: TestProviderConfig, event
         events.once('complete-codex', complete)
         send({ id: request.id, result: { type: 'chatgpt', loginId: 'active', authUrl: 'https://auth.openai.com/oauth/authorize?state=abc' } })
         send({ method: 'account/login/completed', params: { loginId: 'unrelated', success: false } })
+      } else if (request.method === 'model/list') {
+        /** Page two repeats a model so counting unfiltered rows gives the wrong result. */
+        const first = { model: 'gpt-6.3-astra', displayName: 'GPT-6.3-Astra' }
+        if (request.params.cursor === 'next') {
+          send({ id: request.id, result: { data: [first, { model: 'future', displayName: 'Future' }], nextCursor: null } })
+        } else if (request.id === 2) {
+          send({ id: request.id, result: { data: [
+            first, { model: 'hidden', hidden: true, displayName: 'Hidden' }, { model: 'auto', displayName: 'Automatic' },
+            { model: '', displayName: 'Blank' }, { model: 'gpt-5.5', displayName: 'GPT-5.5' }
+          ], nextCursor: 'next' } })
+        } else send({ id: request.id, error: { message: 'Missing cursor' } })
       } else if (request.method === 'account/read') {
         if (account === 'error') {
           send({ id: request.id, error: { code: -32603, message: 'Private CLI diagnostic' } })
@@ -184,6 +236,8 @@ export function createTestProviderRequest(): ProviderRequest {
     Object.assign(config, changes)
     if (changes.completeCodex) events.emit('complete-codex')
     if (changes.holdRelease === false) events.emit('finish-release')
+    if (changes.holdAccount === false) events.emit('finish-account')
+    if (changes.holdModels === false) events.emit('finish-models')
     if (changes.holdVerification === false) events.emit('finish-verification')
     reply(requests)
   })

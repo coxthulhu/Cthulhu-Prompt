@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte'
-import type { ProviderStates } from '@shared/runtime/Providers'
+import type { ProviderId, ProviderState, ProviderStates } from '@shared/runtime/Providers'
 import { createConsumableRequestCoordinator } from '@renderer/common/consumableRequestCoordinator.svelte.ts'
 import { promptCollectionsCollection } from '@renderer/data/Collections/PromptCollectionsCollection'
 import { PromptCollectionScreenMode } from '@renderer/features/prompt-collections/promptCollectionScreenMode'
@@ -245,6 +245,16 @@ export type SettingsSectionId = (typeof settingsSectionIds)[number]
 export class SettingsSidebarModeData {
   /** The cards and their sidebar summaries share the latest installation snapshot. */
   providers = $state.raw<ProviderStates>()
+  /** Track pending enables across Settings navigation until main acknowledges the save. */
+  enabling = $state<Partial<Record<ProviderId, boolean>>>({})
+  /** Only installed providers will start a refresh when the save succeeds. */
+  providerState(id: ProviderId): ProviderState | undefined {
+    /** Other providers can publish snapshots while this preference is still saving. */
+    const state = this.providers?.[id]
+    return this.enabling[id] && state?.cli && !state.stage
+      ? { ...state, stage: 'Checking', refreshing: { cli: true, account: true, models: true } }
+      : state
+  }
   /** The screen updates the current card on scroll, resize and restoration. */
   currentSectionId = $state<SettingsSectionId>(settingsSectionIds[0])
   /** Clicking even the current card requests a fresh placement. */

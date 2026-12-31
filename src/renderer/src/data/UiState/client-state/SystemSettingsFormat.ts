@@ -14,8 +14,6 @@ import {
 } from '@shared/domain/settings/SystemSettings'
 
 export type SystemSettingsFormData = {
-  /** Provider toggles are edited alongside the other application preferences. */
-  providerEnabled: SystemSettings['providerEnabled']
   promptFontSizeInput: string
   promptEditorMinLinesInput: string
   promptEditorMaxLinesInput: string
@@ -83,7 +81,6 @@ export const normalizePromptEditorMaxLinesInput = (
 export const toSystemSettingsFormData = (
   settings: SystemSettings
 ): SystemSettingsFormData => ({
-  providerEnabled: settings.providerEnabled,
   promptFontSizeInput: formatPromptFontSizeInput(settings.promptFontSize),
   promptEditorMinLinesInput: formatPromptEditorMinLinesInput(settings.promptEditorMinLines),
   promptEditorMaxLinesInput: formatPromptEditorMaxLinesInput(settings.promptEditorMaxLines),

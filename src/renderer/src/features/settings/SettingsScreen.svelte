@@ -289,7 +289,7 @@
       />
       <div class="flex flex-col gap-3">
         {#each llmProviders as provider (provider.id)}
-          <LlmProviderCard {provider} installation={sidebarModeData.providers?.[provider.id]} />
+          <LlmProviderCard {provider} {sidebarModeData} />
         {/each}
       </div>
     </section>

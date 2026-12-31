@@ -215,7 +215,7 @@ export type MainDomainCommit = <TCommand>(
   planner: DomainPlanner<TCommand, DomainEntityType>, command: TCommand, options?: MainDomainCommitOptions
 ) => Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>>
 
-/** Keeps a file lifecycle operation and its domain commits together in the global queue. */
+/** Keeps an operation and its domain commits together in the global queue. */
 export const withMainDomainMutation = <T>(
   operation: (commit: MainDomainCommit) => Promise<T>,
   origin?: WebContents
@@ -247,17 +247,18 @@ export const runMainDomainMutation = <TCommand>(
 ): Promise<IpcMutationPayloadResult<DomainMutationResponsePayload>> =>
   withMainDomainMutation((commit) => commit(planner, command, { expectations: rendererExpectations }), origin)
 
-/** Registers one mutation-specific shared planner behind a generic main IPC handler. */
-export const handleMainDomainMutation = <TCommand>(
-  options: MainDomainMutationOptions<TCommand>
+/** Validate a renderer mutation and report errors consistently across IPC handlers. */
+export const handleDomainMutationRequest = <TCommand>(
+  channel: string,
+  parseCommand: DomainCommandParser<TCommand>,
+  run: (payload: DomainMutationRequest<TCommand>, sender: WebContents) => ReturnType<MainDomainCommit>
 ): void => {
   /** Complete request parser constructed from the channel's colocated command parser. */
-  const parseRequest = createDomainMutationRequestParser(options.mutation.parseCommand)
-  ipcMain.handle(options.ipc.channel, async (event, request: unknown) => {
+  const parseRequest = createDomainMutationRequestParser(parseCommand)
+  ipcMain.handle(channel, async (event, request: unknown) => {
     return await runMutationIpcRequest(request, parseRequest, async (validated) => {
       try {
-        const { command, expectations } = validated.payload
-        return await runMainDomainMutation(options.mutation.plan, command, expectations, event.sender)
+        return await run(validated.payload, event.sender)
       } catch (error) {
         return {
           success: false,
@@ -267,3 +268,10 @@ export const handleMainDomainMutation = <TCommand>(
     })
   })
 }
+
+/** Registers one mutation-specific shared planner behind a generic main IPC handler. */
+export const handleMainDomainMutation = <TCommand>(
+  { ipc, mutation }: MainDomainMutationOptions<TCommand>
+): void => handleDomainMutationRequest(ipc.channel, mutation.parseCommand, ({ command, expectations }, sender) =>
+  runMainDomainMutation(mutation.plan, command, expectations, sender)
+)

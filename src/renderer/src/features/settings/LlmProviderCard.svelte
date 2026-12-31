@@ -1,10 +1,9 @@
 <script lang="ts">
   import { Download, LogIn, LogOut, RefreshCw, SlidersHorizontal, Trash2, X } from '@lucide/svelte'
-  import type { ProviderState } from '@shared/runtime/Providers'
+  import type { SettingsSidebarModeData } from '@renderer/features/sidebar/sidebarModes.svelte'
   import { getSystemSettingsContext } from '@renderer/app/systemSettingsContext'
   import { runIpcBestEffort } from '@renderer/data/IpcFramework/IpcInvoke'
-  import { flushSystemSettingsAutosaves } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte'
-  import { setProviderEnabled } from '@renderer/data/UiState/client-state/SystemSettingsClientStateMutations.svelte'
+  import { setProviderEnabled } from '@renderer/data/Mutations/SystemSettingsMutations'
   import BlurredText from '@renderer/common/cthulhu-ui/buttons/BlurredText.svelte'
   import Button from '@renderer/common/cthulhu-ui/buttons/Button.svelte'
   import ToggleButton from '@renderer/common/cthulhu-ui/buttons/ToggleButton.svelte'
@@ -17,13 +16,16 @@
   import SeparatorDot from '@renderer/common/cthulhu-ui/layout/SeparatorDot.svelte'
   import StatusIndicator from '@renderer/common/cthulhu-ui/layout/StatusIndicator.svelte'
   import Subtitle from '@renderer/common/cthulhu-ui/layout/Subtitle.svelte'
+  import ValuePill from '@renderer/common/cthulhu-ui/layout/ValuePill.svelte'
   import ProgressBar from '@renderer/common/cthulhu-ui/loading/ProgressBar.svelte'
   import LlmAdvancedOptionsDialog from './LlmAdvancedOptionsDialog.svelte'
   import LlmProviderLoginDialog from './LlmProviderLoginDialog.svelte'
   import { getProviderStatus, type LlmProvider } from './llmProviders'
 
   /** One provider's managed installation and account controls. */
-  let { provider, installation }: { provider: LlmProvider; installation?: ProviderState } = $props()
+  let { provider, sidebarModeData }: { provider: LlmProvider; sidebarModeData: SettingsSidebarModeData } = $props()
+  /** The card and sidebar enter the same refresh state immediately on enable. */
+  const installation = $derived(sidebarModeData.providerState(provider.id))
   /** The shared preference survives removing the installation. */
   const settings = getSystemSettingsContext()
   /** Use the same validated preference as the sidebar. */
@@ -32,12 +34,16 @@
   const cli = $derived(installation?.cli)
   /** Installation stages are owned by main and survive renderer reloads. */
   const stage = $derived(installation?.stage)
-  /** Only one action at a time may modify the installation. */
-  const busy = $derived(!installation || !!stage)
+  /** Main rejects install requests until it has committed the enable switch. */
+  const busy = $derived(!installation || !!stage || !!sidebarModeData.enabling[provider.id])
   /** The CLI row still allows installation or update without starting sign-in. */
   const action = $derived(!cli ? 'Install' : installation?.update ? 'Update' : undefined)
   /** Do not display stale account information while a provider is disabled. */
   const account = $derived(enabled ? installation?.account : undefined)
+  /** Each row resumes independently when main publishes its result. */
+  const refreshing = $derived(installation?.refreshing)
+  /** Hide the previous account's catalog on disable or sign-out. */
+  const models = $derived(account ? installation?.models : undefined)
   /** Login takes precedence over updates in the header only. */
   const quick = $derived(!cli ? 'Install and Login' : account === null ? 'Login' : account && installation?.update ? 'Update' : undefined)
   /** Confirm shared credential removal separately from uninstalling the CLI. */
@@ -47,14 +53,14 @@
   /** Mount a fresh draft each time Advanced Options opens. */
   let showAdvancedOptions = $state(false)
 
-  /** Commit provider availability immediately so subsequent checks see the selection. */
-  const toggle = () => runIpcBestEffort(async () => {
-    /** Refresh only after the new preference reaches main. */
+  /** Keep this provider busy through the save, even when there is no CLI to refresh. */
+  async function toggle(): Promise<void> {
+    const { id } = provider
     const enabling = !enabled
-    setProviderEnabled(provider.id, enabling)
-    await flushSystemSettingsAutosaves()
-    if (enabling && cli) await window.providers.run(provider.id, 'refresh')
-  })
+    if (enabling) sidebarModeData.enabling[id] = true
+    await runIpcBestEffort(() => setProviderEnabled(id, enabling))
+    if (enabling) delete sidebarModeData.enabling[id]
+  }
 
   /** Use the same units and precision as the application updater. */
   const amount = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`
@@ -95,11 +101,12 @@
     class="providerCli flex-wrap p-4"
     label={provider.cliName}
     labelNote={cli ? `v${cli.version}` : undefined}
+    loadingText={refreshing?.cli ? 'Refreshing…' : undefined}
     trailingLayout="grouped"
     testId={`llm-provider-${provider.id}-cli`}
   >
     {#snippet labelAction()}
-      {#if installation?.update}
+      {#if installation?.update && !refreshing?.cli}
         <span class="flex items-center gap-2 text-sm whitespace-nowrap text-[var(--ui-warning-icon-glyph)] tabular-nums">
           <SeparatorDot /> Update available to v{installation.update}
         </span>
@@ -119,7 +126,7 @@
       {:else}
         <Subtitle text="Not installed." />
       {/if}
-      {#if installation?.error && !stage}
+      {#if installation?.error && (!stage || refreshing)}
         <MessageRow class="mt-2" variant="danger" text={installation.error} />
       {/if}
     {/snippet}
@@ -146,7 +153,8 @@
   </Row>
   <Separator />
 
-  <Row class="p-4" label="Account" testId={`llm-provider-${provider.id}-account`}>
+  <Row class="p-4" label="Account" testId={`llm-provider-${provider.id}-account`}
+    loadingText={refreshing?.account ? 'Refreshing…' : undefined}>
     {#snippet detailExtra()}
       <span class="flex min-w-0 flex-wrap items-center gap-2">
         {#if account}
@@ -162,7 +170,7 @@
       {#if account?.logoutDisabled}
         <Subtitle text={account.logoutDisabled} wrap />
       {/if}
-      {#if enabled && installation?.authError && !stage}
+      {#if enabled && installation?.authError && (!stage || refreshing)}
         <MessageRow class="mt-2" role="alert" variant="danger" text={installation.authError} />
       {/if}
     {/snippet}
@@ -177,7 +185,31 @@
     {/snippet}
   </Row>
   <Separator />
-  <Row class="p-4" label="Available Models" detail="Coming soon" />
+  <Row class="p-4" label="Available Models" testId={`llm-provider-${provider.id}-models`}
+    labelNote={models ? `(${models.length})` : undefined}
+    loadingText={refreshing?.models ? 'Refreshing…' : undefined}>
+    {#snippet detailExtra()}
+      {#if !enabled}
+        <Subtitle text="Disabled" />
+      {:else if !cli}
+        <Subtitle text="Install the CLI to check available models." />
+      {:else if account === null}
+        <Subtitle text="Log in to check available models." />
+      {:else if !account}
+        <Subtitle text="Unable to check available models." />
+      {:else if installation?.modelError}
+        <MessageRow class="mt-2" role="alert" variant="danger" text={installation.modelError} />
+      {:else if models?.length}
+        <span class="mt-1 flex flex-wrap gap-2">
+          {#each models as model (model.id)}
+            <ValuePill text={model.name} title={model.id} />
+          {/each}
+        </span>
+      {:else}
+        <Subtitle text="No models available." />
+      {/if}
+    {/snippet}
+  </Row>
 </CardSurface>
 
 {#if showAdvancedOptions}

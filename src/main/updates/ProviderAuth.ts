@@ -1,8 +1,7 @@
 import { createInterface } from 'node:readline'
 import { stripVTControlCharacters } from 'node:util'
-import { app } from 'electron'
 import type { ProviderAccount, ProviderId, ProviderLogin } from '@shared/runtime/Providers'
-import { launchProvider, runProvider } from './ProviderLauncher'
+import { launchCodex, launchProvider, runProvider } from './ProviderLauncher'
 
 /** One pending interaction, owned by main until cancellation, completion or expiry. */
 export type SignIn = {
@@ -40,11 +39,10 @@ function signInUrl(id: ProviderId, value: string): boolean {
 
 /** T3 Code's CodexCliAuth.ts uses one short-lived app-server per operation. Codex owns the callback. */
 async function codex(path: string, action: 'read' | 'login' | 'logout', login?: SignIn): Promise<ProviderAccount | null> {
-  /** Only account RPCs are needed. No thread or inference session is created. */
-  const child = launchProvider('codex', path, ['app-server'], { timeout: login ? undefined : 30000 })
-  child.stderr.resume()
-  /** Write one JSON-RPC message per line. */
-  const send = (method: string, id?: number, params?: object) => child.write(JSON.stringify({ method, id, params }))
+  /** Interactive login has its own deadline. */
+  const child = launchCodex(path, login ? undefined : 30000)
+  /** All requests in a login attempt use the same child. */
+  const { send, messages } = child
   /** Match completion to the exact browser attempt, including an early notification. */
   let loginId: string | undefined
   /** Codex can deliver its notification before the start response. */
@@ -56,9 +54,6 @@ async function codex(path: string, action: 'read' | 'login' | 'logout', login?: 
   }
   login?.signal.addEventListener('abort', cancel)
   try {
-    /** Subscribe before starting the handshake so a fast response cannot be lost. */
-    const messages = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
-    send('initialize', 1, { clientInfo: { name: 'cthulhu_prompt', title: 'Cthulhu Prompt', version: app.getVersion() } })
     for await (const line of messages) {
       /** Only the requested replies and the matching login notification affect this operation. */
       const { id, method, params, result, error } = JSON.parse(line)

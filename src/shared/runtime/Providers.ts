@@ -13,6 +13,9 @@ export type InstalledCli = { version: string; path: string }
 /** Only display metadata leaves the CLI. An external credential cannot be removed by logging out. */
 export type ProviderAccount = { name?: string; plan?: string; logoutDisabled?: string }
 
+/** Keep the CLI's actual identifier for the tooltip beside its friendly name. */
+export type ProviderModel = { id: string; name: string }
+
 /** The active dialog never includes the user's pasted response. */
 export type ProviderLogin = {
   phase: 'method' | 'starting' | 'waiting' | 'verifying'
@@ -29,6 +32,11 @@ export type ProviderState = {
   /** Null means the CLI confirmed it is signed out. Undefined means no reliable result yet. */
   account?: ProviderAccount | null
   authError?: string
+  /** Only a successful discovery has a count, including an empty list. */
+  models?: ProviderModel[]
+  modelError?: string
+  /** The rows finish independently while the provider stays busy. */
+  refreshing?: { cli: boolean; account: boolean; models: boolean }
   login?: ProviderLogin
   transferred?: number
   total?: number

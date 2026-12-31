@@ -1,5 +1,4 @@
 import type { NewPromptFocus, SystemSettings, UpdateChannel } from '@shared/domain/settings/SystemSettings'
-import type { ProviderId } from '@shared/runtime/Providers'
 import {
   SYSTEM_SETTINGS_CLIENT_STATE_ID,
   type SystemSettingsClientStateRecord,
@@ -28,10 +27,6 @@ export const upsertSystemSettingsClientState = (settings: SystemSettings): void 
     Object.assign(clientState, nextFormData)
   })
 }
-
-/** Change one provider without affecting the other toggles or installing a CLI. */
-export const setProviderEnabled = (id: ProviderId, enabled: boolean): void =>
-  mutateSystemSettingsClientStateWithAutosave((settings) => { settings.providerEnabled[id] = enabled })
 
 /** Editable system-settings field stored in renderer-session client state. */
 type SystemSettingsClientStateField = Exclude<keyof SystemSettingsClientStateRecord, 'id'>

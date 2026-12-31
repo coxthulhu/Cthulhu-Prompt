@@ -688,7 +688,6 @@ describe('renderer domain mutation framework', () => {
     })
     systemSettingsClientStateCollection.insert({
       id: SYSTEM_SETTINGS_CLIENT_STATE_ID,
-      providerEnabled: DEFAULT_SYSTEM_SETTINGS.providerEnabled,
       promptFontSizeInput: '16',
       promptEditorMinLinesInput: '2',
       promptEditorMaxLinesInput: '35',

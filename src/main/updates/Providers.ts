@@ -8,6 +8,7 @@ import { getMainWindow } from '../IpcFramework/WindowSessions'
 import { cleanProviderFiles, installProvider, readInstalledCli, uninstallProvider } from '../Persistence/ProviderFiles'
 import { loginProvider, logoutProvider, readProviderAccount, type SignIn } from './ProviderAuth'
 import { providerErrorMessage } from './ProviderErrors'
+import { readProviderModels } from './ProviderModels'
 import { latestProviderRelease, type ProviderRequest } from './ProviderReleases'
 
 /** One operation per provider, independent of Settings navigation and the app updater. */
@@ -42,13 +43,10 @@ async function checkAccount(id: ProviderId, current: ProviderState): Promise<Pro
 }
 
 /** Recheck the CLI after every sign-in attempt, including cancellation after a browser callback. */
-async function changeAccount(id: ProviderId, current: ProviderState, logout: boolean): Promise<void> {
+async function changeAccount(id: ProviderId, current: ProviderState, logout: boolean): Promise<ProviderState> {
   /** If the CLI login changed elsewhere, use the new account instead of overwriting it. */
   const allowed = logout ? current.account && !current.account.logoutDisabled : current.account === null
-  if (!current.cli || !allowed) {
-    publish(id, current)
-    return
-  }
+  if (!current.cli || !allowed) return current
   /** Close the pending child on Cancel, shutdown, or T3 Code's five-minute deadline. */
   const controller = new AbortController()
   /** Keep the same deadline across the full interaction. */
@@ -81,7 +79,66 @@ async function changeAccount(id: ProviderId, current: ProviderState, logout: boo
     checked.authError = signal.aborted ? 'Sign-in expired. Try again.'
       : logout ? 'Could not log out. Check your login settings and try again.' : 'Could not finish signing in. Try again.'
   }
-  publish(id, checked)
+  return checked
+}
+
+/** Check the release independently so a slow server cannot delay the account or models. */
+async function refresh(
+  id: ProviderId, current: ProviderState, action: 'refresh' | 'checkAccount' | 'login' | 'logout', automatic = false
+): Promise<void> {
+  /** Only a full refresh also checks for a newer CLI. */
+  const full = action === 'refresh'
+  /** Keep the previous details under each spinner until its new result arrives. */
+  const refreshing = { cli: full, account: true, models: true }
+  /** Publish the results so far without releasing the provider's operation lock. */
+  const report = () => publish(id, { ...current, stage: full ? 'Checking' : 'Checking Account', refreshing: { ...refreshing } })
+  report()
+  if (full) {
+    /** Re-read the local pointer before launching either check. */
+    const installed = await readInstalledCli(id)
+    if (installed?.version !== current.cli?.version) current = { cli: installed }
+  }
+  /** A missing installation has no account, models or release to check. */
+  const cli = current.cli
+  if (!cli) {
+    publish(id, full ? {} : current)
+    return
+  }
+  /** Merge the offer into the latest snapshot, preserving a previous offer on failure. */
+  const checkRelease = async () => {
+    try {
+      /** The CLI row is complete only when both local and remote versions are known. */
+      const release = await latestProviderRelease(id, request)
+      current = { ...current, error: undefined, update: gt(release.version, cli.version) ? release.version : undefined }
+    } catch (error) {
+      if (!automatic) current = { ...current, error: providerErrorMessage(id, 'Checking', error) }
+    }
+    refreshing.cli = false
+    report()
+  }
+  /** Start the release request before waiting for authentication. */
+  const release = full ? checkRelease() : undefined
+  /** Login and logout recheck credentials first in case another application changed them. */
+  let checked = await checkAccount(id, current)
+  if (action === 'login' || action === 'logout') {
+    checked = await changeAccount(id, checked, action === 'logout')
+  }
+  current = { ...current, account: checked.account, authError: checked.authError, modelError: undefined }
+  refreshing.account = false
+  if (checked.account) {
+    report()
+    try {
+      /** Obtain the models only for the final confirmed account. */
+      const models = await readProviderModels(id, cli.path)
+      current = { ...current, models }
+    } catch {
+      current = { ...current, models: undefined, modelError: `Could not load ${providerNames[id]} models. Refresh to try again.` }
+    }
+  } else current = { ...current, models: undefined }
+  refreshing.models = false
+  if (refreshing.cli) report()
+  await release
+  publish(id, current)
 }
 
 /** Refresh local state before checking upstream, preserving the active release until activation succeeds. */
@@ -100,17 +157,14 @@ async function run(id: ProviderId, action: ProviderAction | 'updatesOnly', autom
   }
   /** Preserve the last update offer on a transient error or a cancelled download. */
   let current = states[id]
-  if (action === 'checkAccount' || action === 'login' || action === 'logout') {
-    publish(id, { ...current, stage: 'Checking Account' })
-    current = await checkAccount(id, current)
-    if (action === 'checkAccount') publish(id, current)
-    else await changeAccount(id, current, action === 'logout')
-    return
-  }
   /** Only an explicit install can download or replace a binary. */
   const installing = action === 'install' || action === 'installAndLogin'
-  publish(id, { ...current, stage: action === 'uninstall' ? 'Uninstalling' : 'Checking' })
   try {
+    if (action === 'refresh' || action === 'checkAccount' || action === 'login' || action === 'logout') {
+      await refresh(id, current, action, automatic)
+      return
+    }
+    publish(id, { ...current, stage: action === 'uninstall' ? 'Uninstalling' : 'Checking' })
     if (action === 'uninstall') {
       await uninstallProvider(id)
       publish(id, {})
@@ -123,8 +177,6 @@ async function run(id: ProviderId, action: ProviderAction | 'updatesOnly', autom
       publish(id, {})
       return
     }
-    // A release server failure must not discard a fresh account check.
-    if (action === 'refresh') current = await checkAccount(id, current)
     /** Resolve again on click in case a newer release appeared since the last check. */
     const release = await latestProviderRelease(id, request)
     if (cli) {
@@ -141,10 +193,7 @@ async function run(id: ProviderId, action: ProviderAction | 'updatesOnly', autom
       current = { cli: await installProvider(id, release, request, controller.signal,
         (progress) => publish(id, { ...current, ...progress })) }
     }
-    publish(id, { ...current, stage: 'Checking Account' })
-    current = await checkAccount(id, current)
-    if (action === 'installAndLogin') await changeAccount(id, current, false)
-    else publish(id, current)
+    await refresh(id, current, action === 'installAndLogin' ? 'login' : 'checkAccount')
   } catch (error) {
     if (downloads.get(id)?.signal.aborted) {
       publish(id, current)
@@ -161,6 +210,13 @@ async function run(id: ProviderId, action: ProviderAction | 'updatesOnly', autom
     publish(id, { ...current, error: providerErrorMessage(id, states[id].stage, error) + reassurance })
   } finally {
     downloads.delete(id)
+  }
+}
+
+/** Start newly enabled installations before acknowledging the save, without tying up the mutation queue. */
+export function refreshEnabledProviders(before: Record<ProviderId, boolean>, after: Record<ProviderId, boolean>): void {
+  for (const id of providerIds) {
+    if (!before[id] && after[id] && states[id].cli) void run(id, 'refresh')
   }
 }
 
