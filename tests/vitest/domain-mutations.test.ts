@@ -665,28 +665,34 @@ describe('shared domain mutation planners', () => {
     }
   })
 
-  it('plans normalized system settings as a single target', () => {
-    /** Loaded singleton settings receiving a paced replacement. */
+  it('changes only the selected provider preference on the draft the recipe receives', () => {
+    const state = createDomainState({ systemSettings: [DEFAULT_SYSTEM_SETTINGS] })
+    const launchOptions = { launchArguments: '--profile work', environment: [] }
+    const toggle = planSetSystemSettingsDomainMutation(state, { providerId: 'claude', enabled: false })
+    const options = planSetSystemSettingsDomainMutation(state, { providerId: 'codex', launchOptions })
+    if (!Array.isArray(toggle) || !Array.isArray(options)) throw new Error('Unexpected settings conflict')
+    // The draft may have changed since planning when an earlier form edit rolled back.
+    const draft = { ...DEFAULT_SYSTEM_SETTINGS, promptFontSize: 19 }
+    const disabled = produce(draft, getUpdateRecipe<'systemSettings'>(toggle[0]!))
+    expect(disabled).toEqual({ ...draft, providerEnabled: { ...draft.providerEnabled, claude: false } })
+    expect(produce(disabled, getUpdateRecipe<'systemSettings'>(options[0]!))).toEqual({
+      ...disabled, providerLaunchOptions: { ...draft.providerLaunchOptions, codex: launchOptions }
+    })
+  })
+
+  it('normalizes autosaved fields without replacing provider settings', () => {
     const settings = {
-      providerEnabled: { codex: true, claude: true, antigravity: true },
-      providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
-      promptFontSize: 16,
-      promptEditorMinLines: 2,
-      promptEditorMaxLines: 35,
-      attachedNoteReservedLines: 10,
-      showLineNumbers: true,
-      /** Default creation focus included in the complete settings record. */
-      newPromptFocus: 'editor' as const,
-      /** Automatic updates default to enabled in complete settings records. */
-      automaticUpdates: true,
-      updateChannel: 'stable' as const
+      ...DEFAULT_SYSTEM_SETTINGS,
+      providerEnabled: { ...DEFAULT_SYSTEM_SETTINGS.providerEnabled, codex: false },
+      providerLaunchOptions: {
+        ...DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
+        claude: { launchArguments: '--profile work', environment: [] }
+      }
     }
     /** Single-settings plan normalized through the shared bounds. */
     const settingsPlan = planSetSystemSettingsDomainMutation(
       createDomainState({ systemSettings: [settings] }),
       {
-        providerEnabled: { ...settings.providerEnabled, codex: false },
-        providerLaunchOptions: settings.providerLaunchOptions,
         promptFontSize: 100,
         promptEditorMinLines: 3,
         promptEditorMaxLines: 30,
@@ -703,7 +709,7 @@ describe('shared domain mutation planners', () => {
     if (!Array.isArray(settingsPlan)) return
     expect(settingsPlan).toHaveLength(1)
     expect(produce(settings, getUpdateRecipe<'systemSettings'>(settingsPlan[0]!))).toEqual({
-      providerEnabled: { ...settings.providerEnabled, codex: false },
+      providerEnabled: settings.providerEnabled,
       providerLaunchOptions: settings.providerLaunchOptions,
       promptFontSize: 32,
       promptEditorMinLines: 3,

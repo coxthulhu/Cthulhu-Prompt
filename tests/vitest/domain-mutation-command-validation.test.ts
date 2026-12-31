@@ -273,11 +273,29 @@ describe('domain mutation command validation', () => {
     ).toBeNull()
   })
 
-  it('accepts complete finite system-settings commands', () => {
-    /** Valid complete system-settings replacement command. */
+  it('accepts only one validated preference for one known provider', () => {
+    const toggle = { providerId: 'claude', enabled: false }
+    const options = { providerId: 'codex', launchOptions: { launchArguments: '--profile work', environment: [] } }
+    expect(parseSetSystemSettingsDomainCommand(toggle)).toEqual(toggle)
+    expect(parseSetSystemSettingsDomainCommand(options)).toEqual(options)
+    for (const invalid of [
+      { ...toggle, providerId: 'other' }, { ...toggle, enabled: 1 }, { ...toggle, promptFontSize: 20 },
+      { ...options, enabled: false }, { ...options, providerId: 'other' }, { providerId: 'codex' }
+    ]) {
+      expect(parseSetSystemSettingsDomainCommand(invalid)).toBeNull()
+    }
+    for (const launchOptions of [
+      { launchArguments: 1, environment: [] },
+      { launchArguments: '--config=check_for_update_on_startup=true', environment: [] },
+      { launchArguments: '', environment: [{ name: 'X', value: 1 }] },
+      { launchArguments: '', environment: [{ name: 'X', value: '', extra: true }] }
+    ]) {
+      expect(parseSetSystemSettingsDomainCommand({ providerId: 'codex', launchOptions })).toBeNull()
+    }
+  })
+
+  it('accepts complete finite form values and rejects provider fields in autosaves', () => {
     const command = {
-      providerEnabled: { codex: true, claude: true, antigravity: true },
-      providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
       promptFontSize: 18,
       promptEditorMinLines: 3,
       promptEditorMaxLines: 30,
@@ -290,19 +308,9 @@ describe('domain mutation command validation', () => {
       updateChannel: 'stable'
     }
     expect(parseSetSystemSettingsDomainCommand(command)).toEqual(command)
-    expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: { codex: false } })).toBeNull()
-    expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: { ...command.providerEnabled, claude: 1 } })).toBeNull()
-    // Invalid or extra nested fields must never reach the launcher through settings IPC.
-    for (const codex of [
-      { launchArguments: 1, environment: [] },
-      { launchArguments: '--config=check_for_update_on_startup=true', environment: [] },
-      { launchArguments: '', environment: [{ name: 'X', value: 1 }] },
-      { launchArguments: '', environment: [{ name: 'X', value: '', extra: true }] }
-    ]) {
-      expect(parseSetSystemSettingsDomainCommand({
-        ...command, providerLaunchOptions: { ...command.providerLaunchOptions, codex }
-      })).toBeNull()
-    }
+    expect(parseSetSystemSettingsDomainCommand(DEFAULT_SYSTEM_SETTINGS)).toBeNull()
+    expect(parseSetSystemSettingsDomainCommand({ ...command, providerEnabled: DEFAULT_SYSTEM_SETTINGS.providerEnabled })).toBeNull()
+    expect(parseSetSystemSettingsDomainCommand({ ...command, providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, promptFontSize: NaN })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, legacy: true })).toBeNull()
     expect(parseSetSystemSettingsDomainCommand({ ...command, newPromptFocus: 'title' })).toEqual({

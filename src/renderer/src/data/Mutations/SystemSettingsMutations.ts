@@ -1,15 +1,17 @@
 import {
   SYSTEM_SETTINGS_ID,
-  type SystemSettings
+  type AutosavedSystemSettings
 } from '@shared/domain/settings/SystemSettings'
-import { planSetSystemSettingsDomainMutation } from '@shared/domain/settings/SystemSettingsDomainMutations'
+import {
+  planSetSystemSettingsDomainMutation,
+  type SetProviderSettingsDomainCommand
+} from '@shared/domain/settings/SystemSettingsDomainMutations'
 import type { ProviderLaunchOptions } from '@shared/domain/settings/ProviderLaunchOptions'
 import type { ProviderId } from '@shared/runtime/Providers'
-import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
 import { mutatePacedRendererDomainMutation, runImmediateRendererDomainMutation } from '@renderer/data/IpcFramework/RendererDomainMutation'
 
 /** Apply provider preferences immediately, independently of the autosaved form. */
-function saveProviderSettings(command: SystemSettings): Promise<void> {
+function saveProviderSettings(command: SetProviderSettingsDomainCommand): Promise<void> {
   return runImmediateRendererDomainMutation({
     mutation: { command, plan: planSetSystemSettingsDomainMutation },
     ipc: { channel: 'update-system-settings' },
@@ -19,26 +21,22 @@ function saveProviderSettings(command: SystemSettings): Promise<void> {
 
 /** Main starts a refresh when this update enables an installed provider. */
 export function setProviderEnabled(id: ProviderId, enabled: boolean): Promise<void> {
-  /** Preserve the other providers and valid pending edits. */
-  const settings = systemSettingsCollection.get(SYSTEM_SETTINGS_ID)!
-  return saveProviderSettings({ ...settings, providerEnabled: { ...settings.providerEnabled, [id]: enabled } })
+  return saveProviderSettings({ providerId: id, enabled })
 }
 
 /** Commit only the selected provider's draft and let the dialog await persistence. */
 export function saveProviderLaunchOptions(id: ProviderId, options: ProviderLaunchOptions): Promise<void> {
-  /** Include the latest settings, including any pending edits in the settings form. */
-  const settings = systemSettingsCollection.get(SYSTEM_SETTINGS_ID)!
-  return saveProviderSettings({ ...settings, providerLaunchOptions: { ...settings.providerLaunchOptions, [id]: options } })
+  return saveProviderSettings({ providerId: id, launchOptions: options })
 }
 
-/** Inputs used to enqueue one paced system-settings replacement. */
+/** Inputs used to enqueue the latest valid form values. */
 type PacedSystemSettingsUpdateOptions = Pick<
-  Parameters<typeof mutatePacedRendererDomainMutation<SystemSettings>>[0]['pacing'],
+  Parameters<typeof mutatePacedRendererDomainMutation<AutosavedSystemSettings>>[0]['pacing'],
   'debounceMs' | 'validateBeforeEnqueue'
 > & {
-  systemSettings: SystemSettings
+  systemSettings: AutosavedSystemSettings
   mutateClientState: Parameters<
-    typeof mutatePacedRendererDomainMutation<SystemSettings>
+    typeof mutatePacedRendererDomainMutation<AutosavedSystemSettings>
   >[0]['renderer']['mutate']
 }
 

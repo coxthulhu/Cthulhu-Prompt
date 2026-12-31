@@ -1,12 +1,12 @@
 import type { DomainPlanner, DomainTarget } from '@shared/domain/DomainChanges'
-import { providerIds } from '@shared/runtime/Providers'
-import { isProviderLaunchOptions } from './ProviderLaunchOptions'
+import { providerIds, type ProviderId } from '@shared/runtime/Providers'
+import { isProviderLaunchOptions, type ProviderLaunchOptions } from './ProviderLaunchOptions'
 import {
   ATTACHED_NOTE_LINE_RESERVE,
   DEFAULT_SYSTEM_SETTINGS,
   SYSTEM_SETTINGS_ID,
-  normalizeSystemSettings,
-  type SystemSettings
+  normalizeAutosavedSystemSettings,
+  type AutosavedSystemSettings
 } from '@shared/domain/settings/SystemSettings'
 
 /** Seeds the singleton on startup after any saved settings have been loaded. */
@@ -20,28 +20,29 @@ export const planInitializeSystemSettingsDomainMutation: DomainPlanner<void> = (
   }]
 }
 
-/** Renderer-authored command containing the complete desired system settings. */
-export type SetSystemSettingsDomainCommand = SystemSettings
+/** Each immediate save owns one preference for one provider. */
+export type SetProviderSettingsDomainCommand =
+  | { providerId: ProviderId; enabled: boolean }
+  | { providerId: ProviderId; launchOptions: ProviderLaunchOptions }
 
-/** Strict runtime parser for complete system-settings replacement commands. */
+export type SetSystemSettingsDomainCommand = AutosavedSystemSettings | SetProviderSettingsDomainCommand
+
+/** Accept one provider edit or the complete set of autosaved fields. */
 export const parseSetSystemSettingsDomainCommand = (
   value: unknown
 ): SetSystemSettingsDomainCommand | null => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   /** Raw command fields validated without allowing additional properties. */
   const record = value as Record<string, unknown>
-  /** Validate every toggle before accepting a complete settings replacement. */
-  const enabled = record.providerEnabled as SystemSettings['providerEnabled']
-  /** Each provider must supply a complete, validated set of launch preferences. */
-  const options = record.providerLaunchOptions as SystemSettings['providerLaunchOptions']
+  if ('providerId' in record) {
+    const providerId = providerIds.find((id) => id === record.providerId)
+    if (!providerId || Object.keys(record).length !== 2) return null
+    if (typeof record.enabled === 'boolean') return { providerId, enabled: record.enabled }
+    if (isProviderLaunchOptions(providerId, record.launchOptions)) return { providerId, launchOptions: record.launchOptions }
+    return null
+  }
   if (
-    Object.keys(record).length !== Object.keys(DEFAULT_SYSTEM_SETTINGS).length ||
-    !enabled || typeof enabled !== 'object' || Array.isArray(enabled) ||
-    Object.keys(enabled).length !== providerIds.length ||
-    providerIds.some((id) => typeof enabled[id] !== 'boolean') ||
-    !options || typeof options !== 'object' || Array.isArray(options) ||
-    Object.keys(options).length !== providerIds.length ||
-    providerIds.some((id) => !isProviderLaunchOptions(id, options[id])) ||
+    Object.keys(record).length !== 8 ||
     typeof record.promptFontSize !== 'number' ||
     !Number.isFinite(record.promptFontSize) ||
     typeof record.promptEditorMinLines !== 'number' ||
@@ -58,8 +59,6 @@ export const parseSetSystemSettingsDomainCommand = (
     return null
   }
   return {
-    providerEnabled: enabled,
-    providerLaunchOptions: options,
     promptFontSize: record.promptFontSize,
     promptEditorMinLines: record.promptEditorMinLines,
     promptEditorMaxLines: record.promptEditorMaxLines,
@@ -71,7 +70,7 @@ export const parseSetSystemSettingsDomainCommand = (
   }
 }
 
-/** Plans one normalized system-settings replacement as a single paced target update. */
+/** All settings edits share a revision and update only the fields owned by their command. */
 export const planSetSystemSettingsDomainMutation: DomainPlanner<
   SetSystemSettingsDomainCommand
 > = (state, command) => {
@@ -84,8 +83,19 @@ export const planSetSystemSettingsDomainMutation: DomainPlanner<
   if (!settings) {
     return { status: 'conflict', reason: 'System settings conflict', targets }
   }
-  /** Normalized settings shared by renderer optimism and main persistence. */
-  const normalizedSettings = normalizeSystemSettings({ ...command })
+  // Apply the edit to the draft after any invalid form transaction has rolled back.
+  if ('providerId' in command) {
+    return [{
+      type: 'update',
+      entityType: 'systemSettings',
+      id: SYSTEM_SETTINGS_ID,
+      recipe: (draft) => {
+        if ('enabled' in command) draft.providerEnabled[command.providerId] = command.enabled
+        else draft.providerLaunchOptions[command.providerId] = command.launchOptions
+      }
+    }]
+  }
+  const normalizedSettings = normalizeAutosavedSystemSettings(command)
   if (normalizedSettings.promptEditorMaxLines < normalizedSettings.attachedNoteReservedLines + ATTACHED_NOTE_LINE_RESERVE) {
     return { status: 'conflict', reason: 'Editor maximum must leave at least five lines beyond the note reserved lines', targets }
   }

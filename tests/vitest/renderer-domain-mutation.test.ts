@@ -14,6 +14,7 @@ import {
   systemSettingsClientStateCollection
 } from '@renderer/data/Collections/SystemSettingsClientStateCollection'
 import { systemSettingsCollection } from '@renderer/data/Collections/SystemSettingsCollection'
+import { saveProviderLaunchOptions, setProviderEnabled } from '@renderer/data/Mutations/SystemSettingsMutations'
 import {
   mutatePacedRendererDomainMutation,
   runImmediateRendererDomainMutation
@@ -29,6 +30,7 @@ import {
   setPromptWorkflowTitle
 } from '@renderer/data/UiState/client-state/PromptWorkflowClientStateMutations.svelte.ts'
 import { mutateSystemSettingsClientStateWithAutosave } from '@renderer/data/UiState/autosave/SystemSettingsAutosave.svelte.ts'
+import { upsertSystemSettingsClientState } from '@renderer/data/UiState/client-state/SystemSettingsClientStateMutations.svelte.ts'
 import type { DomainPlanner } from '@shared/domain/DomainChanges'
 import type {
   UpdatePromptDomainCommand,
@@ -37,7 +39,7 @@ import type {
 import { createPromptFull, PromptStatus, PromptStatusFolderId } from '@shared/domain/prompt/Prompt'
 import { createPromptStatusFolderLayouts } from '@shared/domain/prompt-collection/PromptCollection'
 import { createPromptWorkflowFull } from '@shared/domain/prompt-workflow/PromptWorkflow'
-import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID } from '@shared/domain/settings/SystemSettings'
+import { DEFAULT_SYSTEM_SETTINGS, SYSTEM_SETTINGS_ID, type AutosavedSystemSettings } from '@shared/domain/settings/SystemSettings'
 import {
   clearPromptEditorMeasuredHeight,
   lookupPromptEditorMeasuredHeight,
@@ -680,6 +682,40 @@ describe('renderer domain mutation framework', () => {
     })
   })
 
+  it('sends only the provider edit after discarding an invalid settings draft', async () => {
+    const id = SYSTEM_SETTINGS_ID
+    const initial = { ...DEFAULT_SYSTEM_SETTINGS }
+    systemSettingsCollection.utils.upsertAuthoritative({ id, revision: 1, data: initial })
+    upsertSystemSettingsClientState(initial)
+    const disabled = { ...initial, providerEnabled: { ...initial.providerEnabled, codex: false } }
+    const launchOptions = { launchArguments: '--profile work', environment: [] }
+    const configured = { ...disabled, providerLaunchOptions: { ...disabled.providerLaunchOptions, claude: launchOptions } }
+    const invoke = vi.fn()
+    vi.stubGlobal('window', { ipcClientId: 'renderer-domain-client', electron: { ipcRenderer: { invoke } } })
+
+    for (const [revision, command, save, data] of [
+      [1, { providerId: 'codex', enabled: false }, () => setProviderEnabled('codex', false), disabled],
+      [2, { providerId: 'claude', launchOptions }, () => saveProviderLaunchOptions('claude', launchOptions), configured]
+    ] as const) {
+      mutateSystemSettingsClientStateWithAutosave((form) => { form.promptFontSizeInput = '20' })
+      mutateSystemSettingsClientStateWithAutosave((form) => { form.promptFontSizeInput = '200' })
+      expect(systemSettingsCollection.get(id)?.promptFontSize).toBe(20)
+      invoke.mockResolvedValueOnce({
+        success: true,
+        payload: { snapshots: [{ entityType: 'systemSettings', id, revision: revision + 1, data }] }
+      })
+      const pending = save()
+      expect(systemSettingsCollection.get(id)).toMatchObject(data)
+      expect(systemSettingsClientStateCollection.get(SYSTEM_SETTINGS_CLIENT_STATE_ID)?.promptFontSizeInput).toBe('16')
+      await pending
+      expect(invoke).toHaveBeenCalledTimes(revision)
+      expect(invoke).toHaveBeenLastCalledWith('update-system-settings', expect.objectContaining({
+        payload: { command, expectations: [{ entityType: 'systemSettings', id, expected: 'revision', revision }] }
+      }))
+      expect(systemSettingsCollection.get(id)).toMatchObject(data)
+    }
+  })
+
   it('persists the latest valid system-settings form through one paced command', async () => {
     systemSettingsCollection.utils.upsertAuthoritative({
       id: SYSTEM_SETTINGS_ID,
@@ -699,9 +735,9 @@ describe('renderer domain mutation framework', () => {
       automaticUpdates: true,
       updateChannel: 'stable'
     })
-    /** IPC implementation returning the latest valid settings command as authoritative truth. */
+    /** Main merges the form fields into the complete settings snapshot. */
     const invoke = vi.fn(
-      async (_channel: string, request: { payload: { command: typeof DEFAULT_SYSTEM_SETTINGS } }) => ({
+      async (_channel: string, request: { payload: { command: AutosavedSystemSettings } }) => ({
         success: true,
         payload: {
           snapshots: [
@@ -709,7 +745,7 @@ describe('renderer domain mutation framework', () => {
               entityType: 'systemSettings',
               id: SYSTEM_SETTINGS_ID,
               revision: 2,
-              data: request.payload.command
+              data: { ...DEFAULT_SYSTEM_SETTINGS, ...request.payload.command }
             }
           ]
         }
@@ -740,8 +776,6 @@ describe('renderer domain mutation framework', () => {
       expect.objectContaining({
         payload: {
           command: {
-            providerEnabled: DEFAULT_SYSTEM_SETTINGS.providerEnabled,
-            providerLaunchOptions: DEFAULT_SYSTEM_SETTINGS.providerLaunchOptions,
             promptFontSize: 20,
             promptEditorMinLines: 2,
             promptEditorMaxLines: 35,

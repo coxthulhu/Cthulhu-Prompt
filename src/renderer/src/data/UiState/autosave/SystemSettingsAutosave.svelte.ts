@@ -1,4 +1,8 @@
-import { SYSTEM_SETTINGS_ID, type SystemSettings } from '@shared/domain/settings/SystemSettings'
+import {
+  SYSTEM_SETTINGS_ID,
+  normalizeAutosavedSystemSettings,
+  type AutosavedSystemSettings
+} from '@shared/domain/settings/SystemSettings'
 import type { Transaction } from '@tanstack/svelte-db'
 import { useLiveQuery } from '@tanstack/svelte-db'
 import { produce } from 'immer'
@@ -59,20 +63,16 @@ const getSystemSettingsClientStateFromTransaction = (
   )
 }
 
-/** Converts valid client state to authoritative system settings. */
+/** Converts valid form inputs to the settings owned by autosave. */
 const readValidatedSystemSettings = (
   clientState: SystemSettingsClientStateRecord
-): SystemSettings | null => {
+): AutosavedSystemSettings | null => {
   const validation = getSystemSettingsValidation(clientState)
   if (validation.fontSizeError || validation.minLinesError || validation.maxLinesError || validation.noteReservedLinesError) {
     return null
   }
 
-  /** Preserve immediate provider edits when saving the rest of the form. */
-  const settings = systemSettingsCollection.get(SYSTEM_SETTINGS_ID)!
   return {
-    providerEnabled: settings.providerEnabled,
-    providerLaunchOptions: settings.providerLaunchOptions,
     promptFontSize: normalizePromptFontSizeInput(clientState.promptFontSizeInput).rounded,
     promptEditorMinLines: normalizePromptEditorMinLinesInput(clientState.promptEditorMinLinesInput)
       .rounded,
@@ -97,7 +97,7 @@ export const mutateSystemSettingsClientStateWithAutosave = (
   /** Valid desired settings, or the current settings while form input is invalid. */
   const nextSystemSettings =
     readValidatedSystemSettings(nextClientState) ??
-    systemSettingsCollection.get(SYSTEM_SETTINGS_ID)!
+    normalizeAutosavedSystemSettings({ ...systemSettingsCollection.get(SYSTEM_SETTINGS_ID)! })
   mutatePacedSystemSettingsAutosaveUpdate({
     systemSettings: nextSystemSettings,
     debounceMs: AUTOSAVE_MS,

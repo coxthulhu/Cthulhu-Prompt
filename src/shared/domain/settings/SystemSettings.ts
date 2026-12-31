@@ -27,6 +27,9 @@ export interface SystemSettings {
   updateChannel: UpdateChannel
 }
 
+/** The editor and update controls share one autosave. Provider edits commit separately. */
+export type AutosavedSystemSettings = Omit<SystemSettings, 'providerEnabled' | 'providerLaunchOptions'>
+
 export const SYSTEM_SETTINGS_ID = 'system-settings'
 /** IPC channel used to load the authoritative system-settings singleton. */
 export const LOAD_SYSTEM_SETTINGS_CHANNEL = 'load-system-settings'
@@ -114,6 +117,13 @@ export const normalizeSystemSettings = (payload: Record<string, unknown>): Syste
       claude: launchOptions('claude'),
       antigravity: launchOptions('antigravity')
     },
+    ...normalizeAutosavedSystemSettings(payload)
+  }
+}
+
+/** Select only the fields owned by the form when normalizing an autosave or a stored profile. */
+export const normalizeAutosavedSystemSettings = (payload: Record<string, unknown>): AutosavedSystemSettings => {
+  return {
     promptFontSize: resolvePromptFontSize(
       payload.promptFontSize,
       DEFAULT_SYSTEM_SETTINGS.promptFontSize

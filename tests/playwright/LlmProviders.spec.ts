@@ -7,6 +7,7 @@ import type { ProviderId } from '@shared/runtime/Providers'
 import type { TestProviderConfig, TestProviderLaunch } from '../../src/main/IntegrationTests/TestProviderRequest'
 import { controlUpdater } from '../helpers/AppUpdateHelpers'
 import { readClipboardText, stubClipboard } from '../helpers/ClipboardHelpers'
+import { pauseEditorClock, waitForRendererPersistence } from '../helpers/RendererCompletionHelpers'
 import { setAutomaticUpdates } from '../helpers/SettingsHelpers'
 import { readSystemSettings, seedLibraryState } from '../helpers/UserPersistenceHelpers'
 import { createPlaywrightTestSuite } from '../helpers/PlaywrightTestFramework'
@@ -91,6 +92,33 @@ describe('LLM Providers', () => {
       await expect(card.getByText('Missing Installation')).toBeVisible()
     }
     expect(await releases(electronApp)).toEqual([])
+  })
+
+  test('keeps the saved font size when a provider toggle discards an invalid draft', async ({ testSetup, electronApp }) => {
+    const { mainWindow, testHelpers } = await testSetup.setupAndStart({ library: { scenario: 'none' } })
+    await testHelpers.navigateToSettingsScreen()
+    const font = mainWindow.getByTestId('font-size-input')
+    const summary = mainWindow.getByTestId('settings-sidebar-editor-layout')
+    // Keep the valid prefix and the out-of-range value in one pending autosave.
+    await pauseEditorClock(mainWindow)
+    await font.fill('20')
+    await font.fill('200')
+    await expect(font).toHaveAttribute('aria-invalid', 'true')
+    await expect(summary).toContainText('20 px')
+    await mainWindow.clock.resume()
+
+    await mainWindow.getByTestId('llm-provider-codex-toggle').click()
+    await waitForRendererPersistence(mainWindow)
+    await expect(font).toHaveValue('16')
+    await expect(summary).toContainText('16 px')
+    expect(await readSystemSettings(electronApp)).toMatchObject({ promptFontSize: 16, providerEnabled: { codex: false } })
+
+    // A later form save must preserve the committed toggle.
+    await mainWindow.getByTestId('show-line-numbers-toggle').click()
+    await waitForRendererPersistence(mainWindow)
+    expect(await readSystemSettings(electronApp)).toMatchObject({
+      promptFontSize: 16, showLineNumbers: false, providerEnabled: { codex: false }
+    })
   })
 
   test('waits for the enable save before allowing either install action on a missing CLI', async ({ testSetup, electronApp }) => {

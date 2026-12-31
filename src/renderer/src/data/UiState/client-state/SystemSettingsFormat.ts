@@ -8,7 +8,7 @@ import {
   MIN_PROMPT_EDITOR_MAX_LINES,
   MIN_PROMPT_EDITOR_MIN_LINES,
   MIN_PROMPT_FONT_SIZE,
-  type SystemSettings,
+  type AutosavedSystemSettings,
   type NewPromptFocus,
   type UpdateChannel
 } from '@shared/domain/settings/SystemSettings'
@@ -79,7 +79,7 @@ export const normalizePromptEditorMaxLinesInput = (
 }
 
 export const toSystemSettingsFormData = (
-  settings: SystemSettings
+  settings: AutosavedSystemSettings
 ): SystemSettingsFormData => ({
   promptFontSizeInput: formatPromptFontSizeInput(settings.promptFontSize),
   promptEditorMinLinesInput: formatPromptEditorMinLinesInput(settings.promptEditorMinLines),
